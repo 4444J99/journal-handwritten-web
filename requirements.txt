@@ -9,3 +9,14 @@ brotli>=1.1
 Markdown>=3.5
 numpy>=1.26
 rapidfuzz>=3.0
+# Variorum AST enrichment (JHW #198 step 2): spaCy UD features, MorphSeg
+# morphemes, pronouncing + pyphen syllables. Optional at runtime --
+# tools/variorum_ast.py builds the canonical core without them -- so they
+# are verified by tools/bootstrap_env.py but NOT preflighted by
+# tools/ci_local.py (the gate must run on a bare checkout). MorphSeg pulls
+# torch (~540 MB wheel); if that is too heavy, install the other three and
+# the builder simply leaves morphemes empty.
+spacy>=3.7
+morphseg>=0.1
+pronouncing>=0.2
+pyphen>=0.14

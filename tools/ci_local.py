@@ -37,7 +37,11 @@ import time
 from pathlib import Path
 
 SUITES = ["check", "py-tests", "node-tests", "studio-cf-py", "studio-cf-node", "release-gate"]
-# import name -> pip name; keep in step with requirements.txt and tools/bootstrap_env.py
+# import name -> pip name; keep in step with requirements.txt and tools/bootstrap_env.py.
+# The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is deliberately
+# NOT preflighted here: tools/variorum_ast.py degrades gracefully without it
+# (JHW #198), so the gate must run on a bare checkout. bootstrap_env.py
+# verifies that stack instead.
 REQUIRED_MODULES = {"PIL": "Pillow", "fontTools": "fonttools", "brotli": "brotli", "markdown": "Markdown", "numpy": "numpy", "rapidfuzz": "rapidfuzz"}
 INFO = chr(0x2139)  # the information mark node's test reporter prints before counts
 

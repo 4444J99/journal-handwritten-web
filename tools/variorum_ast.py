@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Canonical Variorum Tokenizer + unified AST builder (JHW #198, step 2).
+
+Implements Expansion A of the 2026-11-28 variorum architecture review
+(issue #198): a canonical tokenizer runs FIRST over each line, and spaCy /
+MorphSeg / UD features / syllables align onto the canonical ``W[nn]`` nodes
+by character offset -- never by token-array parity, because spaCy splits
+``for—this`` into three tokens while the coordinate grammar treats it as
+``W01`` + ``.p1``.
+
+The canonical core is stdlib-only and always runs. Enrichment (spaCy UD
+features, MorphSeg morphemes, pronouncing/pyphen syllables) runs only when
+that stack is installed; a word node with an empty ``morphemes`` list means
+"not enriched", never "has no morphemes". See
+``docs/integration/variorum-ast-store.md`` for the store decision and
+``docs/integration/variorum-coordinates.md`` for the frozen grammar.
+
+    python3 tools/variorum_ast.py --piece p001 [--repo .] [--out ast.json]
+    python3 tools/variorum_ast.py --piece p001 --no-enrich
+    python3 tools/variorum_ast.py --text "When is it for? Who is it" --text "for—this unmasked iron"
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+# Canonical tokenizer (Expansion A): a word is letters/digits/curly
+# apostrophe/straight apostrophe/internal hyphen; trailing punctuation rides
+# along as group 2. Hyphenated compounds without spaces stay one token.
+WORD_RE = re.compile(r"([A-Za-z0-9\u2019'\-]+)([^\w\s]*)")
+
+TERMINAL_PUNCT = (".", "?", "!")
+
+# Punctuation that can never be a word character; anything in a gap between
+# word matches is attached to the preceding word's punct list (so "Gone ?"
+# keeps its "?" as W.p1 instead of dropping it).
+GAP_PUNCT_RE = re.compile(r"[^\w\s]+")
+
+
+def enrichment_available():
+    """Which enrichment libraries import. The canonical core needs none."""
+    out = {}
+    for name in ("spacy", "morphseg", "pronouncing", "pyphen"):
+        try:
+            __import__(name)
+            out[name] = True
+        except Exception:
+            out[name] = False
+    return out
+
+
+class Enricher:
+    """spaCy + MorphSeg + pronouncing + pyphen, loaded lazily, or absent.
+
+    With no stack installed every method degrades to the stdlib fallback the
+    record specifies: lemma is the lowercased word, upos is "X", feats are
+    empty, morphemes are [], syllables are one whole-word unit with stress
+    "?". Nothing in the canonical core depends on this class.
+    """
+
+    def __init__(self, enabled=True):
+        self.enabled = enabled
+        self.nlp = None
+        self.pyphen_dic = None
+        self._tried = False
+
+    def _load(self):
+        if self._tried or not self.enabled:
+            return
+        self._tried = True
+        try:
+            import spacy
+            try:
+                from morphseg import load_spacy_integration
+                self.nlp = load_spacy_integration("en")
+            except Exception:
+                # morphseg missing or its model missing: plain spaCy still
+                # gives lemma/pos/feats; morphemes stay empty.
+                try:
+                    self.nlp = spacy.load("en_core_web_sm")
+                except Exception:
+                    self.nlp = None
+        except Exception:
+            self.nlp = None
+        try:
+            import pyphen
+            self.pyphen_dic = pyphen.Pyphen(lang="en_US")
+        except Exception:
+            self.pyphen_dic = None
+
+    def doc(self, text):
+        self._load()
+        if self.nlp is None:
+            return None
+        try:
+            return self.nlp(text)
+        except Exception:
+            return None
+
+    def syllables(self, word):
+        """Record's get_syllables: CMU stresses + pyphen split; "?" when unknown."""
+        self._load()
+        clean = re.sub(r"[^A-Za-z]", "", word).lower()
+        try:
+            import pronouncing
+            phones = pronouncing.phones_for_word(clean) if clean else []
+        except Exception:
+            phones = []
+        if phones and self.pyphen_dic is not None:
+            stresses = pronouncing.stresses(phones[0])
+            parts = self.pyphen_dic.inserted(word).split("-")
+            if len(parts) != len(stresses):
+                parts = [word] if len(stresses) == 1 else self.pyphen_dic.inserted(word).split("-")
+            return [
+                {
+                    "id": f"s{i + 1}",
+                    "text": parts[i] if i < len(parts) else "",
+                    "stress": "/" if (i < len(stresses) and stresses[i] in ("1", "2")) else "u",
+                }
+                for i in range(max(len(parts), len(stresses)))
+            ]
+        if self.pyphen_dic is not None:
+            parts = self.pyphen_dic.inserted(word).split("-")
+            return [{"id": f"s{i + 1}", "text": p, "stress": "?"} for i, p in enumerate(parts)]
+        return [{"id": "s1", "text": word, "stress": "?"}]
+
+
+def _morphemes_for(word_text, overlapping_tokens):
+    """MorphSeg segments for the spaCy tokens overlapping a canonical word.
+
+    Returns [] when the stack is absent. char_span is recorded only when the
+    segments concatenate exactly to the surface word: MorphSeg is canonical
+    (e.g. "manliness" -> ["man", "ly", "ness"]), so cumulative offsets would
+    be wrong for the general case and are omitted rather than invented.
+    """
+    morphemes = []
+    for tok in overlapping_tokens:
+        try:
+            segs = getattr(tok._, "morphemes", None) or [tok.text]
+        except Exception:
+            segs = [tok.text]
+        morphemes.extend(segs)
+    if not morphemes:
+        return []
+    joined = "".join(morphemes)
+    nodes = [{"id": f"m{i + 1}", "text": m} for i, m in enumerate(morphemes)]
+    if joined == word_text:
+        pos = 0
+        for node in nodes:
+            node["char_span"] = [pos, pos + len(node["text"])]
+            pos += len(node["text"])
+    return nodes
+
+
+def build_line_ast(line_text, stanza_id, line_id, sentence_tracker, enricher=None):
+    """Build word nodes for one line. sentence_tracker is {"current": int}
+    and is advanced, poem-globally, after terminal punctuation.
+
+    Each word node: id, sentence_id, coord, text, punct[], ud{}, morphemes[],
+    syllables[], chars[]. Punctuation attached to a word is never counted in
+    chars (grapheme letters only); it is always a .p[n] slot.
+    """
+    enricher = enricher or Enricher(enabled=False)
+    doc = enricher.doc(line_text)
+    tokens = list(doc) if doc is not None else []
+    words_out = []
+    w_idx = 0
+    prev_end = 0
+    for match in WORD_RE.finditer(line_text):
+        word_str, punct_str = match.group(1), match.group(2)
+        start_char, end_char = match.span(1)
+        # Standalone punctuation in the gap before this word (e.g. the "?"
+        # in "Gone ?") belongs to the previous word, not to the void.
+        if words_out and start_char > prev_end:
+            gap = line_text[prev_end:start_char]
+            for ch in GAP_PUNCT_RE.findall(gap):
+                for g in ch:
+                    words_out[-1]["punct"].append(
+                        {"id": f"p{len(words_out[-1]['punct']) + 1}", "g": g})
+                    if g in TERMINAL_PUNCT:
+                        sentence_tracker["current"] += 1
+        w_idx += 1
+        # Align spaCy tokens overlapping this canonical word span, by char
+        # offset -- never by token-array parity (Expansion A).
+        overlapping = [t for t in tokens if t.idx >= start_char and t.idx < end_char]
+        head = overlapping[0] if overlapping else None
+        s_id = f"S{sentence_tracker['current']:02d}"
+        punct = [{"id": f"p{i + 1}", "g": ch} for i, ch in enumerate(punct_str)]
+        if head is not None:
+            try:
+                feats = head.morph.to_dict()
+            except Exception:
+                feats = {}
+            ud = {"lemma": head.lemma_, "upos": head.pos_, "feats": feats}
+        else:
+            ud = {"lemma": word_str.lower(), "upos": "X", "feats": {}}
+        words_out.append({
+            "id": f"W{w_idx:02d}",
+            "sentence_id": s_id,
+            "coord": f"{stanza_id}.{s_id}.{line_id}.W{w_idx:02d}",
+            "text": word_str,
+            "punct": punct,
+            "ud": ud,
+            "morphemes": _morphemes_for(word_str, overlapping),
+            "syllables": enricher.syllables(word_str),
+            "chars": [{"id": f"C{i + 1:02d}", "g": c} for i, c in enumerate(word_str)],
+        })
+        # Advance the poem-global sentence counter on terminal punctuation.
+        if any(p in punct_str for p in TERMINAL_PUNCT):
+            sentence_tracker["current"] += 1
+        prev_end = match.end()
+    # Trailing gap punctuation (e.g. the em-dash in "The walls —").
+    if words_out and prev_end < len(line_text):
+        gap = line_text[prev_end:]
+        for ch in GAP_PUNCT_RE.findall(gap):
+            for g in ch:
+                words_out[-1]["punct"].append(
+                    {"id": f"p{len(words_out[-1]['punct']) + 1}", "g": g})
+                if g in TERMINAL_PUNCT:
+                    sentence_tracker["current"] += 1
+    leading = line_text[: WORD_RE.search(line_text).start()] if WORD_RE.search(line_text) else line_text
+    return words_out, {"leading_punct": GAP_PUNCT_RE.findall(leading)}
+
+
+def build_piece_ast(piece_id, lines, slot=None, genesis="C", stratum="r0",
+                    parent_stratum_id=None, enricher=None, source=None,
+                    genesis_no=None):
+    """Build a whole-piece AST.
+
+    lines: [(stanza_id, line_id, text)] in reading order; stanza ids are
+    "P01"... and line ids are poem-total "L01".... Returns the AST dict.
+    """
+    enricher = enricher or Enricher(enabled=False)
+    slot = slot or piece_id.lstrip("p")
+    # The number after the genesis letter is the piece's sequence within its
+    # genesis class, which source/canonical.json does not carry. It defaults
+    # to the slot number as a two-digit value -- correct for the first pieces
+    # (p001 is C01) -- and callers pass genesis_no explicitly otherwise
+    # (the record's 042-C28 shows the two numbers diverge in general).
+    try:
+        genesis_no = genesis_no or f"{int(slot):02d}"
+    except ValueError:
+        # Non-numeric piece id (e.g. literal --text lines): no real label.
+        genesis_no = genesis_no or "00"
+    label_piece = f"{slot}-{genesis}{genesis_no}"
+    tracker = {"current": 1}
+    ast_lines = []
+    for stanza_id, line_id, text in lines:
+        words, meta = build_line_ast(text, stanza_id, line_id, tracker, enricher)
+        ast_lines.append({
+            "id": line_id,
+            "stanza_id": stanza_id,
+            "text": text,
+            "leading_punct": meta["leading_punct"],
+            "words": words,
+        })
+    ast = {
+        "piece_id": piece_id,
+        "slot": slot,
+        "genesis_class": genesis,
+        "stratum": stratum,
+        "parent_stratum_id": parent_stratum_id,
+        "canonical_label": f"JHW.{label_piece}.{stratum}",
+        "pub_status": "draft",
+        "lines": ast_lines,
+        "apparatus_notes": [],
+        "enrichment": enrichment_available() if enricher.enabled else
+                      {"spacy": False, "morphseg": False, "pronouncing": False, "pyphen": False},
+        "source": source or {},
+    }
+    return ast
+
+
+def load_canonical_piece(root, piece_id, version_id=None):
+    """Read (stanza_id, line_id, text) lines for a piece from
+    source/canonical.json. Blocks are read as stanzas in document order (see
+    variorum-ast-store.md); lines are poem-total L01... in reading order.
+    """
+    root = Path(root)
+    canonical = json.loads((root / "source" / "canonical.json").read_text())
+    pieces = {p["id"]: p for p in canonical["pieces"]}
+    piece = pieces.get(piece_id)
+    if piece is None:
+        raise ValueError(f"no piece {piece_id!r} in source/canonical.json")
+    versions = {v["id"]: v for v in canonical["versions"]}
+    vid = version_id or piece["versionIds"][0]
+    version = versions.get(vid)
+    if version is None:
+        raise ValueError(f"no version {vid!r} for piece {piece_id!r}")
+    lines_by_id = {ln["id"]: ln for ln in canonical["lines"]}
+    blocks = {b["id"]: b for b in canonical["blocks"]}
+    out = []
+    line_no = 0
+    for member in version["members"]:
+        for block_id in member["blockIds"]:
+            block = blocks[block_id]
+            stanza_no = len({s for s, _, _ in out}) + 1
+            stanza_id = f"P{stanza_no:02d}"
+            for line_ref in block["lineIds"]:
+                line_no += 1
+                ln = lines_by_id[line_ref]
+                out.append((stanza_id, f"L{line_no:02d}", ln.get("originalText") or ""))
+    return out, {"version_id": vid, "source": "source/canonical.json"}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--repo", default=".", help="repository root (default .)")
+    ap.add_argument("--piece", help="piece id in source/canonical.json, e.g. p001")
+    ap.add_argument("--version", help="version id within the piece (default first)")
+    ap.add_argument("--text", action="append", help="a literal line (repeatable); builds a one-piece AST from --text lines")
+    ap.add_argument("--slot", help="slot number, e.g. 001 (default: piece number)")
+    ap.add_argument("--genesis", default="C", choices=("C", "S"), help="genesis class (default C)")
+    ap.add_argument("--genesis-no", help="sequence within the genesis class, e.g. 01 (default: slot number as two digits)")
+    ap.add_argument("--stratum", default="r0", help="stratum id (default r0)")
+    ap.add_argument("--parent", help="parent stratum id (required unless r0)")
+    ap.add_argument("--no-enrich", action="store_true", help="skip the spaCy/MorphSeg/pronouncing/pyphen stack")
+    ap.add_argument("--out", help="write the AST JSON here (default: stdout)")
+    a = ap.parse_args(argv)
+
+    enricher = Enricher(enabled=not a.no_enrich)
+    if a.text:
+        if a.piece is None:
+            a.piece = "example"
+        lines = [(f"P01", f"L{i + 1:02d}", t) for i, t in enumerate(a.text)]
+        source = {"source": "literal --text lines"}
+    elif a.piece:
+        lines, source = load_canonical_piece(a.repo, a.piece, a.version)
+    else:
+        ap.error("give --piece or --text")
+    ast = build_piece_ast(a.piece, lines, slot=a.slot, genesis=a.genesis,
+                          stratum=a.stratum, parent_stratum_id=a.parent,
+                          enricher=enricher, source=source,
+                          genesis_no=a.genesis_no)
+    text = json.dumps(ast, indent=2, ensure_ascii=False) + "\n"
+    if a.out:
+        Path(a.out).write_text(text)
+        print(f"wrote {a.out} ({len(ast['lines'])} lines, "
+              f"{sum(len(l['words']) for l in ast['lines'])} words)")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
