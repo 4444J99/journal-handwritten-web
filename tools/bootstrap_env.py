@@ -20,7 +20,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # import name -> pip name; the single list ci_local.py preflights against.
+# The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is NOT here:
+# tools/variorum_ast.py degrades gracefully without it, so the gate must run
+# on a bare checkout. bootstrap_env.py verifies the NLP stack separately.
 MODULES = {"PIL": "Pillow", "fontTools": "fonttools", "brotli": "brotli", "markdown": "Markdown", "numpy": "numpy", "rapidfuzz": "rapidfuzz"}
+# import name -> pip name for the optional variorum enrichment stack.
+NLP_MODULES = {"spacy": "spacy", "morphseg": "morphseg", "pronouncing": "pronouncing", "pyphen": "pyphen"}
 
 
 def venv_python(venv_dir):
@@ -28,13 +33,15 @@ def venv_python(venv_dir):
     return Path(venv_dir) / sub
 
 
-def missing_modules(python):
-    """Names from MODULES that `python` cannot import. Empty list means ready."""
+def missing_modules(python, modules=None):
+    """Names from `modules` (default MODULES) that `python` cannot import.
+    Empty list means ready."""
+    modules = modules if modules is not None else MODULES
     code = ("import importlib.util, sys\n"
             "print(' '.join(n for n in sys.argv[1:] if importlib.util.find_spec(n) is None))")
-    p = subprocess.run([str(python), "-I", "-c", code, *MODULES], capture_output=True, text=True)
+    p = subprocess.run([str(python), "-I", "-c", code, *modules], capture_output=True, text=True)
     if p.returncode:
-        return list(MODULES)  # the interpreter itself is unusable
+        return list(modules)  # the interpreter itself is unusable
     return p.stdout.split()
 
 
@@ -48,8 +55,14 @@ def main(argv=None):
     if a.check:
         target = py if py.exists() else Path(sys.executable)
         miss = missing_modules(target)
+        nlp_miss = missing_modules(target, NLP_MODULES)
+        # stdout keeps the old single-list contract: tests/test_ci_local.py
+        # parses the text after "missing" as exactly MODULES.values(). The
+        # enrichment report goes to stderr, as in the install path below.
         print(f"{target}: " + ("ready" if not miss else "missing " + ", ".join(MODULES[m] for m in miss)))
-        return 1 if miss else 0
+        if nlp_miss:
+            print("missing enrichment: " + ", ".join(NLP_MODULES[m] for m in nlp_miss), file=sys.stderr)
+        return 1 if (miss or nlp_miss) else 0
 
     if not py.exists():
         print(f"creating {a.venv} with {sys.executable}")
@@ -62,6 +75,10 @@ def main(argv=None):
     miss = missing_modules(py)
     if miss:
         print("still missing after install: " + ", ".join(MODULES[m] for m in miss), file=sys.stderr)
+        return 1
+    nlp_miss = missing_modules(py, NLP_MODULES)
+    if nlp_miss:
+        print("still missing after install (enrichment): " + ", ".join(NLP_MODULES[m] for m in nlp_miss), file=sys.stderr)
         return 1
     print(f"ready: {py}\nrun the gate with: {py} tools/ci_local.py   (or just python3 tools/ci_local.py; .venv is picked up)")
     return 0
