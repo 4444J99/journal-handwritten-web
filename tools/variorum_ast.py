@@ -178,8 +178,9 @@ def build_line_ast(line_text, stanza_id, line_id, sentence_tracker, enricher=Non
                 for g in ch:
                     words_out[-1]["punct"].append(
                         {"id": f"p{len(words_out[-1]['punct']) + 1}", "g": g})
-                    if g in TERMINAL_PUNCT:
-                        sentence_tracker["current"] += 1
+                # A run such as "..." or "?!" ends the sentence once, not once per mark.
+                if any(g in TERMINAL_PUNCT for g in ch):
+                    sentence_tracker["current"] += 1
         w_idx += 1
         # Align spaCy tokens overlapping this canonical word span, by char
         # offset -- never by token-array parity (Expansion A).
@@ -217,8 +218,8 @@ def build_line_ast(line_text, stanza_id, line_id, sentence_tracker, enricher=Non
             for g in ch:
                 words_out[-1]["punct"].append(
                     {"id": f"p{len(words_out[-1]['punct']) + 1}", "g": g})
-                if g in TERMINAL_PUNCT:
-                    sentence_tracker["current"] += 1
+            if any(g in TERMINAL_PUNCT for g in ch):
+                sentence_tracker["current"] += 1
     leading = line_text[: WORD_RE.search(line_text).start()] if WORD_RE.search(line_text) else line_text
     return words_out, {"leading_punct": GAP_PUNCT_RE.findall(leading)}
 

@@ -275,6 +275,31 @@ def verify_crops_manifest(root: Path) -> list[str]:
     return problems
 
 
+def verify_variorum_coordinates(root: Path) -> list[str]:
+    """Every version in source/canonical.json must yield an AST whose coordinates pass
+    tools/validate_coord.py (JHW #198). Built without the optional NLP stack, so a bare
+    checkout runs the same gate as a full environment: coordinates depend only on the text."""
+    canonical = root / "source" / "canonical.json"
+    if not canonical.is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import variorum_ast
+    import validate_coord
+    data = json.loads(canonical.read_text())
+    problems = []
+    for piece in data.get("pieces", []):
+        for vid in piece.get("versionIds", []):
+            try:
+                lines, source = variorum_ast.load_canonical_piece(root, piece["id"], vid)
+                ast = variorum_ast.build_piece_ast(
+                    piece["id"], lines, enricher=variorum_ast.Enricher(enabled=False), source=source)
+            except Exception as e:  # a source the builder cannot read is itself a defect
+                problems.append(f"{vid}: cannot build AST: {e}")
+                continue
+            problems += [f"{vid}: {e}" for e in validate_coord.validate_ast(ast)]
+    return problems
+
+
 def main() -> int:
     conflicts = record_conflicts()
     if conflicts:
@@ -337,6 +362,12 @@ def main() -> int:
         print(f"BARE LAUNCH  {item}  (use tools/silent_browser.cjs: silentLaunch / silentChromeArgs)")
     problems += len(bare)
     print(f"silent launches: {len(bare)} bare")
+
+    coord_problems = verify_variorum_coordinates(ROOT)
+    for p in coord_problems:
+        print(f"COORDS  {p}")
+    problems += len(coord_problems)
+    print(f"variorum coordinates: {len(coord_problems)} problem(s)")
 
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0

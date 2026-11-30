@@ -116,6 +116,25 @@ class CanonicalTokenizerTest(unittest.TestCase):
                          [{"id": "p1", "g": "\u2014"}])
 
 
+    def test_ellipsis_run_ends_a_sentence_once(self):
+        """'fake ...' is one sentence end; each dot must not burn a sentence id."""
+        ast = build_piece_ast(
+            "p001",
+            [("P01", "L01", "fake ..."), ("P01", "L02", "Somewhere in the middle")],
+            enricher=NO_ENRICH)
+        self.assertEqual(ast["lines"][0]["words"][0]["punct"],
+                         [{"id": "p1", "g": "."}, {"id": "p2", "g": "."}, {"id": "p3", "g": "."}])
+        self.assertEqual(ast["lines"][1]["words"][0]["sentence_id"], "S02")
+
+    def test_trailing_ellipsis_run_ends_a_sentence_once(self):
+        ast = build_piece_ast(
+            "p001",
+            [("P01", "L01", "well ..."), ("P01", "L02", "fine ?!"), ("P01", "L03", "Next")],
+            enricher=NO_ENRICH)
+        self.assertEqual(ast["lines"][1]["words"][0]["sentence_id"], "S02")
+        self.assertEqual(ast["lines"][2]["words"][0]["sentence_id"], "S03")
+
+
 class EnrichmentFallbackTest(unittest.TestCase):
     def test_without_stack_nodes_still_carry_shape(self):
         ast = build_example()
@@ -168,6 +187,18 @@ class P001GoldenFixtureTest(unittest.TestCase):
             ast = json.loads(out.read_text())
             self.assertEqual(len(ast["lines"]), 22)
             self.assertEqual(sum(len(l["words"]) for l in ast["lines"]), 86)
+
+
+
+
+class EveryCanonicalVersionTest(unittest.TestCase):
+    """The same gate tools/check.py runs: no version in source/canonical.json may
+    produce coordinates the validator rejects."""
+
+    def test_check_gate_reports_no_problems(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import check
+        self.assertEqual(check.verify_variorum_coordinates(ROOT), [])
 
 
 if __name__ == "__main__":
