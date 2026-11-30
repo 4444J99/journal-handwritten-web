@@ -23,3 +23,6 @@ production/tools/.build/
 
 # Private readiness report (tools/release_report.mjs): carries unpublished line text
 /readiness-report/
+
+# Facsimile post packages (tools/facsimile_post.py): rebuilt deterministically, never committed
+/release/posts/

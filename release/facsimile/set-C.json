@@ -1,0 +1,30 @@
+{
+  "_doc": "Set-level catalogue values for the notebook facsimile set (journal-handwritten-web #207, 2026-11-29 record). Read by tools/facsimile_post.py. Values here are the record's own findings; a page-level entry under spreads overrides the set value for every page of that spread.",
+  "set": "C",
+  "object": {
+    "source": "C · notebook",
+    "class": "manuscript page",
+    "medium": "ink on ruled paper",
+    "frame.spread": "3300 x 2550 px",
+    "original": "unlocated"
+  },
+  "time": {
+    "written": "2014/2015 est.",
+    "written.basis": null,
+    "written.place": null,
+    "scanned": "2015-09-17",
+    "scanned.basis": "file date of the set's spread files",
+    "scanned.device": "flatbed · 300 dpi",
+    "weather": null,
+    "sky": null
+  },
+  "spreads": {
+    "diary1.jpg": {"scanned": "2015-09-17T21:50", "scanned.basis": "file time"},
+    "diary11.jpg": {"scanned": "2015-09-13T17:58", "scanned.basis": "file time"}
+  },
+  "state": {
+    "readers": "0",
+    "text": "link in bio"
+  },
+  "tags": ["#manuscript", "#handwriting", "#poetry", "#archive"]
+}
