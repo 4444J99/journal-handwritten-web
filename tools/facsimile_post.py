@@ -27,8 +27,8 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
 
 Deterministic: the same inputs, --date and Pillow version give the same bytes. The
 date is an input, never the clock. The slide artwork is the repository's own page
-scan (site/img/p/<page>.jpg) and is never shown above its true size; only the
-backdrop is enlarged, and it is blurred on purpose. Every card value is metadata,
+scan (site/img/p/<page>.jpg); neither it nor the blurred backdrop made from it is
+ever shown above its true size. Every card value is metadata,
 a measurement or a fixed set value from release/facsimile/set-C.json: no line of
 the poem appears on a card, in the caption, in the alt text or in any log.
 
@@ -69,11 +69,12 @@ CARD_SLIVERS = [(245, 176, 40), (60, 200, 110), (224, 64, 160), (150, 110, 240)]
 CARD_BG = (128, 128, 128)
 PANEL_BG, INK, NUM_INK = (14, 14, 14), (240, 240, 240), (110, 110, 110)
 PANEL_W, PAD, FONT_PX, STEP = 900, 60, 29, 46
-BACKDROP_ZOOM, BACKDROP_DIM, BACKDROP_BLUR = 3.2, 0.55, 6
+BACKDROP_DIM, BACKDROP_BLUR = 0.55, 6
 WRAP = 25
 JPEG = dict(quality=92, subsampling=0, optimize=False, progressive=False)
 INK_THRESHOLD = 120
 DOMAINS = ("object", "time", "text", "state")
+OUTPUT_NAMES = ("caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json")
 
 
 class Refused(Exception):
@@ -239,6 +240,13 @@ def card_record(card: dict) -> dict:
     return {d: dict(rows) for d, rows in card.items()}
 
 
+def caption_from_files(out_dir: Path) -> str:
+    """The caption the card record and tag list on disk call for (what the gate compares caption.txt with)."""
+    rec = json.loads((out_dir / "card.json").read_text(encoding="utf-8"))
+    tags = (out_dir / "tags.txt").read_text(encoding="utf-8").split()
+    return caption_text({d: list(rec[d].items()) for d in DOMAINS}, tags)
+
+
 def caption_text(card: dict, tags: list[str]) -> str:
     parts = ["\n".join(f"{k}  {val}" for k, val in card[d]) for d in DOMAINS]
     return "\n\n".join(parts) + "\n\n" + " ".join(tags) + "\n"
@@ -282,15 +290,15 @@ def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
 
 
 def backdrop(art: Image.Image) -> Image.Image:
-    """The slide's own handwriting enlarged, inverted, dimmed and blurred (treatment 9; blurred on purpose,
-    because it is the only thing ever shown above true size)."""
-    w, h = art.size
-    cw = max(1, int(w / BACKDROP_ZOOM))
-    chh = max(1, min(h, int(cw * H / W)))
-    x = int(w * 0.05)
-    y = int(h * 0.08) if h > chh * 1.1 else 0
-    crop = art.crop((x, y, min(w, x + cw), min(h, y + chh))).resize((W, H), Image.LANCZOS)
-    dark = ImageEnhance.Brightness(ImageOps.invert(crop)).enhance(BACKDROP_DIM)
+    """Treatment 9's backdrop: the slide's own page, inverted, dimmed and blurred. It is scaled to cover
+    the square but never above its true size; a scan smaller than the square sits centred on black."""
+    scale = min(1.0, max(W / art.width, H / art.height))
+    im = art if scale >= 1.0 else art.resize((max(1, round(art.width * scale)), max(1, round(art.height * scale))), Image.LANCZOS)
+    x, y = max(0, (im.width - W) // 2), max(0, (im.height - H) // 2)
+    im = im.crop((x, y, x + min(W, im.width), y + min(H, im.height)))
+    canvas = Image.new("RGB", (W, H), (255, 255, 255))
+    canvas.paste(im, ((W - im.width) // 2, (H - im.height) // 2))
+    dark = ImageEnhance.Brightness(ImageOps.invert(canvas)).enhance(BACKDROP_DIM)
     return dark.filter(ImageFilter.GaussianBlur(BACKDROP_BLUR))
 
 
@@ -318,7 +326,8 @@ def page_slides(img: Image.Image, cut: float | None) -> list[Image.Image]:
         y = int(round(cut * img.height))
         if 0 < y < img.height:
             arts += [(img.crop((0, 0, img.width, y)), HALF_SLIVERS[0]), (img.crop((0, y, img.width, img.height)), HALF_SLIVERS[1])]
-    return [framed(backdrop(a), contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN)), RED, s) for a, s in arts]
+    bg = backdrop(img)
+    return [framed(bg.copy(), contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN)), RED, s) for a, s in arts]
 
 
 def card_slides(card: dict) -> list[Image.Image]:
@@ -392,6 +401,9 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     vf = card_record(card)["object"]["id"]
+    for old in list(out_dir.glob(f"{vf}_*.jpg")) + [out_dir / n for n in OUTPUT_NAMES]:
+        if old.is_file():
+            old.unlink()
     files = []
     for i, s in enumerate(slides):
         p = out_dir / f"{vf}_{i + 1:02d}.jpg"
@@ -412,11 +424,11 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         "people": gate.check_people(page_id, inp.flagged, inp.db.get("decisions", {})),
         "metadata": gate.check_metadata(files),
         "caption": gate.check_caption((out_dir / "caption.txt").read_text(encoding="utf-8"),
-                                      caption_text(card, tags), card_record(card), tags),
+                                      caption_from_files(out_dir), card_record(card),
+                                      (out_dir / "tags.txt").read_text(encoding="utf-8").split()),
     }
     if inp.db_dir is None:
-        r = results["exposure"]
-        results["exposure"] = (r[0], r[1] + " (no Studio export given: pools not read)")
+        results["exposure"] = (False, "no Studio export given (--db): the Studio sort could not be read")
     report = "\n".join(gate.report_lines(results)) + "\n"
     (out_dir / "gate.txt").write_text(report, encoding="utf-8")
 

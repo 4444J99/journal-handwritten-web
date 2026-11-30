@@ -22,12 +22,13 @@ def tree(d):
 class Package(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.inp = fp.Inputs(ROOT)
+        cls.db = ROOT / "exports" / "studio-db-delta-2026-11-14"
+        cls.inp = fp.Inputs(ROOT, cls.db)
         cls.tmp = tempfile.TemporaryDirectory()
         cls.a = Path(cls.tmp.name) / "a"
         cls.b = Path(cls.tmp.name) / "b"
         cls.res = fp.build(cls.inp, "diary1", "2026-11-30", cls.a)
-        fp.build(fp.Inputs(ROOT), "diary1", "2026-11-30", cls.b)
+        fp.build(fp.Inputs(ROOT, cls.db), "diary1", "2026-11-30", cls.b)
 
     @classmethod
     def tearDownClass(cls):
@@ -76,6 +77,30 @@ class Package(unittest.TestCase):
         self.assertTrue(cap.startswith("domain  object\nid  vf-0001\n"))
         self.assertTrue(cap.rstrip().endswith("#manuscript #handwriting #poetry #archive"))
         self.assertNotIn("#versforms", cap)
+
+    def test_without_export_exposure_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            res = fp.build(fp.Inputs(ROOT), "diary1", "2026-11-30", Path(d))
+            self.assertFalse(res["gate"]["exposure"][0])
+
+    def test_tampered_caption_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp.build(self.inp, "diary1", "2026-11-30", Path(d))
+            cap = (Path(d) / "caption.txt").read_text()
+            (Path(d) / "caption.txt").write_text(cap.replace("unlocated", "located"))
+            ok, _ = gate.check_caption((Path(d) / "caption.txt").read_text(), fp.caption_from_files(Path(d)),
+                                       {"time": {"written": "2014/2015 est.", "written.basis": "null"}}, [])
+            self.assertFalse(ok)
+
+    def test_rebuild_removes_stale_slides(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "vf-0001_09.jpg").write_bytes(b"stale")
+            fp.build(self.inp, "diary1", "2026-11-30", Path(d))
+            self.assertFalse((Path(d) / "vf-0001_09.jpg").exists())
+
+    def test_backdrop_never_enlarged(self):
+        small = Image.new("RGB", (300, 400), "white")
+        self.assertEqual(fp.backdrop(small).size, (1080, 1080))
 
     def test_page_never_enlarged(self):
         small = Image.new("RGB", (300, 400), "white")
@@ -156,7 +181,7 @@ class Gate(unittest.TestCase):
 
 class Queue(unittest.TestCase):
     def test_queue_skips_flagged_and_posted_and_paces(self):
-        inp = fp.Inputs(ROOT)
+        inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
         with tempfile.TemporaryDirectory() as d:
             res = fp.queue(inp, "2026-12-01", 2, 5, Path(d))
             pages = [s["page"] for s in res["slots"]]

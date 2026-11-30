@@ -19,7 +19,7 @@ python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 
 notebook order (`source/canonical.json` `order.pages`), skips pages already posted, skips the
 visibility-flagged pages (held until the author rules on them) and any page that fails the
 gate, and slates the rest `--per-day` (1 or 2) per day from `--start`. `--db` is a Studio
-export (`studio-cf/export_db.py`); with it the gate also reads the Studio sort and the
+export (`studio-cf/export_db.py`) and is required for a passing gate: with it the gate reads the Studio sort and the
 author's `vis-<page>` decisions, and the card's `confirmed` count comes from the live reviews.
 
 Packages go to `release/posts/<date>/vf-NNNN/` by default (git-ignored: they are rebuilt, never
@@ -43,13 +43,13 @@ folder holds a file named `POSTED`.
 ## Look (treatment 9)
 
 From the 2026-11-29 record's v6 specification, on a square canvas: page slides have the
-slide's own handwriting enlarged 3.2x, inverted, dimmed to 0.55 and blurred (radius 6) as the
-backdrop, and a hard red `rgb(214,52,40)` offset shadow (14 px; halves 22 px with an 8 px amber
+page itself, scaled to cover the square (never above true size), inverted, dimmed to 0.55 and
+blurred (radius 6) as the backdrop (v6 enlarged the handwriting 3.2x; the author asked for no
+enlargement past true size, so the backdrop is the whole page instead), and a hard red `rgb(214,52,40)` offset shadow (14 px; halves 22 px with an 8 px amber
 or pink sliver). Card slides: flat grey `rgb(128,128,128)`, a black panel 900 px wide fitted to
 the text, DejaVu Sans Mono 29 px (vendored in `tools/fonts/` with its licence), white text,
 grey row numbers, a shared cyan shadow with an 8 px sliver per card. The page itself is the
-repository scan `site/img/p/<page>.jpg` and is never scaled above its true size; only the
-blurred backdrop is enlarged.
+repository scan `site/img/p/<page>.jpg` and is never scaled above its true size.
 
 ## Card values
 
@@ -66,8 +66,9 @@ clock, so the same inputs give the same bytes.
 ## The lighter gate (`tools/facsimile_gate.py`)
 
 1. **exposure**: the slide image is this page's own crop (not a whole spread, not byte-identical to another page's scan), and no piece on the page is in Reserve, Archive or an unreadable pool in the Studio export.
+   Without `--db` the exposure check fails.
 2. **people**: the page is not visibility-flagged in `studio/data/review.json` unless the author's Studio decision `vis-<page>` is `public`; `private` fails. A record check, not a visual one.
 3. **metadata**: every slide JPEG is parsed; Exif/XMP (APP1), ICC (APP2), IPTC (APP13), other APPn and comment segments fail it.
-4. **caption**: byte-identical to the card text, `written` a year range or an estimate with a `written.basis` key, at most five tags, no `#versforms`, no URL, at most 2,200 characters.
+4. **caption**: byte-identical to the caption rendered from `card.json` and `tags.txt` as written to disk, `written` a year range or an estimate with a `written.basis` key, at most five tags, no `#versforms`, no URL, at most 2,200 characters.
 
 Tests: `tests/test_facsimile_post.py` (builds `diary1` twice and compares every byte).
