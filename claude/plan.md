@@ -1,5 +1,9 @@
 # Handwritten journal: plan and state
 
+## Facsimile release — 2026-11-30
+
+Author decisions (issue #207, 2026-11-29): release means the facsimile (scanned page as an Instagram carousel with its catalogue card), on a lighter four-check gate, in notebook order from `diary1`, one to two a day; Reserve is dropped; verification and copyright filing gate the later typeset Edition only. Tooling: `tools/facsimile_post.py` (package per page, queue in notebook order) and `tools/facsimile_gate.py` (the four checks); see `docs/facsimile.md`. Suggestions (Claude, not decided): square 1080 x 1080 slides; cover slide is the full page; flagged pages held in the queue until the author rules; location at city and device precision, never coordinates.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;

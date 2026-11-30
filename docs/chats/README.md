@@ -16,6 +16,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-11-30 | [Facsimile post tooling and the release board](2026-11-30-facsimile-post-tooling.md) | `tools/facsimile_post.py` + `tools/facsimile_gate.py` (four-check lighter gate, #207) with tests; packages for the first 16 pages built outside the repository; nothing posted. |
 | 2026-11-30 | [Finish PR #192 variorum chat-record externalization](2026-11-30-finish-pr-192-variorum-chat-record.md) | Merged draft PR #192 (`docs/notebook-chat-01-variorum-coordinates`): notebook chat 01 — variorum 7-layer coordinates, C/S delineation, schema — externalized into `docs/chats/`; rebased onto main, `tools/check.py` green, merged to `main`. |
 | 2026-11-30 | [Variorum coordinate validator wired into the local check](2026-11-30-variorum-coordinate-gate.md) | `tools/check.py` validates every canonical version's coordinates; tokenizer fixed so a `...` run ends a sentence once (5 versions had S gaps); tests added. |
 | 2026-11-28 | [First-post runbook for p001](2026-11-28-first-post-runbook.md) | Runbook for issue #113 under `docs/`: gates, Studio posting steps, rollback. Nothing posted. |

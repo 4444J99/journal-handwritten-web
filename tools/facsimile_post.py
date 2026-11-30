@@ -1,0 +1,536 @@
+#!/usr/bin/env python3
+"""Build the facsimile post package for a notebook page (journal-handwritten-web #207).
+
+Release means the facsimile: the scanned page posted as an Instagram carousel with
+its catalogue card, on the lighter four-check gate (tools/facsimile_gate.py), in
+notebook order from diary1. Verification and copyright filing gate the later
+typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
+
+    python3 tools/facsimile_post.py page diary1 --date 2026-11-30 [--db EXPORT] [--out DIR]
+    python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 \
+        [--db EXPORT] [--out-root DIR] [--json FILE]
+
+A page counts as posted (and the queue moves past it) when release/facsimile/posted.json
+names it, or when its package folder holds a file named POSTED.
+
+A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
+    vf-NNNN_01.jpg ...  carousel slides, 1080 x 1080, treatment 9: the full page
+                        first, then the two halves cut at the stanza gap nearest the
+                        middle (pages with one block get no halves), then one card
+                        slide per domain (object, time, text, state)
+    caption.txt         the catalogue card as text, then the tags
+    alt.txt             one line per slide, generated from the metadata alone
+    tags.txt            the tags, one per line
+    card.json           the card record
+    gate.txt            the four-line lighter-gate report
+    manifest.json       sha256 of every file, the inputs' sha256, the Pillow version
+
+Deterministic: the same inputs, --date and Pillow version give the same bytes. The
+date is an input, never the clock. The slide artwork is the repository's own page
+scan (site/img/p/<page>.jpg); neither it nor the blurred backdrop made from it is
+ever shown above its true size. Every card value is metadata,
+a measurement or a fixed set value from release/facsimile/set-C.json: no line of
+the poem appears on a card, in the caption, in the alt text or in any log.
+
+Exit codes: 0 built (gate result in gate.txt; the queue skips a failing page),
+2 the page failed the lighter gate (page command), 64 usage error.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import re
+import sys
+import textwrap
+from pathlib import Path
+
+import PIL
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import facsimile_gate as gate  # noqa: E402
+
+TOOL_VERSION = "facsimile-post/1"
+FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
+SET_FILE = ROOT / "release" / "facsimile" / "set-C.json"
+POSTED_FILE = ROOT / "release" / "facsimile" / "posted.json"
+
+# Treatment 9, as specified in the 2026-11-29 record (#207, "Specifications reached", v6),
+# on the square canvas the lane asks for.
+W = H = 1080
+MARGIN = 90
+RED = (214, 52, 40)
+HALF_SLIVERS = [(245, 176, 40), (240, 120, 170)]          # top half amber, bottom half pink
+CYAN = (41, 203, 215)
+CARD_SLIVERS = [(245, 176, 40), (60, 200, 110), (224, 64, 160), (150, 110, 240)]
+CARD_BG = (128, 128, 128)
+PANEL_BG, INK, NUM_INK = (14, 14, 14), (240, 240, 240), (110, 110, 110)
+PANEL_W, PAD, FONT_PX, STEP = 900, 60, 29, 46
+BACKDROP_DIM, BACKDROP_BLUR = 0.55, 6
+WRAP = 25
+JPEG = dict(quality=92, subsampling=0, optimize=False, progressive=False)
+INK_THRESHOLD = 120
+DOMAINS = ("object", "time", "text", "state")
+OUTPUT_NAMES = ("caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json")
+
+
+class Refused(Exception):
+    pass
+
+
+# ------------------------------------------------------------------ inputs
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+class Inputs:
+    def __init__(self, root: Path = ROOT, db_dir: Path | None = None):
+        self.root = Path(root)
+        self.canon_path = self.root / "source" / "canonical.json"
+        self.review_path = self.root / "studio" / "data" / "review.json"
+        self.canon = json.loads(self.canon_path.read_text())
+        self.review = json.loads(self.review_path.read_text())
+        self.set = json.loads((self.root / "release" / "facsimile" / SET_FILE.name).read_text())
+        self.order = list(self.canon["order"]["pages"])
+        self.pages = {p["id"]: p for p in self.canon["pages"]}
+        self.blocks = {b["id"]: b for b in self.canon["blocks"]}
+        self.lines = {l["id"]: l for l in self.canon["lines"]}
+        self.flagged = {f["page"] for f in self.review.get("flagged", [])}
+        self.items = self.review["items"]
+        spreads = []
+        for pid in self.order:
+            k = ((self.pages[pid].get("reader") or {}).get("sp") or {}).get("k")
+            if k not in spreads:
+                spreads.append(k)
+        self.spreads = spreads
+        self.db_dir = db_dir
+        if db_dir is not None:
+            self.db = load_export(Path(db_dir))
+            self.reviews = self.db.get("reviews", {})
+        else:
+            self.db = {"release": {}, "decisions": {}, "reviews": {}}
+            self.reviews = dict(self.canon.get("reviews", {}).get("current", {}))
+
+    def vf(self, page_id: str) -> str:
+        return "vf-%04d" % (self.order.index(page_id) + 1)
+
+    def scan_path(self, page_id: str) -> Path:
+        return self.root / "site" / "img" / "p" / f"{page_id}.jpg"
+
+    def items_on(self, page_id: str) -> list[dict]:
+        return [it for it in self.items if any(v["page"] == page_id for v in it["versions"])]
+
+
+def load_export(path: Path) -> dict:
+    """The Studio export (COLLECTION/ID.json). post_poem's loader, so the same checks refuse a damaged one."""
+    import post_poem
+    try:
+        return post_poem.load_db(path)
+    except post_poem.Stop as e:
+        raise Refused(f"export: {e}")
+
+
+# ------------------------------------------------------------------ measurements
+
+def syllables(word: str) -> int:
+    """Vowel groups (a, e, i, o, u, y). Deterministic and dependency-free; the card names the basis."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    if not w:
+        return 0
+    return max(1, len(re.findall(r"[aeiouy]+", w)))
+
+
+def line_text(inp: Inputs, line: dict) -> tuple[str, str]:
+    """(text, status) for a line: the author's correction when there is one, else the machine reading."""
+    rv = inp.reviews.get(line["id"])
+    original = line.get("originalText") or ""
+    if isinstance(rv, dict) and rv.get("original") == original:
+        if rv.get("status") == "corrected" and isinstance(rv.get("text"), str):
+            return rv["text"], "corrected"
+        if rv.get("status") == "confirmed":
+            return original, "confirmed"
+    return original, "unverified"
+
+
+def page_blocks(inp: Inputs, page_id: str) -> list[list[dict]]:
+    out = []
+    for bid in inp.pages[page_id]["blockIds"]:
+        ls = [inp.lines[i] for i in inp.blocks[bid].get("lineIds", []) if i in inp.lines]
+        if ls:
+            out.append(ls)
+    return out
+
+
+def ink_cover(img: Image.Image) -> float:
+    hist = img.convert("L").histogram()
+    return sum(hist[:INK_THRESHOLD]) / float(img.width * img.height)
+
+
+def cut_fraction(blocks: list[list[dict]]) -> float | None:
+    """The stanza gap nearest the middle of the page, as a fraction of the height (None: no halves)."""
+    spans = []
+    for ls in blocks:
+        boxes = [l["geometry"]["studioBox"] for l in ls if (l.get("geometry") or {}).get("studioBox")]
+        if boxes:
+            spans.append((min(b[1] for b in boxes), max(b[3] for b in boxes)))
+    spans.sort()
+    gaps = [((a[1] + b[0]) / 2.0) for a, b in zip(spans, spans[1:]) if b[0] >= a[1]]
+    if not gaps:
+        return None
+    return min(gaps, key=lambda g: (abs(g - 0.5), g))
+
+
+# ------------------------------------------------------------------ the card
+
+def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Image.Image) -> dict:
+    page = inp.pages[page_id]
+    sp = (page.get("reader") or {}).get("sp") or {}
+    vf = inp.vf(page_id)
+    blocks = page_blocks(inp, page_id)
+    texts = [[line_text(inp, l) for l in ls] for ls in blocks]
+    flat = [t for ls in texts for t in ls]
+    words = sum(len(t.split()) for t, _ in flat)
+    chars = sum(len(t.replace(" ", "")) for t, _ in flat)
+    syl = "".join("[" + ",".join(str(sum(syllables(w) for w in t.split())) for t, _ in ls) + "]" for ls in texts)
+    confirmed = sum(1 for _, s in flat if s in ("confirmed", "corrected"))
+    open_notes = len((page.get("reader") or {}).get("u") or [])
+    items = inp.items_on(page_id)
+    related = sorted({inp.vf(v["page"]) for it in items for v in it["versions"]
+                      if v["page"] != page_id and v["page"] in inp.pages})
+    kinds = sorted({it.get("kind") for it in items if it.get("kind")})
+    cb = sp.get("cb")
+    frame_page = f"{cb[2] - cb[0]} x {cb[3] - cb[1]} px" if cb and len(cb) == 4 else None
+    spread_no = inp.spreads.index(sp.get("k")) + 1 if sp.get("k") in inp.spreads else None
+    locus = " · ".join(x for x in (f"p.{inp.order.index(page_id) + 1}", sp.get("s"),
+                                     f"spread {spread_no}" if spread_no else None) if x)
+    s_obj, s_time, s_state = inp.set["object"], inp.set["time"], inp.set.get("state", {})
+    spread_over = inp.set.get("spreads", {}).get(sp.get("k"), {})
+    tval = dict(s_time)
+    tval.update(spread_over)
+
+    def v(x):
+        return "null" if x is None or x == "" else str(x)
+
+    card = {
+        "object": [("domain", "object"), ("id", vf), ("source", s_obj.get("source")), ("locus", locus),
+                   ("class", s_obj.get("class")), ("medium", s_obj.get("medium")), ("frame.page", frame_page),
+                   ("frame.spread", s_obj.get("frame.spread")), ("original", s_obj.get("original")),
+                   ("fixity", "sha256:" + sha256_bytes(scan_bytes)[:16])],
+        "time": [("domain", "time"), ("written", tval.get("written")), ("written.basis", tval.get("written.basis")),
+                 ("written.place", tval.get("written.place")), ("scanned", tval.get("scanned")),
+                 ("scanned.basis", tval.get("scanned.basis")), ("scanned.device", tval.get("scanned.device")),
+                 ("entered", date), ("weather", tval.get("weather")), ("sky", tval.get("sky"))],
+        "text": [("domain", "text"), ("piece", " ".join(sorted(it["id"] for it in items)) or None),
+                 ("genre", " · ".join(kinds) or None), ("related", " ".join(related) or None),
+                 ("stanzas", len(blocks)), ("lines", len(flat)), ("words", words), ("characters", chars),
+                 ("syllables", syl or None), ("syllables.basis", "vowel groups" if syl else None),
+                 ("ink.cover", "%.1f%%" % (100 * ink_cover(img))), ("meter", None), ("prosody", None)],
+        "state": [("domain", "state"), ("rev", "1"), ("rev.date", date), ("confirmed", f"{confirmed}/{len(flat)}"),
+                  ("open", open_notes), ("readers", s_state.get("readers", "0")),
+                  ("text", s_state.get("text", "link in bio"))],
+    }
+    return {d: [(k, v(x)) for k, x in rows] for d, rows in card.items()}
+
+
+def card_record(card: dict) -> dict:
+    return {d: dict(rows) for d, rows in card.items()}
+
+
+def caption_from_files(out_dir: Path) -> str:
+    """The caption the card record and tag list on disk call for (what the gate compares caption.txt with)."""
+    rec = json.loads((out_dir / "card.json").read_text(encoding="utf-8"))
+    tags = (out_dir / "tags.txt").read_text(encoding="utf-8").split()
+    return caption_text({d: list(rec[d].items()) for d in DOMAINS}, tags)
+
+
+def caption_text(card: dict, tags: list[str]) -> str:
+    parts = ["\n".join(f"{k}  {val}" for k, val in card[d]) for d in DOMAINS]
+    return "\n\n".join(parts) + "\n\n" + " ".join(tags) + "\n"
+
+
+# ------------------------------------------------------------------ slides
+
+def _font():
+    return ImageFont.truetype(str(FONT), FONT_PX)
+
+
+def wrap_value(val: str) -> list[str]:
+    if val.startswith("[") and len(val) > WRAP:
+        out = [""]
+        for part in re.findall(r"\[[^\]]*\]", val):
+            if out[-1] and len(out[-1]) + len(part) > WRAP:
+                out.append("")
+            out[-1] += part
+        return out
+    return textwrap.wrap(val, WRAP) or [""]
+
+
+def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
+    font = _font()
+    ch = font.getlength("0")
+    out = []
+    for n, (k, val) in enumerate(rows):
+        for i, w in enumerate(wrap_value(val)):
+            out.append(("%2d" % (n + 1) if i == 0 else "", k if i == 0 else "", w))
+    ph = 2 * PAD + STEP * (len(out) - 1) + 36
+    if ph > H - 2 * MARGIN:
+        raise Refused(f"card of {len(out)} lines does not fit the square slide")
+    panel = Image.new("RGB", (PANEL_W, ph), PANEL_BG)
+    d = ImageDraw.Draw(panel)
+    for i, (no, k, val) in enumerate(out):
+        y = PAD + i * STEP
+        d.text((PAD, y), no, font=font, fill=NUM_INK)
+        d.text((PAD + 3 * ch, y), k, font=font, fill=INK)
+        d.text((PAD + 19 * ch, y), val, font=font, fill=INK)
+    return panel
+
+
+def backdrop(art: Image.Image) -> Image.Image:
+    """Treatment 9's backdrop: the slide's own page, inverted, dimmed and blurred. It is scaled to cover
+    the square but never above its true size; a scan smaller than the square sits centred on black."""
+    scale = min(1.0, max(W / art.width, H / art.height))
+    im = art if scale >= 1.0 else art.resize((max(1, round(art.width * scale)), max(1, round(art.height * scale))), Image.LANCZOS)
+    x, y = max(0, (im.width - W) // 2), max(0, (im.height - H) // 2)
+    im = im.crop((x, y, x + min(W, im.width), y + min(H, im.height)))
+    canvas = Image.new("RGB", (W, H), (255, 255, 255))
+    canvas.paste(im, ((W - im.width) // 2, (H - im.height) // 2))
+    dark = ImageEnhance.Brightness(ImageOps.invert(canvas)).enhance(BACKDROP_DIM)
+    return dark.filter(ImageFilter.GaussianBlur(BACKDROP_BLUR))
+
+
+def contain_no_enlarge(img: Image.Image, box: tuple[int, int]) -> Image.Image:
+    scale = min(1.0, box[0] / img.width, box[1] / img.height)
+    if scale >= 1.0:
+        return img.copy()
+    return img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
+
+
+def framed(bg: Image.Image, fg: Image.Image, colour, sliver=None) -> Image.Image:
+    x, y = (W - fg.width) // 2, (H - fg.height) // 2
+    d = ImageDraw.Draw(bg)
+    o = 22 if sliver else 14
+    d.rectangle((x + o, y + o, x + fg.width + o, y + fg.height + o), fill=colour)
+    if sliver:
+        d.rectangle((x + 8, y + 8, x + fg.width + 8, y + fg.height + 8), fill=sliver)
+    bg.paste(fg, (x, y))
+    return bg
+
+
+def page_slides(img: Image.Image, cut: float | None) -> list[Image.Image]:
+    arts = [(img, None)]
+    if cut is not None:
+        y = int(round(cut * img.height))
+        if 0 < y < img.height:
+            arts += [(img.crop((0, 0, img.width, y)), HALF_SLIVERS[0]), (img.crop((0, y, img.width, img.height)), HALF_SLIVERS[1])]
+    bg = backdrop(img)
+    return [framed(bg.copy(), contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN)), RED, s) for a, s in arts]
+
+
+def card_slides(card: dict) -> list[Image.Image]:
+    return [framed(Image.new("RGB", (W, H), CARD_BG), card_panel(card[d]), CYAN, CARD_SLIVERS[i])
+            for i, d in enumerate(DOMAINS)]
+
+
+def alt_lines(card: dict, halves: bool, cut_after: int | None) -> list[str]:
+    t, o = dict(card["text"]), dict(card["object"])
+    lines = [f"scan of a handwritten notebook page, {o['medium']}, {t['lines']} lines in {t['stanzas']} blocks. Catalogue {o['id']}."]
+    if halves:
+        n = int(t["stanzas"])
+        lines.append(f"top half of the same page, blocks 1 to {cut_after}.")
+        lines.append(f"bottom half of the same page, blocks {cut_after + 1} to {n}.")
+    for d in DOMAINS:
+        lines.append(f"catalogue card, {d} fields, white text on black.")
+    return [f"Slide {i + 1}: {s}" for i, s in enumerate(lines)]
+
+
+def save_jpeg(img: Image.Image, path: Path) -> None:
+    img.convert("RGB").save(path, "JPEG", **JPEG)
+
+
+# ------------------------------------------------------------------ build
+
+def identical_scans(inp: Inputs, page_id: str, digest: str) -> list[str]:
+    out = []
+    for pid in inp.order:
+        if pid == page_id:
+            continue
+        p = inp.scan_path(pid)
+        if p.exists() and sha256_bytes(p.read_bytes()) == digest:
+            out.append(pid)
+    return out
+
+
+def piece_pools(inp: Inputs, page_id: str) -> dict[str, str]:
+    import post_poem
+    out = {}
+    for it in inp.items_on(page_id):
+        if inp.db_dir is not None:
+            out[it["id"]] = post_poem.pool_of(inp.db, it["id"])
+    return out
+
+
+def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
+    if page_id not in inp.pages:
+        raise Refused(f"unknown page {page_id}")
+    dt.date.fromisoformat(date)
+    scan = inp.scan_path(page_id)
+    if not scan.exists():
+        raise Refused(f"no page scan for {page_id}")
+    scan_bytes = scan.read_bytes()
+    with Image.open(scan) as im:
+        img = im.convert("RGB")
+    card = build_card(inp, page_id, date, scan_bytes, img)
+    tags = list(inp.set["tags"])
+    caption = caption_text(card, tags)
+    blocks = page_blocks(inp, page_id)
+    cut = cut_fraction(blocks) if len(blocks) > 1 else None
+    slides = page_slides(img, cut)
+    halves = len(slides) == 3
+    cut_after = None
+    if halves:
+        mids = []
+        for ls in blocks:
+            boxes = [l["geometry"]["studioBox"] for l in ls if (l.get("geometry") or {}).get("studioBox")]
+            mids.append(min(b[1] for b in boxes) if boxes else 1.0)
+        cut_after = sum(1 for m in mids if m < cut)
+    slides += card_slides(card)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    vf = card_record(card)["object"]["id"]
+    for old in list(out_dir.glob(f"{vf}_*.jpg")) + [out_dir / n for n in OUTPUT_NAMES]:
+        if old.is_file():
+            old.unlink()
+    files = []
+    for i, s in enumerate(slides):
+        p = out_dir / f"{vf}_{i + 1:02d}.jpg"
+        save_jpeg(s, p)
+        files.append(p)
+    texts = {
+        "caption.txt": caption,
+        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
+        "tags.txt": "\n".join(tags) + "\n",
+        "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
+    }
+    for name, body in texts.items():
+        (out_dir / name).write_text(body, encoding="utf-8")
+
+    results = {
+        "exposure": gate.check_exposure(inp.pages[page_id], identical_scans(inp, page_id, sha256_bytes(scan_bytes)),
+                                        piece_pools(inp, page_id)),
+        "people": gate.check_people(page_id, inp.flagged, inp.db.get("decisions", {})),
+        "metadata": gate.check_metadata(files),
+        "caption": gate.check_caption((out_dir / "caption.txt").read_text(encoding="utf-8"),
+                                      caption_from_files(out_dir), card_record(card),
+                                      (out_dir / "tags.txt").read_text(encoding="utf-8").split()),
+    }
+    if inp.db_dir is None:
+        results["exposure"] = (False, "no Studio export given (--db): the Studio sort could not be read")
+    report = "\n".join(gate.report_lines(results)) + "\n"
+    (out_dir / "gate.txt").write_text(report, encoding="utf-8")
+
+    rel = lambda p: str(Path(p).relative_to(inp.root))  # noqa: E731
+    manifest = {
+        "tool": TOOL_VERSION, "pillow": PIL.__version__, "page": page_id, "id": vf, "date": date,
+        "gate": "pass" if gate.passed(results) else "fail",
+        "inputs": {rel(scan): sha256_bytes(scan_bytes),
+                   rel(inp.canon_path): sha256_bytes(inp.canon_path.read_bytes()),
+                   rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
+                   "release/facsimile/" + SET_FILE.name:
+                       sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
+                   "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes())},
+        "studio_export_reviews": len(inp.reviews) if inp.db_dir is not None else None,
+        "files": {p.name: sha256_bytes(p.read_bytes()) for p in sorted(out_dir.iterdir())
+                  if p.is_file() and p.name != "manifest.json"},
+    }
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return {"page": page_id, "id": vf, "dir": str(out_dir), "gate": results, "slides": len(slides),
+            "confirmed": dict(card["state"])["confirmed"]}
+
+
+def posted_pages(root: Path = ROOT) -> dict:
+    p = root / "release" / "facsimile" / POSTED_FILE.name
+    if not p.exists():
+        return {}
+    return dict(json.loads(p.read_text()).get("posted") or {})
+
+
+def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> dict:
+    posted = posted_pages(inp.root)
+    out_root = Path(out_root)
+    day = dt.date.fromisoformat(start)
+    slots, skipped, n_today = [], [], 0
+    for pid in inp.order:
+        if len(slots) >= count:
+            break
+        if pid in posted:
+            continue
+        if any(out_root.glob(f"*/{inp.vf(pid)}/POSTED")):
+            posted[pid] = "marked posted in its package folder"
+            continue
+        if pid in inp.flagged:
+            skipped.append({"page": pid, "id": inp.vf(pid), "reason": "flagged page, held until the author rules on it"})
+            continue
+        res = build(inp, pid, day.isoformat(), out_root / day.isoformat() / inp.vf(pid))
+        if not gate.passed(res["gate"]):
+            failed = [f"{k}: {v[1]}" for k, v in res["gate"].items() if not v[0]]
+            skipped.append({"page": pid, "id": res["id"], "reason": "lighter gate failed: " + "; ".join(failed),
+                            "dir": res["dir"]})
+            continue
+        slots.append({"day": day.isoformat(), "page": pid, "id": res["id"], "dir": res["dir"],
+                      "slides": res["slides"], "confirmed": res["confirmed"]})
+        n_today += 1
+        if n_today >= per_day:
+            day += dt.timedelta(days=1)
+            n_today = 0
+    return {"start": start, "per_day": per_day, "slots": slots, "skipped": skipped, "posted": sorted(posted)}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("page", help="build one page's package")
+    a.add_argument("page")
+    a.add_argument("--date", required=True, help="the slated day, YYYY-MM-DD (also the card's entered/rev.date)")
+    a.add_argument("--db", type=Path, help="Studio export (COLLECTION/ID.json) for reviews, pools and decisions")
+    a.add_argument("--out", type=Path, help="package folder (default release/posts/<date>/vf-NNNN)")
+    q = sub.add_parser("queue", help="build the next packages in notebook order")
+    q.add_argument("--start", required=True, help="first slated day, YYYY-MM-DD")
+    q.add_argument("--per-day", type=int, default=2)
+    q.add_argument("--count", type=int, default=16)
+    q.add_argument("--db", type=Path)
+    q.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
+    q.add_argument("--json", type=Path, help="write the queue summary here")
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as e:
+        return 0 if e.code == 0 else 64
+    try:
+        inp = Inputs(ROOT, args.db)
+        if args.cmd == "page":
+            out = args.out or ROOT / "release" / "posts" / args.date / inp.vf(args.page)
+            res = build(inp, args.page, args.date, out)
+            print((Path(res["dir"]) / "gate.txt").read_text(), end="")
+            print(res["dir"])
+            return 0 if gate.passed(res["gate"]) else 2
+        if not 1 <= args.per_day <= 2:
+            print("--per-day is 1 or 2 (the author's pace)", file=sys.stderr)
+            return 64
+        res = queue(inp, args.start, args.per_day, args.count, args.out_root)
+        for s in res["slots"]:
+            print(f"{s['day']}  {s['id']}  {s['page']}  {s['dir']}")
+        for s in res["skipped"]:
+            print(f"skip  {s['id']}  {s['page']}  {s['reason']}")
+        if args.json:
+            args.json.write_text(json.dumps(res, indent=1) + "\n")
+        return 0
+    except (Refused, ValueError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
+
+
+if __name__ == "__main__":
+    sys.exit(main())
