@@ -16,6 +16,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-11-30 | [Finish PR #192 variorum chat-record externalization](2026-11-30-finish-pr-192-variorum-chat-record.md) | Merged draft PR #192 (`docs/notebook-chat-01-variorum-coordinates`): notebook chat 01 — variorum 7-layer coordinates, C/S delineation, schema — externalized into `docs/chats/`; rebased onto main, `tools/check.py` green, merged to `main`. |
 | 2026-11-30 | [Variorum coordinate validator wired into the local check](2026-11-30-variorum-coordinate-gate.md) | `tools/check.py` validates every canonical version's coordinates; tokenizer fixed so a `...` run ends a sentence once (5 versions had S gaps); tests added. |
 | 2026-11-28 | [First-post runbook for p001](2026-11-28-first-post-runbook.md) | Runbook for issue #113 under `docs/`: gates, Studio posting steps, rollback. Nothing posted. |
 | 2026-11-26 | [Per-poem record and scheduler: update onto main](2026-11-26-release-gate-pr-update.md) | Merged main, regenerated poem records and manifest; scheduler ledger tracked and dated by actual run; note release needs clearance evidence; tests added. |
