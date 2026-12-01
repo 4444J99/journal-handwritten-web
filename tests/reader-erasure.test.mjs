@@ -114,6 +114,18 @@ for (const c of CASES) {
       checkMasked(await page.evaluate(leafCoverage, PAGE));
       assert.ok(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), 'nothing scrolls sideways');
 
+      // Study view: the masks show there too and never take a tap from the line under them.
+      await page.evaluate(() => document.querySelector('[data-v="study"]').click());
+      await page.waitForFunction(() => document.querySelector('.study .leaf svg.erm rect.er-mask'), null, { timeout: 10000 });
+      const hits = await page.evaluate(() => [...document.querySelectorAll('.study .leaf svg.erm rect.er-mask')].map(m => {
+        const b = m.getBoundingClientRect(), el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return { masked: m.dataset.erased, hit: el && el.closest('svg.erm') ? 'mask' : (el && el.dataset ? el.dataset.k || el.tagName : null) };
+      }));
+      assert.ok(hits.length > 0, 'the study scan carries masks');
+      for (const h of hits) assert.notEqual(h.hit, 'mask', 'a tap on masked line ' + h.masked + ' reaches the page, not the mask');
+      await page.evaluate(() => document.querySelector('[data-v="scan"]').click());
+      await page.waitForFunction(pid => document.querySelector(`#book .leaf[data-pid="${pid}"] svg.erm`), PAGE);
+
       // The version control names the erasure as the version in view.
       const cur = await page.evaluate(() => document.querySelector('#vdots button[aria-current="true"]')?.getAttribute('aria-label') || '');
       assert.match(cur, /, erasure\b/, 'the current version control is the erasure');

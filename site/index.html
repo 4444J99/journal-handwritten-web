@@ -86,7 +86,7 @@ body.xfer #cv{visibility:visible}
 .leaf rect.on{fill:var(--hl)}
 .leaf.ol rect{stroke:var(--ui-3);stroke-width:1.2;vector-effect:non-scaling-stroke}
 /* Erasure masks (JHW #416): a dropped line is covered on the scan and struck like a cancelled line (del, .pl .st). */
-svg.erm{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+svg.erm,.leaf.tap svg.erm{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 svg.erm rect.er-mask{fill:var(--sheet);stroke:none;transition:none}
 svg.erm line.er-strike{stroke:var(--ink);stroke-width:1.5px;vector-effect:non-scaling-stroke}
 #fx-panel-scan{position:relative}
@@ -3863,6 +3863,9 @@ function syncControls(){
 /* ---------- versions control (hidden with the other controls until a tap) ---------- */
 function bookPiece(){
   const p = curPage(); if (!p) return null;
+  // A chosen erasure on this page names its piece; the page's dominant piece may be another (JHW #416).
+  const ps = B.pieceSource, pe = ps && PIECES.find(x => x.id === ps.pieceId), ve = pe && pe.V.find(v => v.id === ps.versionId);
+  if (ve && ve.method === "erasure" && pe.n > 1 && (ve.P || []).some(m => m[0] === p.id)) return pe.g;
   const multi = b => { const blk = p.B[b]; return blk && blk.g && PIECES[blk.g[0]] && PIECES[blk.g[0]].n > 1 ? blk.g[0] : null; };
   if (B.focus && B.focus.pid === p.id){ const g = multi(+B.focus.k.split("-")[0]); if (g !== null) return g; }
   if (PIECES[p.piece] && PIECES[p.piece].n > 1) return p.piece;
