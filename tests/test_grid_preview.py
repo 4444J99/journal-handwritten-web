@@ -73,7 +73,7 @@ class FakeInputs:
 
 
 class Selection(unittest.TestCase):
-    ORDER = ["p1", "p2", "p3", "p4", "p5", "p6"]
+    ORDER = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"]
 
     def test_posted_first_then_the_next_pages_with_flagged_held(self):
         s = gp.select_pages(FakeInputs(self.ORDER, {"p3"}), 4, posted={"p1": "2026-11-30"})
@@ -81,7 +81,34 @@ class Selection(unittest.TestCase):
         self.assertEqual(s["posted"], ["p1"])
         self.assertEqual([h["page"] for h in s["held"]], ["p3"])
 
-    def test_start_skips_ahead(self):
+    def test_withdrawn_pages_are_neither_shown_nor_slated(self):
+        posted = {"p1": "2026-11-30", "p2": "withdrawn 2026-12-01"}
+        s = gp.select_pages(FakeInputs(self.ORDER), 4, posted=posted)
+        self.assertEqual(s["pages"], ["p1", "p3", "p4", "p5"])
+        self.assertEqual(s["posted"], ["p1"])
+        s = gp.select_pages(FakeInputs(self.ORDER), 3, pages=["p1", "p2"], posted=posted)
+        self.assertEqual(s["posted"], ["p1"])
+
+    def test_the_newest_posts_not_the_oldest(self):
+        posted = {p: "2026-12-%02d" % (i + 1) for i, p in enumerate(self.ORDER[:6])}
+        s = gp.select_pages(FakeInputs(self.ORDER), 4, posted=posted)
+        # one row of the newest current posts, then the next pages
+        self.assertEqual(s["pages"], ["p4", "p5", "p6", "p7"])
+        self.assertEqual(s["posted"], ["p4", "p5", "p6"])
+
+    def test_posting_day_orders_the_profile(self):
+        posted = {"p1": "2026-12-05", "p2": "2026-12-01"}   # p1 re-posted after p2
+        s = gp.select_pages(FakeInputs(self.ORDER), 3, posted=posted, upcoming=0)
+        self.assertEqual(s["pages"], ["p2", "p1"])
+
+    def test_recent_posts_fill_in_when_few_pages_are_left(self):
+        posted = {p: "2026-12-%02d" % (i + 1) for i, p in enumerate(self.ORDER[:7])}
+        s = gp.select_pages(FakeInputs(self.ORDER), 5, posted=posted)
+        self.assertEqual(s["pages"], ["p4", "p5", "p6", "p7", "p8"])
+
+    def test_next_and_start(self):
+        s = gp.select_pages(FakeInputs(self.ORDER), 4, posted={"p1": "2026-11-30"}, upcoming=2, start="p5")
+        self.assertEqual(s["pages"], ["p1", "p5", "p6"])
         s = gp.select_pages(FakeInputs(self.ORDER), 2, start="p4")
         self.assertEqual(s["pages"], ["p4", "p5"])
 
@@ -92,7 +119,7 @@ class Selection(unittest.TestCase):
 
     def test_refusals(self):
         inp = FakeInputs(self.ORDER)
-        for kw in ({"pages": ["nope"]}, {"pages": ["p1", "p1"]}, {"start": "nope"}):
+        for kw in ({"pages": ["nope"]}, {"pages": ["p1", "p1"]}, {"start": "nope"}, {"upcoming": 4}, {"upcoming": -1}):
             with self.assertRaises(gp.Refused):
                 gp.select_pages(inp, 3, **kw)
         with self.assertRaises(gp.Refused):
@@ -121,6 +148,8 @@ class Build(unittest.TestCase):
                 self.assertTrue((self.out / name / f"{self.inp.vf(pid)}.jpg").exists())
         for f in ("index.html", "sheet.jpg", "manifest.json"):
             self.assertTrue((self.out / f).exists())
+        self.assertIn("release/facsimile/palette.json", self.m["inputs"])
+        self.assertEqual(self.m["options"]["treatment-9"]["palette"], "release/facsimile/palette.json")
         on_disk = json.loads((self.out / "manifest.json").read_text())
         self.assertEqual(on_disk["files"], self.m["files"])
 
