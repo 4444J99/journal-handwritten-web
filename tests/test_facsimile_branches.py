@@ -233,13 +233,13 @@ def breakers():
     def people(inp):
         inp.flagged = set(inp.flagged) | {"diary1"}
 
-    def caption(inp):
-        inp.set = dict(inp.set, tags=list(inp.set["tags"]) + ["#versforms"])
+    def with_versforms(inp, page_id, vocab=None):
+        return ["#poetry", "#versforms"]
 
     return {"exposure": (exposure, contextlib.nullcontext),
             "people": (people, contextlib.nullcontext),
             "metadata": (lambda inp: None, lambda: mock.patch.object(fp, "save_jpeg", failing_jpeg)),
-            "caption": (caption, contextlib.nullcontext)}
+            "caption": (lambda inp: None, lambda: mock.patch.object(fp.tag_set, "page_tags", with_versforms))}
 
 
 class GateInPackage(unittest.TestCase):
