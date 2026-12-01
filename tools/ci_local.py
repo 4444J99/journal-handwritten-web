@@ -14,6 +14,8 @@ so a pull request shows a real result instead of a failed, step-less job.
 
 Suites (each runs only if its files exist):
     check           python3 tools/check.py
+    public-guard    python3 tools/public_guard.py (what the change adds: image metadata, raw photos, notes/OCR
+                    exports, local paths, unreleased or flagged poem text, personal names; issue #299)
     site-addresses  python3 tools/check_site_addresses.py (links and stable addresses of the built site, issue #286)
     py-tests        python3 -m unittest discover -s tests -p "test_*.py"
     node-tests      node --test tests/*.mjs
@@ -45,7 +47,7 @@ import sys
 import time
 from pathlib import Path
 
-SUITES = ["check", "site-addresses", "py-tests", "node-tests", "studio-cf-py", "studio-cf-node", "release-gate"]
+SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "studio-cf-py", "studio-cf-node", "release-gate"]
 # import name -> pip name; keep in step with requirements.txt and tools/bootstrap_env.py.
 # The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is deliberately
 # NOT preflighted here: tools/variorum_ast.py degrades gracefully without it
@@ -166,6 +168,8 @@ def plan(root, python=None):
     """Return [(name, cmd, counter)] for the suites whose files exist under root."""
     python = python or sys.executable
     out = [("check", [python, str(root / "tools" / "check.py")], None)]
+    if (root / "tools" / "public_guard.py").exists():
+        out.append(("public-guard", [python, str(root / "tools" / "public_guard.py"), "--root", str(root)], None))
     if (root / "tools" / "check_site_addresses.py").exists():
         out.append(("site-addresses", [python, str(root / "tools" / "check_site_addresses.py")], None))
     if glob.glob(str(root / "tests" / "test_*.py")):
@@ -271,7 +275,7 @@ def main():
                 code = code or 1
         elif name == "check":
             detail = out.strip().splitlines()[-1] if out.strip() else ""
-        elif name == "release-gate":
+        elif name in ("release-gate", "public-guard"):
             detail = out.strip().splitlines()[-1] if out.strip() else ""
         if skipped:
             detail += f", {skipped} skipped"

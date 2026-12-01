@@ -763,6 +763,44 @@ def piece_pools(inp: Inputs, page_id: str) -> dict[str, str]:
     return out
 
 
+def page_halves(inp: Inputs, page_id: str, height: int) -> tuple[float | None, bool, int | None]:
+    """(cut, halves, cut_after): where the page is cut into halves, whether page_slides makes the two
+    half slides, and how many blocks sit above the cut (None without halves)."""
+    blocks = page_blocks(inp, page_id)
+    cut = cut_fraction(blocks) if len(blocks) > 1 else None
+    halves = cut is not None and 0 < int(round(cut * height)) < height
+    if not halves:
+        return cut, False, None
+    mids = []
+    for ls in blocks:
+        boxes = [l["geometry"]["studioBox"] for l in ls if (l.get("geometry") or {}).get("studioBox")]
+        mids.append(min(b[1] for b in boxes) if boxes else 1.0)
+    return cut, True, sum(1 for m in mids if m < cut)
+
+
+def package_texts(card: dict, tags: list[str], halves: bool, cut_after: int | None) -> dict[str, str]:
+    """The text files of a package: caption, alt text, tags and the card record."""
+    return {
+        "caption.txt": caption_text(card, tags),
+        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
+        "tags.txt": "\n".join(tags) + "\n",
+        "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
+    }
+
+
+def page_texts(inp: Inputs, page_id: str, date: str) -> dict[str, str]:
+    """The text files build() writes for this page and date, computed without making any slide."""
+    scan = inp.scan_path(page_id)
+    if not scan.exists():
+        raise Refused(f"no page scan for {page_id}")
+    scan_bytes = scan.read_bytes()
+    with Image.open(scan) as im:
+        img = im.convert("RGB")
+    card = build_card(inp, page_id, date, scan_bytes, img)
+    _, halves, cut_after = page_halves(inp, page_id, img.height)
+    return package_texts(card, tag_set.page_tags(inp, page_id, inp.tag_vocab), halves, cut_after)
+
+
 def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     if page_id not in inp.pages:
         raise Refused(f"unknown page {page_id}")
@@ -778,28 +816,15 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         img = im.convert("RGB")
     card = build_card(inp, page_id, date, scan_bytes, img)
     tags = tag_set.page_tags(inp, page_id, inp.tag_vocab)
-    caption = caption_text(card, tags)
-    blocks = page_blocks(inp, page_id)
-    cut = cut_fraction(blocks) if len(blocks) > 1 else None
+    cut, halves, cut_after = page_halves(inp, page_id, img.height)
     geometry: list[dict] = []
     slides = page_slides(img, cut, inp.palette, geometry)
-    halves = len(slides) == 3
-    cut_after = None
-    if halves:
-        mids = []
-        for ls in blocks:
-            boxes = [l["geometry"]["studioBox"] for l in ls if (l.get("geometry") or {}).get("studioBox")]
-            mids.append(min(b[1] for b in boxes) if boxes else 1.0)
-        cut_after = sum(1 for m in mids if m < cut)
+    if halves != (len(slides) == 3):
+        raise AssertionError("page_halves disagrees with page_slides")
     slides += card_slides(card, inp.palette)
 
     vf = card_record(card)["object"]["id"]
-    texts = {
-        "caption.txt": caption,
-        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
-        "tags.txt": "\n".join(tags) + "\n",
-        "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
-    }
+    texts = package_texts(card, tags, halves, cut_after)
     leaks = [name for name, body in texts.items() if names_music_project(body)]
     if leaks:   # before anything is written: an earlier package in out_dir is left as it was
         raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4); "
