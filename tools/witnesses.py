@@ -59,6 +59,7 @@ DECIDED = ("confirmed", "rejected")
 NO_BOUND_KINDS = ("scan",)  # Two-Clock Rule
 
 RECORD_KEYS = {"id", "kind", "captured", "device", "place", "link", "status", "decision"}
+RECORD_REQUIRED = RECORD_KEYS - {"decision"}  # as the schema: every key present, null where unknown
 CAPTURED_KEYS = {"value", "precision", "source"}
 PLACE_KEYS = {"city", "region", "country"}
 LINK_KEYS = {"pieceId", "versionId", "relation"}
@@ -134,6 +135,9 @@ def record_errors(record, corpus=None):
     extra = sorted(set(record) - RECORD_KEYS)
     if extra:
         e.append("unknown keys: " + ", ".join(extra))
+    missing = sorted(RECORD_REQUIRED - set(record))
+    if missing:
+        e.append("missing keys: " + ", ".join(missing))
     if not ID.match(str(record.get("id") or "")):
         e.append("id must look like wit-<lowercase words and digits>")
     if record.get("kind") not in KINDS:
@@ -146,6 +150,9 @@ def record_errors(record, corpus=None):
         extra = sorted(set(cap) - CAPTURED_KEYS)
         if extra:
             e.append("captured: unknown keys: " + ", ".join(extra))
+        missing = sorted(CAPTURED_KEYS - set(cap))
+        if missing:
+            e.append("captured: missing keys: " + ", ".join(missing))
         precision = cap.get("precision")
         if precision not in PRECISIONS:
             e.append("captured.precision must be one of " + ", ".join(PRECISIONS))
@@ -185,6 +192,9 @@ def record_errors(record, corpus=None):
         extra = sorted(set(link) - LINK_KEYS)
         if extra:
             e.append("link: unknown keys: " + ", ".join(extra))
+        missing = sorted(LINK_KEYS - set(link))
+        if missing:
+            e.append("link: missing keys: " + ", ".join(missing))
         pid, vid = link.get("pieceId"), link.get("versionId")
         if not isinstance(pid, str) or not PIECE.match(pid):
             e.append("link.pieceId must be a piece id")
@@ -245,9 +255,14 @@ def load_register(path):
     if not path.is_file():
         return None, [f"{path} missing"]
     try:
-        return json.loads(path.read_text(encoding="utf-8")), []
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return None, [f"{path}: not JSON: {exc}"]
+    # None is the load-failure sentinel, so any parsed value that is not an object
+    # (null included) is refused here with a problem, never passed on as "loaded".
+    if not isinstance(data, dict):
+        return None, [f"{path}: not a witness register (a JSON object is required)"]
+    return data, []
 
 
 # --------------------------------------------------------------- ordering

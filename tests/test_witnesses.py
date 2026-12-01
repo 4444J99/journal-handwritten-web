@@ -99,6 +99,25 @@ class RecordValidation(unittest.TestCase):
         self.bad(r, "only the author decides")
         self.bad(rec("wit-a", status="auto"), "status must be")
 
+    def test_required_keys_must_be_present(self):
+        # a missing key is not the same as an explicit null (JHW #277 review)
+        r = rec("wit-a", value=None, precision="unknown", source=None)
+        del r["captured"]["value"]
+        self.bad(r, "captured: missing keys: value")
+        r = rec("wit-a")
+        del r["link"]["versionId"]
+        self.bad(r, "link: missing keys: versionId")
+        for key in ("device", "place", "status", "captured", "link"):
+            r = rec("wit-a")
+            del r[key]
+            self.bad(r, "missing keys: " + key)
+        # a confirmed record with a missing key is refused before build or chronology can fail on it
+        r = rec("wit-a", value=None, precision="unknown", source=None)
+        del r["captured"]["value"]
+        records, problems = W.validate_register(register(r), CORPUS)
+        self.assertEqual(records, [])
+        self.assertTrue(problems)
+
     def test_links_checked_against_corpus(self):
         self.bad(rec("wit-a", piece="pZ"), "is not a piece")
         self.bad(rec("wit-a", version="pY-a"), "is not a version of pX")
@@ -258,6 +277,23 @@ class Sidecar(unittest.TestCase):
         self.assertTrue(any("out of step" in p for p in W.check(tmp)))
         (tmp / "source" / "witnesses.json").write_text(json.dumps(register(rec("wit-a", piece="pQ"))))
         self.assertTrue(any("is not a piece" in p for p in W.check(tmp)))
+
+    def test_non_object_register_is_refused(self):
+        # null and other non-object JSON must fail loudly, not pass as "nothing to check" (JHW #277 review)
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "source").mkdir()
+        (tmp / "site" / "data").mkdir(parents=True)
+        side = tmp / "site" / "data" / "witnesses.json"
+        side.write_text("kept\n")
+        for text in ("null", "[]", "3", '"x"'):
+            (tmp / "source" / "witnesses.json").write_text(text)
+            problems = W.check(tmp)
+            self.assertTrue(any("not a witness register" in p for p in problems), (text, problems))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(W.main(["--root", str(tmp), "build", "--write"]), 1)
+                self.assertEqual(W.main(["--root", str(tmp), "validate", "--no-corpus"]), 1)
+            self.assertEqual(side.read_text(), "kept\n", "the sidecar is not replaced")
 
     def test_repository_register_is_valid_and_in_step(self):
         self.assertEqual(W.check(ROOT), [])

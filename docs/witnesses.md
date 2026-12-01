@@ -41,7 +41,8 @@ no private data is in the repository.
 | `status` | `pending_review`, `confirmed`, `rejected` |
 | `decision` | `{"by": "author", "on": "YYYY-MM-DD"}`, present exactly when the status is `confirmed` or `rejected` |
 
-No other key is accepted anywhere in a record. Text, titles, folders, file names, local paths,
+Every key above except `decision` must be present, with `null` where a value is unknown; a
+missing key is refused, not read as `null`. No other key is accepted anywhere in a record. Text, titles, folders, file names, local paths,
 URLs, e-mail addresses, street addresses and coordinates have no field, and `device` and `place`
 refuse values that look like any of them.
 
@@ -96,4 +97,5 @@ publicly is still an open author question (docs/decisions.md, open question 8).
    `site/data/j.json`.
 3. After the author confirms records: `python3 tools/witnesses.py build --write`, then
    `python3 tools/check.py --write`.
-4. `python3 tools/check.py` fails while the register is invalid or the sidecar is out of step.
+4. `python3 tools/check.py` fails while the register is invalid (including a register that is
+   not a JSON object, such as `null`) or the sidecar is out of step.
