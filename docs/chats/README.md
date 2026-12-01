@@ -142,6 +142,7 @@ Conventions
 | 2026-12-01 | [Feeds: Atom feed and sitemap](2026-12-01-feeds.md) | `tools/feeds.py` writes `feed.xml` and `sitemap.xml` into every non-empty public build from its own data: released pieces only, each with its reader address, permanent identifier, recorded release date and catalogue card; fixture with unreleased, flagged and dated-but-unreleased pieces (#281). |
 | 2026-12-01 | [Business-model research: ledger of #27](2026-12-01-business-model-ledger.md) | Plan docs point to the research report's repository copy, state the author's "all models open" decision and mark the Reserve recommendation superseded by #207 (#27). |
 | 2026-12-01 | [Font fill-in sheet ingest](2026-12-01-font-fillin-ingest.md) | Issue #15: `tools/fillin_font.py` reads photographs of `claude/fillin_sheet.pdf` (marks, perspective, page recognition, ink tracing) into a separate test font, optionally over the base font; `--pick` per character; manifest and proof; replaces the lost `ingest_fillin.py`. |
+| 2026-12-01 | [Relaunch-plan ledgers: #41, #43, #64](2026-12-01-relaunch-plan-ledgers-41-43-64.md) | #41 already built (#179); #43 press handoff refreshed against #207 and #253 (#329); #64 contribution records already built. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
