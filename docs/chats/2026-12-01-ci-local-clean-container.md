@@ -16,6 +16,10 @@ Causes found on `main` in a clean cloud container (after `python3 tools/bootstra
     (`test_public_metadata`, `test_publish_privacy_policy`, `test_studio_publish`, one
     `test_post_poem` test that called `post_poem.main` directly and so missed the existing
     refused-for-want-of-venv skip).
+- With a font interpreter available about a hundred previously skipped font tests run; one of
+  them, `test_an_unreadable_release_document_is_a_clean_stop`, relies on mode 0 making a file
+  unreadable, which does not hold for root (the container user). It now checks that the read
+  really fails and otherwise skips with that reason.
 - node-tests, 1 failure: `test_cdp_client.mjs` "connect gives up ... closes the socket". Under
   Node 22.23 the built-in WebSocket opens a second, idle pooled connection after an abort and
   closes it at undici's 4 s keep-alive limit; the test waited 3 s. The wait now covers that limit;
