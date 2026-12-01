@@ -11,7 +11,10 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
         [--db EXPORT] [--out-root DIR] [--json FILE]
 
 A page counts as posted (and the queue moves past it) when release/facsimile/posted.json
-names it, or when its package folder holds a file named POSTED.
+names it, or when its package folder holds a file named POSTED. `posted` writes those
+markers (or one page and date the author gave) into posted.json. When nothing was posted
+the schedule slips: `queue` moves the unposted packages it no longer slates to
+<out-root>/_superseded/<start>/, so each page has one dated folder.
 
 A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     vf-NNNN_01.jpg ...  carousel slides, 1080 x 1080, treatment 9: the full page
@@ -42,9 +45,11 @@ import datetime as dt
 import hashlib
 import json
 import re
+import shutil
 import sys
 import textwrap
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import PIL
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
@@ -488,7 +493,94 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
         if n_today >= per_day:
             day += dt.timedelta(days=1)
             n_today = 0
-    return {"start": start, "per_day": per_day, "slots": slots, "skipped": skipped, "posted": sorted(posted)}
+    retired = retire_stale(out_root, {s["dir"] for s in slots}, start)
+    return {"start": start, "per_day": per_day, "slots": slots, "skipped": skipped, "posted": sorted(posted),
+            "retired": retired}
+
+
+DAY_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+VF_DIR = re.compile(r"^vf-\d{4}$")
+
+
+def _package_dirs(out_root: Path):
+    """Package folders directly under out_root/<YYYY-MM-DD>/vf-NNNN that this tool built."""
+    for day in sorted(p for p in Path(out_root).iterdir() if p.is_dir() and DAY_DIR.match(p.name)):
+        for d in sorted(p for p in day.iterdir() if p.is_dir() and VF_DIR.match(p.name)):
+            m = d / "manifest.json"
+            try:
+                tool = json.loads(m.read_text()).get("tool", "") if m.exists() else ""
+            except ValueError:
+                tool = ""
+            if tool.startswith("facsimile-post/"):
+                yield d
+
+
+def retire_stale(out_root: Path, keep: set, start: str) -> list:
+    """Move unposted packages the new queue no longer slates out of the dated folders.
+
+    When the author has not posted yet the schedule slips, and the same page gets a new
+    dated folder; the old one would otherwise sit beside it under an earlier date. Stale
+    folders go to out_root/_superseded/<start>/<date>/vf-NNNN with their contents intact.
+    A folder holding POSTED is never moved, nor is anything this tool did not build.
+    """
+    out_root = Path(out_root)
+    if not out_root.is_dir():
+        return []
+    keep = {str(Path(k)) for k in keep}
+    moved = []
+    for d in list(_package_dirs(out_root)):
+        if str(d) in keep or (d / "POSTED").exists():
+            continue
+        target = out_root / "_superseded" / start / d.parent.name / d.name
+        if target.exists():
+            shutil.rmtree(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(d), str(target))
+        moved.append({"from": str(d), "to": str(target)})
+        if not any(d.parent.iterdir()):
+            d.parent.rmdir()
+    return moved
+
+
+def record_posted(root: Path, out_root: Path, page: str = None, date: str = None, order=None) -> dict:
+    """Write posts into release/facsimile/posted.json, the release list the queue reads.
+
+    With page and date: the author said that page went up that day. Without: every package
+    folder under out_root holding a POSTED file is recorded; the date is the file's own text
+    when that is YYYY-MM-DD, else the day the author made the file (America/New_York).
+    Existing entries are never overwritten. Returns {page: date} for what was added.
+    """
+    path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
+    doc = json.loads(path.read_text()) if path.exists() else {"posted": {}}
+    posted = dict(doc.get("posted") or {})
+    found = {}
+    if page is not None:
+        if order is not None and page not in order:
+            raise ValueError(f"{page} is not a page in the notebook order")
+        dt.date.fromisoformat(date)
+        found[page] = date
+    else:
+        for d in _package_dirs(out_root):
+            marker = d / "POSTED"
+            if not marker.exists():
+                continue
+            try:
+                pid = json.loads((d / "manifest.json").read_text())["page"]
+            except (ValueError, KeyError):
+                continue
+            text = marker.read_text(errors="replace").strip()
+            if DAY_DIR.match(text):
+                when = text
+            else:
+                when = dt.datetime.fromtimestamp(marker.stat().st_mtime, ZoneInfo("America/New_York")).date().isoformat()
+            found.setdefault(pid, when)
+    added = {k: v for k, v in sorted(found.items()) if k not in posted}
+    if added:
+        posted.update(added)
+        doc["posted"] = dict(sorted(posted.items()))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return added
 
 
 def main(argv=None) -> int:
@@ -506,10 +598,29 @@ def main(argv=None) -> int:
     q.add_argument("--db", type=Path)
     q.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
     q.add_argument("--json", type=Path, help="write the queue summary here")
+    r = sub.add_parser("posted", help="record posted pages in release/facsimile/posted.json")
+    r.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
+    r.add_argument("--page", help="a page the author said was posted (needs --date)")
+    r.add_argument("--date", help="the day it was posted, YYYY-MM-DD")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 0 if e.code == 0 else 64
+    if args.cmd == "posted":
+        if (args.page is None) != (args.date is None):
+            print("--page and --date go together", file=sys.stderr)
+            return 64
+        try:
+            order = Inputs(ROOT, None).order if args.page else None
+            added = record_posted(ROOT, args.out_root, args.page, args.date, order)
+        except ValueError as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 64
+        for pid, when in added.items():
+            print(f"posted  {pid}  {when}")
+        if not added:
+            print("nothing new to record")
+        return 0
     try:
         inp = Inputs(ROOT, args.db)
         if args.cmd == "page":
@@ -526,6 +637,8 @@ def main(argv=None) -> int:
             print(f"{s['day']}  {s['id']}  {s['page']}  {s['dir']}")
         for s in res["skipped"]:
             print(f"skip  {s['id']}  {s['page']}  {s['reason']}")
+        for s in res["retired"]:
+            print(f"retired  {s['from']} -> {s['to']}")
         if args.json:
             args.json.write_text(json.dumps(res, indent=1) + "\n")
         return 0

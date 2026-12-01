@@ -26,6 +26,19 @@ Packages go to `release/posts/<date>/vf-NNNN/` by default (git-ignored: they are
 committed). A page counts as posted when `release/facsimile/posted.json` names it or its package
 folder holds a file named `POSTED`.
 
+After a post, record it in the release list the queue reads:
+
+    python3 tools/facsimile_post.py posted --out-root DIR                     # sweep POSTED markers
+    python3 tools/facsimile_post.py posted --page diary1 --date 2026-12-01    # the author's word
+
+A marker's date is its own text when that is `YYYY-MM-DD`, else the day the file was made
+(America/New_York). Existing entries are never overwritten; commit the changed `posted.json`.
+
+Until something is posted the schedule slips a day at a time. Each `queue` run moves the
+unposted packages it no longer slates (an earlier date for the same page, or past the new
+count) to `<out-root>/_superseded/<start>/`, intact, so every page has one dated folder. A
+folder holding `POSTED`, or one the tool did not build, is never moved.
+
 ## The package
 
 | File | What |
