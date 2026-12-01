@@ -657,7 +657,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.run_main("posted", "--date", "2026-12-01")[0], 64)
         calls = []
 
-        def record(root, out_root, page, date, order):
+        def record(root, out_root, page, date, order, caption_file=None, captioned=None):
             calls.append((page, date, "diary1" in order))
             if page == "nopage":
                 raise ValueError("nopage is not a page in the notebook order")

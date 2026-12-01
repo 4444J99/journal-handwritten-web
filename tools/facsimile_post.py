@@ -10,7 +10,8 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 \
         [--db EXPORT] [--out-root DIR] [--json FILE]
     python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
-    python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D]
+    python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D [--caption-file FILE]]
+    python3 tools/facsimile_post.py drift [--db EXPORT] [--strict] [--json FILE]
     python3 tools/facsimile_post.py report | dashboard | check [--out-root DIR] [--per-day N]
     python3 tools/facsimile_post.py limits DIR
     python3 tools/facsimile_post.py withdraw --page P --date D [--reason TEXT]
@@ -32,6 +33,14 @@ the schedule slips: `queue` moves the unposted packages it no longer slates to
 (tools/release_list.py, #293): a page taken down, put up again, or a posting whose day was
 recorded wrongly. Nothing already recorded is rewritten. A withdrawn page stays out of the
 queue until its re-post is recorded; `history` prints every step of the list.
+
+What went up (#412): `posted --page P --date D --caption-file FILE` keeps the as-posted caption's
+sha256 and its card field values (the `key  value` lines, as `domain.key`) under posted.json
+`packages.<page>.caption`; a sweep of POSTED markers keeps the same from each package's caption.txt.
+A caption already recorded is never replaced. `drift` builds each posted page's card again in a
+temporary folder and lists the fields whose value differs from what was posted, or says that no
+as-posted caption is recorded. It is a report: exit 0, or 1 with --strict when any field differs. It
+never rebuilds a posted package and never writes posted.json.
 
 The posting log (tools/posting_log.py): `report` prints what was posted on which day, the
 next two weeks slot by slot and the gaps; `dashboard` writes the same as a private HTML page
@@ -1214,7 +1223,35 @@ def retire_stale(out_root: Path, keep: set, start: str, posted=()) -> list:
     return moved
 
 
-def record_posted(root: Path, out_root: Path, page: str = None, date: str = None, order=None) -> dict:
+CARD_LINE = re.compile(r"([a-z][a-z0-9_.]*)  (.*)")
+
+
+def caption_fields(text: str) -> dict[str, str]:
+    """The card field values a caption carries: its `key  value` metadata lines, keyed `domain.key`.
+    The opening line, the tags and anything before the first `domain` line are not fields."""
+    fields, domain = {}, None
+    for line in text.splitlines():
+        m = CARD_LINE.fullmatch(line.rstrip())
+        if not m:
+            continue
+        key, value = m.group(1), m.group(2).strip()
+        if key == "domain":
+            domain = value
+        elif domain is not None:
+            fields[f"{domain}.{key}"] = value
+    return fields
+
+
+def caption_record(data: bytes, date: str) -> dict:
+    """What posted.json keeps of an as-posted caption: its sha256, the day it went up with, its fields."""
+    fields = caption_fields(data.decode("utf-8"))
+    if not fields:
+        raise ValueError("the caption holds no card field lines (`domain  ...` then `key  value`)")
+    return {"sha256": sha256_bytes(data), "date": date, "fields": fields}
+
+
+def record_posted(root: Path, out_root: Path, page: str = None, date: str = None, order=None,
+                  caption_file: Path | None = None, captioned: list | None = None) -> dict:
     """Write posts into release/facsimile/posted.json, the release list the queue reads.
 
     With page and date: the author said that page went up that day. Without: every package
@@ -1226,17 +1263,27 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     author's word the one live package for that page) also gets a fingerprint under
     `packages`: the folder relative to out_root and the sha256 of its manifest.json, so
     `check` catches a rebuild of a posted package.
+
+    The as-posted caption (#412): with caption_file (the author's word only) or, in a sweep, the
+    marked package's caption.txt, `packages.<page>.caption` keeps its sha256, the day and its card
+    field values; `drift` compares them with the card as it would be built now. A recorded caption
+    is never replaced; a page already in posted.json may get its caption recorded later. Pages whose
+    caption was recorded by this call are appended to `captioned`.
     """
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
     doc = json.loads(path.read_text()) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
-    found, dirs = {}, {}
+    found, dirs, captions = {}, {}, {}
+    if caption_file is not None and page is None:
+        raise ValueError("--caption-file goes with --page and --date")
     if page is not None:
         if order is not None and page not in order:
             raise ValueError(f"{page} is not a page in the notebook order")
         if _iso_day(date) is None:
             raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
         found[page] = date
+        if caption_file is not None:
+            captions[page] = caption_record(Path(caption_file).read_bytes(), date)
         live = [d for d in _package_dirs(out_root) if _manifest(d).get("page") == page]
         if len(live) == 1:
             dirs[page] = live[0]
@@ -1257,20 +1304,109 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
                 when = dt.datetime.fromtimestamp(marker.stat().st_mtime, ZoneInfo("America/New_York")).date().isoformat()
             found.setdefault(pid, when)
             dirs.setdefault(pid, d)
+            if (d / "caption.txt").is_file() and pid not in captions:
+                try:
+                    captions[pid] = caption_record((d / "caption.txt").read_bytes(), when)
+                except (ValueError, UnicodeDecodeError) as e:
+                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: {e}", file=sys.stderr)
     added = {k: v for k, v in sorted(found.items()) if k not in posted}
-    if added:
+    fps = dict(doc.get("packages") or {})
+    new_caps = [pid for pid in sorted(captions)
+                if not (isinstance(fps.get(pid), dict) and "caption" in fps[pid])]
+    if added or new_caps:
         posted.update(added)
         doc["posted"] = dict(sorted(posted.items()))
-        fps = dict(doc.get("packages") or {})
         for pid in added:
             if pid in dirs and pid not in fps:
                 fps[pid] = posting_log.fingerprint(Path(out_root), dirs[pid])
+        for pid in new_caps:
+            fps[pid] = {**(fps.get(pid) if isinstance(fps.get(pid), dict) else {}), "caption": captions[pid]}
+            if captioned is not None:
+                captioned.append(pid)
         doc["packages"] = dict(sorted(fps.items()))
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, path)
     return added
+
+
+def drift(inp: Inputs, root: Path = ROOT) -> list[dict]:
+    """For each page posted.json names, how its card would be built now differs from the as-posted caption.
+
+    Rows in notebook order: {page, id, posted, status, changes}. status is "no-caption" (nothing kept of
+    what went up), "withdrawn" (not live; not compared), "not-built" (the card could not be built now;
+    `reason`), "unchanged" or "changed", with changes [(field, as posted, now)] where None is a field
+    on one side only. Each card is built in a temporary folder with the day the caption went up with;
+    no package and no record is written."""
+    doc = posting_log.load_posted(root)
+    rec = release_list.recorded(doc) if isinstance(doc.get("posted"), dict) and doc.get("posted") else {}
+    fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
+    rank = {p: i for i, p in enumerate(inp.order)}
+    out = []
+    for page in sorted(rec, key=lambda p: (rank.get(p, len(rank)), p)):
+        state = rec[page]
+        try:
+            vf = inp.vf(page) if page in inp.pages else None
+        except Refused:
+            vf = None
+        row = {"page": page, "id": vf, "posted": state, "changes": []}
+        out.append(row)
+        cap = fps.get(page).get("caption") if isinstance(fps.get(page), dict) else None
+        if not (isinstance(cap, dict) and isinstance(cap.get("fields"), dict)):
+            row["status"] = "no-caption"
+            continue
+        if state.startswith("withdrawn"):
+            row["status"] = "withdrawn"
+            continue
+        day = cap.get("date") if _iso_day(cap.get("date")) else state
+        try:
+            with tempfile.TemporaryDirectory(prefix="facsimile-drift-") as t:
+                d = Path(t) / (vf or page)
+                build(inp, page, day, d)
+                now = caption_fields((d / "caption.txt").read_text(encoding="utf-8"))
+        except (Refused, ValueError) as e:
+            row.update(status="not-built", reason=str(e))
+            continue
+        was = {str(k): str(v) for k, v in cap["fields"].items()}
+        keys = list(now) + [k for k in was if k not in now]
+        row["changes"] = [(k, was.get(k), now.get(k)) for k in keys if was.get(k) != now.get(k)]
+        row["status"] = "changed" if row["changes"] else "unchanged"
+    return out
+
+
+def drift_lines(rows: list[dict]) -> list[str]:
+    show = lambda v: "(not on the caption)" if v is None else v  # noqa: E731
+    L = []
+    for r in rows:
+        head = f"{r['id'] or '-'}  {r['page']}  posted {r['posted']}"
+        if r["status"] == "no-caption":
+            L.append(f"{head}  no as-posted caption recorded")
+        elif r["status"] == "withdrawn":
+            L.append(f"{head}  not live; not compared")
+        elif r["status"] == "not-built":
+            L.append(f"{head}  the card could not be built now: {r['reason']}")
+        elif r["status"] == "unchanged":
+            L.append(f"{head}  unchanged")
+        else:
+            L.append(f"{head}  {len(r['changes'])} field(s) changed")
+            L += [f"  {k}: {show(a)} -> {show(b)}" for k, a, b in r["changes"]]
+    if not rows:
+        L.append("nothing posted")
+    return L
+
+
+def drift_command(args, root: Path = ROOT) -> int:
+    """drift: report only. Exit 0, or 1 with --strict when any posted caption's fields differ."""
+    try:
+        rows = drift(Inputs(root, args.db), root)
+    except (Refused, ValueError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
+    print("\n".join(drift_lines(rows)))
+    if args.json:
+        args.json.write_text(json.dumps(rows, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 1 if args.strict and any(r["status"] == "changed" for r in rows) else 0
 
 
 def log_command(args) -> int:
@@ -1353,6 +1489,12 @@ def main(argv=None) -> int:
     r.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
     r.add_argument("--page", help="a page the author said was posted (needs --date)")
     r.add_argument("--date", help="the day it was posted, YYYY-MM-DD")
+    r.add_argument("--caption-file", type=Path,
+                   help="the caption exactly as it went up (with --page and --date); its sha256 and card fields are kept")
+    dr = sub.add_parser("drift", help="list card fields that changed since each posted caption went up (report only)")
+    dr.add_argument("--db", type=Path, help="Studio export (COLLECTION/ID.json)")
+    dr.add_argument("--strict", action="store_true", help="exit 1 when any posted caption's fields differ")
+    dr.add_argument("--json", type=Path, help="also write the rows here")
     w = sub.add_parser("withdraw", help="record that the author withdrew a posted page")
     w.add_argument("--page", required=True)
     w.add_argument("--date", required=True, help="the day it was taken down, YYYY-MM-DD")
@@ -1398,19 +1540,29 @@ def main(argv=None) -> int:
         for f in gate.limits_failures(res):
             print(f"limits FAIL  {f}", file=sys.stderr)
         return 0 if gate.limits_passed(res) else 2
+    if args.cmd == "drift":
+        return drift_command(args)
     if args.cmd == "posted":
         if (args.page is None) != (args.date is None):
             print("--page and --date go together", file=sys.stderr)
             return 64
+        if args.caption_file is not None and args.page is None:
+            print("--caption-file goes with --page and --date", file=sys.stderr)
+            return 64
+        captioned: list = []
         try:
             order = Inputs(ROOT, None).order
-            added = record_posted(ROOT, args.out_root, args.page, args.date, order)
-        except ValueError as e:
+            added = record_posted(ROOT, args.out_root, args.page, args.date, order, args.caption_file, captioned)
+        except (ValueError, OSError, UnicodeDecodeError) as e:
             print(f"refused: {e}", file=sys.stderr)
             return 64
         for pid, when in added.items():
             print(f"posted  {pid}  {when}")
-        if not added:
+        for pid in captioned:
+            print(f"caption kept  {pid}")
+        if args.caption_file is not None and args.page not in captioned:
+            print(f"caption for {args.page} already recorded; kept as it was")
+        if not added and not captioned:
             print("nothing new to record")
         return 0
     try:

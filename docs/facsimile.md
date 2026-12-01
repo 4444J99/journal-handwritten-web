@@ -164,6 +164,40 @@ the author's word the one live package for that page; none when there is no pack
 folder is relative to `--out-root`; no local path is written. Existing entries are never
 overwritten.
 
+### What went up, and drift since (issue #412)
+
+    python3 tools/facsimile_post.py posted --page P --date D --caption-file FILE   # the caption as posted
+    python3 tools/facsimile_post.py drift [--db EXPORT] [--strict] [--json FILE]
+
+A card's values change after a post as evidence arrives (`docs/corrections.md`, photo dates, the
+author's form), so `posted.json` also keeps what each caption went up with. `posted --caption-file`
+(with `--page` and `--date`, the author's word only) stores under `packages.<page>.caption`:
+
+    {"sha256": "<sha256 of the file>", "date": "D", "fields": {"object.id": "vf-0001", "time.written": "...", ...}}
+
+`fields` holds the caption's metadata lines only (`key  value` after each `domain  <name>` line,
+keyed `<domain>.<key>`): not the opening line, not the tags. A sweep (`posted --out-root DIR`)
+stores the same from each marked package's `caption.txt`, with the marker's date. A page already in
+`posted.json` can have its caption recorded later; a caption already recorded is never replaced,
+and the `dir`/`manifest` fingerprint stays as it was. A caption file without card lines is refused.
+No caption is ever filled in by a tool: a page posted before this existed, page 1 among them, has
+none until the author supplies the text that went up.
+
+`drift` reads `posted.json` and, for each page up, builds its card again in a temporary folder
+(with the day the caption went up with, so `entered` and `rev.date` match) and lists the fields whose
+value differs:
+
+    vf-0001  diary1  posted 2026-11-30  no as-posted caption recorded
+    vf-0002  diary2  posted 2026-12-01  1 field(s) changed
+      time.written: 2014/2015 est. -> 2015 est.
+    vf-0003  diary3  posted 2026-12-01  unchanged
+
+A field on one side only shows as `(not on the caption)`. A withdrawn page is listed and not
+compared. It is a report: exit 0, or 1 with `--strict` when any field differs; `--json` writes the
+rows. It never rebuilds a posted package, never writes `posted.json`, and posts or edits nothing:
+whether a live caption is edited is the author's decision. `check` validates the stored caption
+(`record: as-posted caption for P is malformed`). Tests: `tests/test_facsimile_drift.py`.
+
 A posted package is never rebuilt: `build()` refuses a folder holding `POSTED`, `page` refuses
 a page in `posted.json` or with a marked folder under `release/posts/`, and `queue` skips both
 (as before). Tests: `tests/test_posting_log.py`.

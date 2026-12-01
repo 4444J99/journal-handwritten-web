@@ -69,6 +69,9 @@ python3 studio-cf/export_db.py --from-json D1_DUMP.json --out EXPORT_DIR
 # 1. Record what went up since the last run
 python3 tools/facsimile_post.py posted --out-root POSTS                    # sweep POSTED markers
 python3 tools/facsimile_post.py posted --page diary1 --date 2026-12-01     # or: the author's word
+#    optional: keep the caption exactly as it went up, then see which live captions are out of date
+python3 tools/facsimile_post.py posted --page diary1 --date 2026-12-01 --caption-file AS_POSTED.txt
+python3 tools/facsimile_post.py drift --db EXPORT_DIR                     # report only; nothing is rebuilt
 
 # 2. Rebuild the queue from today
 python3 tools/facsimile_post.py queue --start TODAY --per-day 2 --count 16 \
@@ -150,6 +153,11 @@ holds a file named `POSTED`. Either is enough for `queue` to move past it.
 - Existing entries are never overwritten. A wrong posting date is corrected with
   `redate --page P --was D0 --date D`, on the author's word only; it appends a dated record and
   leaves the entry as it was (`docs/facsimile.md`, "Withdrawing, re-posting and correcting a date").
+- The sweep also keeps each marked package's caption (sha256 and card fields). For a post recorded
+  on the author's word, `--caption-file` keeps the caption the author supplies, exactly as it went
+  up; never reconstruct one. `drift` then lists, per posted page, the card fields that changed since
+  (or `no as-posted caption recorded`). It changes nothing; whether to edit a live caption is the
+  author's call (`docs/facsimile.md`, "What went up, and drift since").
 - `posted.json` is the record that survives the container; package folders do not. Commit it
   after every run that added to it (`tools/check.py` before committing).
 
