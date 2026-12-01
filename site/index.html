@@ -782,7 +782,7 @@ function rn(nodes, ctx, inSt = false, inIn = false){
     switch (n.t){
       case "x": h += inSt ? esc(n.s) : wordsH(n.s, ctx); break;
       case "ill": if (!inSt && ctx.nw) ctx.wc.i++; h += `<span class="ill" role="img" aria-label="illegible"></span>`; break;
-      case "gs": h += `<span class="gs">${rn(n.c, ctx, inSt, inIn)}</span>`; break;
+      case "gs": h += `<span class="gs" aria-description="uncertain reading">${rn(n.c, ctx, inSt, inIn)}</span>`; break;
       case "q": break;
       case "st":
         if (ctx.mode === "clean") break;

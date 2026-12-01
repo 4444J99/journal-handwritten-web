@@ -110,7 +110,7 @@ def unresolved(nodes: list[dict]) -> str | None:
         if n["t"] == "ill":
             return "an illegible mark"
         if n["t"] == "gs":
-            return "a guessed reading"
+            return "an uncertain reading"
         if n["t"] == "q":
             return "a quotation placeholder"
         if "c" in n:

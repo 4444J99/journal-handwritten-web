@@ -466,13 +466,15 @@ export function openCoordinates(opts) {
     for (const part of lineParts(line)) {
       if (part.t === 'text') {
         if (!part.style) { text.append(doc.createTextNode(part.s)); continue; }
-        text.append(make('span', 'vc-t' + part.style.split(' ').map(k => ' vc-' + k).join(''), part.s));
+        const t = make('span', 'vc-t' + part.style.split(' ').map(k => ' vc-' + k).join(''), part.s);
+        if (part.style.split(' ').includes('guess')) t.setAttribute('aria-description', 'uncertain reading'); // docs/uncertain-readings.md
+        text.append(t);
         continue;
       }
       if (part.t === 'gap') { const g = make('span', 'vc-ill'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', 'illegible'); text.append(g); continue; }
       const w = part.w, b = button(w.text, 'vc-w' + (part.style ? part.style.split(' ').map(k => ' vc-' + k).join('') : '') + (notedWords.has(w) || notedLines.has(line.id) ? ' vc-noted' : ''));
       b.tabIndex = -1; b.dataset.coord = w.coord;
-      b.setAttribute('aria-label', w.text + ', ' + w.coord);
+      b.setAttribute('aria-label', w.text + (part.style && part.style.split(' ').includes('guess') ? ', uncertain reading' : '') + ', ' + w.coord);
       b.setAttribute('aria-haspopup', 'dialog');
       wordEls.set(w, b); order.push({ w, line });
       text.append(b);
