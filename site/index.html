@@ -101,9 +101,12 @@ body.xfer #cv{visibility:visible}
 body.no-read .leaf.rd::after,body.no-read .sheet.rd::after,body.no-read .hfstage.rd::after,body.no-read #strip button.rd::after{display:none}
 body.no-read #strip button.rd{box-shadow:none}
 body.no-read #strip button.rd .page-label{color:var(--ui-2)}
-.edge{position:fixed;top:50%;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;color:var(--ui-2);opacity:0;transition:opacity .25s;pointer-events:none;z-index:4}
+#piece-nav{pointer-events:none;position:fixed;inset:0;z-index:6}
+#piece-nav[hidden]{display:none!important}
+.edge{position:fixed;top:50%;width:48px;height:48px;margin-top:-24px;display:grid;place-items:center;padding:0;border:1px solid var(--ui-line);border-radius:999px;background:var(--chrome);color:var(--ui);opacity:.72;transition:opacity .2s,background-color .2s;pointer-events:auto;cursor:pointer;touch-action:manipulation;z-index:6}
 .edge.l{left:max(10px,env(safe-area-inset-left))}.edge.r{right:max(10px,env(safe-area-inset-right))}
-@media (hover:hover) and (pointer:fine){.edge.show{opacity:.7}}
+.edge:hover:not(:disabled),.edge:focus-visible{opacity:1;background:var(--chrome-solid)}
+.edge:disabled{opacity:.24;cursor:default}
 
 .sheets{position:absolute;display:flex;justify-content:center;gap:var(--gap,28px)}
 .sheet{position:relative;height:100%;flex:0 0 auto;overflow-y:auto;overscroll-behavior:contain;background-color:var(--sheet);
@@ -365,13 +368,16 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   .wl{font-size:1.38rem}.wl.ttl{font-size:1.65rem}
   .ln{font-size:1.32rem}
 }
-@media (prefers-reduced-motion: reduce){#ov,.b,.view,.leaf rect{transition:none!important}}
+@media (prefers-reduced-motion: reduce){#ov,.b,.view,.leaf rect,.edge{transition:none!important}}
 .nomotion *,.nomotion *::before,.nomotion *::after{animation:none!important;transition:none!important}
 </style>
 <canvas id="cv" role="img" aria-label="Journal" tabindex="0"></canvas>
-<main id="book" aria-label="Journal" hidden><div id="bstage"></div></main>
-<div class="edge l" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
-<div class="edge r" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+<main id="book" aria-label="Journal" hidden><div id="bstage"></div>
+<nav id="piece-nav" aria-label="Pieces" hidden>
+  <button type="button" id="b-prev-piece" class="edge l" aria-label="Previous piece"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button type="button" id="b-next-piece" class="edge r" aria-label="Next piece"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</nav>
+</main>
 <div id="fly" aria-hidden="true"></div>
 <div id="loupe" role="dialog" aria-modal="true" aria-label="Magnified scan" hidden>
   <div class="lwin" id="lwin"></div>
@@ -491,7 +497,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       <h3 id="reading-heading">Reading</h3>
       <p class="rd-note" id="read-count" aria-live="polite"></p>
       <div class="control-grid">
-        <button class="b wide" type="button" id="b-next-poem"><span class="control-label">Next poem</span></button>
+        <button class="b" type="button" id="b-prev-poem"><span class="control-label">Previous piece</span></button>
+        <button class="b" type="button" id="b-next-poem"><span class="control-label">Next piece</span></button>
       </div>
       <label class="rd-email" for="notify-email">Notify me when a poem posts</label>
       <div class="rd-row"><input id="notify-email" type="email" autocomplete="email" placeholder="you@example.org" aria-label="Email for new poems"><button class="b" type="button" id="notify-save">Save</button></div>
@@ -535,7 +542,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <ul>
       <li>Select <strong>menu</strong> to open all controls. They stay open while you choose. Select Close, press Escape, or select outside the menu to dismiss it.</li>
       <li>In the constellation, drag or use two-finger trackpad scrolling to move. Use a mouse wheel or pinch to zoom. Select a line or page to focus it; tap a focused line to open it in the journal; long-press to magnify it. With a page focused, a horizontal swipe or ← → moves to the previous/next page. Fit whole view shows the full arrangement.</li>
-      <li>In the journal's Read pages mode, swipe horizontally or use the page thumbnails to turn pages. Choose Scan, Text, or Scan &amp; text in Page view. Pinch inward to return to the constellation.</li>
+      <li>In the journal's Read pages mode, use ← →, swipe horizontally, use the Previous piece / Next piece controls, or use the page thumbnails to move through released pieces in notebook order. Choose Scan, Text, or Scan &amp; text in Page view. Pinch inward to return to the constellation.</li>
       <li>Search finds words in the transcription. Choose a result to open it in your current view, or use its Journal or Constellation button to switch views.</li>
     </ul>
   <h3>Marks</h3>
@@ -707,8 +714,19 @@ function refreshReadMarks(){
     hf.classList.toggle("rd-draft", on && READ.isRead(B.hfId) && READ_DRAFTS.has(B.hfId));
   }
 }
+let PIECE_NAV_MOD = null, PIECE_NAV = null;
+async function loadPieceNav(){
+  try { PIECE_NAV_MOD = await import("./piece-nav.mjs"); }
+  catch(e){ console.warn("piece-nav unavailable:", e.message); }
+}
 function adjacentPageItem(d){
   if (!focus || focus.out || !focus.it || !P[focus.it.pi]) return null;
+  if (PIECE_NAV && PIECE_NAV.count()){
+    const target = PIECE_NAV.adjacent(curPieceState(), d);
+    if (!target) return null;
+    const pc = PIECES.find(p => p.id === target.pieceId);
+    return pc ? itemForPiece(pc) : null;
+  }
   const cur = P[focus.it.pi].id;
   let nid = null;
   if (READ) nid = d > 0 ? READ.nextId(cur) : READ.prevId(cur);
@@ -2476,7 +2494,91 @@ async function exportReel(){
   status.textContent = "Saved director-reel." + ext + " (" + series.length + " Series pieces, " + (blob.type || "default") + ").";
   btn.disabled = false;
 }
+function curPieceState(){
+  if (side === "book"){
+    const src = selectedSource() || B.pieceSource;
+    return {pieceId: src ? src.pieceId : null, pageId: B.pid || (curPage() ? curPage().id : null)};
+  }
+  const src = selectedSource();
+  const pg = focus && !focus.out && focus.it && P[focus.it.pi] ? P[focus.it.pi].id : null;
+  return {pieceId: src ? src.pieceId : null, pageId: pg};
+}
+function curPieceEntry(){
+  return PIECE_NAV ? PIECE_NAV.current(curPieceState()) : null;
+}
+function goPiece(entry, dir = 0, push = true){
+  B.stepReturn = null;
+  if (!entry || !BYID[entry.pageId]) return false;
+  const cur = curPieceEntry();
+  if (cur && cur.pieceId === entry.pieceId && side === "book" && B.mode === "journal" && !B.unavailableHash) return false;
+  if (!dir){
+    const curIdx = cur ? cur.pageIndex : (curPage() ? curPage().i : -1);
+    dir = entry.pageIndex >= curIdx ? 1 : -1;
+  }
+  const k = entry.block + "-0";
+  const focusKey = (LNK[entry.pageId + ":" + k] || BYID[entry.pageId].box[k]) ? k : null;
+  const pieceSource = {pieceId: entry.pieceId, versionId: entry.versionId};
+  B.pushHash = !!push;
+  if (side === "canvas"){
+    openBook({pid: entry.pageId, k: focusKey, pieceSource});
+    return true;
+  }
+  B.unavailableHash = null;
+  B.pid = entry.pageId;
+  B.pieceSource = pieceSource;
+  B.focus = focusKey ? {pid: entry.pageId, k: focusKey} : null;
+  if (B.mode !== "journal") setMode("journal");
+  else { renderBook(dir); syncControls(); }
+  return true;
+}
+function stepPiece(d){
+  if (!PIECE_NAV || !PIECE_NAV.count()) return false;
+  const dir = d > 0 ? 1 : -1, cur = curPieceEntry(), ret = B.stepReturn;
+  if (ret && side === "book" && B.mode === "journal" && !B.unavailableHash && ret.dir === -dir && cur && cur.pieceId === ret.toPieceId && BYID[ret.pid]){
+    B.stepReturn = null;
+    B.pushHash = true;
+    B.unavailableHash = null;
+    B.pid = ret.pid;
+    B.pieceSource = ret.pieceSource ? {...ret.pieceSource} : null;
+    B.focus = ret.focus ? {...ret.focus} : null;
+    renderBook(dir); syncControls();
+    return true;
+  }
+  const target = PIECE_NAV.adjacent(curPieceState(), d);
+  if (!target) return false;
+  const prev = side === "book" && B.mode === "journal" && !B.unavailableHash && B.pid
+    ? {fromPieceId: cur ? cur.pieceId : null, pid: B.pid, focus: B.focus ? {...B.focus} : null, pieceSource: B.pieceSource ? {...B.pieceSource} : null, toPieceId: target.pieceId, dir}
+    : null;
+  const ok = goPiece(target, dir, true);
+  if (ok) B.stepReturn = prev;
+  return ok;
+}
+function syncPieceNav(){
+  const nav = $("#piece-nav"), prevBtn = $("#b-prev-piece"), nextBtn = $("#b-next-piece");
+  const show = side === "book" && B.mode === "journal" && !B.unavailableHash && !!PIECE_NAV && PIECE_NAV.count() > 1;
+  if (nav) nav.hidden = !show;
+  const st = curPieceState();
+  const canPrev = !!(PIECE_NAV && PIECE_NAV.canPrev(st));
+  const canNext = !!(PIECE_NAV && PIECE_NAV.canNext(st));
+  if (prevBtn) prevBtn.disabled = !canPrev;
+  if (nextBtn) nextBtn.disabled = !canNext;
+}
+function prevPoemId(){
+  if (PIECE_NAV && PIECE_NAV.count()){
+    const t = PIECE_NAV.prev(curPieceState());
+    return t ? t.pageId : null;
+  }
+  const cur = curPage(); if (!cur) return null;
+  const order = P.filter(p => !p.xv);
+  const i = order.indexOf(cur); if (i < 0) return null;
+  for (let j = i - 1; j >= 0; j--){ if (order[j].piece !== cur.piece && order[j].piece < 1000) return order[j].id; }
+  return null;
+}
 function nextPoemId(){
+  if (PIECE_NAV && PIECE_NAV.count()){
+    const t = PIECE_NAV.next(curPieceState());
+    return t ? t.pageId : null;
+  }
   // The next poem in notebook order: the first page after the current one
   // whose dominant piece differs (pages with no poem are skipped).
   const cur = curPage(); if (!cur) return null;
@@ -2487,9 +2589,11 @@ function nextPoemId(){
 }
 function syncReading(){
   // The tap-reveal controls (JHW #30 step 4): the counter, the email capture
-  // and next-in-thread live in the menu overlay only -- never in a dock.
+  // and piece navigation live in the menu overlay only -- never in a dock.
   const rc = $("#read-count");
   if (rc) rc.textContent = READ ? "Read " + READ.readCount() + " of " + NJP + " pages." : "Read tracking is off.";
+  const prev = $("#b-prev-poem");
+  if (prev) prev.disabled = !prevPoemId();
   const next = $("#b-next-poem");
   if (next) next.disabled = !nextPoemId();
   const input = $("#notify-email");
@@ -2502,11 +2606,26 @@ $("#loupe-close").addEventListener("click", closeLoupe);
 $("#loupe-share").addEventListener("click", shareLine);
 $("#loupe").addEventListener("click", e => { if (e.target === $("#loupe")) closeLoupe(); });
 $("#b-reel").addEventListener("click", exportReel);
+$("#b-prev-poem").addEventListener("click", () => {
+  if (PIECE_NAV && PIECE_NAV.count()){
+    const target = PIECE_NAV.prev(curPieceState()); if (!target) return;
+    hideUI(true, true); goPiece(target, -1, true); return;
+  }
+  const id = prevPoemId(); if (!id) return;
+  hideUI(true, true);
+  if (side === "canvas") openBook({pid:id, k:null}); else goPage(id);
+});
 $("#b-next-poem").addEventListener("click", () => {
+  if (PIECE_NAV && PIECE_NAV.count()){
+    const target = PIECE_NAV.next(curPieceState()); if (!target) return;
+    hideUI(true, true); goPiece(target, 1, true); return;
+  }
   const id = nextPoemId(); if (!id) return;
   hideUI(true, true);
   if (side === "canvas") openBook({pid:id, k:null}); else goPage(id);
 });
+$("#b-prev-piece").addEventListener("click", e => { e.stopPropagation(); stepPiece(-1); });
+$("#b-next-piece").addEventListener("click", e => { e.stopPropagation(); stepPiece(1); });
 $("#notify-save").addEventListener("click", () => {
   const input = $("#notify-email"), note = $("#notify-note");
   const v = (input.value || "").trim();
@@ -2671,6 +2790,7 @@ document.addEventListener("visibilitychange", () => {
    BOOK SIDE (linear): Journal (scan / words / study), Revisions, Hand ↔ Font
    ===================================================================================== */
 const B = {mode:"journal", view:"scan", clean:false, hand:true, outline:false, spread:false, wide:false, views:[], vi:0, pid:null, focus:null,
+  pieceSource:null, stepReturn:null, pushHash:false, lastHash:null,
   palId:null, pal:null, palStep:0, playing:null, hfId:null, hf:null, hfRaf:0, revView:"words"};
 const bst = $("#bstage");
 const isWide = () => innerWidth >= 820 && innerWidth / innerHeight > 1.05;
@@ -2767,7 +2887,7 @@ function thumbStyle(p, H){
   const a = p.a, AW = ATLAS_SZ[a[0]], f = H / a[4];
   return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;background-image:url(${esc(scanURL(`img/a/t${a[0]}.jpg`))});background-size:${(AW[0] * f).toFixed(1)}px ${(AW[1] * f).toFixed(1)}px;background-position:${(-a[1] * f).toFixed(1)}px ${(-a[2] * f).toFixed(1)}px`;
 }
-function curPage(){ return BYID[B.pid] || P[0]; }
+function curPage(){ return BYID[B.pid] || P[0] || null; }
 function renderBook(dir = 0){
   if (B.mode !== "journal") return;
   if (B.unavailableHash){ renderUnavailable(); return; }
@@ -2806,6 +2926,7 @@ function pageChanged(pages){
   fillPageInfo(pages);
   setHash();
   refreshReadMarks();
+  syncPieceNav();
 }
 /* study: the facing-page view (scan | transcription, linked both ways) */
 function renderStudy(dir = 0){
@@ -2873,14 +2994,16 @@ function applyFocus(rootEl = document, scroll = false){
 }
 function goPage(pid, dir){
   if (!BYID[pid] || pid === B.pid) return;
-  if (dir === undefined) dir = BYID[pid].i > curPage().i ? 1 : -1;
-  B.unavailableHash = null; B.pid = pid; B.focus = null; renderBook(dir);
+  if (dir === undefined) dir = curPage() && BYID[pid].i > curPage().i ? 1 : -1;
+  B.stepReturn = null; B.unavailableHash = null; B.pieceSource = null; B.pid = pid; B.focus = null; renderBook(dir);
 }
 function step(d){
   if (B.mode === "journal"){
-    if (curPage().xv){ goPage(B.ret && BYID[B.ret] ? B.ret : P[NJP - 1].id, d); return; } // a new version: back to the notebook
+    if (PIECE_NAV && PIECE_NAV.count()){ stepPiece(d); return; }
+    if (!P.length) return;
+    if (curPage()?.xv){ goPage(B.ret && BYID[B.ret] ? B.ret : P[NJP - 1].id, d); return; } // a new version: back to the notebook
     if (B.view === "study"){ const p = P[clamp(curPage().i + d, 0, NJP - 1)]; goPage(p.id, d); }
-    else { const vi = clamp(viewOf(B.pid) + d, 0, B.views.length - 1); const v = B.views[vi]; if (v && !v.pages.some(p => p.id === B.pid)){ B.unavailableHash = null; B.pid = v.pages[0].id; B.focus = null; renderBook(d); } }
+    else { const vi = clamp(viewOf(B.pid) + d, 0, B.views.length - 1); const v = B.views[vi]; if (v && !v.pages.some(p => p.id === B.pid)){ B.unavailableHash = null; B.pieceSource = null; B.pid = v.pages[0].id; B.focus = null; renderBook(d); } }
   } else if (B.mode === "rev"){ stopPlay(); goStep(B.palStep + d, d > 0); }
   else if (B.mode === "hf"){
     // read-progress (#16): arrows and swipes move between hand/font pages too.
@@ -2904,13 +3027,13 @@ function centerStrip(){
   const st = $("#strip"), cur = $(`#strip button[aria-current="true"]`);
   if (cur && st.clientWidth) st.scrollLeft = cur.offsetLeft - st.clientWidth / 2 + cur.clientWidth / 2;
 }
-$("#strip").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const v = B.views[+b.dataset.i]; if (v){ const d = +b.dataset.i > viewOf(B.pid) ? 1 : -1; B.pid = v.pages[0].id; B.focus = null; if (B.mode !== "journal") setMode("journal"); else renderBook(d); } poke(); });
+$("#strip").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const v = B.views[+b.dataset.i]; if (v){ const d = +b.dataset.i > viewOf(B.pid) ? 1 : -1; B.stepReturn = null; B.pieceSource = null; B.pid = v.pages[0].id; B.focus = null; if (B.mode !== "journal") setMode("journal"); else renderBook(d); } poke(); });
 
 /* book input: swipe, edge taps, tap centre for controls, pinch closed to return */
-const bp = new Map(); let bg = null;
+const bp = new Map(); let bg = null, bt = null, lastBookSwipe = 0;
 const book = $("#book");
 book.addEventListener("pointerdown", e => {
-  if (body.classList.contains("ui")) return;
+  if (body.classList.contains("ui") || e.target.closest("#piece-nav")) return;
   bp.set(e.pointerId, {x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY, t:performance.now(), target:e.target});
   if (bp.size === 1) bg = {multi:false, t:performance.now()};
   else if (bp.size === 2){ const [a, b] = [...bp.values()]; bg = {multi:true, d0:Math.hypot(a.x - b.x, a.y - b.y)}; }
@@ -2924,15 +3047,41 @@ function bookUp(e){
   if (!bg) return;
   if (bg.multi){ if (!bp.size) bg = null; book._swiped = true; later("bsw", () => book._swiped = false, 60); return; }
   const dx = p.x - p.x0, dy = p.y - p.y0;
-  if (e.type === "pointerup" && Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy) && performance.now() - p.t < 900 && !e.target.closest("input,.dock")){
+  if (e.type === "pointerup" && Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy) && performance.now() - p.t < 900 && !p.target.closest("input,.dock,#piece-nav")){
+    lastBookSwipe = performance.now();
     step(dx < 0 ? 1 : -1);
     book._swiped = true; later("bsw", () => book._swiped = false, 60);
   }
   bg = null;
 }
 book.addEventListener("pointerup", bookUp); book.addEventListener("pointercancel", bookUp);
+book.addEventListener("touchstart", e => {
+  if (body.classList.contains("ui") || e.touches.length !== 1 || e.target.closest("input,.dock,#piece-nav")){ bt = null; return; }
+  const t = e.touches[0];
+  bt = {id:t.identifier, x0:t.clientX, y0:t.clientY, x:t.clientX, y:t.clientY, t:performance.now()};
+}, {passive:true});
+book.addEventListener("touchmove", e => {
+  if (!bt) return;
+  if (e.touches.length > 1){ bt = null; return; }
+  const t = [...e.touches].find(q => q.identifier === bt.id) || e.touches[0];
+  if (t){ bt.x = t.clientX; bt.y = t.clientY; }
+}, {passive:true});
+book.addEventListener("touchend", e => {
+  if (!bt) return;
+  const cur = bt; bt = null;
+  if (performance.now() - lastBookSwipe < 120) return;
+  const t = [...e.changedTouches].find(q => q.identifier === cur.id) || e.changedTouches[0];
+  if (!t) return;
+  const dx = t.clientX - cur.x0, dy = t.clientY - cur.y0;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy) && performance.now() - cur.t < 900){
+    lastBookSwipe = performance.now();
+    step(dx < 0 ? 1 : -1);
+    book._swiped = true; later("bsw", () => book._swiped = false, 60);
+  }
+}, {passive:true});
+book.addEventListener("touchcancel", () => { bt = null; }, {passive:true});
 book.addEventListener("click", e => {
-  if (book._swiped || body.classList.contains("ui")) return;
+  if (book._swiped || body.classList.contains("ui") || e.target.closest("#piece-nav")) return;
   // Notes marks (JHW #17) intercept before line focus: a tap on a mark
   // reveals its note instead of focusing the line. Tapping another mark
   // while the panel is open switches records.
@@ -2947,6 +3096,7 @@ book.addEventListener("click", e => {
   const rc = !ln && e.target.closest(".leaf.tap rect[data-k]");
   if (ln || rc){
     const el = ln || rc, pid = el.closest("[data-pid]").dataset.pid, k = el.dataset.k;
+    B.stepReturn = null; B.pieceSource = null;
     B.focus = (B.focus && B.focus.pid === pid && B.focus.k === k) ? null : {pid, k};
     applyFocus(document, !!rc);
     verUI();
@@ -2966,14 +3116,6 @@ book.addEventListener("mouseover", e => {
   if (!el) { applyFocus(); return; }
   const k = el.dataset.k;
   for (const x of $$(`.study [data-k="${k}"]`)) if (!x.classList.contains("on")){ x.classList.add("on", "hv"); }
-});
-document.addEventListener("mousemove", e => {
-  if (side === "book" && B.mode === "journal" && B.view !== "study"){
-    const L = e.clientX < innerWidth * .2, R = e.clientX > innerWidth * .8;
-    $(".edge.l").classList.toggle("show", L && viewOf(B.pid) > 0);
-    $(".edge.r").classList.toggle("show", R && viewOf(B.pid) < B.views.length - 1);
-  } else { $(".edge.l").classList.remove("show"); $(".edge.r").classList.remove("show"); }
-
 });
 function bookResize(){
   const w = isWide();
@@ -3351,15 +3493,15 @@ function anchorFrom(it){
 function openBookFrom(it){
   if (focus && !focus.out && focus.stk) it = frontLead() || it;
   if (!it){ const n = nearestCenter(); it = n; }
-  const a = anchorFrom(it) || {pid:P[0].id, k:null};
-  openBook(a);
+  const a = anchorFrom(it) || (P[0] ? {pid:P[0].id, k:null} : null);
+  if (a) openBook(a);
 }
 function openBook(a, opts = {}){
   if (xfer) return;
   ++stTok; B.unavailableHash = null; sourceChanged();
   closePanels(); hideUI(true);
   cancel("tap", "lp", "drift"); vel.on = false; camTw = null;
-  B.pid = a.pid; B.focus = a.k ? {pid:a.pid, k:a.k} : null;
+  B.pid = a.pid; B.focus = a.k ? {pid:a.pid, k:a.k} : null; B.pieceSource = a.pieceSource || null;
   if (opts.mode && opts.mode !== "journal"){ releaseFocus(false); side = "book"; enterBookDOM(); setMode(opts.mode); return; }
   if (B.mode !== "journal"){ B.mode = "journal"; body.classList.remove("m-rev", "m-hf"); body.classList.add("m-journal"); }
   if (opts.view) B.view = opts.view;
@@ -3438,10 +3580,11 @@ function finishToBook(){
 function pinchClose(){ if (side === "book" && !xfer){const source=variorumSource();if(source&&PIECES.find(p=>p.id===source.pieceId)?.n>1)openVariorum(source.pieceId,source.versionId);else closeBook();} }
 function closeBook(){
   if (xfer || side !== "book") return;
-  closePanels(); hideUI(true); stopPlay(); stopHF(); sourceChanged(); B.unavailableHash = null;
+  closePanels(); hideUI(true); stopPlay(); stopHF(); sourceChanged(); B.unavailableHash = null; B.pieceSource = null;
   // anchor: the highlighted line, else the page in view
   let pid = B.mode === "journal" ? B.pid : B.mode === "hf" ? B.hfId : (() => { const Pp = B.pal; if (!Pp) return B.pid; const s = Pp.steps[Math.max(0, B.palStep - 1)]; return s ? Pp.W[s.k].lines[s.lines[0]].page : B.pid; })();
-  if (!BYID[pid]) pid = P[0].id;
+  if (!BYID[pid]) pid = P[0]?.id;
+  if (!pid || !BYID[pid]){ side = "canvas"; body.classList.remove("side-book"); body.classList.add("side-canvas"); book.hidden = true; afterCanvas(); return; }
   const fk = B.mode === "journal" && B.focus && B.focus.pid === pid ? B.focus.k : null;
   const pg = BYID[pid];
   // sources in the book (before it goes)
@@ -3606,6 +3749,7 @@ function syncControls(){
   $("#b-outline").disabled = !!(B.spread && sp);
   verUI();
   syncReading();
+  syncPieceNav();
   syncFacsButton();
 }
 /* ---------- versions control (hidden with the other controls until a tap) ---------- */
@@ -3630,7 +3774,7 @@ function goVersion(g, vi){
   const cur = curPage();
   if (to.xv && !cur.xv) B.ret = cur.id;
   const dir = to.i > cur.i ? 1 : to.i < cur.i ? -1 : 0;
-  B.unavailableHash = null; B.pid = pid; B.focus = to.B[b] && to.B[b].L.length ? {pid, k:b + "-0"} : null;
+  B.unavailableHash = null; B.pieceSource = null; B.pid = pid; B.focus = to.B[b] && to.B[b].L.length ? {pid, k:b + "-0"} : null;
   renderBook(dir); applyFocus(document, true); setHash(); verUI();
 }
 function bookVerStep(d){ const g = bookPiece(); if (g === null) return; const vi = bookCurVer(g) + d; if (vi >= 0 && vi < PIECES[g].n) goVersion(g, vi); }
@@ -3900,7 +4044,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "/"){ e.preventDefault(); openSearch(); return; }
   if (!ov.hidden || panelOpen()) return;
   const control = e.target.closest && e.target.closest("button,a[href]");
-  if (control && (control !== menuButton || e.key === "Enter" || e.key === " ")) return;
+  const navControl = control && (control === menuButton || control.id === "b-prev-piece" || control.id === "b-next-piece");
+  if (control && (!navControl || e.key === "Enter" || e.key === " ")) return;
   if (e.key === " " && !(e.target.closest && e.target.closest(".sheet"))){ e.preventDefault(); showUI(true); return; }
   if (e.key === "b" || e.key === "B"){ if (side === "canvas") openBookFrom(focus && !focus.out ? focus.it : nearestCenter()); else closeBook(); return; }
   if (side === "canvas"){
@@ -3935,8 +4080,14 @@ document.addEventListener("keydown", e => {
   }
   if (e.target.closest && e.target.closest("input[type=range],#strip,.ticks")) return;
   if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp"].includes(e.key)){ step(e.key === "ArrowRight" || e.key === "PageDown" ? 1 : -1); e.preventDefault(); }
-  if (B.mode === "journal" && e.key === "Home"){ goPage(P[0].id); }
-  if (B.mode === "journal" && e.key === "End"){ goPage(P[NJP - 1].id); }
+  if (B.mode === "journal" && e.key === "Home"){
+    if (PIECE_NAV && PIECE_NAV.count()){ const f = PIECE_NAV.first(); if (f){ goPiece(f, -1, true); e.preventDefault(); } }
+    else if (P[0]) goPage(P[0].id);
+  }
+  if (B.mode === "journal" && e.key === "End"){
+    if (PIECE_NAV && PIECE_NAV.count()){ const l = PIECE_NAV.last(); if (l){ goPiece(l, 1, true); e.preventDefault(); } }
+    else if (P[NJP - 1]) goPage(P[NJP - 1].id);
+  }
   if (B.mode === "journal" && (e.key === "[" || e.key === "]")){ bookVerStep(e.key === "[" ? -1 : 1); e.preventDefault(); }
 });
 
@@ -4219,7 +4370,7 @@ function renderUnavailable(){
 }
 function setHash(){
   let h;
-  const source = selectedSource() || (side === "book" && B.mode === "journal" && BYID[B.pid]?.derivedRender ? variorumSource() : null);
+  const source = selectedSource() || (side === "book" && B.mode === "journal" ? (B.pieceSource || (typeof BYID !== "undefined" && BYID[B.pid]?.derivedRender ? variorumSource() : null)) : null);
   if (B.coord) h = sourceHash(B.coord) + (B.coord.address ? "/" + encodeURIComponent(B.coord.address).replace(/%3A/gi, ":") : "");
   else if (B.unavailableHash && side === "book") h = B.unavailableHash;
   else if (source && (side === "canvas" || B.mode === "journal")) h = sourceHash(source);
@@ -4227,8 +4378,12 @@ function setHash(){
   else if (B.mode === "rev") h = B.palId || "rev-unavailable";
   else if (B.mode === "hf") h = "hand-" + (B.hfId || "unavailable");
   else { h = (B.view === "scan" ? "read" : B.view) + "-" + B.pid; if (B.focus && B.focus.pid === B.pid) h += "-" + B.focus.k; }
-  if (("#" + h) === location.hash) return;
-  try { history.replaceState(null, "", location.pathname + location.search + "#" + h); } catch(e){}
+  const push = !!B.pushHash; B.pushHash = false;
+  const nextHash = "#" + h;
+  if (nextHash === location.hash){ B.lastHash = nextHash; return; }
+  B.lastHash = nextHash;
+  const url = location.pathname + location.search + nextHash;
+  try { if (push) history.pushState(null, "", url); else history.replaceState(null, "", url); } catch(e){}
 }
 function readHash(){
   const raw = (location.hash || "").slice(1);
@@ -4242,7 +4397,7 @@ function readHash(){
     const V = pc.V[vi], pid = V.s === "j" ? V.P[0]?.[0] : V.pg, b = V.s === "j" ? V.P[0]?.[1]?.[0] : 0;
     if (!BYID[pid] || !BYID[pid].B[b]) return {unavailable:true, requested:raw};
     const coord = parts.length === 4 ? {pieceId:pc.id, versionId:V.id, address:parts[3]} : null;
-    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", coord};
+    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", coord, pieceSource:{pieceId:pc.id, versionId:V.id}};
   }
   // Deep links (JHW #30 step 2): #p<nnn> opens that poem. The number is the
   // one the piece is stamped with (pieceNum: the release number from the
@@ -4259,6 +4414,7 @@ function readHash(){
     // refuses even when the piece has no version in this release (a
     // Reserve piece the studio sorted but the reader has not absorbed).
     if (isWithheld(id)) return {unavailable:true, requested:raw};
+    if (typeof PIECE_NAV !== "undefined" && PIECE_NAV && PIECE_NAV.isExcludedPiece(id)) return {unavailable:true, requested:raw};
     const pc = PIECES.find(p => p.id === id);
     // Named in the pool map (a ghost slot) but no version in this release:
     // there is nothing to open. A number the map never names is unknown
@@ -4266,7 +4422,7 @@ function readHash(){
     if (!pc) return poolEntry(id) ? {unavailable:true, requested:raw} : {side:"canvas", c:"lines", a:"poem", seed:null};
     const V = pc.V[pc.top], pid = V.s === "j" ? V.P[0]?.[0] : V.pg, b = V.s === "j" ? V.P[0]?.[1]?.[0] : 0;
     if (!BYID[pid] || !BYID[pid].B[b]) return {unavailable:true, requested:raw};
-    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", it:itemForPiece(pc)};
+    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", it:itemForPiece(pc), pieceSource:{pieceId:pc.id, versionId:V.id}};
   }
   const t = (location.hash || "").slice(1).toLowerCase().replace(/[^a-z0-9-]/g, "").split("-").filter(Boolean);
   const alias = {zoom:"unfold", font:"type"};
@@ -4289,8 +4445,11 @@ function applyHash(h, animate){
   closeCoords(true); // a new address replaces an open Coordinates dialog
   closeFacs();
   sourceChanged();
+  B.stepReturn = null;
+  B.pushHash = false;
+  B.lastHash = location.hash;
   if (h.unavailable){
-    ++stTok; releaseFocus(false); stopPlay(); stopHF(); B.focus = null; B.hf = null;
+    ++stTok; releaseFocus(false); stopPlay(); stopHF(); B.focus = null; B.hf = null; B.pieceSource = null;
     side = "book"; B.mode = "journal"; B.unavailableHash = h.requested;
     body.classList.remove("m-rev", "m-hf"); body.classList.add("m-journal");
     enterBookDOM(); renderUnavailable(); syncControls(); setHash(); return;
@@ -4301,13 +4460,30 @@ function applyHash(h, animate){
     const reroll = !h.seed && h.a !== "spiral" && (h.a !== arr || h.c !== content);
     setState(h.c, h.a, {animate, seed:h.seed || undefined, reroll});
   } else {
-    if (h.mode === "journal"){ B.view = h.view; if (side === "canvas"){ if (h.it){ const k = mapKey(h.it), t = k && targetPos(k); if (t) animCam({x:t.x, y:t.y, s:focusScale(h.it)}, animate ? 1000 : 0); } openBook({pid:h.pid, k:h.k, it:h.it}, {view:h.view}); } else { B.pid = h.pid; B.focus = h.k ? {pid:h.pid, k:h.k} : null; if (B.mode !== "journal") setMode("journal"); else renderBook(0); syncControls(); } }
-    else if (h.mode === "rev"){ B.palId = h.pal; if (side === "canvas") openBook({pid:B.pid || P[0].id, k:null}, {mode:"rev"}); else setMode("rev"); }
-    else if (h.mode === "hf"){ B.hfId = h.hf; if (side === "canvas") openBook({pid:B.pid || P[0].id, k:null}, {mode:"hf"}); else setMode("hf"); }
+    if (h.mode === "journal"){
+      B.view = h.view;
+      if (side === "canvas"){
+        if (h.it){ const k = mapKey(h.it), t = k && targetPos(k); if (t) animCam({x:t.x, y:t.y, s:focusScale(h.it)}, animate ? 1000 : 0); }
+        openBook({pid:h.pid, k:h.k, it:h.it, pieceSource:h.pieceSource || null}, {view:h.view});
+      } else {
+        B.pid = h.pid; B.focus = h.k ? {pid:h.pid, k:h.k} : null; B.pieceSource = h.pieceSource || null;
+        if (B.mode !== "journal") setMode("journal"); else renderBook(0);
+        syncControls();
+      }
+    }
+    else if (h.mode === "rev"){ B.palId = h.pal; B.pieceSource = null; if (side === "canvas"){ if (B.pid || P[0]) openBook({pid:B.pid || P[0].id, k:null}, {mode:"rev"}); } else setMode("rev"); }
+    else if (h.mode === "hf"){ B.hfId = h.hf; B.pieceSource = null; if (side === "canvas"){ if (B.pid || P[0]) openBook({pid:B.pid || P[0].id, k:null}, {mode:"hf"}); } else setMode("hf"); }
     if (h.coord) openCoords(h.coord, h.coord.address);
   }
 }
+function onHistoryChange(){
+  if (location.hash === B.lastHash) return;
+  B.lastHash = location.hash;
+  forwardHash();
+  applyHash(readHash(), true);
+}
 addEventListener("hashchange", () => { forwardHash(); applyHash(readHash(), true); });
+addEventListener("popstate", onHistoryChange);
 
 /* =====================================================================================
    BOOT
@@ -4317,17 +4493,23 @@ async function boot(){
   body.classList.add("side-canvas", "m-journal");
   let d;
   try {
-    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), loadWitnesses(), loadDates(), loadSearch(), loadScans(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
+    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), loadWitnesses(), loadDates(), loadSearch(), loadScans(), loadPieceNav(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
   } catch(e){ $("#err").hidden = false; return; }
   $("#err").hidden = true;
+  if (PIECE_NAV_MOD){
+    const filtered = PIECE_NAV_MOD.filterPublicData(d, POOLS);
+    d = filtered.data;
+    PIECE_NAV = PIECE_NAV_MOD.createPieceNavigator(filtered.order);
+  }
   prepData(d);
   initNotes();
   initTranslations();
   initWitnesses();
   initWorker();
   buildItems(); initLayoutWorker(); fillInfo(); buildRevDock(); buildHFDock();
-  B.pid = P[0].id; B.wide = isWide(); buildViews();
+  B.pid = P[0] ? P[0].id : null; B.wide = isWide(); buildViews();
   initReadProgress(); wireReadToggle();
+  B.lastHash = location.hash || "";
   forwardHash();
   const h = readHash();
   if (h.side === "canvas"){ content = h.c; arr = h.a; seed = h.seed || newSeed(); }
@@ -4360,7 +4542,9 @@ window.__jc = {openVariorum, openCoords, openFacsimile:openFacs, facsimile(){ re
   focusKey(){ return focus && !focus.out ? focus.it.k : null; }, book(){ return {mode:B.mode, view:B.view, pid:B.pid, focus:B.focus}; },
   pool(id){ return poolOfId(id); }, stamp(id){ return pieceStamp(id); }, ghosts(){ return GHOSTS.map(g => g.ghost); },
   loupe(){ return LOUPE_IT ? LOUPE_IT.k : null; }, longPressAt(x, y){ longPress(x, y); }, reel(){ return exportReel(); }, reelBytes(){ return REEL_BYTES; },
-  nextPoem(){ return nextPoemId(); }, readCount(){ return READ ? READ.readCount() : 0; },
+  prevPoem(){ return prevPoemId(); }, nextPoem(){ return nextPoemId(); },
+  pieceNav(){ const cur = curPieceEntry(); return {order:PIECE_NAV ? PIECE_NAV.entries.map(e => ({pieceId:e.pieceId, versionId:e.versionId, pageId:e.pageId, hash:e.hash})) : [], current:cur ? cur.pieceId : null, canPrev:!!(PIECE_NAV && PIECE_NAV.canPrev(curPieceState())), canNext:!!(PIECE_NAV && PIECE_NAV.canNext(curPieceState()))}; },
+  readCount(){ return READ ? READ.readCount() : 0; },
   readDrafts(){ return [...READ_DRAFTS]; },
   layoutSig(){ const m = layoutFor(content, arr); let s = 0, n = 0; for (const [k, v] of m){ if (n++ > 40) break; s += Math.round(v.x) * 7 + Math.round(v.y); } return s; },
   mem(){ return {sprites:SP.size, sprPx, tiles:TILES.size, worker:!!(WK && wkReady), pend:PEND.size, dead:DEAD.size}; },
