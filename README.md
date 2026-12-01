@@ -127,6 +127,8 @@ tools/build_chronology.py confirmed links + codex order -> Grand Chronology acro
 tools/export_round1_projection.py metadata-free Round 1 JPEGs with shared-surface isolation
 source/witness_links.json generated candidate links (pending_review until author confirmation)
 source/chronology.json    generated Grand Chronology (confirmed witnesses only)
+source/translations/      contributor translation files, one per version/language/type/translator (README inside)
+tools/translations.py     validates them and builds site/data/translations.json (docs/translations.md)
 tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 release/public.json       the released pieces — the only content that leaves this repository

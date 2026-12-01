@@ -458,7 +458,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
 
     # Refuse a broken module closure before replacing a previous output. The
     # package verifier is loaded by the feature adapter, not directly by HTML.
-    reader_assets = ("reader-features.js", "reader-packages.js")
+    reader_assets = ("reader-features.js", "reader-packages.js", "translations-layer.mjs")
     if want:
         reader_text = (site / "index.html").read_text(encoding="utf-8")
         for asset in reader_assets:
@@ -645,6 +645,14 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     if unavailable:
         pub["sourceAnchors"] = unavailable
     (out / "data" / "j.json").write_text(json.dumps(pub, ensure_ascii=False, separators=(",", ":")))
+    # Translations (JHW #227): only public translations of the versions released here,
+    # and only while their recorded source fingerprint is this release's binding.
+    trans_path = site / "data" / "translations.json"
+    if want and trans_path.is_file():
+        from translations import public_sidecar, sidecar_text
+        public_trans = public_sidecar(json.loads(trans_path.read_text(encoding="utf-8")), bindings)
+        if public_trans["translations"]:
+            (out / "data" / "translations.json").write_text(sidecar_text(public_trans), encoding="utf-8")
 
     fonts, font_error = [], None
     if want:
