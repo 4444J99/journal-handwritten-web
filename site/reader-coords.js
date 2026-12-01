@@ -244,9 +244,11 @@ export function wordAddress(word, sub) {
 // limitations), so the keyword of [[struck: x]] is a counted word. The
 // reader counts it too, so later W and S match the tools, but never shows
 // it: hide[i] marks the brackets, keywords and quoted passages, and
-// style[i] marks struck / inserted / guessed text.
+// style[i] marks struck / inserted / guessed text, and gaps lists the
+// offsets where an illegible passage [[?]] was (shown as a dotted gap, as
+// the reader's own transcript view does).
 export function markup(text) {
-  const n = text.length, hide = new Array(n).fill(false), style = new Array(n).fill(null);
+  const n = text.length, hide = new Array(n).fill(false), style = new Array(n).fill(null), gaps = [];
   const fill = (a, b, v, arr) => { for (let k = a; k < b; k++) arr[k] = v; };
   function scan(from, to, st) {
     let i = from;
@@ -264,7 +266,7 @@ export function markup(text) {
         let m;
         if ((m = /^struck:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, 'struck'); }
         else if ((m = /^ins:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, 'ins'); }
-        else if (inner.trim() === '?') fill(i + 2, j, true, hide);
+        else if (inner.trim() === '?') { fill(i + 2, j, true, hide); gaps.push(i); }
         else if ((m = /^\?\s+/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, 'guess'); }
         else if (/^quoted passage:/.test(inner)) fill(i + 2, j, true, hide);
         else scan(i + 2, j, st);
@@ -273,19 +275,21 @@ export function markup(text) {
     }
   }
   scan(0, n, null);
-  return { hide, style };
+  return { hide, style, gaps };
 }
 
-// Display parts for one AST line: [{t:'text', s}] and [{t:'word', w, style}]
-// in reading order. A word whose characters are all markup is counted but
-// not shown.
+// Display parts for one AST line: [{t:'text', s}], [{t:'word', w, style}]
+// and [{t:'gap'}] (an illegible passage) in reading order. A word whose
+// characters are all markup is counted but not shown.
 export function lineParts(line) {
-  const { hide, style } = markup(line.text);
+  const { hide, style, gaps } = markup(line.text);
+  const gapAt = new Set(gaps);
   const parts = [];
   const starts = new Map(line.words.map(w => [w.span[0], w]));
   let buf = '';
   const flush = () => { if (buf) parts.push({ t: 'text', s: buf }); buf = ''; };
   for (let i = 0; i < line.text.length;) {
+    if (gapAt.has(i)) { flush(); parts.push({ t: 'gap' }); }
     const w = starts.get(i);
     if (w) {
       const shown = hide.slice(w.span[0], w.span[1]).some(h => !h);
@@ -334,6 +338,8 @@ const CSS = `
 .vc-dialog .vc-w{font:inherit;color:inherit;background:none;border:0;border-radius:3px;padding:0 1px;min-height:0;margin:0;cursor:pointer}
 .vc-dialog .vc-w.vc-struck{text-decoration:line-through}
 .vc-dialog .vc-w.vc-ins{color:var(--ink-ins,#3d5a94)}
+.vc-dialog .vc-w.vc-guess{border-bottom:1.5px dotted var(--mark,#a59d8b);border-radius:0}
+.vc-ill{display:inline-block;width:1.4em;height:.1em;border-bottom:1.5px dotted var(--mark,#a59d8b);vertical-align:.15em;margin:0 .1em}
 .vc-dialog .vc-w.vc-noted{text-decoration:underline dotted;text-underline-offset:4px}
 .vc-dialog .vc-w.vc-peer{background:var(--hl-soft,rgba(226,156,0,.13))}
 .vc-dialog .vc-w.vc-sel{background:var(--hl,rgba(226,156,0,.3));outline:1px solid var(--amber,#b67f14)}
@@ -425,6 +431,7 @@ export function openCoordinates(opts) {
     const text = make('span', 'vc-text');
     for (const part of lineParts(line)) {
       if (part.t === 'text') { text.append(doc.createTextNode(part.s)); continue; }
+      if (part.t === 'gap') { const g = make('span', 'vc-ill'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', 'illegible'); text.append(g); continue; }
       const w = part.w, b = button(w.text, 'vc-w' + (part.style ? ' vc-' + part.style : '') + (notedWords.has(w) || notedLines.has(line.id) ? ' vc-noted' : ''));
       b.tabIndex = -1; b.dataset.coord = w.coord;
       b.setAttribute('aria-label', w.text + ', ' + w.coord);
@@ -455,7 +462,10 @@ export function openCoordinates(opts) {
     }
     for (const el of drawer.querySelectorAll('.vc-note')) {
       const n = notes[+el.dataset.i];
-      el.classList.toggle('vc-target', !!(n && (hit.words.some(w => n.words.includes(w)) || (n.line && hit.lines.includes(n.line.id)))));
+      // A note with a word selector matches only the words it covers; a
+      // line note matches any selection on its line.
+      const on = n && (n.words.length ? hit.words.some(w => n.words.includes(w)) : !!(n.line && hit.lines.includes(n.line.id)));
+      el.classList.toggle('vc-target', !!on);
     }
   }
 
@@ -474,6 +484,9 @@ export function openCoordinates(opts) {
     if (target) { setRoving(target); const el = wordEls.get(target); el?.scrollIntoView?.({ block: 'nearest' }); if (focus) el?.focus(); }
     if (hit.word && openLoupe) showLoupe(hit.word, hit.sub);
     else closeLoupe(false);
+    // Rebuilding the loupe can remove the focused control; never leave
+    // focus outside the dialog, where Escape and Tab would stop working.
+    if (!dialog.contains(doc.activeElement) && target) wordEls.get(target)?.focus();
     opts.onAddress?.(addressText());
     if (announce) status.textContent = addressText();
     return true;
@@ -491,7 +504,10 @@ export function openCoordinates(opts) {
     const row = (key, chips) => { const r = make('div', 'vc-row'); r.append(make('span', 'vc-key', key)); const c = make('div', 'vc-chips'); c.append(...chips); r.append(c); loupe.append(r); };
     const chip = (glyph, id, active, onClick) => {
       const b = button('', 'vc-chip'); b.append(doc.createTextNode(glyph)); b.append(make('small', '', id));
-      b.setAttribute('aria-pressed', String(active)); b.setAttribute('aria-label', id + ' ' + glyph); b.onclick = onClick; return b;
+      b.setAttribute('aria-pressed', String(active)); b.setAttribute('aria-label', id + ' ' + glyph); b.dataset.chip = id;
+      // Selecting rebuilds the loupe; keep keyboard focus on this chip's replacement.
+      b.onclick = () => { onClick(); loupe.querySelector(`[data-chip="${id}"]`)?.focus(); };
+      return b;
     };
     row('Characters', word.chars.map((c, i) => chip(c.g, c.id, sub?.kind === 'C' && sub.n === i + 1,
       () => select(wordAddress(word, sub?.kind === 'C' && sub.n === i + 1 ? null : { kind: 'C', n: i + 1 }), { focus: false }))));

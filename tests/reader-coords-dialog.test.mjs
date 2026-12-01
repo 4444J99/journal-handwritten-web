@@ -148,6 +148,16 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
         assert.equal(await ev('document.querySelector(".vc-drawer .vc-note").classList.contains("vc-target")'), true);
         assert.equal(await ev(`document.querySelector('.vc-w[data-coord="${target.word.coord}"]').classList.contains("vc-noted")`), true);
 
+        // 4b. A word-specific note is not highlighted for another word on its line.
+        await ev(`document.querySelector('.vc-w[data-coord="${target.next.coord}"]').click()`);
+        assert.equal(await ev('document.querySelector(".vc-drawer .vc-note").classList.contains("vc-target")'), false);
+        // 4c. Activating a character chip from the keyboard keeps focus on that chip.
+        await ev('document.querySelector(".vc-loupe [data-chip=C02]").focus()');
+        await key('Enter');
+        assert.equal(await ev('document.activeElement && document.activeElement.dataset.chip'), 'C02');
+        assert.equal((await ev('window.__jc.coords()')).address, target.next.coord + '.C02');
+        await ev(`document.querySelector('.vc-w[data-coord="${target.word.coord}"]').click()`);
+
         // 5. Phone width and desktop: nothing scrolls sideways.
         assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true, 'no horizontal page scroll at ' + width);
         assert.equal(await ev('(() => { const d = document.querySelector(".vc-dialog"); return d.scrollWidth <= d.clientWidth + 1; })()'), true, 'no horizontal dialog scroll at ' + width);

@@ -66,7 +66,8 @@ the same word in the reader and in `tools/variorum_ast.py`.
    punctuation) and of `tools/validate_coord.py`'s `parse_coord`. Markup in transcripts
    (`[[struck: …]]`, `[[ins: …]]`, `[[? …]]`, `[[quoted passage: …]]`) is tokenized literally, as
    the tools do, so later `W` and `S` numbers match. The markup keywords are counted but never
-   shown.
+   shown. As in the reader's transcript view, an illegible passage `[[?]]` shows as a dotted gap
+   and a guessed reading `[[? …]]` keeps a dotted underline.
 2. `openCoordinates(opts)`: the dialog. `site/index.html` loads the module lazily
    (`loadCoords()`), and keeps the open dialog's state on `B.coord`, which `setHash()` reads.
 

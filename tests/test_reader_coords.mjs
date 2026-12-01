@@ -130,6 +130,10 @@ test('reader addresses: parse, format and resolve against a built version', () =
   const parts = C.lineParts(ast.lines[2]);
   assert.deepEqual(parts.map(p => p.t === 'word' ? [p.w.id, p.style] : p.s), [['W01', null], ' ', ['W03', 'struck'], ' ', ['W04', null]]);
   assert.deepEqual(C.wordsForSelector(ast.lines[0], {start: 4, end: 10}).map(w => w.id), ['W02', 'W03']);
+  // An illegible passage shows as a gap; a guessed reading keeps its style.
+  const unsure = C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: 'a [[?]] b [[? c]] d', sourceLineId: 'u'}]).lines[0];
+  assert.deepEqual(C.lineParts(unsure).map(p => p.t === 'word' ? [p.w.text, p.style] : p.t === 'gap' ? 'gap' : p.s),
+    [['a', null], ' ', 'gap', ' ', ['b', null], ' ', ['c', 'guess'], ' ', ['d', null]]);
 });
 
 test('addressable: derived lines and differing accepted readings get no coordinates', () => {
