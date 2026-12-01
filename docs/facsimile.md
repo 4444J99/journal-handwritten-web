@@ -207,11 +207,35 @@ gate still fails more than five and `#versforms`; `public_audit.py` re-derives t
 ## Judgement fields and confirmed links
 
 - `release/facsimile/judgement.json` (`versforms.judgement.v1`): per page, `form` and `mode`, each
-  `{"value": text, "by": "author" | "readers"}` or absent (null). The author decided (#253) that
+  `{"value": text, "by": "author" | "readers"}` (a readers' value also carries `count`) or absent (null). The author decided (#253) that
   judgement fields are assigned by him, by readers, or stay null; entries are written only on his
   word or from a recorded reader assignment. `card.json` `record.judgement` carries both fields;
   the caption shows `form` (with `· readers` when readers set it); only an author's form sets
   `#poetry`. Today the file is empty.
+- `release/facsimile/reader-judgements.json` (`versforms.reader-judgements.v1`, schema
+  `schemas/reader-judgements.schema.json`, tool `tools/reader_judgements.py`, #421): the readers'
+  path. Append-only, one entry per reader assignment: page, field, value, date and source
+  (`instagram`, `site` or `other`), numbered from 1, each carrying the sha256 of the entry before
+  it. No commenter name, handle, comment text or link is stored; the file allows no other key.
+
+  ```
+  python3 tools/reader_judgements.py add --page P --field form|mode --value V --date YYYY-MM-DD --source instagram|site|other
+  python3 tools/reader_judgements.py vocab add --field form|mode --value V   # on the author's word
+  python3 tools/reader_judgements.py tally [--page P]
+  python3 tools/reader_judgements.py apply [--dry-run]
+  python3 tools/reader_judgements.py check                                  # tools/check.py runs this
+  ```
+
+  A value must be in the file's `vocabulary` for its field, seeded with the author's examples in
+  #253 (form: free verse, blank verse, iambic, stress; mode: aphorism, romantic, expressionist,
+  modernist); anything else is refused with exit 2. `threshold` is `null`: the 3 and 5 thresholds
+  and the word for readers are undecided (Left open 10 in `docs/decisions.md`). While it is null
+  nothing reaches `judgement.json` or the card and `apply` writes nothing; no command sets it, it is
+  edited on the author's word. Once it is a number N, `apply` writes `{value, by: "readers", count}`
+  for a page field whose leading value has at least N assignments and more than any other value (a
+  tie applies nothing), never over a field the author set himself (`by: author` is kept as it is).
+  `check` fails a rewritten or removed entry (the digest chain, and a comparison with the committed
+  version), and a `by: readers` entry in `judgement.json` that `apply` would not write.
 - `release/facsimile/related.json` (`versforms.related.v1`): links the author confirmed. The card's
   `related` lists only those (today `diary1` and `diary62a`).
 - `quoted`: the sources of the page's copied passages as transcribed (`[[quoted passage: SOURCE;

@@ -1,0 +1,29 @@
+{
+ "_doc": "Readers' assignments of a page's judgement fields, form and mode (author, #253, 2026-12-01: judgement fields are assigned by him, by readers, or stay null). Append-only: one entry per assignment, numbered from 1, each carrying the sha256 of the entry before it. An entry holds page, field, value, date and source only: no commenter name, handle, comment text or link. A value must be a vocabulary term, seeded with the author's examples in #253; a term is added on his word. threshold stays null until the author sets it (docs/decisions.md, Left open 10); while it is null nothing reaches judgement.json or the card. Written by tools/reader_judgements.py; schema in schemas/reader-judgements.schema.json; see docs/facsimile.md.",
+ "schema": "versforms.reader-judgements.v1",
+ "fields": [
+  "form",
+  "mode"
+ ],
+ "sources": [
+  "instagram",
+  "site",
+  "other"
+ ],
+ "vocabulary": {
+  "form": [
+   "free verse",
+   "blank verse",
+   "iambic",
+   "stress"
+  ],
+  "mode": [
+   "aphorism",
+   "romantic",
+   "expressionist",
+   "modernist"
+  ]
+ },
+ "threshold": null,
+ "entries": []
+}

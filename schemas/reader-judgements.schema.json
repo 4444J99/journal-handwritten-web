@@ -1,0 +1,54 @@
+{
+ "$id": "versforms.reader-judgements.v1",
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Readers' judgements (journal-handwritten-web #421)",
+ "description": "release/facsimile/reader-judgements.json: the append-only record of what readers assign to a page's form and mode. No commenter name, handle, comment text or link is stored; no other key is allowed. tools/reader_judgements.py validates it (including that every entry's value is in the vocabulary for its field, that n runs from 1 without gaps, that prev is the sha256 of the entry before it, and that committed entries are unchanged), and tools/check.py runs that check. While threshold is null nothing is applied to release/facsimile/judgement.json. See docs/facsimile.md.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["schema", "fields", "sources", "vocabulary", "threshold", "entries"],
+ "properties": {
+  "_doc": {"type": "string"},
+  "schema": {"const": "versforms.reader-judgements.v1"},
+  "fields": {"const": ["form", "mode"]},
+  "sources": {"const": ["instagram", "site", "other"]},
+  "vocabulary": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["form", "mode"],
+   "description": "The only values a reader assignment may carry, per field. Seeded with the author's examples in #253; terms are added on his word (reader_judgements.py vocab add) and never removed or renamed.",
+   "properties": {
+    "form": {"$ref": "#/$defs/terms"},
+    "mode": {"$ref": "#/$defs/terms"}
+   }
+  },
+  "threshold": {
+   "type": ["integer", "null"],
+   "minimum": 1,
+   "description": "null until the author sets it (docs/decisions.md, Left open 10). When a whole number N, a value with at least N assignments and more than any other value for that page field is applied, unless the author set the field himself."
+  },
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["n", "page", "field", "value", "date", "source", "prev"],
+    "properties": {
+     "n": {"type": "integer", "minimum": 1, "description": "Position in the record, from 1, without gaps."},
+     "page": {"type": "string", "description": "A page id of source/canonical.json (order.pages)."},
+     "field": {"enum": ["form", "mode"]},
+     "value": {"type": "string", "minLength": 1, "maxLength": 60, "description": "A term of vocabulary[field]."},
+     "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The day the reader made the assignment."},
+     "source": {"enum": ["instagram", "site", "other"], "description": "Where the reader made it."},
+     "prev": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$", "description": "null for entry 1; otherwise the sha256 of the previous entry (canonical JSON: sorted keys, no spaces)."}
+    }
+   }
+  }
+ },
+ "$defs": {
+  "terms": {
+   "type": "array",
+   "uniqueItems": true,
+   "items": {"type": "string", "minLength": 1, "maxLength": 60, "pattern": "^\\S(.*\\S)?$"}
+  }
+ }
+}

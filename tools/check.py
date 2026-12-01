@@ -530,6 +530,17 @@ def verify_posting_log(root: Path) -> list[str]:
         return [str(e)]
 
 
+def verify_reader_judgements(root: Path) -> list[str]:
+    """The readers' judgements record (release/facsimile/reader-judgements.json) is valid against
+    schemas/reader-judgements.schema.json, append-only against HEAD, and judgement.json carries no
+    readers' value the record does not support (JHW #421)."""
+    if not (root / "tools" / "reader_judgements.py").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import reader_judgements
+    return reader_judgements.check(root)
+
+
 def main() -> int:
     conflicts = record_conflicts()
     if conflicts:
@@ -654,6 +665,12 @@ def main() -> int:
         print(f"POSTLOG {p}")
     problems += len(log_problems)
     print(f"posting log: {len(log_problems)} problem(s)")
+
+    rj_problems = verify_reader_judgements(ROOT)
+    for p in rj_problems:
+        print(f"READERS {p}")
+    problems += len(rj_problems)
+    print(f"reader judgements: {len(rj_problems)} problem(s)")
 
     # the single source of every page's prosody (#256): present, well-formed, current.
     # A checkout without the canonical source (a scratch fixture) has no pages to measure.

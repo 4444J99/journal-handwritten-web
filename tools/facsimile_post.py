@@ -387,7 +387,7 @@ class Inputs:
 
 
 def load_judgement(path: Path = JUDGEMENT_FILE) -> dict:
-    """{page: {field: {"value": text, "by": "author" | "readers"}}} from release/facsimile/judgement.json.
+    """{page: {field: {"value": text, "by": "author" | "readers"[, "count": n]}}} from release/facsimile/judgement.json.
     A missing file means every judgement field is null. Refused when malformed."""
     path = Path(path)
     if not path.is_file():
@@ -410,10 +410,17 @@ def load_judgement(path: Path = JUDGEMENT_FILE) -> dict:
                 raise Refused(f"judgement: {pid}.{name} is not a judgement field ({', '.join(JUDGEMENT_FIELDS)})")
             if e is None:
                 continue
-            if (not isinstance(e, dict) or set(e) != {"value", "by"} or not isinstance(e["value"], str)
-                    or not e["value"].strip() or e["by"] not in JUDGES):
-                raise Refused(f"judgement: {pid}.{name} must be null or {{value: text, by: author|readers}}")
-            out.setdefault(pid, {})[name] = {"value": e["value"].strip(), "by": e["by"]}
+            # a readers' value also carries how many readers gave it (tools/reader_judgements.py apply, #421)
+            keys = {"value", "by", "count"} if isinstance(e, dict) and e.get("by") == "readers" and "count" in e \
+                else {"value", "by"}
+            if (not isinstance(e, dict) or set(e) != keys or not isinstance(e["value"], str)
+                    or not e["value"].strip() or e["by"] not in JUDGES
+                    or ("count" in e and (not isinstance(e["count"], int) or isinstance(e["count"], bool)
+                                          or e["count"] < 1))):
+                raise Refused(f"judgement: {pid}.{name} must be null or {{value: text, by: author|readers}}"
+                              " (readers may add count: a whole number)")
+            out.setdefault(pid, {})[name] = {"value": e["value"].strip(), "by": e["by"],
+                                             **({"count": e["count"]} if "count" in e else {})}
     return out
 
 
