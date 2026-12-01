@@ -131,6 +131,8 @@ clears each one. See [docs/release-readiness.md](docs/release-readiness.md). It 
 the four lighter-gate checks and what each failure means, recording a post, how the queue
 advances, holding a page, rebuilding after a card or look change, and how the edition, reel and
 audio tracks sit beside it. The command reference is [docs/facsimile.md](docs/facsimile.md).
+The [notebook map](docs/notebooks/README.md) (`tools/notebook_map.py --write`) shows every page in
+notebook order with its pieces, flags, gate result, package and release state.
 
 ## Layout
 
