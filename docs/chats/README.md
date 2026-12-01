@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [WebP scan tier](2026-12-01-webp-scan-tier.md) | Issue #29: `tools/scan_tier.py` writes content-hashed WebP copies of the scans into every public build with `data/scans.json`; the reader uses them when the browser decodes WebP, JPEGs stay as the fallback; `/img/w/*` cached immutable. |
 | 2026-12-01 | [Pronunciation pipeline](2026-12-01-pronunciation-pipeline.md) | Issue #35 Phase 3: `tools/pronunciation.py` looks up every transcribed word in the CMU dictionary without guessing, queues variants, unknown, illegible and non-word tokens for the author, records his pronunciations in `author.json`, and commits a text-free summary of the diphones the corpus needs. |
 | 2026-12-01 | [Phone acceptance for the reader](2026-12-01-phone-acceptance.md) | Issue #14: `tests/reader-phone.test.mjs` (four emulated iPhones: clean load, no sideways scroll, work alone at rest, 44 px launcher, tap open/close) and `docs/phone-acceptance.md` (hands-on iPhone checklist for the author). |
 | 2026-12-01 | [Avatar options](2026-12-01-avatar-options.md) | Issue #70: `tools/avatar_options.py` renders the D13 review set (square, 540/110 circles, clearance and small-size ink measurements) for local candidates, none chosen. |
