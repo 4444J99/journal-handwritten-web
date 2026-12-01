@@ -1,0 +1,20 @@
+{
+ "_doc": "Readers' assignments of a page's judgement fields (author, #253 decision 11; #421). Append-only: one entry per reader assignment, holding page, field, value, date and source only (no name, handle, comment text or link). value is a term of vocabulary (seeded from the author's #253 examples; a term is added only on the author's word). threshold is null (Left open 10): while null nothing reaches judgement.json. Written by tools/reader_judgements.py.",
+ "schema": "versforms.reader-judgements.v1",
+ "vocabulary": {
+  "form": [
+   "free verse",
+   "blank verse",
+   "iambic",
+   "stress"
+  ],
+  "mode": [
+   "aphorism",
+   "romantic",
+   "expressionist",
+   "modernist"
+  ]
+ },
+ "threshold": null,
+ "entries": []
+}

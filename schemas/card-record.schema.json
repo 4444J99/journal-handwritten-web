@@ -262,6 +262,11 @@
           "author",
           "readers"
          ]
+        },
+        "count": {
+         "type": "integer",
+         "minimum": 1,
+         "description": "How many readers assigned the value (by: readers only; tools/reader_judgements.py, #421)."
         }
        }
       }
