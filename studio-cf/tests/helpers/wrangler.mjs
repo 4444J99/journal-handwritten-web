@@ -4,11 +4,45 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const STUDIO_CF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const SCRATCH = process.env.STUDIO_CF_SCRATCH || '/Volumes/Archive4T/Temporary/versforms-work/studio-cf';
-const WRANGLER = process.env.WRANGLER_BIN || '/opt/homebrew/bin/wrangler';
+
+// The author's archive volume counts only when it is actually mounted there (a plain directory of that
+// name on another machine does not), so a clean container writes under the system temporary directory
+// instead of a machine path. Kept in step with tests/_scratch.py.
+const ARCHIVE_VOLUME = '/Volumes/Archive4T';
+function archiveMounted() {
+  try { return fs.statSync(ARCHIVE_VOLUME).dev !== fs.statSync(path.dirname(ARCHIVE_VOLUME)).dev; } catch { return false; }
+}
+export const SCRATCH = process.env.STUDIO_CF_SCRATCH
+  || (archiveMounted() ? path.join(ARCHIVE_VOLUME, 'Temporary/versforms-work/studio-cf') : path.join(os.tmpdir(), 'versforms-work', 'studio-cf'));
+
+// Which wrangler to run, resolved at call time (a test may change WRANGLER_BIN): WRANGLER_BIN, else the
+// Homebrew install the author uses, else the first `wrangler` on PATH, else null. Same order as
+// import_export.py's --wrangler default.
+const HOMEBREW_WRANGLER = '/opt/homebrew/bin/wrangler';
+function executable(p) { try { fs.accessSync(p, fs.constants.X_OK); return fs.statSync(p).isFile(); } catch { return false; } }
+export function wranglerBin() {
+  if (process.env.WRANGLER_BIN) return process.env.WRANGLER_BIN;
+  if (executable(HOMEBREW_WRANGLER)) return HOMEBREW_WRANGLER;
+  for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+    if (dir && executable(path.join(dir, 'wrangler'))) return path.join(dir, 'wrangler');
+  }
+  return null;
+}
+// For node:test's { skip }: false when wrangler can be run, else the reason the test cannot run here.
+export function skipWithoutWrangler() {
+  const bin = wranglerBin();
+  if (bin && executable(bin)) return false;
+  return bin ? `wrangler is not executable at WRANGLER_BIN=${bin}` : 'wrangler is not installed (not on PATH, no WRANGLER_BIN); install it with: npm install -g wrangler';
+}
+function requireWrangler() {
+  const bin = wranglerBin();
+  if (!bin) throw new Error('wrangler not found: install it (npm install -g wrangler) or set WRANGLER_BIN');
+  return bin;
+}
 
 export function wranglerEnv() {
   return {
@@ -31,7 +65,7 @@ export function wranglerEnv() {
 export function d1Execute(persist, extraArgs) {
   const args = ['d1', 'execute', 'DB', '--local', '--persist-to', persist, '--cwd', STUDIO_CF, ...extraArgs];
   return new Promise((resolve, reject) => {
-    const child = spawn(WRANGLER, args, { env: wranglerEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(requireWrangler(), args, { env: wranglerEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', done = false;
     const finish = (err, val) => { if (done) return; done = true; clearTimeout(timer); child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 3000).unref(); err ? reject(err) : resolve(val); };
     const timer = setTimeout(() => finish(new Error('d1 execute timed out:\n' + out)), 90000);
@@ -69,7 +103,7 @@ export async function startPagesDev(vars, label = 'run', opts = {}) {
     '--inspector-port', String(await freePort())];
   if (opts.debug) args.push('--log-level', 'debug');
   for (const [k, v] of Object.entries(vars)) args.push('--binding', `${k}=${v}`);
-  const child = spawn(WRANGLER, args, { cwd: opts.cwd || STUDIO_CF, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(requireWrangler(), args, { cwd: opts.cwd || STUDIO_CF, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   const ready = new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('wrangler did not become ready in 90 s:\n' + log)), 90000);

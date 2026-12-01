@@ -2178,6 +2178,7 @@ class HardenedPostingTests(Base):
                 with contextlib.redirect_stdout(output):
                     code = post_poem.main(argv)
             self.assertEqual({key: os.environ[key] for key in injected}, injected)
+        self.skip_if_refused_for_want_of_venv(output.getvalue())
         self.assertEqual(code, 0, output.getvalue())
         self.assertEqual(git(clone, "rev-parse", "main"), before)
         self.assertEqual(git(clone, "status", "--porcelain"), "")

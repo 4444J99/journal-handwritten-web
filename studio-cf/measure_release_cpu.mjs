@@ -56,9 +56,9 @@ export function r2Stub(rendered) {
 }
 
 export async function serveCheck(rendered, dir) {
-  const {wranglerEnv, freePort, SCRATCH} = await import('./tests/helpers/wrangler.mjs');
+  const {wranglerEnv, wranglerBin, freePort, SCRATCH} = await import('./tests/helpers/wrangler.mjs');
   const port = await freePort(), cwd = mkdtempSync(join(tmpdir(), 'serve-cwd-'));
-  const child = spawn(process.env.WRANGLER_BIN || '/opt/homebrew/bin/wrangler', ['pages', 'dev', dir, '--cwd', cwd, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(await freePort())], {cwd, env: wranglerEnv(), stdio: ['ignore', 'pipe', 'pipe']});
+  const child = spawn(wranglerBin() || 'wrangler', ['pages', 'dev', dir, '--cwd', cwd, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(await freePort())], {cwd, env: wranglerEnv(), stdio: ['ignore', 'pipe', 'pipe']});
   let log = '';
   try {
     await new Promise((res, rej) => {

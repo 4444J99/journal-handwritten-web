@@ -5,6 +5,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import build_public,post_poem
 import test_post_poem as fixture
 class PublicPolicy(unittest.TestCase):
+ @fixture.needs_venv
  def test_actual_upload_tree_omits_optional_font_provenance_and_status(self):
   root=Path(__file__).resolve().parents[1]
   with tempfile.TemporaryDirectory() as d:
@@ -21,6 +22,7 @@ class PublicPolicy(unittest.TestCase):
     desc=build_public.run_font_tool('describe',raw)
     self.assertTrue(all(not v for k,v in desc['name_records'].items() if k.split('/')[0] in ('0','10')))
    self.assertFalse(any('not yet checked' in value for _,value in post_poem.audit_strings(out)))
+ @fixture.needs_venv
  def test_strip_preserves_license_records_and_font_outlines(self):
   raw=fixture.make_font('Synthetic')
   import subprocess

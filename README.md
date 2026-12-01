@@ -73,11 +73,26 @@ Python packages in `requirements.txt` (Pillow, fonttools, brotli, Markdown, nump
 
 ```
 python3 tools/bootstrap_env.py     # once per checkout: creates .venv and installs requirements.txt
+npm install -g wrangler            # once per machine, if `wrangler` is not on PATH (studio-cf suites)
 python3 tools/ci_local.py          # runs check, py-tests, node-tests, studio-cf-py, studio-cf-node
 ```
 
 `ci_local.py` uses `.venv/bin/python` automatically, or `--python PATH`; with required packages
 missing it exits 2 and prints the setup command instead of failing deep inside a suite.
+
+In a clean container (no author volume, no Homebrew) the gate still runs:
+
+- The font step uses `VERSFORMS_FONT_PYTHON`. When it is unset and the author's font venv is absent,
+  `ci_local.py` points it at the gate's own interpreter (which has fontTools and brotli) and says so
+  in a `note:` line. Run outside the gate without a font interpreter, the font tests skip with that reason.
+- Wrangler is found via `WRANGLER_BIN`, then `/opt/homebrew/bin/wrangler`, then `PATH`. Without it the
+  studio-cf tests that start `wrangler pages dev` skip with the reason and the install command.
+- Studio-cf scratch files go to `STUDIO_CF_SCRATCH`, else the author's archive volume when it is
+  mounted, else the system temporary directory.
+- WebKit and Chrome tests skip when those browsers are not installed.
+
+After the receipt, `ci_local.py` lists every skipped test grouped by the reason it gave, so a pass
+with skips states what it did not cover.
 `bootstrap_env.py --check` reports what is missing without installing anything. `.venv` is
 untracked. `studio-cf/requirements-build.txt` keeps the exact pins for the approved tile build.
 

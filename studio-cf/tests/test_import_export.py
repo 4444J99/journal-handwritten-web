@@ -17,8 +17,9 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import import_export as ie  # noqa: E402
+from _scratch import default_scratch  # noqa: E402
 
-SCRATCH = Path(os.environ.get("STUDIO_CF_SCRATCH", "/Volumes/Archive4T/Temporary/versforms-work/studio-cf"))
+SCRATCH = default_scratch()
 SCHEMA = (HERE.parent / "schema.sql").read_text()
 
 

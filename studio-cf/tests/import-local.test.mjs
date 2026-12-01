@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { makeKey, signRS256, claims, startJwks } from './helpers/jwt.mjs';
-import { startPagesDev, SCRATCH, STUDIO_CF } from './helpers/wrangler.mjs';
+import { startPagesDev, SCRATCH, STUDIO_CF, skipWithoutWrangler } from './helpers/wrangler.mjs';
+const NO_WRANGLER = skipWithoutWrangler();
 
 const AUD = 'import-aud';
 const OWNER = 'owner@example.test';
@@ -21,6 +22,7 @@ function runPython(args) {
 }
 
 before(async () => {
+  if (NO_WRANGLER) return;
   work = path.join(SCRATCH, `import-test-${process.pid}-${Date.now()}`);
   const exp = path.join(work, 'export');
   fs.mkdirSync(path.join(exp, 'reviews'), { recursive: true });
@@ -39,7 +41,7 @@ before(async () => {
 
 after(async () => { if (srv) await srv.stop(); if (jwks) await jwks.close(); });
 
-test('imported documents are served by the API, rev bumped once', async () => {
+test('imported documents are served by the API, rev bumped once', { skip: NO_WRANGLER }, async () => {
   const t = signRS256(key, claims({ iss, aud: AUD, email: OWNER }));
   const r = await fetch(srv.base + '/api/db/reviews', { headers: { 'Cf-Access-Jwt-Assertion': t } });
   assert.equal(r.status, 200);

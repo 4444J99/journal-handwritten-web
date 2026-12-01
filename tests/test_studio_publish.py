@@ -26,6 +26,7 @@ class PreparationTests(unittest.TestCase):
             db['decisions']['gruw-policy']['choice']=choice
             self.assertFalse(fixtures.post_poem.gate_filed(db,'p001')[0])
 
+    @fixtures.needs_venv
     def test_preparation_pins_shell_and_catalogues_only_existing_images(self):
         self.assertIsNotNone(prep, 'offline publisher preparation is implemented')
         with tempfile.TemporaryDirectory() as d:
@@ -38,6 +39,7 @@ class PreparationTests(unittest.TestCase):
             for path,asset in result['assets'].items():
                 self.assertEqual(asset['sha256'], prep.sha((base/'prepared/assets'/path).read_bytes()))
 
+    @fixtures.needs_venv
     def test_data_parity_for_synthetic_release_lists(self):
         self.assertIsNotNone(prep, 'offline publisher preparation is implemented')
         with tempfile.TemporaryDirectory() as d:
