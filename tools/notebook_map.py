@@ -26,7 +26,9 @@ is released. Everything is read from the repository's own records:
   package         without --posts: the page is in site/data/cards.json, the reader's index of pages
                   with a facsimile package on the repository record. With --posts: the date of the
                   page's newest dated package folder.
-  released        release/facsimile/posted.json (the date posted); release/public.json (the pieces
+  released        release/facsimile/posted.json (the current posting day, as corrected, read through
+                  tools/release_list.py; a page the author withdrew reads `withdrawn D` and counts as
+                  not released); release/public.json (the pieces
                   on the page that are in the public release list); with --posts, a POSTED marker.
 
 Thumbnails appear only for a released page (posted, or holding a piece in release/public.json)
@@ -49,6 +51,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_gate as gate  # noqa: E402
+import release_list  # noqa: E402
 
 TOOL_VERSION = "notebook-map/1"
 OUT_DIR = Path("docs") / "notebooks"
@@ -116,7 +119,10 @@ class Records:
                       for pid, e in pools.items()}
         cards = _json(self.root / "site" / "data" / "cards.json", {"pages": {}})
         self.packaged = set(cards.get("pages") or {})
-        self.posted = dict(_json(fac / "posted.json", {"posted": {}}).get("posted") or {})
+        # read through the release list (#293): the current posting day, corrected; withdrawn pages apart
+        listed = _json(fac / "posted.json", {"posted": {}})
+        self.posted = release_list.current(listed)
+        self.withdrawn = release_list.withdrawn(listed)
         self.public = set(_json(self.root / "release" / "public.json", {"pieces": []}).get("pieces") or [])
         self.digests = {}
         for pg in self.order:
@@ -194,10 +200,11 @@ def page_row(rec: Records, n: int, page_id: str, posts: Path | None) -> dict:
         gate_s, package = "unknown (no package)", "no"
     else:
         gate_s, package = package_gate(folder), folder.parent.name
-        if (folder / "POSTED").exists() and page_id not in rec.posted:
+        if (folder / "POSTED").exists() and page_id not in rec.posted and page_id not in rec.withdrawn:
             released.append("marked posted")
     return {"n": n, "page": page_id, "id": vf, "pieces": pieces, "flagged": rec.flags.get(page_id, []),
             "gate": gate_s, "package": package, "released": released,
+            "withdrawn": rec.withdrawn.get(page_id),
             "thumb": bool(released) and rec.thumb(page_id).is_file()}
 
 
@@ -262,7 +269,7 @@ def render_notebook(rec: Records, name: str, rows: list[dict], out: Path, posts:
             thumb = f'<img src="{_rel(rec.thumb(r["page"]), out)}" width="60" alt="{r["id"]}">'
         lines.append("| " + " | ".join([
             str(r["n"]), f"`{r['page']}`", r["id"], _cell(", ".join(r["pieces"])), ", ".join(r["flagged"]),
-            _cell(r["gate"]), r["package"], _cell("; ".join(r["released"])), thumb]) + " |")
+            _cell(r["gate"]), r["package"], _cell("; ".join(r["released"] + ([f"withdrawn {r['withdrawn']}"] if r.get("withdrawn") else []))), thumb]) + " |")
     return "\n".join(lines) + "\n"
 
 

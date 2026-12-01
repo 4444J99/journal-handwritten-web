@@ -583,6 +583,17 @@ def main() -> int:
     problems += len(prosody_problems)
     print(f"prosody: {len(prosody_problems)} problem(s)")
 
+    # the voice-audio pronunciation summary (#35 Phase 3): present, well-formed, current with the
+    # transcription and the author's pronunciations.
+    pron_problems = []
+    if (ROOT / "source" / "canonical.json").is_file() and (ROOT / "tools" / "pronunciation.py").is_file():
+        import pronunciation
+        pron_problems = pronunciation.run_check(ROOT)
+    for p in pron_problems:
+        print(f"PRONUNCIATION {p}  (python3 tools/pronunciation.py write)")
+    problems += len(pron_problems)
+    print(f"pronunciation: {len(pron_problems)} problem(s)")
+
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
 

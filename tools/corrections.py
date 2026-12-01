@@ -73,6 +73,8 @@ SEARCH = Path("site") / "data" / "search.json"
 EDITIONS = Path("site") / "edition"
 POSTS = Path("release") / "posts"
 POSTED = Path("release") / "facsimile" / "posted.json"
+PACKAGE_TEXTS = ("caption.txt", "alt.txt", "card.json")     # compared with a fresh build
+PACKAGE_RECORDS = ("gate.txt", "limits.txt", "manifest.json")  # must exist: a package without one is incomplete
 
 FORMAT = "versforms-corrections"
 FORMAT_VERSION = 1
@@ -491,10 +493,12 @@ def report(root: Path, db: Path | None = None, posts: Path | None = None, *, pac
             flag(lid, "source", p["left"], file=str(CANON))
 
     # 2. reader data
-    j = json.loads((root / READER).read_text(encoding="utf-8"))
+    j = json.loads(_read(root / READER) or "{}")
     shown = reader_texts(j)
     for lid in ch:
-        if shown.get(lid) != head[lid]:
+        if not (root / READER).is_file():
+            flag(lid, "reader", "missing", file=str(READER))
+        elif shown.get(lid) != head[lid]:
             flag(lid, "reader", "the reader shows another reading", file=str(READER))
     fresh = sf.build_outputs(src.canon)
     for name, body in fresh.items():
@@ -592,7 +596,8 @@ def report(root: Path, db: Path | None = None, posts: Path | None = None, *, pac
                     for lid in [l for l in ch if page_of[l] == page]:
                         flag(lid, "package", f"cannot be rebuilt: {e}", file=str(d), page=page)
                     continue
-                differ = [n for n in ("caption.txt", "alt.txt", "card.json") if _read(d / n) != want[n]]
+                differ = [n for n in PACKAGE_TEXTS if _read(d / n) != want[n]]
+                differ += [n for n in PACKAGE_RECORDS if not (d / n).is_file()]
                 if differ:
                     state = "posted: never rebuilt; " if (d / "POSTED").exists() or page in posted else ""
                     for lid in [l for l in ch if page_of[l] == page]:
@@ -729,7 +734,8 @@ def apply(root: Path, db: Path | None = None, posts: Path | None = None, backup:
                 if page not in pages:
                     continue
                 want = fp.page_texts(inp, page, date)
-                if all(_read(d / n) == want[n] for n in ("caption.txt", "alt.txt", "card.json")):
+                if all(_read(d / n) == want[n] for n in PACKAGE_TEXTS) and all(
+                        (d / n).is_file() for n in PACKAGE_RECORDS):
                     continue
                 if (d / "POSTED").exists() or page in posted:
                     packages["posted"].append({"dir": str(d), "page": page})
