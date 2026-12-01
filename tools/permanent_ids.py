@@ -116,11 +116,19 @@ class Data:
         return False
 
     def version_opens(self, v: dict) -> bool:
-        if v.get("s") != "j" or not v.get("P"):
-            return False
-        pid, blocks = v["P"][0][0], v["P"][0][1]
+        """Mirrors the reader: prepData() gives a typeset or photo version with no source pages a
+        derived one-block page of its own; readHash() opens a journal version at its first page
+        and block, and any other version (a scan, s: "s") at block 0 of its page `pg`."""
+        if not v.get("P") and v.get("render") in ("typeset", "photo"):
+            return True
+        if v.get("s") == "j":
+            if not v.get("P") or not v["P"][0][1]:
+                return False
+            pid, b = v["P"][0][0], v["P"][0][1][0]
+        else:
+            pid, b = v.get("pg"), 0
         page = self.pages.get(pid)
-        return bool(page and blocks and 0 <= blocks[0] < len(page.get("B") or []))
+        return bool(page and isinstance(b, int) and 0 <= b < len(page.get("B") or []))
 
     def href(self, kind: str, native: str) -> str | None:
         """The reader address an object lives at now, or None when the reader no longer has it."""

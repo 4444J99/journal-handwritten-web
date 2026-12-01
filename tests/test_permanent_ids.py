@@ -171,6 +171,24 @@ class Rules(unittest.TestCase):
         case.registry, case.data = reg, data
         case.test_versions_belong_to_their_piece()
 
+    def test_scan_and_derived_versions_open_like_the_reader(self):
+        data = fake_data({"a1": 2}, {"p001": [("p001-a1-0", "a1")]})
+        scan = {"id": "p001-scan", "s": "s", "pg": "a1", "P": []}
+        typeset = {"id": "p001-type", "s": "t", "render": "typeset", "P": []}
+        photo = {"id": "p001-photo", "s": "p", "render": "photo", "P": []}
+        bad = {"id": "p001-bad", "s": "s", "pg": "zz", "P": []}
+        for v in (scan, typeset, photo):
+            self.assertTrue(data.version_opens(v), v["id"])
+        self.assertFalse(data.version_opens(bad))
+        pc = data.pieces["p001"]
+        pc["V"] += [scan, typeset, photo]
+        data.versions.update({v["id"]: (pc, v) for v in (scan, typeset, photo)})
+        reg = pid.build_registry(data, None)
+        red = pid.build_redirects(data, reg, None)
+        self.assertEqual(reg["ids"]["vf-p001.2"]["href"], "/#piece/p001/p001-scan")
+        self.assertEqual(reg["ids"]["vf-p001.3"]["href"], "/#piece/p001/p001-type")
+        self.assertEqual(pid.verify(data, reg, red), [])
+
     def test_forward_loops_and_unknown_forwards_are_refused(self):
         data = fake_data({"a1": 2}, {"p001": [("p001-a1-0", "a1")]})
         prior = copy.deepcopy(self.reg)
@@ -231,8 +249,12 @@ class Card(unittest.TestCase):
         inp = fp.Inputs(ROOT)
         reg = json.loads((ROOT / pid.REGISTRY).read_text())["ids"]
         for ident, e in reg.items():
-            if e["kind"] == "page":
+            if e["kind"] == "page" and not e.get("forward"):
                 self.assertEqual(inp.vf(e["native"]), ident)
+            elif e["kind"] == "page":
+                # A forwarded page has no card of its own; its replacement carries one.
+                end = pid.terminal(reg, ident)
+                self.assertEqual(inp.vf(end["native"]), next(i for i, x in reg.items() if x is end))
         inp._page_ids = {}
         with self.assertRaises(fp.Refused):
             inp.vf("diary1")
