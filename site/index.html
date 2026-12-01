@@ -1667,7 +1667,7 @@ function counterpart(it){
 }
 function homeOf(it, p){ const cs = Math.cos(p.dr), sn = Math.sin(p.dr), lx = it.lx * p.ds, ly = it.ly * p.ds; return {x:p.dx + lx * cs - ly * sn, y:p.dy + lx * sn + ly * cs, r:p.dr, s:p.ds}; }
 function homeOfT(it, p){ const cs = Math.cos(p.r), sn = Math.sin(p.r), lx = it.lx * p.s, ly = it.ly * p.s; return {x:p.x + lx * cs - ly * sn, y:p.y + lx * sn + ly * cs, r:p.r, s:p.s}; }
-let stTok = 0;
+let stTok = 0, booted = false;
 function setState(c, a, o = {}){
   // A request for the already-visible layout must still cancel an older
   // asynchronous request (for example Spiral -> Poem before Spiral resolves).
@@ -4225,6 +4225,7 @@ addEventListener("hashchange", () => { forwardHash(); applyHash(readHash(), true
    BOOT
    ===================================================================================== */
 async function boot(){
+  booted = false;
   readTheme(); resize();
   body.classList.add("side-canvas", "m-journal");
   let d;
@@ -4237,7 +4238,12 @@ async function boot(){
   initTranslations();
   initWitnesses();
   initWorker();
-  buildItems(); initLayoutWorker(); fillInfo(); buildRevDock(); buildHFDock();
+  buildItems();
+  // A switch made while the data was still loading (a tap, or a hash change, on a slow
+  // phone) ran on no items and cached empty layouts under its key; boot honours that
+  // choice through the hash, so it must recompute the layouts, not reuse the empty ones.
+  LAY.clear(); LAYP.clear(); OVC.clear();
+  initLayoutWorker(); fillInfo(); buildRevDock(); buildHFDock();
   B.pid = P[0].id; B.wide = isWide(); buildViews();
   initReadProgress(); wireReadToggle();
   forwardHash();
@@ -4252,6 +4258,7 @@ async function boot(){
   // Pre-roll eagerly now that the first layout is applied: the worker cost is
   // off-thread, so the old 1200ms idle wait only made the first switch cold.
   prefetchLayouts();
+  booted = true;
   if (MOTION && store.get("jc.hint") !== "1" && h.side === "canvas"){
     const el = document.createElement("div"); el.className = "hint"; body.appendChild(el);
     setTimeout(() => el.remove(), 4300); store.set("jc.hint", "1");
@@ -4261,7 +4268,7 @@ $("#b-retry").addEventListener("click", () => { $("#err").hidden = true; boot();
 rmq.addEventListener && rmq.addEventListener("change", () => { MOTION = !rmq.matches; applyMotion(); if (!MOTION){ drift.on = false; vel.on = false; } });
 
 /* test hooks (no visible effect) */
-window.__jc = {openVariorum, openCoords, openFacsimile:openFacs, facsimile(){ return FACS_CTL ? FACS_CTL.state() : null; }, facsReady(){ return loadFacs().then(() => !!FACS_MOD); }, facsPages(){ return FACS_INDEX ? Object.keys(FACS_INDEX) : []; }, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; },
+window.__jc = {openVariorum, openCoords, openFacsimile:openFacs, facsimile(){ return FACS_CTL ? FACS_CTL.state() : null; }, facsReady(){ return loadFacs().then(() => !!FACS_MOD); }, facsPages(){ return FACS_INDEX ? Object.keys(FACS_INDEX) : []; }, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; }, get booted(){ return booted; },
   source: selectedSource, sourceBinding:selectedSourceBinding, sourceLink(source = selectedSource()){ return source ? "#" + sourceHash(source) : null; },
   mountFeatures:mountPrivateFeatures,
   selectVersion(vi){ peelToVersion(vi); }, setState, setMode,
