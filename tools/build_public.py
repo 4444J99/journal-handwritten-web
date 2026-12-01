@@ -347,6 +347,16 @@ def load_release(path):
 
 
 # Reader modules copied beside index.html when present (the page or another module loads them).
+# Narrower copies of each page scan (JHW #274, tools/image_tiers.py sizes): the reader offers them by
+# srcset beside img/p/<page>.jpg, so a released page ships the copies its scan has.
+SCAN_SIZES = ("p480", "p800")
+
+
+def page_image_subdirs(site, pid):
+    """The img/ subdirectories that hold this page's files: p, i, m, then each size copy that exists."""
+    return ("p", "i", "m") + tuple(s for s in SCAN_SIZES if (Path(site) / "img" / s / f"{pid}.jpg").is_file())
+
+
 READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs", "search-layer.mjs",
                  "reader-facsimile.mjs", "piece-nav.mjs")
 
@@ -644,7 +654,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
             # per-line boxes of unpublished blocks are geometry of lines that are not published: keep only the published blocks'
             p["x"] = [e for e in p.get("x", []) if (p["id"], e[0]) in owner]
             new_pages.append(p)
-            for sub in ("p", "i", "m"):
+            for sub in page_image_subdirs(site, p["id"]):
                 (out / "img" / sub).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(site / "img" / sub / f"{p['id']}.jpg", out / "img" / sub / f"{p['id']}.jpg")
             sp = p.get("sp") or {}
