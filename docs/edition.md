@@ -72,6 +72,39 @@ content under `site/`, so the manifest shard `manifest/site/edition/<piece>.html
 When reviews or readings change (a new verified piece, a correction), run `--write` and then
 `tools/check.py --write`; the test fails until the pages match the data.
 
+## Readiness of every piece
+
+`tools/edition_readiness.py` reports, for all 126 pieces, where each stands against the Edition gates
+of `tools/post_poem.py` (issue #276). Read-only; it changes nothing in the repository, sorts nothing
+and confirms nothing.
+
+```
+python3 tools/edition_readiness.py                          # text report on stdout
+python3 tools/edition_readiness.py --out edition-readiness  # ... plus readiness.txt and index.html there
+python3 tools/edition_readiness.py --db exports/<one export> --pieces p001 p002
+```
+
+Per piece, sorted nearest to publishable first (fewest open gates, Series before unsorted, fewest
+lines left; Reserve and Archive last):
+
+| Column | Meaning |
+|---|---|
+| `pool` | gate (a): `series`, `unsorted` (no release document), `reserve`, `archive`, or `unknown` (a value the studio never writes) |
+| `verified` | gate (b): lines `confirmed`, or `corrected` with text, out of the piece's lines (every version, as `post_poem.py` counts them) |
+| `stale` | reviews made against a line that has since changed (a hard stop in `post_poem.py`) |
+| `batch` | gate (c): in a filed or registered batch, or the standing `gruw-policy` decision `skip` (`yes: policy skip`) |
+| `shared scan` | `stop: <ids>`: pieces not in Series whose writing is in the same scan; `needs accept: <ids>`: Series pieces or other lines the author must accept with `--accept-shared-scan`; `clear` |
+| `edition page` | `site/edition/<piece>.html` exists |
+| `next` | the one action that would move the piece forward, in the order `post_poem.py` checks |
+
+Which export: each collection comes from the newest export in `exports/` (by the date in the folder
+name) that holds it, and the report's header names the export for each collection; `--db` reads one
+export only. The exports committed here are partial snapshots, so a fresh full export
+(`studio-cf/export_db.py`) gives the current picture. The page and the text name unpublished pages,
+so `--out` must be outside the repository or the git-ignored `edition-readiness/`. No poem text is
+in either: every field is an id, a count, a pool or a gate detail. Tests: `tests/test_edition_readiness.py`
+(fixture exports made at test time).
+
 ## Not in scope
 
 `tools/build_public.py` copies only what the release list names, so `site/edition/` does not reach

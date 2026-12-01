@@ -42,6 +42,8 @@ Facsimile colour system (#249; author, #207: page set red with a smaller sliver 
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
 
+Edition readiness (#276): `tools/edition_readiness.py` reports every piece against the Edition gates (pool, lines verified, filed batch, shared scan) from the newest Studio export, nearest to publishable first, with the one next action for each, as text and a private HTML page; read-only. See `docs/edition.md`, "Readiness of every piece".
+
 Stable addresses (author, #207: "URLs can change and that must be solved"): every page, piece, version and card has a permanent identifier (`vf-0001`, `vf-p001`, `vf-p001.2`; a card carries its page's), kept in `site/data/ids.json`; `site/data/redirects.json` holds every address the site has given out, append-only and checked against git history; `/id/<ID>` resolves (`site/id/`) and the reader forwards listed addresses. Tooling: `tools/permanent_ids.py`; see `docs/contracts/permanent-ids.md`. Suggestion (Claude, not decided): ship a copy filtered to published pieces with the public reader so `/id/` also resolves there.
 
 Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement (A–E, card placement and time/space layouts), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
@@ -195,7 +197,7 @@ Note (2026-10-28, updated 2026-11-05): merged-piece version 4 was edited directl
 - Goal: **100 full poems**, numbered n/100. Journal poems are edited and new poems written; every edit is kept as a version behind the newest on the canvas.
 - Participation by others is wanted in some form.
 - Free arrangements (scatter, by poem) are new every time; the spiral is notebook order.
-- Later phase: break the language down to roots and glyphs, using his linguistics repos (e.g. LingFrame).
+- Later phase: break the language down to roots and glyphs, using his linguistics repos (e.g. LingFrame). The journal side of the adapter (exact-source packet export and span verification) is built: `tools/linguistic_packet.py`, `docs/linguistic-packet.md`. Waiting on the author: language/script choice and a LingFrame change that returns source offsets.
 - Leaning: **one poem per week** (each needs edits, response end note, footnotes, endnotes, citations, academic note, social content).
 
 ## Business model (from the 2026-10-27 research; recommendations, not decisions)

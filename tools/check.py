@@ -389,6 +389,16 @@ def verify_discourse(root: Path) -> list[str]:
     return discourse.check(root)
 
 
+def verify_dates(root: Path) -> list[str]:
+    """The one computed date range of every piece (site/data/dates.json) is in step with its
+    evidence: the set estimate, source/chronology.json and the confirmed witnesses (JHW #284)."""
+    if not (root / "tools" / "date_range.py").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import date_range
+    return date_range.check(root)
+
+
 def verify_witnesses(root: Path) -> list[str]:
     """The witness register (source/witnesses.json) is valid and the reader sidecar
     (site/data/witnesses.json) is generated from exactly its confirmed records (JHW #268)."""
@@ -407,6 +417,15 @@ def verify_uncertain_readings(root: Path) -> list[str]:
     sys.path.insert(0, str(root / "tools"))
     import uncertain_readings
     return uncertain_readings.check(root)
+
+
+def verify_notebook_map(root: Path) -> list[str]:
+    """The notebook map (docs/notebooks/) equals a fresh build from the repository's records (JHW #285)."""
+    if not (root / "tools" / "notebook_map.py").is_file() or not (root / "docs" / "notebooks").is_dir():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import notebook_map
+    return notebook_map.check(root)
 
 
 def verify_posting_log(root: Path) -> list[str]:
@@ -513,11 +532,23 @@ def main() -> int:
     problems += len(witness_problems)
     print(f"witnesses: {len(witness_problems)} problem(s)")
 
+    date_problems = verify_dates(ROOT)
+    for p in date_problems:
+        print(f"DATES   {p}")
+    problems += len(date_problems)
+    print(f"date ranges: {len(date_problems)} problem(s)")
+
     mark_problems = verify_uncertain_readings(ROOT)
     for p in mark_problems:
         print(f"MARK    {p}")
     problems += len(mark_problems)
     print(f"uncertain readings: {len(mark_problems)} problem(s)")
+
+    map_problems = verify_notebook_map(ROOT)
+    for p in map_problems:
+        print(f"NBMAP   {p}")
+    problems += len(map_problems)
+    print(f"notebook map: {len(map_problems)} problem(s)")
 
     log_problems = verify_posting_log(ROOT)
     for p in log_problems:
