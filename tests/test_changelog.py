@@ -21,7 +21,7 @@ class FixtureRepo:
     def __init__(self, path):
         self.path = Path(path)
         self.git("init", "-q", "-b", "main")
-        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "user.email", "fixture")
         self.git("config", "user.name", "Fixture")
         self.git("config", "commit.gpgsign", "false")
         (self.path / "CHANGELOG.md").write_text(TITLE + HAND)
