@@ -360,13 +360,15 @@ const CSS = `
 .vc-labels .vc-num{visibility:visible}
 .vc-text{font-size:1.3rem;line-height:1.9;overflow-wrap:anywhere}
 .vc-dialog .vc-w{font:inherit;color:inherit;background:none;border:0;border-radius:3px;padding:0 1px;min-height:0;margin:0;cursor:pointer}
+/* Markings combine: struck = line-through, guess = dotted border, noted =
+   a dotted background line, so a noted deleted word keeps its strikethrough. */
 .vc-dialog .vc-w.vc-struck{text-decoration:line-through}
 .vc-dialog .vc-w.vc-ins{color:var(--ink-ins,#3d5a94)}
 .vc-dialog .vc-w.vc-guess{border-bottom:1.5px dotted var(--mark,#a59d8b);border-radius:0}
 .vc-ill{display:inline-block;width:1.4em;height:.1em;border-bottom:1.5px dotted var(--mark,#a59d8b);vertical-align:.15em;margin:0 .1em}
-.vc-dialog .vc-w.vc-noted{text-decoration:underline dotted;text-underline-offset:4px}
-.vc-dialog .vc-w.vc-peer{background:var(--hl-soft,rgba(226,156,0,.13))}
-.vc-dialog .vc-w.vc-sel{background:var(--hl,rgba(226,156,0,.3));outline:1px solid var(--amber,#b67f14)}
+.vc-dialog .vc-w.vc-noted{background-image:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px);background-size:100% 1px;background-position:left bottom;background-repeat:no-repeat}
+.vc-dialog .vc-w.vc-peer{background-color:var(--hl-soft,rgba(226,156,0,.13))}
+.vc-dialog .vc-w.vc-sel{background-color:var(--hl,rgba(226,156,0,.3));outline:1px solid var(--amber,#b67f14)}
 .vc-line.vc-hit{background:var(--hl-soft,rgba(226,156,0,.13))}
 .vc-loupe{position:fixed;z-index:5;width:340px;max-width:calc(100vw - 24px);max-height:60dvh;overflow:auto;box-sizing:border-box;background:var(--sheet,#fff);color:var(--ink,#000);border:1px solid var(--rule,#ccc);border-radius:8px;box-shadow:0 12px 32px var(--shadow,rgba(0,0,0,.25));padding:10px 12px;font:13px var(--f-ui,system-ui,sans-serif)}
 .vc-loupe-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}

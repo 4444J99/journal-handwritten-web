@@ -159,6 +159,11 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
         assert.equal(await ev('document.activeElement && document.activeElement.dataset.filter'), 'footnote');
         await ev('document.querySelector(".vc-drawer [data-filter=all]").click()');
 
+        // 4a2. Markings combine: a struck word that carries a note keeps its
+        // strikethrough, and the note mark stays (a background line).
+        assert.deepEqual(await ev(`(() => { const b = document.querySelector('.vc-w[data-coord="${target.word.coord}"]'); b.classList.add('vc-struck');
+          const cs = getComputedStyle(b), out = [cs.textDecorationLine, cs.backgroundImage !== 'none']; b.classList.remove('vc-struck'); return out; })()`), ['line-through', true]);
+
         // 4b. A word-specific note is not highlighted for another word on its line.
         await ev(`document.querySelector('.vc-w[data-coord="${target.next.coord}"]').click()`);
         assert.equal(await ev('document.querySelector(".vc-drawer .vc-note").classList.contains("vc-target")'), false);
