@@ -35,9 +35,15 @@ Each sheet holds, from the reader's own data (site/data/j.json) and nothing else
 - the colophon: the catalogue card of each page, exactly the rows tools/facsimile_post.py
   build_card produces (the card the typeset edition shows), at the foot of the sheet.
 
-Layout: a single portrait page prints with the facsimile beside the text; a landscape page, or a
-version on more than one page, prints with the facsimile above and the text below it. Margins are
-18 mm top and bottom, 16 mm at the sides, on both papers. Every dimension is fixed in millimetres
+Layout (plan()): every manuscript line stays on one printed row. A single portrait page prints
+with the facsimile beside the text (the facsimile column 56% of the printable width) when the
+longest line fits the column beside it; otherwise, and for a landscape page or a version on more
+than one page, the facsimiles sit side by side above the text (60% of the printable height) and
+the text takes the full width, in two columns when it runs past 30 lines and its longest line fits
+half the width. The text is set at the largest of 10.5 to 8 pt at which the longest line fits; a
+line wider than the full width even at 8 pt continues on a second row under a 2 em hanging indent
+(data-fits="no"). The card's seven domains sit in four columns. Margins are 18 mm top and bottom,
+16 mm at the sides, on both papers. Every dimension is fixed in millimetres
 by this build, so what the sheet prints does not depend on the browser's window.
 
 No heading, title line, note or label is added to the page: the visible text is the poem and the
@@ -78,6 +84,11 @@ BESIDE_SHARE = 0.56                        # facsimile column's share of the pri
 BELOW_SHARE = 0.6                          # facsimile's share of the printable height, below
 MM_PER_PX = 25.4 / 96                      # the CSS reference pixel
 TWO_COLUMNS_FROM = 30                      # below: text in two columns when lines + stanza gaps exceed this
+TEXT_PT = (10.5, 10.0, 9.5, 9.0, 8.5, 8.0)   # text sizes tried, largest first, until the longest line fits its column
+CHAR_EM = 0.52                             # a serif character's advance, generous (Times-like faces average below .5 em)
+ILL_EM = 1.6                               # the illegible gap: 1.4 em wide plus its margins
+TEXT_GAP = 10.0                            # mm between the two text columns, below
+PT_MM = 25.4 / 72
 
 
 class Refused(Exception):
@@ -127,8 +138,48 @@ def fit(true_w: float, true_h: float, box_w: float, box_h: float) -> tuple[float
 
 
 def layout(sizes: list[tuple[int, int]]) -> str:
-    """'beside' for a single portrait page, else 'below'."""
+    """'beside' for a single portrait page, else 'below' (before the text is measured; see plan())."""
     return "beside" if len(sizes) == 1 and sizes[0][0] < sizes[0][1] else "below"
+
+
+def line_em(html_text: str, indent: int) -> float:
+    """The printed width of a line in em, estimated generously from its visible characters, its
+    illegible gaps and its indent (0.3 em a leading space, as the reader indents)."""
+    gaps = html_text.count('class="ill"')
+    visible = html.unescape(re.sub(r"<[^>]+>", "", html_text))
+    return len(visible) * CHAR_EM + gaps * ILL_EM + indent * 0.3
+
+
+def text_width(paper: str, mode: str, columns: int) -> float:
+    """The width in mm of one text column."""
+    pw, _ = printable(paper)
+    if mode == "beside":
+        return round(pw - facsimile_box(paper, "beside")[0] - GAP, 1)
+    return round((pw - TEXT_GAP * (columns - 1)) / columns, 1)
+
+
+def plan(paper: str, sh: dict) -> dict:
+    """{mode, columns, pt, fits}: the layout that keeps every manuscript line on one printed row.
+
+    The facsimile goes beside the text only when the page is a single portrait page and the longest
+    line fits the column beside it at some size in TEXT_PT; otherwise the facsimile goes above and the
+    text takes the full width (two columns when it is long and its longest line fits half the width).
+    The text size is the largest in TEXT_PT at which the longest line fits. A line that is wider than
+    the full width even at the smallest size continues on a second row under a 2 em hanging indent
+    (fits False); no line is ever cut."""
+    widest = max((ln["em"] for st in sh["stanzas"] for ln in st if ln["html"] is not None), default=0.0)
+    n_lines = sum(len(st) + 1 for st in sh["stanzas"])
+    options = []
+    if layout([p["px"] for p in sh["pages"]]) == "beside":
+        options.append(("beside", 1))
+    if n_lines > TWO_COLUMNS_FROM:
+        options.append(("below", 2))
+    options.append(("below", 1))
+    for pt in TEXT_PT:
+        for mode, cols in options:
+            if widest * pt * PT_MM <= text_width(paper, mode, cols):
+                return {"mode": mode, "columns": cols, "pt": pt, "fits": True}
+    return {"mode": "below", "columns": 1, "pt": TEXT_PT[-1], "fits": False}
 
 
 def facsimile_box(paper: str, mode: str, n: int = 1) -> tuple[float, float]:
@@ -190,10 +241,12 @@ def reader_line(data: be.Data, page: dict, bi: int, li: int) -> tuple[str, str]:
 # ------------------------------------------------------------------ inputs
 
 def load_release(path: Path) -> list[str]:
-    if not path.exists():
-        return []
+    """The piece ids of a release list. A missing file, or one with no 'pieces' field, is refused rather
+    than read as empty: an empty list makes --write remove every sheet. {"pieces": []} stays valid."""
+    if not path.is_file():
+        raise Unbuildable(f"release list {path.name} does not exist")
     doc = json.loads(path.read_text(encoding="utf-8"))
-    pieces = doc.get("pieces", []) if isinstance(doc, dict) else None
+    pieces = doc.get("pieces") if isinstance(doc, dict) else None
     if not isinstance(pieces, list) or not all(isinstance(p, str) for p in pieces):
         raise Unbuildable(f"{path.name}: 'pieces' is not a list of piece ids")
     return list(dict.fromkeys(pieces))
@@ -233,7 +286,9 @@ def sheet_of(data: be.Data, piece: dict) -> dict:
                     lines.append({"id": lid, "html": None, "indent": 0})
                     continue
                 m = INDENT.match(text)
-                lines.append({"id": lid, "html": render_nodes(nodes), "indent": len(m.group(0)) if m else 0,
+                h = render_nodes(nodes)
+                ind = len(m.group(0)) if m else 0
+                lines.append({"id": lid, "html": h, "indent": ind, "em": line_em(h, ind),
                               "kind": {1: "ttl", 3: "mg"}.get(b.get("t"), "")})
             if lines:
                 stanzas.append(lines)
@@ -244,20 +299,20 @@ def sheet_of(data: be.Data, piece: dict) -> dict:
 
 # ------------------------------------------------------------------ the page
 
-def css(paper: str, mode: str, text_columns: int) -> str:
+def css(paper: str, mode: str, text_columns: int, pt: float = TEXT_PT[0]) -> str:
     p = PAPERS[paper]
     pw, ph = printable(paper)
     fw, _ = facsimile_box(paper, mode)
     grid = (f".sheet{{display:grid;grid-template-columns:{fw}mm minmax(0,1fr);column-gap:{GAP}mm;align-items:start}}"
             if mode == "beside" else ".sheet{display:block}")
-    return "\n".join([
+    return "\n".join(x for x in [
         ":root{--paper:#fff;--ink:#111;--mark:#555;--rule:#bbb}",
         f"@page{{size:{p['size']};margin:{MARGIN_TB}mm {MARGIN_LR}mm}}",
         "*{box-sizing:border-box}",
         "html{-webkit-text-size-adjust:100%;background:#e7e5e0}",
         "body{margin:0;background:#e7e5e0;color:var(--ink);"
         "font-family:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,\"Times New Roman\",serif;"
-        "font-size:10.5pt;line-height:1.4}",
+        f"font-size:{pt}pt;line-height:1.4}}",
         f"main{{width:{p['w']}mm;max-width:100%;margin:16px auto;padding:{MARGIN_TB}mm {MARGIN_LR}mm;background:var(--paper);"
         "box-shadow:0 1px 6px rgba(0,0,0,.18)}",
         f".page{{width:{pw}mm;max-width:100%;margin:0 auto}}",
@@ -268,7 +323,7 @@ def css(paper: str, mode: str, text_columns: int) -> str:
         ".beside .fac{display:block}",
         ".text{margin:0;min-width:0}",
         ".below .text{width:fit-content;max-width:100%;margin:0 auto}",
-        (f".below .text{{columns:{text_columns};column-gap:10mm;width:auto}}" if text_columns > 1 else ""),
+        (f".below .text{{columns:{text_columns};column-gap:{TEXT_GAP}mm;width:auto}}" if text_columns > 1 else ""),
         ".stanza{margin:0 0 1.2em;break-inside:avoid}",
         ".line{padding-left:2em;text-indent:-2em;overflow-wrap:anywhere}",
         ".line.ttl{font-weight:600}",
@@ -286,23 +341,23 @@ def css(paper: str, mode: str, text_columns: int) -> str:
         "@media screen and (max-width:640px){main{margin:0;padding:16px;box-shadow:none}"
         ".sheet{display:block}.fac{flex-wrap:wrap;row-gap:16px}.below .text{columns:1}.card{columns:2}}",
         "@media print{html,body{background:#fff}main{width:auto;margin:0;padding:0;box-shadow:none}.page{width:auto}}",
-    ])
+    ] if x)
 
 
 def render(data: be.Data, sh: dict, paper: str) -> str:
     pid = sh["piece"]
-    mode = layout([p["px"] for p in sh["pages"]])
+    pl = plan(paper, sh)
+    mode, text_columns = pl["mode"], pl["columns"]
     bw, bh = facsimile_box(paper, mode, len(sh["pages"]))
-    n_lines = sum(len(st) + 1 for st in sh["stanzas"])
-    text_columns = 2 if mode == "below" and n_lines > TWO_COLUMNS_FROM else 1
     out = ["<!doctype html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
            '<meta name="robots" content="noindex">',
            f'<meta name="generator" content="{TOOL_VERSION}">',
            f"<title>{html.escape(pid)} {paper}</title>",
-           f"<style>\n{css(paper, mode, text_columns)}\n</style>", "</head>", "<body>", "<main>",
+           f"<style>\n{css(paper, mode, text_columns, pl['pt'])}\n</style>", "</head>", "<body>", "<main>",
            f'<div class="page {mode}" data-piece="{html.escape(pid)}" data-version="{html.escape(sh["version"])}" '
-           f'data-paper="{paper}" data-layout="{mode}">',
+           f'data-paper="{paper}" data-layout="{mode}" data-columns="{text_columns}" data-pt="{pl["pt"]}" '
+           f'data-fits="{"yes" if pl["fits"] else "no"}">',
            '<div class="sheet">', '<figure class="fac">']
     for pg in sh["pages"]:
         w_px, h_px = pg["px"]

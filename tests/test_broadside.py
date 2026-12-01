@@ -177,7 +177,12 @@ class Build(unittest.TestCase):
         self.assertEqual(parsed(self.files["p016-letter.html"]).page["data-layout"], "beside")
         p = parsed(self.files["p020-a4.html"])
         self.assertEqual(p.page["data-layout"], "below")
-        self.assertIn(".below .text{columns:2;", p.css)
+        self.assertNotIn("\n\n", p.css)
+        # a long piece is set in two columns when its widest line fits half the width
+        sh = bs.sheet_of(be.Data(ROOT), PIECES["p020"])
+        sh["stanzas"] = [[dict(ln, em=10.0) for ln in st] for st in sh["stanzas"]]
+        self.assertEqual(bs.plan("a4", sh), {"mode": "below", "columns": 2, "pt": 10.5, "fits": True})
+        self.assertIn(".below .text{columns:2;", bs.css("a4", "below", 2))
         self.assertEqual(bs.layout([(1468, 409)]), "below")
         self.assertEqual(bs.layout([(1000, 1600), (1000, 1600)]), "below")
 
@@ -222,6 +227,90 @@ class Build(unittest.TestCase):
             self.assertLess(text.index('class="text"'), text.index('class="colophon"'))
 
 
+ROWS_JS = r"""
+const {chromium} = require('playwright'); const fs = require('fs');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage(); await p.emulateMedia({media: 'print'});
+  const dir = process.argv[2], out = {};
+  for (const f of fs.readdirSync(dir).sort()) {
+    const mm = f.endsWith('-a4.html') ? %(a4)s : %(letter)s;   // the printable width of the paper
+    await p.setViewportSize({width: Math.floor(mm * 96 / 25.4), height: 1000});
+    await p.goto('file://' + dir + '/' + f);
+    out[f] = await p.evaluate(() => [...document.querySelectorAll('.line:not(.q)')]
+      .filter(el => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5).map(el => el.id));
+  }
+  await b.close(); console.log(JSON.stringify(out));
+})().catch(e => { console.log(JSON.stringify({error: String(e)})); });
+"""
+
+
+class Lineation(unittest.TestCase):
+    """Every manuscript line prints on one row (Codex and CodeRabbit review of #383)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = be.Data(ROOT)
+        cls.sheets = {}
+        for p in J["pieces"]:
+            try:
+                cls.sheets[p["id"]] = bs.sheet_of(cls.data, p)
+            except bs.Unbuildable:
+                pass
+
+    def test_every_piece_fits_its_column(self):
+        self.assertGreater(len(self.sheets), 100)
+        for pid, sh in self.sheets.items():
+            for paper in bs.PAPERS:
+                pl = bs.plan(paper, sh)
+                self.assertTrue(pl["fits"], (pid, paper))
+                widest = max(ln["em"] for st in sh["stanzas"] for ln in st if ln["html"] is not None)
+                self.assertLessEqual(widest * pl["pt"] * bs.PT_MM, bs.text_width(paper, pl["mode"], pl["columns"]))
+
+    def test_a_long_line_moves_the_facsimile_above_then_shrinks_the_text(self):
+        sh = json.loads(json.dumps(self.sheets["p016"]))
+        line = sh["stanzas"][0][0]
+        self.assertEqual(bs.plan("a4", sh)["mode"], "beside")
+        line["em"] = bs.text_width("a4", "beside", 1) / (10.5 * bs.PT_MM) + 1      # too wide beside the facsimile
+        self.assertEqual(bs.plan("a4", sh), {"mode": "below", "columns": 1, "pt": 10.5, "fits": True})
+        line["em"] = bs.text_width("a4", "below", 1) / (9.0 * bs.PT_MM) - 0.1      # fits full width at 9 pt only
+        self.assertEqual(bs.plan("a4", sh), {"mode": "below", "columns": 1, "pt": 9.0, "fits": True})
+        line["em"] = bs.text_width("a4", "below", 1) / (8.0 * bs.PT_MM) + 1        # wider than the page at 8 pt
+        self.assertEqual(bs.plan("a4", sh)["fits"], False)
+        page = parsed(bs.render(self.data, sh, "a4")).page
+        self.assertEqual((page["data-layout"], page["data-pt"], page["data-fits"]), ("below", "8.0", "no"))
+
+    def test_line_width_estimate(self):
+        self.assertAlmostEqual(bs.line_em("abc", 0), 3 * bs.CHAR_EM)
+        self.assertAlmostEqual(bs.line_em('a<del>b</del> &amp;', 2), 4 * bs.CHAR_EM + 0.6)
+        self.assertAlmostEqual(bs.line_em('<span class="ill" role="img" aria-label="illegible"></span>', 0), bs.ILL_EM)
+
+    def test_printed_rows_in_a_browser(self):
+        """The widest lines, set in Chromium at each paper's printable width, take one row each."""
+        import shutil
+        import subprocess
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        widest = sorted(self.sheets, key=lambda pid: -max(ln["em"] for st in self.sheets[pid]["stanzas"]
+                                                           for ln in st if ln["html"] is not None))[:6]
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "broadside"
+            out.mkdir()
+            (Path(td) / "img").symlink_to(ROOT / "site" / "img")
+            for name, text in bs.build(ROOT, release=widest).items():
+                (out / name).write_text(text, encoding="utf-8")
+            js = Path(td) / "rows.cjs"
+            js.write_text(ROWS_JS % {"a4": bs.printable("a4")[0], "letter": bs.printable("letter")[0]})
+            r = subprocess.run(["node", str(js), str(out)], capture_output=True, text=True, timeout=300)
+            try:
+                res = json.loads(r.stdout.strip().splitlines()[-1])
+            except (IndexError, ValueError):
+                self.skipTest(f"playwright did not run: {r.stderr.strip()[:200]}")
+            if "error" in res:
+                self.skipTest(f"playwright/Chromium not available: {res['error'][:200]}")
+            self.assertEqual(len(res), 2 * len(widest))
+            self.assertEqual({f: ids for f, ids in res.items() if ids}, {})
+
+
 class Refusals(unittest.TestCase):
     def test_repository_release_list(self):
         released = sorted(set(json.loads((ROOT / "release" / "public.json").read_text())["pieces"]))
@@ -253,6 +342,25 @@ class Refusals(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("nope", err)
             self.assertFalse(out.exists())
+
+    def test_a_missing_or_malformed_release_list_is_refused_and_nothing_removed(self):
+        with tempfile.TemporaryDirectory() as td:
+            rel, out = Path(td) / "public.json", Path(td) / "out"
+            rel.write_text(json.dumps({"pieces": ["p023"]}))
+            self.assertEqual(run("--release", rel, "--out", out)[0], 0)
+            before = sorted(p.name for p in out.iterdir())
+            for body in (None, {}, {"pieces": "p023"}, ["p023"]):
+                if body is None:
+                    rel.unlink()
+                else:
+                    rel.write_text(json.dumps(body))
+                code, _, err = run("--release", rel, "--out", out)
+                self.assertEqual(code, 2, body)
+                self.assertIn("refused", err)
+                self.assertEqual(sorted(p.name for p in out.iterdir()), before, body)
+            rel.write_text(json.dumps({"pieces": []}))          # an explicit empty list withdraws every sheet
+            self.assertEqual(run("--release", rel, "--out", out)[0], 0)
+            self.assertEqual(list(out.iterdir()), [])
 
     def test_write_removes_sheets_no_longer_released(self):
         with tempfile.TemporaryDirectory() as td:

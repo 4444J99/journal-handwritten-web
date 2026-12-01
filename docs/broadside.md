@@ -21,7 +21,8 @@ margins (`@page`), so choose the matching paper and leave scaling at 100% / "def
 
 Only released pieces: those named in `release/public.json`, the list `tools/build_public.py`
 publishes from. A piece not in it is refused (`--piece`: exit 3, `build(..., pieces=)`: `Refused`).
-A release list naming a piece the reader data does not hold, or a released piece whose top version
+A release list that is missing, has no `pieces` field, or names a piece the reader data does not
+hold, or a released piece whose top version
 is not on a notebook page (so has no facsimile), is refused with exit 2. The list is empty on
 2026-12-01, so `--write` writes nothing and `site/broadside/` does not exist yet.
 
@@ -43,10 +44,17 @@ the card's `frame.page`) at the set's recorded scan resolution (`release/facsimi
 reader scan's own pixels at 96 to the inch. Each image carries `data-true` (true size, mm),
 `data-mm` (printed size, mm) and `data-basis` (`paper` or `pixels`).
 
-**Layout.** A single portrait page: the facsimile in a left column (56% of the printable width),
-the text beside it. A landscape page, or a version on two or more pages: the facsimiles side by side
-across the printable width, up to 60% of the printable height, the text below them (in two columns
-when it runs past 30 lines including stanza gaps). The card's seven domains sit in four columns at
+**Layout.** Chosen so every manuscript line prints on one row (`plan()`). A single portrait page:
+the facsimile in a left column (56% of the printable width), the text beside it, when the longest
+line fits that column. Otherwise, and for a landscape page or a version on two or more pages: the
+facsimiles side by side across the printable width, up to 60% of the printable height, the text
+below them at full width (in two columns when it runs past 30 lines including stanza gaps and its
+longest line fits half the width). The text is set at the largest of 10.5, 10, 9.5, 9, 8.5 and 8 pt
+at which the longest line fits. A line's width is estimated generously from its visible characters
+(0.52 em each), its illegible gaps and its indent; a line wider than the full width even at 8 pt
+would continue on a second row under a 2 em hanging indent and the sheet is marked
+`data-fits="no"`. On 2026-12-01 every piece fits at 10.5 pt on both papers (124 beside or below in
+one column, 2 in two columns), and Chromium sets each line of the widest pieces on one row. The card's seven domains sit in four columns at
 the foot. A long poem continues onto a second sheet, each stanza kept whole where it fits on one.
 
 **Text.** One manuscript line is one printed line, one block one stanza; indentation follows the
@@ -76,8 +84,13 @@ touching `release/public.json` and holds:
 - the text's line ids and words equal the reader's lines of the top version;
 - the counts of `illegible` and `uncertain reading` marks equal the marks in the text;
 - the colophon equals `build_card`'s rows, and no other visible text;
+- every piece's longest line fits its column at the chosen size; a too-long line moves the
+  facsimile above, then shrinks the text, then is marked `data-fits="no"`; in Chromium (when
+  node and Playwright are installed, else the test skips) the six widest pieces print every line on
+  one row at each paper's printable width;
 - refusals: an unreleased piece (`Refused`, exit 3), an unknown piece in the release list
-  (exit 2), a released piece with no notebook facsimile; `--write` removes sheets no longer
+  (exit 2), a missing or malformed release list (exit 2, no sheet removed; `{"pieces": []}` is
+  valid and removes them all), a released piece with no notebook facsimile; `--write` removes sheets no longer
   released, and the committed `site/broadside/` equals a fresh build (`--check`).
 
 When the release list changes, run `--write` and then `python3 tools/check.py --write`.
