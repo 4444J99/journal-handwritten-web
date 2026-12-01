@@ -162,6 +162,18 @@ class DateEstimate(unittest.TestCase):
             w = cf.chronology_windows([piece], chron)
             self.assertEqual(w[0]["anchors"], ["ph-jan"], piece)
 
+    def test_windows_only_from_the_cards_own_page(self):
+        def entry(piece, surface, start, end):
+            return {"piece_id": piece, "witnesses": {"codex_scan": {"surface_id": surface}},
+                    "chronology": {"date_basis": "interpolated", "est_start": start, "est_end": end}}
+        chron = {"physical_codex_order": [entry("p001", "diary1", "2014-01-01", "2014-01-20"),
+                                          entry("p126", "diary62a", "2014-12-01", "2014-12-20")]}
+        # diary62a carries a version of p001 and of p126: only p126's window is on this page
+        d = cf.date_estimate(self.TVAL, ["p001", "p126"], chron, "diary62a")
+        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-12-01", "2014-12-20"))
+        self.assertEqual(d["precision"]["value"], "range")
+        self.assertEqual(cf.date_estimate(self.TVAL, ["p001", "p126"], chron)["precision"]["value"], "conflict")
+
     def test_unknown_and_conflict(self):
         d = cf.date_estimate({"written": None}, [], None)
         self.assertEqual((d["earliest"]["value"], d["precision"]["value"]), ("unknown", "unknown"))
@@ -209,6 +221,7 @@ class Weather(unittest.TestCase):
 
         values = cf.fetch_day("2014-05-24", 39.7817, -89.6501, opener=opener)
         self.assertIn("latitude=39.78", seen[0])
+        self.assertIn("models=era5", seen[0])
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "weather-cache.json"
             cf.add_to_cache("2014-05-24", "Springfield, Illinois, USA", values, p)
@@ -226,6 +239,7 @@ class Weather(unittest.TestCase):
     def test_repository_cache_names_its_source(self):
         doc = cf.load_cache()
         self.assertTrue(doc["source"]["name"] and doc["source"]["url"])
+        self.assertEqual(doc["source"]["model"], cf.ERA5_MODEL)
         self.assertIsInstance(doc["entries"], dict)
 
 

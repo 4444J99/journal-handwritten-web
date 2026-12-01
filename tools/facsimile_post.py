@@ -259,7 +259,7 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     shown["record"] = card_fields.build_record(
         stanzas=[[t for t, _ in ls] for ls in texts], tval=tval, set_doc=inp.set,
         piece_ids=sorted(it["id"] for it in items), chron=inp.chronology, cache=inp.weather,
-        card_keys=[f"{d}.{k}" for d in DOMAINS for k, _ in shown[d]])
+        card_keys=[f"{d}.{k}" for d in DOMAINS for k, _ in shown[d]], page_id=page_id)
     return shown
 
 

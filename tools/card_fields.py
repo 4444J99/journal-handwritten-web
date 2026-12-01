@@ -366,12 +366,19 @@ def _anchor_photo(entry: dict, entries: list) -> list[str]:
     return [min(dated)[1]] if dated else []
 
 
-def chronology_windows(piece_ids: list[str], chron: dict | None) -> list[dict]:
-    """Dated windows source/chronology.json gives for these pieces (confirmed photo witnesses only)."""
+def chronology_windows(piece_ids: list[str], chron: dict | None, page_id: str | None = None) -> list[dict]:
+    """Dated windows source/chronology.json gives for these pieces (confirmed photo witnesses only).
+
+    With page_id, only windows whose entry sits on that page (witnesses.codex_scan.surface_id): a piece
+    with versions on several pages is dated on its primary page, and that window is not evidence for
+    the writing of another page."""
     out = []
     entries = (chron or {}).get("physical_codex_order", []) or []
     for e in entries:
         if e.get("piece_id") not in piece_ids:
+            continue
+        surface = ((e.get("witnesses") or {}).get("codex_scan") or {}).get("surface_id")
+        if page_id is not None and surface != page_id:
             continue
         c = e.get("chronology") or {}
         if c.get("date_basis") in ("photo_anchored", "interpolated") and c.get("est_start") and c.get("est_end"):
@@ -384,7 +391,7 @@ def chronology_windows(piece_ids: list[str], chron: dict | None) -> list[dict]:
     return sorted(out, key=lambda w: (w["piece"], w["start"], w["end"]))
 
 
-def date_estimate(tval: dict, piece_ids: list[str], chron: dict | None) -> dict:
+def date_estimate(tval: dict, piece_ids: list[str], chron: dict | None, page_id: str | None = None) -> dict:
     """Earliest and latest dates of writing, each with the evidence that sets it.
 
     Bounds start from the set's 'written' estimate and are narrowed by any dated window the
@@ -398,7 +405,7 @@ def date_estimate(tval: dict, piece_ids: list[str], chron: dict | None) -> dict:
         src = f"set estimate written '{tval.get('written')}' ({SET_PROV}), basis {tval.get('written.basis') or 'null'}"
         ev_lo.append(src)
         ev_hi.append(src)
-    for w in chronology_windows(piece_ids, chron):
+    for w in chronology_windows(piece_ids, chron, page_id):
         src = f"source/chronology.json {w['piece']} {w['basis']} {w['start']}..{w['end']}" + (
             " anchors " + " ".join(w["anchors"]) if w["anchors"] else "")
         if earliest is None or w["start"] > earliest:
@@ -482,9 +489,9 @@ CARD_PROVENANCE = {
 
 
 def build_record(*, stanzas: list[list[str]], tval: dict, set_doc: dict, piece_ids: list[str],
-                 chron: dict | None, cache: dict, card_keys: list[str]) -> dict:
+                 chron: dict | None, cache: dict, card_keys: list[str], page_id: str | None = None) -> dict:
     """The computed record for one page. card_keys: 'domain.field' for every displayed card field."""
-    dates = date_estimate(tval, piece_ids, chron)
+    dates = date_estimate(tval, piece_ids, chron, page_id)
     written_day = dates["earliest"]["value"] if dates["precision"]["value"] == "day" else None
     scan = scan_block(tval, set_doc)
     events = []
@@ -576,15 +583,17 @@ def validate(rec) -> list[str]:
 # ------------------------------------------------------------------ weather cache filling (network, by hand)
 
 OPEN_METEO = "https://archive-api.open-meteo.com/v1/archive"
+ERA5_MODEL = "era5"  # asked for explicitly: the default "best match" mixes IFS HRES, ERA5 and ERA5-Land
 DAILY = ("temperature_2m_max", "temperature_2m_min", "precipitation_sum", "weather_code", "wind_speed_10m_max")
-CACHE_SOURCE = {"name": "Open-Meteo Historical Weather API (ERA5 reanalysis)", "url": OPEN_METEO,
+CACHE_SOURCE = {"name": "Open-Meteo Historical Weather API (ERA5 reanalysis)", "url": OPEN_METEO, "model": ERA5_MODEL,
                 "licence": "CC BY 4.0", "units": {"temperature": "°C", "precipitation": "mm", "wind": "km/h"},
                 "weather_code": "WMO code"}
 
 
 def fetch_day(day: str, lat: float, lon: float, opener=urllib.request.urlopen) -> dict:
     q = urllib.parse.urlencode({"latitude": f"{lat:.2f}", "longitude": f"{lon:.2f}", "start_date": day,
-                                "end_date": day, "daily": ",".join(DAILY), "timezone": "auto"})
+                                "end_date": day, "daily": ",".join(DAILY), "timezone": "auto",
+                                "models": ERA5_MODEL})
     with opener(f"{OPEN_METEO}?{q}", timeout=30) as r:
         doc = json.loads(r.read().decode("utf-8"))
     daily = doc.get("daily") or {}
