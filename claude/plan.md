@@ -6,6 +6,8 @@ Author decisions (issue #207, 2026-11-29): release means the facsimile (scanned 
 
 Public content audit (WANTED, "show the work alone"; author's rule: no AI-written creative or interpretive text a reader sees): `tools/public_audit.py` checks the live or built site's lines against the author's readings and the facsimile packages' card, caption, tags and alt text against the record; report only. First run 2026-12-01: all 22 public lines of p001 are the author's reading; finding: `release/public.json` is empty while p001 is live (left for the author, since a later Edition post rebuilds the site from that list).
 
+Card record (#222; author, #207: card as uniform textual data that will drive audio and visuals, wants meter, prosody, weather and planetary charting, dates estimated "like archaeologists"): `tools/card_fields.py` adds a computed `record` to each package's `card.json` (prosody, scan, planets, weather from a cache only, date estimate with evidence, provenance on every field); no slide shows it. See `docs/facsimile.md`, "The card record".
+
 Verify tab (gate b of the typeset Edition): the Studio's **Verify** tab lists pieces by fewest lines left to verify and walks one piece line by line beside its scan region, one keypress per confirmation, writing the same review documents as the Review tab; see `docs/verify-flow.md`. Nothing is confirmed automatically or in bulk there.
 
 ## Public-by-design repository and multi-lane corpus — 2026-11-25

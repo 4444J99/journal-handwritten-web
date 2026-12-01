@@ -1,0 +1,832 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "versforms.card-record.v1",
+ "title": "Catalogue card record (card.json 'record')",
+ "description": "The computed fields tools/card_fields.py writes into each facsimile package's card.json beside the four displayed domains. Every field is {value, provenance}. See docs/facsimile.md, 'The card record'.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "version",
+  "prosody",
+  "scan",
+  "planets",
+  "weather",
+  "date_estimate",
+  "card"
+ ],
+ "$defs": {
+  "provenance": {
+   "type": "string",
+   "description": "Where the value came from: a computation (with its version), a set value, the scan provenance, the weather cache or the chronology."
+  },
+  "unknown": {
+   "const": "unknown"
+  },
+  "day": {
+   "type": "string",
+   "description": "YYYY-MM-DD"
+  },
+  "chart": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "stamp",
+    "precision",
+    "time_zone",
+    "utc_window",
+    "computed_at_utc",
+    "frame",
+    "bodies",
+    "moon_elongation",
+    "moon_illuminated",
+    "accuracy"
+   ],
+   "properties": {
+    "stamp": {
+     "type": "string"
+    },
+    "precision": {
+     "enum": [
+      "day",
+      "minute"
+     ]
+    },
+    "time_zone": {
+     "type": "string"
+    },
+    "utc_window": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "computed_at_utc": {
+     "type": "string"
+    },
+    "frame": {
+     "type": "string"
+    },
+    "bodies": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "Sun",
+      "Moon",
+      "Mercury",
+      "Venus",
+      "Mars",
+      "Jupiter",
+      "Saturn",
+      "Uranus",
+      "Neptune"
+     ],
+     "properties": {
+      "Sun": {
+       "$ref": "#/$defs/body"
+      },
+      "Moon": {
+       "$ref": "#/$defs/body"
+      },
+      "Mercury": {
+       "$ref": "#/$defs/body"
+      },
+      "Venus": {
+       "$ref": "#/$defs/body"
+      },
+      "Mars": {
+       "$ref": "#/$defs/body"
+      },
+      "Jupiter": {
+       "$ref": "#/$defs/body"
+      },
+      "Saturn": {
+       "$ref": "#/$defs/body"
+      },
+      "Uranus": {
+       "$ref": "#/$defs/body"
+      },
+      "Neptune": {
+       "$ref": "#/$defs/body"
+      }
+     }
+    },
+    "moon_elongation": {
+     "type": "number"
+    },
+    "moon_illuminated": {
+     "type": "number"
+    },
+    "accuracy": {
+     "type": "string"
+    }
+   }
+  },
+  "body": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "longitude",
+    "sign",
+    "degree_in_sign",
+    "uncertainty"
+   ],
+   "properties": {
+    "longitude": {
+     "type": "number"
+    },
+    "sign": {
+     "enum": [
+      "Aries",
+      "Taurus",
+      "Gemini",
+      "Cancer",
+      "Leo",
+      "Virgo",
+      "Libra",
+      "Scorpio",
+      "Sagittarius",
+      "Capricorn",
+      "Aquarius",
+      "Pisces"
+     ]
+    },
+    "degree_in_sign": {
+     "type": "number"
+    },
+    "uncertainty": {
+     "type": "number",
+     "description": "degrees the body moves across the UTC window"
+    }
+   }
+  },
+  "metre": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "guess",
+    "confidence",
+    "mode",
+    "share",
+    "length",
+    "lines",
+    "mean",
+    "spread"
+   ],
+   "properties": {
+    "guess": {
+     "enum": [
+      "regular",
+      "irregular",
+      "undetermined"
+     ]
+    },
+    "confidence": {
+     "type": "number"
+    },
+    "mode": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "share": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "length": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "lines": {
+     "type": "integer"
+    },
+    "mean": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "spread": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   }
+  },
+  "strings": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "maybe_text": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ },
+ "properties": {
+  "version": {
+   "type": "object",
+   "required": [
+    "value",
+    "provenance"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "const": "card-record/1"
+    },
+    "provenance": {
+     "$ref": "#/$defs/provenance"
+    }
+   }
+  },
+  "prosody": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "lines",
+    "stanzas",
+    "stanza_shape",
+    "syllables_per_line",
+    "syllables_per_stanza",
+    "syllables_total",
+    "metre"
+   ],
+   "properties": {
+    "lines": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "integer"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "stanzas": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "integer"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "stanza_shape": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "lines_per_stanza",
+        "kind"
+       ],
+       "properties": {
+        "lines_per_stanza": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        "kind": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "syllables_per_line": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       }
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "syllables_per_stanza": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "syllables_total": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "integer"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "metre": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/metre"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    }
+   }
+  },
+  "scan": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "recorded",
+    "date",
+    "clock_time",
+    "time_zone",
+    "precision",
+    "basis",
+    "device",
+    "archive",
+    "spread_pixels",
+    "resolution",
+    "embedded_metadata"
+   ],
+   "properties": {
+    "recorded": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "date": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "clock_time": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "time_zone": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "basis": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "device": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "archive": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "spread_pixels": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "resolution": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "embedded_metadata": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/maybe_text"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "precision": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "enum": [
+        "day",
+        "minute",
+        "unknown"
+       ]
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    }
+   }
+  },
+  "planets": {
+   "type": "object",
+   "required": [
+    "written"
+   ],
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "value",
+     "provenance"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "value": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/chart"
+       },
+       {
+        "$ref": "#/$defs/unknown"
+       }
+      ]
+     },
+     "provenance": {
+      "$ref": "#/$defs/provenance"
+     }
+    }
+   }
+  },
+  "weather": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "value",
+    "reason",
+    "source",
+    "provenance"
+   ],
+   "properties": {
+    "value": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/unknown"
+      },
+      {
+       "type": "object"
+      }
+     ]
+    },
+    "reason": {
+     "$ref": "#/$defs/maybe_text"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "required": [
+        "name",
+        "url"
+       ]
+      }
+     ]
+    },
+    "provenance": {
+     "$ref": "#/$defs/provenance"
+    }
+   }
+  },
+  "date_estimate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "earliest",
+    "earliest_evidence",
+    "latest",
+    "latest_evidence",
+    "span_days",
+    "precision",
+    "excluded"
+   ],
+   "properties": {
+    "earliest": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "string"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "earliest_evidence": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/strings"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "latest": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": "string"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "latest_evidence": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/strings"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "span_days": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "precision": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "enum": [
+        "day",
+        "range",
+        "conflict",
+        "unknown"
+       ]
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    },
+    "excluded": {
+     "type": "object",
+     "required": [
+      "value",
+      "provenance"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/strings"
+      },
+      "provenance": {
+       "$ref": "#/$defs/provenance"
+      }
+     }
+    }
+   }
+  },
+  "card": {
+   "type": "object",
+   "description": "The provenance of every displayed card field, keyed domain.field; value is the key itself.",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "value",
+     "provenance"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "value": {
+      "type": "string"
+     },
+     "provenance": {
+      "$ref": "#/$defs/provenance"
+     }
+    }
+   }
+  }
+ }
+}
