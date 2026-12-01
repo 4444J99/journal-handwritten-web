@@ -188,6 +188,7 @@ tools/corrections.py      validates the log, applies it to every surface that sh
 tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
+tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
 release/public.json       the released pieces — the only content that leaves this repository
 exports/                  studio database exports, one JSON file per document (rebuild input)
 docs/chats/               one plan record per Project chat
@@ -344,6 +345,9 @@ repository:
   public-safe metadata: witness IDs/UUIDs, SHA-256 digests, timestamps, camera model, scores,
   statuses and piece IDs. Raw note text, raw OCR text, private titles/folders and `local_path`
   never cross into them.
+
+Every related `4444J99` repository and its actual seam with this one (wired, contract or none) is in
+[docs/ecosystem.md](docs/ecosystem.md).
 
 The published site lives in **`4444J99/versforms`** and is deployed by Cloudflare Pages. Only
 pieces listed in `release/public.json` go there:

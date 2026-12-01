@@ -53,7 +53,7 @@ SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "
 # NOT preflighted here: tools/variorum_ast.py degrades gracefully without it
 # (JHW #198), so the gate must run on a bare checkout. bootstrap_env.py
 # verifies that stack instead.
-REQUIRED_MODULES = {"PIL": "Pillow", "fontTools": "fonttools", "brotli": "brotli", "markdown": "Markdown", "numpy": "numpy", "rapidfuzz": "rapidfuzz"}
+REQUIRED_MODULES = {"PIL": "Pillow", "fontTools": "fonttools", "brotli": "brotli", "markdown": "Markdown", "numpy": "numpy", "rapidfuzz": "rapidfuzz", "cryptography": "cryptography"}
 INFO = chr(0x2139)  # the information mark node's test reporter prints before counts
 
 
