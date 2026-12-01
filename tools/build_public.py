@@ -316,6 +316,10 @@ def load_release(path):
     return json.loads(p.read_text()) if p.exists() else {"pieces": []}
 
 
+# Reader modules copied beside index.html when present (the page or another module loads them).
+READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs")
+
+
 def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None):
     """Write the public site for the pieces in `want` into `out`; returns a summary dict.
 
@@ -458,7 +462,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
 
     # Refuse a broken module closure before replacing a previous output. The
     # package verifier is loaded by the feature adapter, not directly by HTML.
-    reader_assets = ("reader-features.js", "reader-packages.js")
+    reader_assets = READER_ASSETS
     if want:
         reader_text = (site / "index.html").read_text(encoding="utf-8")
         for asset in reader_assets:
@@ -645,6 +649,15 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     if unavailable:
         pub["sourceAnchors"] = unavailable
     (out / "data" / "j.json").write_text(json.dumps(pub, ensure_ascii=False, separators=(",", ":")))
+    # Translations (JHW #227): only public translations of the versions released here,
+    # and only while their recorded source fingerprint is this release's binding.
+    trans_path, translations_written = site / "data" / "translations.json", 0
+    if want and trans_path.is_file():
+        from translations import public_sidecar, sidecar_text
+        public_trans = public_sidecar(json.loads(trans_path.read_text(encoding="utf-8")), bindings)
+        if public_trans["translations"]:
+            (out / "data" / "translations.json").write_text(sidecar_text(public_trans), encoding="utf-8")
+            translations_written = len(public_trans["translations"])
 
     fonts, font_error = [], None
     if want:
@@ -671,7 +684,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
-            "pools": pools}
+            "pools": pools, "translations": translations_written}
 
 
 def main():

@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.variorum-dialog{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);box-sizing:border-box;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:16px;overflow:auto}.variorum-dialog::backdrop{background:var(--desk)}.variorum-dialog button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:8px}.vf-grid{display:grid;overflow:visible;gap:0 20px;font-family:var(--f-hand);align-items:stretch}.vf-cell{padding:12px;border-bottom:1px solid var(--rule);white-space:pre-wrap;min-width:260px}.vf-cell p{margin:0;font-size:1.3rem;line-height:1.8}.vf-column-label,.vf-part-label{visibility:hidden;font-family:var(--f-ui);font-size:.75rem}.vf-labels .vf-column-label,.vf-labels .vf-part-label{visibility:visible}.vf-cell[data-state]{color:var(--ink-2)}.vf-comparison{background:var(--hl-soft)}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.variorum-dialog{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);box-sizing:border-box;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:16px;overflow:auto}.variorum-dialog::backdrop{background:var(--desk)}.variorum-dialog button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:8px}.vf-grid{display:grid;overflow:visible;gap:0 20px;font-family:var(--f-hand);align-items:stretch}.vf-cell{padding:12px;border-bottom:1px solid var(--rule);white-space:pre-wrap;min-width:260px}.vf-cell p{margin:0;font-size:1.3rem;line-height:1.8}.vf-column-label,.vf-part-label{visibility:hidden;font-family:var(--f-ui);font-size:.75rem}.vf-labels .vf-column-label,.vf-labels .vf-part-label{visibility:visible}.vf-cell[data-state]{color:var(--ink-2)}.vf-comparison{background:var(--hl-soft)}body.hastrans #dock-ver{display:flex}body.hastrans:not(.stk):not(.hasver) #dock-ver>:not(h3):not(#v-trans-btn):not(#v-coords){display:none}.tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-grid .vf-cell{min-width:0}.tr-meta{font-family:var(--f-ui);font-size:.75rem;color:var(--ink-2);margin:8px 0}</style></head><body>
 <title>Journal, 2014–2015</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -273,7 +273,8 @@ body.side-book.v-scan [data-only="text"]{display:none!important}
 #strip .ph{width:30px;height:44px}
 #strip .page-label,.chip .chip-label{font-size:11px;line-height:1.2;white-space:nowrap}
 .dock{display:none;width:100%;min-width:0}
-body.side-book.m-rev #dock-rev,body.side-book.m-hf #dock-hf,body.side-canvas.stk #dock-ver,body.side-book.m-journal.hasver #dock-ver{display:flex}
+body.side-book.m-rev #dock-rev,body.side-book.m-hf #dock-hf,body.side-canvas.stk #dock-ver,body.side-book.m-journal.hasver #dock-ver,body.side-book.m-journal.hascoords #dock-ver{display:flex}
+body.side-book.m-journal.hascoords:not(.hasver) #dock-ver>:not(h3):not(#v-coords):not(#v-trans-btn){display:none}
 .dock .row{flex-wrap:wrap;width:100%;justify-content:flex-start}
 #vdots{overflow-x:auto;min-width:0;max-width:100%;flex-wrap:nowrap;padding:2px}
 #vdots .chip{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
@@ -916,7 +917,10 @@ function forwardHash(){
   // A page address with a block/line focus (#study-<page>-<b>-<l>, as setHash() writes it)
   // follows its bare page address and keeps the focus; readHash() drops a focus that no
   // longer fits the page.
-  const focus = /^(\/#(?:read|words|study)-[a-z0-9]+)(-\d+-\d+)$/.exec(key);
+  // A Coordinates address (#piece/<piece>/<version>/<address>, JHW #216) follows its
+  // version address the same way and keeps the /<address> part.
+  const focus = /^(\/#(?:read|words|study)-[a-z0-9]+)(-\d+-\d+)$/.exec(key)
+    || /^(\/#piece\/[^/]+\/[^/]+)(\/.+)$/.exec(key);
   const exact = own(key);
   const r = exact || (focus && own(focus[1]));
   if (!r || typeof r.to !== "string" || !r.to.startsWith("/#")) return;
@@ -949,6 +953,39 @@ async function loadNotes(){
       await new Promise(res => setTimeout(res, 350 * Math.pow(3, k)));
     }
   }
+}
+/* ---------- translations (JHW #227): the sidecar (site/data/translations.json),
+   generated by tools/translations.py from source/translations/. Same fail-soft
+   shape as loadNotes: no sidecar, or none for a version, means no control. */
+let TRANSLATIONS_LAYER = null;
+let TRANSLATIONS = {records: [], index: null, loaded: false};
+async function loadTranslations(){
+  try { TRANSLATIONS_LAYER = await import("./translations-layer.mjs"); }
+  catch(e){ console.warn("translations-layer unavailable; translations off:", e.message); return; }
+  for (let k = 0; k < 3; k++){
+    try {
+      const r = await fetch("data/translations.json", {cache:"no-cache"});
+      if (!r.ok){ const e = new Error(r.status); e.final = r.status < 500; throw e; }
+      let d; try { d = await r.json(); } catch(_){ const e = new Error("not json"); e.final = true; throw e; }
+      const {records, errors} = TRANSLATIONS_LAYER.validateSidecar(d);
+      if (errors.length) console.warn("translations.json invalid records dropped:", errors.join("; "));
+      TRANSLATIONS.records = records; TRANSLATIONS.loaded = true; return;
+    } catch(e){
+      if (e.final || k === 2){ console.warn("translations.json unavailable; translations off:", e.message); return; }
+      await new Promise(res => setTimeout(res, 350 * Math.pow(3, k)));
+    }
+  }
+}
+function initTranslations(){
+  if (!TRANSLATIONS_LAYER || !TRANSLATIONS.loaded) return;
+  TRANSLATIONS.index = TRANSLATIONS_LAYER.indexSidecar(TRANSLATIONS.records);
+}
+// Translations of one version whose recorded source fingerprint is the
+// version's current one; [] when there are none (the control stays hidden).
+function translationsForVersion(pieceId, versionId){
+  if (!TRANSLATIONS.index || !TRANSLATIONS_LAYER) return [];
+  const fp = DATA?.sourceBindings?.[pieceId + "/" + versionId]?.sourceFingerprint;
+  return TRANSLATIONS_LAYER.translationsFor(TRANSLATIONS.index, pieceId, versionId, fp);
 }
 function initNotes(){
   if (!NOTES_LAYER || !NOTES.loaded) return;
@@ -3487,7 +3524,8 @@ function verUI(){
   const S = side === "canvas" && focus && !focus.out && focus.stk;
   const g = S ? S.g : side === "book" && B.mode === "journal" ? bookPiece() : null;
   body.classList.toggle("stk", !!S); body.classList.toggle("hasver", g !== null && g !== undefined);
-  if (g === null || g === undefined){ verKey = ""; return; }
+  syncCoordsButton(); // also for single-version pieces, which have no version controls
+  if (g === null || g === undefined){ verKey = ""; updateTranslationControl(); return; }
   const pc = PIECES[g];
   const cur = S ? pc.st[S.layers[clamp(Math.round(S.pt), 0, S.layers.length - 1)].v] : bookCurVer(g);
   const curV = pc.V[cur], curMethod = curV.method === undefined ? 'original' : curV.method;
@@ -3516,6 +3554,7 @@ function verUI(){
   const vsrc = $("#vsrc"), foldBtn = $("#v-fold-btn"), foldHost = $("#vfold");
   const isDerived = curMethod === 'cut-up' || curMethod === 'erasure';
   if (foldBtn) foldBtn.hidden = !isDerived;
+  updateTranslationControl();
   // The panel is for the focused version; a focus or version change makes
   // its content stale, so it closes here and re-opens on an explicit tap.
   if (foldHost) foldHost.hidden = true;
@@ -3803,19 +3842,21 @@ function variorumSource(){
   const pc=PIECES[g],version=pc.V[bookCurVer(g)];
   return version?{pieceId:pc.id,versionId:version.id}:null;
 }
+// A version's lines in reading order, [{lineId, text, breakBefore}], as the reader shows them.
+function versionSourceLines(v){
+  if(Array.isArray(v.lines))return v.lines;
+  const pages=v.s==='s'&&v.pg?[[v.pg,(BYID[v.pg]?.B||[]).map((_,i)=>i)]]:v.P||[];
+  const lines=[];
+  for(const [pg,bs]of pages){const p=BYID[pg];for(const bi of bs){const b=p?.B[bi];for(const [li,nodes]of (b?._n||[]).entries())lines.push({lineId:b.lineIds?.[li]||`${pg}-${bi}-${li}`,text:cleanText(nodes),breakBefore:lines.length>0&&li===0});}}
+  return lines;
+}
 /* Variorum: a view of the existing stack, with one vertical row grid. */
 let variorumClose = null;
 function openVariorum(pieceId, initialVersionId, single=false){
  if(variorumClose)variorumClose();
  const pc=PIECES.find(p=>p.id===pieceId);if(!pc)return;
  const maps=pc.variorum?.maps||{},parts=pc.variorum?.parts||[];
- const sourceLines=v=>{
-  if(Array.isArray(v.lines))return v.lines;
-  const pages=v.s==='s'&&v.pg?[[v.pg,(BYID[v.pg]?.B||[]).map((_,i)=>i)]]:v.P||[];
-  const lines=[];
-  for(const [pg,bs]of pages){const p=BYID[pg];for(const bi of bs){const b=p?.B[bi];for(const [li,nodes]of (b?._n||[]).entries())lines.push({lineId:b.lineIds?.[li]||`${pg}-${bi}-${li}`,text:cleanText(nodes),breakBefore:lines.length>0&&li===0});}}
-  return lines;
- };
+ const sourceLines=versionSourceLines;
  const origin=document.activeElement,abort=new AbortController(),dialog=document.createElement('dialog'),toolbar=document.createElement('div'),grid=document.createElement('div');
  dialog.className='variorum-dialog';dialog.setAttribute('aria-label',single?'Version':'Variorum');
  const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -3848,6 +3889,124 @@ const variorumButton=document.createElement('button');variorumButton.type='butto
 const foldButton=document.createElement('button');foldButton.type='button';foldButton.className='b';foldButton.textContent='Fold to source';foldButton.id='v-fold-btn';foldButton.hidden=true;
 foldButton.onclick=async()=>{const source=variorumSource();if(!source)return;const host=document.querySelector('#vfold');if(!host)return;const pc=PIECES.find(p=>p.id===source.pieceId);if(!pc)return;const version=pc.V.find(v=>v.id===source.versionId);if(!version)return;const {renderFoldIn}=await import('./reader-features.js');renderFoldIn(host,version,{pieces:PIECES,pages:BYID},pid=>PIECES.some(p=>p.id===pid)?'series':'unknown');host.hidden=false;};
 document.querySelector('#dock-ver').append(foldButton);
+// Translation (journal-handwritten-web #227): a translation beside its source,
+// line by line, for the focused version. The control exists only when the
+// sidecar holds a current translation of that exact version.
+let translationClose = null;
+// The version a translation is offered for. Unlike variorumSource this does
+// not need a version stack, so a piece with one version is reached too: the
+// focused line's version, else the piece on the open page (or the focused
+// canvas item's page) and the version of it that page shows.
+function pageVersionSource(p, g){
+  const pc = PIECES[g]; if (!p || !pc) return null;
+  const vs = p.B.filter(b => b.g && b.g[0] === g && b.v !== undefined).map(b => b.v);
+  const vi = vs.includes(pc.top) ? pc.top : vs.length ? Math.max(...vs) : pc.top;
+  return pc.V[vi] ? {pieceId:pc.id, versionId:pc.V[vi].id} : null;
+}
+function translationSource(){
+  const source = variorumSource(); if (source) return source;
+  if (side === "book"){
+    if (B.mode !== "journal") return null;
+    const p = curPage(); if (!p) return null;
+    const blk = B.focus && B.focus.pid === p.id ? p.B[+B.focus.k.split("-")[0]] : null;
+    return pageVersionSource(p, blk && blk.g ? blk.g[0] : p.piece);
+  }
+  const it = focus && !focus.out && focus.it;
+  const p = it && it.pi !== undefined ? P[it.pi] : null;
+  return p ? pageVersionSource(p, p.piece) : null;
+}
+// Shows the Translation control (and the Versions menu that holds it) only
+// when the version in view has a current translation.
+function updateTranslationControl(){
+  const button = document.getElementById("v-trans-btn"), source = translationSource();
+  const has = !!(source && translationsForVersion(source.pieceId, source.versionId).length);
+  if (button) button.hidden = !has;
+  body.classList.toggle("hastrans", has);
+}
+function openTranslation(pieceId, versionId){
+ if(translationClose)translationClose();
+ const pc=PIECES.find(p=>p.id===pieceId);if(!pc)return;
+ const version=pc.V.find(v=>v.id===versionId);if(!version)return;
+ const list=translationsForVersion(pieceId,versionId);if(!list.length)return;
+ const origin=document.activeElement,abort=new AbortController(),dialog=document.createElement('dialog'),toolbar=document.createElement('div'),meta=document.createElement('p'),grid=document.createElement('div');
+ dialog.className='variorum-dialog translation-dialog';dialog.setAttribute('aria-label','Translation');
+ const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ const close=()=>{abort.abort();dialog.close();dialog.remove();translationClose=null;origin?.focus();};translationClose=close;
+ const exit=make('button','Close');exit.type='button';exit.onclick=close;toolbar.append(exit);
+ const choices=list.map((t,i)=>{const b=make('button',TRANSLATIONS_LAYER.translationLabel(t));b.type='button';b.setAttribute('aria-pressed',String(i===0));b.onclick=()=>draw(i);toolbar.append(b);return b;});
+ meta.className='tr-meta';grid.className='vf-grid tr-grid';
+ function draw(i){
+  const t=list[i];choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+  meta.textContent=[t.translator.name,t.translator.role,t.date].join(' · ');
+  grid.replaceChildren();
+  for(const row of TRANSLATIONS_LAYER.pairRows(versionSourceLines(version),t)){
+   const src=make('div'),dst=make('div');src.className='vf-cell';dst.className='vf-cell';
+   for(const line of row.source)src.append(make('p',line.text));
+   if(!row.source.length)src.dataset.state='absent';
+   const p=make('p',row.text);p.lang=t.language;p.dir=t.direction;dst.append(p);if(!row.text)dst.dataset.state='absent';
+   grid.append(src,dst);
+  }
+ }
+ dialog.append(toolbar,meta,grid);document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close();},{signal:abort.signal});document.addEventListener('reader:sourcechange',close,{signal:abort.signal});draw(0);dialog.showModal();exit.focus();
+}
+const translationButton=document.createElement('button');translationButton.type='button';translationButton.className='b';translationButton.textContent='Translation';translationButton.id='v-trans-btn';translationButton.hidden=true;
+translationButton.onclick=()=>{const source=translationSource();if(source)openTranslation(source.pieceId,source.versionId);};
+document.querySelector('#dock-ver').append(translationButton);
+// Coordinates (JHW #216; design in #200): the Sub-Word Loupe and notes
+// drawer for the focused version, from site/reader-coords.js. Every word,
+// part of a word, line, stanza, sentence and variorum part of an addressable
+// version has a stable address: #piece/<piece>/<version>/<address>. The
+// open dialog's state lives on B.coord so setHash can write the address.
+// Docs: docs/integration/reader-coordinates.md.
+let COORDS_MOD=null,COORDS_LOAD=null,COORDS_TOK=0;
+function loadCoords(){if(!COORDS_LOAD)COORDS_LOAD=import('./reader-coords.js').then(m=>(COORDS_MOD=m),e=>{console.warn('reader-coords unavailable; coordinates off:',e.message);return null;});return COORDS_LOAD;}
+function coordsVersion(source){const pc=source&&PIECES.find(p=>p.id===source.pieceId),version=pc&&pc.V.find(v=>v.id===source.versionId);return version?{pc,version}:null;}
+// The version Coordinates opens on: the focused or page version, or for a
+// single-version piece (which has no version controls) its only version.
+function coordsSource(){
+ const source=variorumSource();if(source)return source;
+ if(side!=="book"||B.mode!=="journal")return null;
+ const pc=PIECES[curPage()?.piece];return pc&&pc.V.length===1?{pieceId:pc.id,versionId:pc.V[0].id}:null;
+}
+// Show the button only for an addressable version. With no version
+// controls (a single-version piece) the Versions dock shows the button alone.
+function syncCoordsButton(){
+ const btn=$("#v-coords");if(!btn)return;
+ const source=coordsSource();
+ if(!COORDS_MOD){btn.hidden=true;body.classList.remove("hascoords");if(source)loadCoords().then(m=>{if(m)verUI();});return;}
+ const ok=!!source&&canAddress(source);btn.hidden=!ok;body.classList.toggle("hascoords",ok);
+}
+function canAddress(source){const hit=COORDS_MOD&&coordsVersion(source);return !!(hit&&COORDS_MOD.addressable(hit.version,BYID,DATA?.acceptedReadings));}
+function closeCoords(quiet){COORDS_TOK++;const c=B.coord;if(!c)return;c.quiet=!!quiet;c.ctl?.close();B.coord=null;}
+async function openCoords(source,address){
+ // A navigation while the module loads cancels this open: a hash change
+ // (closeCoords bumps the token), or a page, mode or focused-block change
+ // (a different source on the same page), which go through replaceState
+ // and never fire hashchange.
+ const where=()=>side+"|"+B.mode+"|"+B.pid+"|"+(B.focus?B.focus.pid+":"+B.focus.k:"");
+ // Any reader input while the module is still loading (a tap, a click or a
+ // key, even one that later returns to the same line) also cancels it:
+ // only an open nobody has interacted with since it was asked for proceeds.
+ const tok=++COORDS_TOK,at=where();let touched=false;
+ const touch=()=>{touched=true;},evs=["pointerdown","click","keydown"];
+ if(!COORDS_MOD)for(const t of evs)document.addEventListener(t,touch,true);
+ let M;try{M=await loadCoords();}finally{for(const t of evs)document.removeEventListener(t,touch,true);}
+ if(touched||tok!==COORDS_TOK||where()!==at)return false;
+ const hit=M&&coordsVersion(source);if(!hit)return false;
+ closeCoords(true);if(variorumClose)variorumClose();
+ const origin=document.activeElement,state={pieceId:hit.pc.id,versionId:hit.version.id,address:null,quiet:false,ctl:null};B.coord=state;
+ let ctl=null;
+ try{ctl=M.openCoordinates({piece:hit.pc,version:hit.version,pages:BYID,acceptedReadings:DATA?.acceptedReadings,address:address||null,
+  notes:NOTES.index&&NOTES_LAYER?{index:NOTES.index,numbers:NOTES.numbers,layer:NOTES_LAYER}:null,
+  onAddress(text){if(state.quiet||B.coord!==state)return;state.address=text||null;setHash();},
+  onClose(){if(B.coord===state)B.coord=null;if(state.quiet)return;setHash();(origin&&origin!==document.body&&origin.isConnected?origin:coordsButton).focus?.();}});}
+ catch(e){console.warn('coordinates failed to open:',e.message);}
+ if(!ctl){if(B.coord===state)B.coord=null;return false;}
+ state.ctl=ctl;return true;
+}
+const coordsButton=document.createElement('button');coordsButton.type='button';coordsButton.className='b';coordsButton.textContent='Coordinates';coordsButton.id='v-coords';coordsButton.hidden=true;
+coordsButton.onclick=()=>{const source=coordsSource();if(source)openCoords(source,null);};
+document.querySelector('#dock-ver').append(coordsButton);
 document.addEventListener('keydown',e=>{if(variorumClose||e.repeat)return;if(e.key?.toLowerCase()==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('input,textarea,select,[contenteditable]')){const source=variorumSource();if(source){e.preventDefault();openVariorum(source.pieceId,source.versionId);}}});
 
 function selectedSourceBinding(){
@@ -3867,7 +4026,8 @@ function renderUnavailable(){
 function setHash(){
   let h;
   const source = selectedSource() || (side === "book" && B.mode === "journal" && BYID[B.pid]?.derivedRender ? variorumSource() : null);
-  if (B.unavailableHash && side === "book") h = B.unavailableHash;
+  if (B.coord) h = sourceHash(B.coord) + (B.coord.address ? "/" + encodeURIComponent(B.coord.address).replace(/%3A/gi, ":") : "");
+  else if (B.unavailableHash && side === "book") h = B.unavailableHash;
   else if (source && (side === "canvas" || B.mode === "journal")) h = sourceHash(source);
   else if (side === "canvas") h = content + "-" + arr + (arr === "spiral" ? "" : "-" + seed);
   else if (B.mode === "rev") h = B.palId || "rev-unavailable";
@@ -3880,12 +4040,15 @@ function readHash(){
   const raw = (location.hash || "").slice(1);
   if (raw.startsWith("piece/")){
     let parts; try { parts = raw.split("/").map(decodeURIComponent); } catch (_) { return {unavailable:true, requested:raw}; }
-    const pc = parts.length === 3 && PIECES.find(p => p.id === parts[1]);
+    // #piece/<piece>/<version>/<address> (JHW #216) opens the version and
+    // its Coordinates dialog at that address (site/reader-coords.js).
+    const pc = (parts.length === 3 || parts.length === 4) && PIECES.find(p => p.id === parts[1]);
     const vi = pc ? pc.V.findIndex(v => v.id === parts[2]) : -1;
     if (!pc || vi < 0) return {unavailable:true, requested:raw};
     const V = pc.V[vi], pid = V.s === "j" ? V.P[0]?.[0] : V.pg, b = V.s === "j" ? V.P[0]?.[1]?.[0] : 0;
     if (!BYID[pid] || !BYID[pid].B[b]) return {unavailable:true, requested:raw};
-    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0"};
+    const coord = parts.length === 4 ? {pieceId:pc.id, versionId:V.id, address:parts[3]} : null;
+    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", coord};
   }
   // Deep links (JHW #30 step 2): #p<nnn> opens that poem. The number is the
   // one the piece is stamped with (pieceNum: the release number from the
@@ -3929,6 +4092,7 @@ function readHash(){
   return {side:"canvas", c:"lines", a:"poem", seed:null};
 }
 function applyHash(h, animate){
+  closeCoords(true); // a new address replaces an open Coordinates dialog
   sourceChanged();
   if (h.unavailable){
     ++stTok; releaseFocus(false); stopPlay(); stopHF(); B.focus = null; B.hf = null;
@@ -3945,6 +4109,7 @@ function applyHash(h, animate){
     if (h.mode === "journal"){ B.view = h.view; if (side === "canvas"){ if (h.it){ const k = mapKey(h.it), t = k && targetPos(k); if (t) animCam({x:t.x, y:t.y, s:focusScale(h.it)}, animate ? 1000 : 0); } openBook({pid:h.pid, k:h.k, it:h.it}, {view:h.view}); } else { B.pid = h.pid; B.focus = h.k ? {pid:h.pid, k:h.k} : null; if (B.mode !== "journal") setMode("journal"); else renderBook(0); syncControls(); } }
     else if (h.mode === "rev"){ B.palId = h.pal; if (side === "canvas") openBook({pid:B.pid || P[0].id, k:null}, {mode:"rev"}); else setMode("rev"); }
     else if (h.mode === "hf"){ B.hfId = h.hf; if (side === "canvas") openBook({pid:B.pid || P[0].id, k:null}, {mode:"hf"}); else setMode("hf"); }
+    if (h.coord) openCoords(h.coord, h.coord.address);
   }
 }
 addEventListener("hashchange", () => { forwardHash(); applyHash(readHash(), true); });
@@ -3957,11 +4122,12 @@ async function boot(){
   body.classList.add("side-canvas", "m-journal");
   let d;
   try {
-    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadRedirects(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
+    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
   } catch(e){ $("#err").hidden = false; return; }
   $("#err").hidden = true;
   prepData(d);
   initNotes();
+  initTranslations();
   initWorker();
   buildItems(); initLayoutWorker(); buildIndex(); fillInfo(); buildRevDock(); buildHFDock();
   B.pid = P[0].id; B.wide = isWide(); buildViews();
@@ -3987,7 +4153,7 @@ $("#b-retry").addEventListener("click", () => { $("#err").hidden = true; boot();
 rmq.addEventListener && rmq.addEventListener("change", () => { MOTION = !rmq.matches; applyMotion(); if (!MOTION){ drift.on = false; vel.on = false; } });
 
 /* test hooks (no visible effect) */
-window.__jc = {openVariorum, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; },
+window.__jc = {openVariorum, openCoords, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; },
   source: selectedSource, sourceBinding:selectedSourceBinding, sourceLink(source = selectedSource()){ return source ? "#" + sourceHash(source) : null; },
   mountFeatures:mountPrivateFeatures,
   selectVersion(vi){ peelToVersion(vi); }, setState, setMode,

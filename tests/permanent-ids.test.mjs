@@ -119,6 +119,17 @@ test('version addresses are looked up exactly, never lowercased', async () => {
   assert.deepEqual(h.calls, ['/?x=1#piece/p001/p001-b1-0']);
 });
 
+test('a Coordinates address follows its version and keeps the address part', async () => {
+  const code = await forwardHarness();
+  const map = {addresses: {'/#piece/p001/p001-a1-0': {id: 'vf-p001.1', to: '/#piece/p001/p001-b1-0'}}};
+  let h = run(code, '#piece/p001/p001-a1-0/s2.l3.w1', map);
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, ['/?x=1#piece/p001/p001-b1-0/s2.l3.w1']);
+  h = run(code, '#piece/p001/p001-zz-0/s2', map);   // version not in the map: read as given
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, []);
+});
+
 test('a focused page address follows its page and keeps the focus', async () => {
   const code = await forwardHarness();
   const map = {addresses: {'/#study-a1': {id: 'vf-0001', to: '/#study-b1'}, '/#read-b1': {id: 'vf-0002', to: '/#read-b1'}}};
@@ -152,7 +163,7 @@ test('without a map (the public build ships none) every hash is read as given', 
 test('the reader wires forwarding into boot and hashchange', async () => {
   const source = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
   assert.match(source, /addEventListener\("hashchange", \(\) => \{ forwardHash\(\); applyHash\(readHash\(\), true\); \}\);/);
-  assert.match(source, /loadNotes\(\), loadRedirects\(\),/);
+  assert.match(source, /loadTranslations\(\), loadRedirects\(\),/);
   assert.match(source, /forwardHash\(\);\n  const h = readHash\(\);/);
 });
 

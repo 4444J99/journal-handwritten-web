@@ -47,7 +47,8 @@ release acceptance). An address keeps the identifier it was first given.
 - **Reader addresses**: the reader loads `data/redirects.json` with its other data and, before it
   reads a hash, replaces a listed address with its current one (`forwardHash` in
   `site/index.html`). A page address with a block/line focus (`#study-<page>-<b>-<l>`) follows
-  its bare page address and keeps the focus. Numbered links (`#p<nnn>`) are never rewritten, so
+  its bare page address and keeps the focus; a Coordinates address
+  (`#piece/<piece>/<version>/<address>`, #216) follows its version address and keeps `/<address>`. Numbered links (`#p<nnn>`) are never rewritten, so
   the reader's pool gate (Reserve, Archive, unclassified refuse) always runs on them. Without the
   file every hash is read as given.
 - **Public build**: like `pools.json`, the registry and the map name every piece, including ones

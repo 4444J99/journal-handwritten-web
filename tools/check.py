@@ -369,6 +369,16 @@ def verify_variorum_coordinates(root: Path) -> list[str]:
     return problems
 
 
+def verify_translations(root: Path) -> list[str]:
+    """Contributor translation files (source/translations/) are valid and the reader
+    sidecar (site/data/translations.json) is generated from exactly them (JHW #227)."""
+    if not (root / "tools" / "translations.py").is_file() or not (root / "source" / "canonical.json").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import translations
+    return translations.check_sidecar(root)
+
+
 def main() -> int:
     conflicts = record_conflicts()
     if conflicts:
@@ -439,6 +449,12 @@ def main() -> int:
         print(f"COORDS  {p}")
     problems += len(coord_problems)
     print(f"variorum coordinates: {len(coord_problems)} problem(s)")
+
+    translation_problems = verify_translations(ROOT)
+    for p in translation_problems:
+        print(f"TRANSL  {p}")
+    problems += len(translation_problems)
+    print(f"translations: {len(translation_problems)} problem(s)")
 
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
