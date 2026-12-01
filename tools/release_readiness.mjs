@@ -15,6 +15,7 @@ import {readFileSync, readdirSync, existsSync, writeFileSync, statSync} from 'no
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildCandidate} from '../studio/publish-compiler.mjs';
+import {countMarks} from '../studio/verify-flow.mjs';
 
 const COLLECTIONS = ['reviews', 'decisions', 'versions', 'release', 'batches', 'rconfig', 'parts', 'composites', 'notes'];
 const required = ['release', 'reviews', 'batches', 'decisions', 'versions', 'rconfig'];
@@ -53,18 +54,23 @@ export function advice(name) {
 
 export function reviewProgress(source, db, pid) {
   const item = source.review.items.find(i => i.id === pid);
-  if (!item) return {lines: 0, confirmed: 0, corrected: 0};
+  if (!item) return {lines: 0, confirmed: 0, corrected: 0, uncertain: 0, illegible: 0};
   const pages = new Map(source.review.pages.map(p => [p.id, p]));
   const lines = new Map();
   for (const v of item.versions) for (const b of v.blocks) for (const l of pages.get(v.page)?.blocks[b]?.lines || []) lines.set(l.id, l.tx ?? '');
   let confirmed = 0, corrected = 0;
+  const current = []; // the text each line reads now: a current correction, else the machine reading
   for (const [id, tx] of lines) {
     const r = db.reviews[id];
-    if (r?.original !== tx) continue; // reviewed text has since changed: the gate stops it as stale_transcript
+    const fresh = r?.original === tx; // otherwise the gate stops it as stale_transcript
+    current.push(fresh && r.status === 'corrected' && typeof r.text === 'string' ? r.text : tx);
+    if (!fresh) continue;
     if (r.status === 'confirmed') confirmed++;
     else if (r.status === 'corrected' && typeof r.text === 'string') corrected++;
   }
-  return {lines: lines.size, confirmed, corrected};
+  // Uncertain and illegible readings still in that text (docs/uncertain-readings.md).
+  const marks = countMarks(current);
+  return {lines: lines.size, confirmed, corrected, uncertain: marks.uncertain, illegible: marks.illegible};
 }
 
 export async function assess({source, shell, db, pieces, target = 'staging'}) {
@@ -103,7 +109,7 @@ export function format(rows, {detail = true} = {}) {
   if (keys.length) lines.push('blocked by: ' + keys.map(k => `${k} x${s.blockedBy[k]}`).join(', '));
   for (const r of rows) {
     const p = r.review;
-    lines.push('', `${r.piece}  ${r.ready ? 'READY' : 'blocked'}  "${r.first}"  pool=${r.pool ?? 'unset'}  lines ${p.confirmed + p.corrected}/${p.lines} reviewed (${p.corrected} corrected)  versions ${r.versions}${r.how ? '  [' + r.how + ']' : ''}`);
+    lines.push('', `${r.piece}  ${r.ready ? 'READY' : 'blocked'}  "${r.first}"  pool=${r.pool ?? 'unset'}  lines ${p.confirmed + p.corrected}/${p.lines} reviewed (${p.corrected} corrected)  uncertain ${p.uncertain ?? 0} illegible ${p.illegible ?? 0}  versions ${r.versions}${r.how ? '  [' + r.how + ']' : ''}`);
     if (detail) {
       for (const b of r.blockers) lines.push(`    - ${b.name}${b.detail ? ' (' + b.detail + ')' : ''}: ${b.advice}`);
       for (const w of r.warnings || []) lines.push(`    ! ${w}`);
