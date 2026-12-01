@@ -23,8 +23,9 @@ edition, one block (stanza) is one stanza, leading spaces and struck or inserted
 as the author's reading has them. Nothing is added to the text. Beneath it, hidden until tapped,
 sit the facsimile (the page scan, and a link to that page in the reader) and the catalogue card
 of each page, built by tools/facsimile_post.py's build_card from the same record. The card's
-`entered` and `rev.date` are the date in release/facsimile/posted.json, or null when the page
-has not been posted. Every label is a plain functional word.
+`entered` and `rev.date` are the page's current posting day in release/facsimile/posted.json
+(as corrected, or the day of its re-post; tools/release_list.py), or null when the page has not
+been posted or is withdrawn. A withdrawn page is left out of the reader's facsimile index. Every label is a plain functional word.
 
 Deterministic: the same inputs give the same bytes (no clock, no environment). A print
 stylesheet prints the text alone. See docs/edition.md.
@@ -46,6 +47,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_post as fp  # noqa: E402
+import release_list  # noqa: E402
 
 TOOL_VERSION = "build-edition/1"
 OUT_DIR = ROOT / "site" / "edition"
@@ -143,8 +145,10 @@ class Data:
         self.accepted = self.j.get("acceptedReadings") or {}
         pools_path = self.root / "site" / "data" / "pools.json"
         self.pools = (json.loads(pools_path.read_text(encoding="utf-8")).get("pools") or {}) if pools_path.exists() else {}
-        posted_path = self.root / "release" / "facsimile" / "posted.json"
-        self.posted = (json.loads(posted_path.read_text(encoding="utf-8")).get("posted") or {}) if posted_path.exists() else {}
+        # the release list as it stands: pages up now with their current posting day, and pages withdrawn
+        listed = release_list.load(self.root)
+        self.posted = release_list.current(listed)
+        self.withdrawn = release_list.withdrawn(listed)
         self.inp = fp.Inputs(self.root)  # canonical source, review list, set values: the card's inputs
         self.reviews = self.inp.reviews
         self.cards: dict[str, dict] = {}
@@ -334,7 +338,8 @@ def build_all(root: Path = ROOT) -> tuple[dict[str, str], dict[str, str], str]:
 def facsimile_pages(data: Data) -> list[str]:
     """Notebook pages, in notebook order, that have a facsimile package on the repository record: the
     lighter gate's checks that need no Studio export (tools/facsimile_gate.py check_exposure and
-    check_people, with the reader's pools and no author decisions, so a flagged page stays held)."""
+    check_people, with the reader's pools and no author decisions, so a flagged page stays held). A page
+    the author withdrew (tools/release_list.py) is left out until its re-post is recorded."""
     out = []
     digests = {}
     for page_id in data.inp.order:
@@ -343,6 +348,8 @@ def facsimile_pages(data: Data) -> list[str]:
             digests.setdefault(fp.sha256_bytes(scan.read_bytes()), []).append(page_id)
     for page_id in data.inp.order:
         if page_id not in data.pages or not (data.root / "site" / "img" / "i" / f"{page_id}.jpg").exists():
+            continue
+        if page_id in data.withdrawn:
             continue
         scan = data.inp.scan_path(page_id)
         if not scan.exists():
