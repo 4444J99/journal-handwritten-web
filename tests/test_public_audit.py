@@ -204,7 +204,7 @@ class Packages(unittest.TestCase):
             f.write("a line someone added\n")
         out = pa.audit_package(d)
         self.assertIn("caption.txt: changed since the build (sha256 differs from the manifest)", out)
-        self.assertIn("caption.txt: not the card text plus the tags", out)
+        self.assertIn("caption.txt: not the opening line, the card text and the tags", out)
 
     def test_extra_card_field_and_alt(self):
         d = self.copy()
@@ -214,7 +214,7 @@ class Packages(unittest.TestCase):
         self.assertIn("card.json: fields are not exactly the card's fields (facsimile_post.CARD_FIELDS)", pa.audit_package(d))
         d2 = d.parent.parent / "alt" / "vf-0001"
         shutil.copytree(self.clean, d2)
-        (d2 / "alt.txt").write_text((d2 / "alt.txt").read_text().replace("Slide 1: scan", "Slide 1: a lovely scan"))
+        (d2 / "alt.txt").write_text((d2 / "alt.txt").read_text().replace("Slide 1: Scan", "Slide 1: A lovely scan"))
         self.assertIn("alt.txt: not the machine template filled from card.json", pa.audit_package(d2))
 
     def test_record_must_keep_its_provenance(self):
@@ -254,14 +254,24 @@ class Packages(unittest.TestCase):
         self.assertEqual([p.relative_to(root).as_posix() for p in pa.package_dirs(root)], ["2026-12-01/vf-0001"])
 
 
-    def test_alt_cut_must_fit_the_stanzas(self):
+    def test_one_slide_and_one_alt_line(self):
+        """#253: one image per page, one alt line."""
         d = Path(self.tmp.name) / "cut" / "vf-0001"
         shutil.copytree(self.clean, d)
         alt = (d / "alt.txt").read_text().splitlines()
-        alt[1] = "Slide 2: top half of the same page, blocks 1 to 9."
-        alt[2] = "Slide 3: bottom half of the same page, blocks 10 to 6."
-        (d / "alt.txt").write_text("\n".join(alt) + "\n")
+        self.assertEqual(len(alt), 1)
+        (d / "alt.txt").write_text("\n".join(alt + ["Slide 2: top half of the same page, blocks 1 to 3."]) + "\n")
         self.assertIn("alt.txt: not the machine template filled from card.json", pa.audit_package(d))
+        d2 = Path(self.tmp.name) / "two" / "vf-0001"
+        shutil.copytree(self.clean, d2)
+        shutil.copy(d2 / "vf-0001_01.jpg", d2 / "vf-0001_02.jpg")
+        self.assertIn("2 slides: expected 1 (one image per page, #253)", pa.audit_package(d2))
+
+    def test_tags_must_be_derived_from_the_record(self):
+        d = Path(self.tmp.name) / "tags" / "vf-0001"
+        shutil.copytree(self.clean, d)
+        (d / "tags.txt").write_text("#manuscript\n#handwriting\n#notebook\n#archive\n#poetry\n")
+        self.assertIn("tags.txt: not the tags derived from the record", pa.audit_package(d))
 
     def test_fixity_and_bad_manifest(self):
         d = Path(self.tmp.name) / "fix" / "vf-0001"

@@ -180,11 +180,17 @@ class OptionSamples(unittest.TestCase):
             self.assertIn(o["label"], page)
         self.assertNotIn("chosen", page.replace("none is chosen", ""))
 
-    def test_default_samples_equal_the_package_card_slides(self):
+    def test_default_samples_equal_the_card_slides(self):
+        # the post carries no card slides since #253; the samples equal treatment 9's card slides
+        inp = fp.Inputs(ROOT)
+        scan = inp.scan_path("diary1")
+        with Image.open(scan) as im:
+            img = im.convert("RGB")
+        card = fp.build_card(inp, "diary1", po.DATE, scan.read_bytes(), img)
         with tempfile.TemporaryDirectory() as d:
-            fp.build(fp.Inputs(ROOT), "diary1", po.DATE, Path(d))
-            pkg = sorted(Path(d).glob("vf-0001_*.jpg"))[-len(fp.DOMAINS):]
-            for i, p in enumerate(pkg):
+            for i, slide in enumerate(fp.card_slides(card, inp.palette)):
+                p = Path(d) / f"{i}.jpg"
+                fp.save_jpeg(slide, p)
                 self.assertEqual(p.read_bytes(), (self.out / f"default/default/vf-0001_card-{i + 1}.jpg").read_bytes())
 
     def test_deterministic(self):

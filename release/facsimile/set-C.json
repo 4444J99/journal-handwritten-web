@@ -30,8 +30,15 @@
     "time_zone": "unknown",
     "embedded_metadata": "none: no scanner make, model or capture date embedded; times are file-saved times"
   },
-  "state": {
-    "readers": "0",
-    "text": "link in bio"
+  "tags": {
+    "_doc": "Five tags derived from the record (author, #253, 2026-12-01): the four base tags, then form_set where the author has set the page's form (release/facsimile/judgement.json), else form_unset.",
+    "base": ["#manuscript", "#handwriting", "#notebook", "#archive"],
+    "form_set": "#poetry",
+    "form_unset": "#inkonpaper"
+  },
+  "caption": {
+    "_doc": "The caption's opening plain line (#253: 'opens with one plain line'), filled from card values only: {class}, {medium}, {form}. opening is used where no form is set, opening_with_form where it is. The wording is a template of metadata, the author's to restate.",
+    "opening": "{class}, {medium}.",
+    "opening_with_form": "{form}. {class}, {medium}."
   }
 }

@@ -1,0 +1,15 @@
+{
+ "_doc": "Links between pages the author has confirmed (#253, 2026-12-01: 'related' shows only author-confirmed links). The card's text.related lists the permanent identifiers of the pages confirmed as related to the page, nothing else.",
+ "schema": "versforms.related.v1",
+ "confirmed": [
+  {
+   "pages": [
+    "diary1",
+    "diary62a"
+   ],
+   "by": "author",
+   "date": "2026-12-01",
+   "source": "journal-handwritten-web #253"
+  }
+ ]
+}

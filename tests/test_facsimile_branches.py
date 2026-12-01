@@ -245,13 +245,13 @@ def breakers():
     def people(inp):
         inp.flagged = set(inp.flagged) | {"diary1"}
 
-    def with_versforms(inp, page_id, vocab=None):
-        return ["#poetry", "#versforms"]
+    def caption(inp):
+        inp.set = dict(inp.set, tags=dict(inp.set["tags"], form_unset="#versforms"))
 
     return {"exposure": (exposure, contextlib.nullcontext),
             "people": (people, contextlib.nullcontext),
             "metadata": (lambda inp: None, lambda: mock.patch.object(fp, "save_jpeg", failing_jpeg)),
-            "caption": (lambda inp: None, lambda: mock.patch.object(fp.tag_set, "page_tags", with_versforms))}
+            "caption": (caption, contextlib.nullcontext)}
 
 
 class GateInPackage(unittest.TestCase):
@@ -524,7 +524,7 @@ class Pieces(unittest.TestCase):
         self.assertEqual(tuple(k for k, _ in rows["planets"]), fp.CARD_FIELDS["planets"])
         self.assertEqual(dict(rows["prosody"])["syllables"], None)
         self.assertEqual(dict(rows["prosody"])["syllables.basis"], None)
-        self.assertEqual(dict(rows["prosody"])["total"], None)
+        self.assertEqual(dict(rows["prosody"])["syllables.total"], None)
         self.assertEqual(dict(rows["time"])["entered"], "2026-11-30")
 
     def test_card_too_long_for_the_square(self):
@@ -618,7 +618,7 @@ class CommandLine(unittest.TestCase):
         self.assertFalse((self.d / "e").exists())
 
     def test_queue_paths(self):
-        self.assertEqual(self.run_main("queue", "--start", "2026-12-01", "--per-day", "3")[0], 64)
+        self.assertEqual(self.run_main("queue", "--start", "2026-12-01", "--per-day", "4")[0], 64)   # 3 is a set of three (#253)
         self.assertEqual(self.run_main("queue", "--start", "2026-12-01", "--per-day", "0")[0], 64)
         out_root, js = self.d / "posts", self.d / "q.json"
         with mock.patch.object(fp.Inputs, "__init__", _short_order_init(["diary1", "diary4a"])):
@@ -680,7 +680,7 @@ class CommandLine(unittest.TestCase):
         code, out, _ = self.run_main("check", "--out-root", str(out_root), "--per-day", "1")
         self.assertEqual(code, 2)
         self.assertTrue(out.splitlines()[-1].endswith("finding(s)"))
-        self.assertEqual(self.run_main("check", "--out-root", str(out_root), "--per-day", "3")[0], 64)
+        self.assertEqual(self.run_main("check", "--out-root", str(out_root), "--per-day", "4")[0], 64)
         js = self.d / "report.json"
         code, out, _ = self.run_main("report", "--out-root", str(out_root), "--today", "2026-12-01", "--json", str(js))
         self.assertEqual(code, 0)

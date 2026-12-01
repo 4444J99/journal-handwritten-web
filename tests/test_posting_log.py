@@ -88,7 +88,7 @@ class Queue(Base):
         self.assertIn("no packages folder", log.report_text(s))
 
     def test_pace_is_one_or_two(self):
-        for bad in (0, 3):
+        for bad in (0, 4):   # 3 is one set of three (#253)
             with self.assertRaises(ValueError):
                 self.check(bad)
         with self.assertRaises(ValueError):
@@ -310,7 +310,7 @@ class Dashboard(Base):
         # check reads the repository's posted.json (empty) against these packages
         self.assertEqual(fp.main(["check", "--out-root", str(self.out)]), 0)
         self.assertEqual(fp.main(["check", "--out-root", str(self.out), "--per-day", "1"]), 2)
-        self.assertEqual(fp.main(["check", "--per-day", "3"]), 64)
+        self.assertEqual(fp.main(["check", "--per-day", "4"]), 64)
 
 
 if __name__ == "__main__":

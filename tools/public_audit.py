@@ -38,7 +38,7 @@ Facsimile packages (--posts, every vf-NNNN folder below it except _superseded):
   * card.json carries exactly facsimile_post.CARD_FIELDS, in order, then the computed `record`,
     which must match schemas/card-record.schema.json (every field with its provenance);
   * caption.txt is the card rendered from card.json plus tags.txt;
-  * tags.txt is the page's tag set from its metadata (tools/tag_set.py); alt.txt is the machine template filled from card.json;
+  * tags.txt is the five tags derived from the record (facsimile_post.tags_for, #253); alt.txt is the machine template filled from card.json;
   * gate.txt has four PASS lines;
   * limits.txt has a PASS line for every platform limit (facsimile_gate.LIMIT_NAMES), and the
     limits re-checked from the files now (facsimile_post.package_limits) still pass.
@@ -240,19 +240,7 @@ def _sha(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
-_TAG_INPUTS = {}
 
-
-def _page_tags(page):
-    """The tag set a package for `page` carries (tools/tag_set.py), or None for an unknown page."""
-    import facsimile_post as fp
-    import tag_set
-    if "inp" not in _TAG_INPUTS:
-        _TAG_INPUTS["inp"] = fp.Inputs(ROOT, None)
-    inp = _TAG_INPUTS["inp"]
-    if not isinstance(page, str) or page not in inp.pages:
-        return None
-    return tag_set.page_tags(inp, page, inp.tag_vocab)
 
 
 def audit_package(d):
@@ -303,10 +291,21 @@ def audit_package(d):
     if not isinstance(prov, dict) or list(prov) != shown:
         out.append("card.json: record.card does not give the provenance of every displayed field")
     rows = {dom: list(rec[dom].items()) for dom in fp.DOMAINS}
-    if caption != fp.caption_text(rows, tags):
-        out.append("caption.txt: not the card text plus the tags")
-    if tags != _page_tags(man.get("page")):
-        out.append("tags.txt: not the page's tag set (tools/tag_set.py)")
+    set_doc = json.loads(fp.SET_FILE.read_text(encoding="utf-8"))
+    try:
+        want_caption = fp.caption_text(rows, tags, set_doc)
+    except (fp.Refused, KeyError, ValueError) as e:
+        want_caption = None
+        out.append(f"caption.txt: cannot render the card text: {e}")
+    if want_caption is not None and caption != want_caption:
+        out.append("caption.txt: not the opening line, the card text and the tags")
+    try:
+        set_tags = fp.tags_for(set_doc, rec)
+    except fp.Refused as e:
+        set_tags = None
+        out.append(f"tags.txt: {e}")
+    if set_tags is not None and tags != set_tags:
+        out.append("tags.txt: not the tags derived from the record")
     # the card names this repository's scan of the page the manifest says it was built from
     page = man.get("page")
     scan = fp.ROOT / "site" / "img" / "p" / f"{page}.jpg" if isinstance(page, str) and re.fullmatch(r"[\w-]+", page) else None
@@ -316,20 +315,10 @@ def audit_package(d):
         out.append("card.json: fixity is not this repository's scan of the page")
 
     slides = sorted(p.name for p in d.glob(f"{rec['object']['id']}_*.jpg"))
-    n_card = len(fp.DOMAINS)
-    halves = len(slides) == n_card + 3
-    if len(slides) not in (n_card + 1, n_card + 3):
-        out.append(f"{len(slides)} slides: expected {n_card + 1} or {n_card + 3}")
-    cut_after = None
-    if halves and len(alt) > 1:
-        m = re.match(r"^Slide 2: top half of the same page, blocks 1 to (\d+)\.$", alt[1])
-        cut_after = int(m.group(1)) if m else None
+    if len(slides) != 1:
+        out.append(f"{len(slides)} slides: expected 1 (one image per page, #253)")
     try:
-        stanzas = int(rec["text"]["stanzas"])
-        if halves and not (cut_after is not None and 1 <= cut_after < stanzas):
-            expected_alt = None
-        else:
-            expected_alt = fp.alt_lines(rows, halves, cut_after)
+        expected_alt = fp.post_alt_lines(rows)
     except (KeyError, ValueError, TypeError):
         expected_alt = None
     if expected_alt is None or alt != expected_alt:

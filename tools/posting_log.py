@@ -14,7 +14,7 @@ tools/facsimile_post.py queue builds under release/posts/), and the gaps between
 with a thumbnail of each package's first slide. `check` exits 2 when two packages are slated
 for the same slot or a posted package was rebuilt; tools/check.py runs the same check.
 
-A slot is one of the --per-day places on a day (the author's pace, 1 or 2; default 2). A day's
+A slot is one of the --per-day places on a day (the author's pace, 1, 2 or 3; default 2). A day's
 places are taken by the packages that passed the gate in that day's folder and by the posts
 recorded for that day. Every finding names ids, pages, dates and folders only: no poem text.
 
@@ -44,7 +44,7 @@ POSTED_REL = Path("release") / "facsimile" / "posted.json"
 DEFAULT_OUT_ROOT = ROOT / "release" / "posts"
 DAY_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VF_DIR = re.compile(r"^vf-\d{4}(-\d+)?$")
-PACES = (1, 2)
+PACES = (1, 2, 3)   # 3: one set of three a day (#253: release in sets of three)
 THUMB = 160
 
 
@@ -177,7 +177,7 @@ def record_problems(doc: dict, order=None) -> list[str]:
 def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2, order=None) -> list[str]:
     """Findings that fail the posting log: slot collisions, posted packages rebuilt, a bad record."""
     if per_day not in PACES:
-        raise ValueError("--per-day is 1 or 2 (the author's pace)")
+        raise ValueError("--per-day is 1, 2 or 3 (the author's pace; 3 is one set of three)")
     doc = load_posted(root)
     findings = record_problems(doc, order)
     posted = release_list.first_posted(doc) if isinstance(doc.get("posted"), dict) else {}
@@ -266,7 +266,7 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
             per_day: int = 2, days: int = 14, vf=None, order=None) -> dict:
     """Posted history, the next `days` days slot by slot, the gaps and the check findings."""
     if per_day not in PACES:
-        raise ValueError("--per-day is 1 or 2 (the author's pace)")
+        raise ValueError("--per-day is 1, 2 or 3 (the author's pace; 3 is one set of three)")
     if days < 1:
         raise ValueError("--days must be at least 1")
     today = today or today_ny()

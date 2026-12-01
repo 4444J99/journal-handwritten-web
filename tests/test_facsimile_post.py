@@ -52,11 +52,30 @@ class Package(unittest.TestCase):
     def test_files(self):
         names = set(tree(self.a))
         self.assertTrue({"caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "limits.txt", "manifest.json"} <= names)
-        self.assertEqual(sorted(n for n in names if n.endswith(".jpg")), [f"vf-0001_{i:02d}.jpg" for i in range(1, 4 + len(fp.DOMAINS))])
-        for n in names:
-            if n.endswith(".jpg"):
-                with Image.open(self.a / n) as im:
-                    self.assertEqual(im.size, (1080, 1080))
+        # #253: one image per page, 1080 x 1350; no halves, no card slides
+        self.assertEqual(sorted(n for n in names if n.endswith(".jpg")), ["vf-0001_01.jpg"])
+        with Image.open(self.a / "vf-0001_01.jpg") as im:
+            self.assertEqual(im.size, (1080, 1350))
+
+    def test_grey_look_with_a_soft_shadow(self):
+        """#253: flat mid grey rgb(128,128,128), soft natural shadow, no coloured shadow or sliver."""
+        with Image.open(self.a / "vf-0001_01.jpg") as im:
+            im = im.convert("RGB")
+            for xy in ((5, 5), (1074, 5), (5, 1344), (1074, 1344)):
+                self.assertTrue(all(abs(c - 128) <= 2 for c in im.getpixel(xy)), xy)
+            # every pixel outside the page is a neutral grey no lighter than the ground: no colour
+            man = json.loads((self.a / "manifest.json").read_text())
+            w, h = man["slides"][0]["drawn"]
+            x, y = (1080 - w) // 2, (1350 - h) // 2
+            for xy in ((x - 4, y + h // 2), (x + w // 2, y + h + 8), (x + w + 4, y + h // 2), (x + w // 2, y - 6)):
+                r, g, b = im.getpixel(xy)
+                self.assertLessEqual(max(r, g, b) - min(r, g, b), 3, xy)
+                self.assertLessEqual(r, 130, xy)
+            below = im.getpixel((x + w // 2, y + h + 8))[0]
+            above = im.getpixel((x + w // 2, y - 6))[0]
+            self.assertLess(below, above)          # the shadow falls below the page
+            self.assertLess(below, 126)            # it is visible
+            self.assertGreater(below, 60)          # and soft, not a hard black edge
 
     def test_card_measurements_match_the_record(self):
         card = json.loads((self.a / "card.json").read_text())
@@ -77,13 +96,16 @@ class Package(unittest.TestCase):
         self.assertEqual(card["record"]["prosody"]["lines"]["value"], 22)
         man = json.loads((self.a / "manifest.json").read_text())
         self.assertIn("release/facsimile/weather-cache.json", man["inputs"])
-        self.assertEqual(man["tool"], "facsimile-post/4")
+        self.assertEqual(man["tool"], "facsimile-post/5")
+        self.assertIn("release/facsimile/related.json", man["inputs"])
+        self.assertIn("release/facsimile/judgement.json", man["inputs"])
+        self.assertEqual(card["record"]["judgement"]["form"]["value"], None)
 
     def test_displayed_card_shows_the_computed_record(self):
         card = json.loads((self.a / "card.json").read_text())
         rec = card["record"]
         # prosody
-        self.assertEqual(card["prosody"]["total"], str(rec["prosody"]["syllables_total"]["value"]))
+        self.assertEqual(card["prosody"]["syllables.total"], str(rec["prosody"]["syllables_total"]["value"]))
         self.assertEqual(card["prosody"]["per.stanza"],
                          " ".join(str(n) for n in rec["prosody"]["syllables_per_stanza"]["value"]))
         self.assertEqual(card["prosody"]["syllables"], "".join(
@@ -117,6 +139,11 @@ class Package(unittest.TestCase):
         cap = (self.a / "caption.txt").read_text()
         for d in fp.DOMAINS:
             self.assertIn(f"domain  {d}\n", cap)
+        # syllables.total sits under syllables (#253)
+        self.assertIn("syllables  " + card["prosody"]["syllables"] + "\nsyllables.total  ", cap)
+        # piece, readers and "link in bio" are gone; form and quoted only where set
+        for gone in ("piece  ", "readers  ", "link in bio", "form  ", "quoted  "):
+            self.assertNotIn(gone, cap)
         self.assertIn("sun  " + card["planets"]["sun"], cap)
         for word in ("provenance", "Schlyter", "Two-Clock", "unknown"):
             self.assertNotIn(word, cap)
@@ -128,7 +155,7 @@ class Package(unittest.TestCase):
         for d, keys in fp.CARD_FIELDS.items():
             self.assertEqual(keys[0], "domain")
             self.assertLessEqual(len(keys), 13, d)
-            self.assertGreaterEqual(len(keys), 7, d)
+            self.assertGreaterEqual(len(keys), 5, d)   # state lost readers and text (#253)
             self.assertTrue(all(len(k) < fp.VAL_COL - fp.KEY_COL for k in keys), d)
         self.assertNotIn("heat", json.dumps(fp.CARD_FIELDS))
         card = json.loads((self.a / "card.json").read_text())
@@ -156,11 +183,12 @@ class Package(unittest.TestCase):
                 img = im.convert("RGB")
             card = fp.build_card(inp, pid, "2026-12-01", scan.read_bytes(), img)
             self.assertEqual({d: tuple(k for k, _ in card[d]) for d in fp.DOMAINS}, fp.CARD_FIELDS, pid)
-            tags = fp.tag_set.page_tags(inp, pid, inp.tag_vocab)
-            self.assertLessEqual(len(tags), gate.TAGS_MAX, pid)
-            self.assertLessEqual(len(fp.caption_text(card, tags)), gate.CAPTION_MAX, pid)
-            for d in fp.DOMAINS:
-                fp.card_panel(card[d])   # raises Refused when a card does not fit the square
+            tags = fp.tags_for(inp.set, card)
+            self.assertEqual(len(tags), 5, pid)
+            self.assertLessEqual(len(fp.caption_text(card, tags, inp.set)), gate.CAPTION_MAX, pid)
+            alt = fp.post_alt_lines(card)
+            self.assertEqual(len(alt), 1, pid)
+            self.assertTrue(gate.check_alt(alt, 1)[0], (pid, alt))
 
     def test_permanent_identifier_from_the_registry(self):
         import permanent_ids
@@ -185,13 +213,20 @@ class Package(unittest.TestCase):
             if l["pageId"] == "diary1" and len(l["originalText"].split()) > 1:
                 self.assertNotIn(l["originalText"], texts)
 
-    def test_caption_is_card_then_tags(self):
+    def test_caption_is_opening_line_card_then_tags(self):
         cap = (self.a / "caption.txt").read_text()
-        self.assertTrue(cap.startswith("domain  object\nid  vf-0001\n"))
-        # the page's tag set from its metadata (tools/tag_set.py): discipline, medium, notebook
-        self.assertTrue(cap.rstrip().endswith("\n#poetry #handwriting #manuscript"))
-        self.assertEqual((self.a / "tags.txt").read_text(), "#poetry\n#handwriting\n#manuscript\n")
+        # one plain opening line from the set's template and the card's own values (no form set)
+        self.assertTrue(cap.startswith("manuscript page, ink on ruled paper.\n\ndomain  object\nid  vf-0001\n"), cap[:80])
+        # five tags derived from the record: no form set by the author, so #inkonpaper
+        self.assertTrue(cap.rstrip().endswith("#manuscript #handwriting #notebook #archive #inkonpaper"))
+        self.assertEqual((self.a / "tags.txt").read_text().split(),
+                         ["#manuscript", "#handwriting", "#notebook", "#archive", "#inkonpaper"])
         self.assertNotIn("#versforms", cap)
+
+    def test_alt_is_one_line_from_the_metadata(self):
+        alt = (self.a / "alt.txt").read_text().splitlines()
+        self.assertEqual(alt, ["Slide 1: Scan of a handwritten page, ink on ruled paper, 22 lines in 6 blocks. vf-0001."])
+        self.assertLessEqual(len(alt[0]) - len("Slide 1: "), gate.ALT_MAX)
 
     def test_without_export_exposure_fails(self):
         with tempfile.TemporaryDirectory() as d:
@@ -204,7 +239,8 @@ class Package(unittest.TestCase):
             cap = (Path(d) / "caption.txt").read_text()
             (Path(d) / "caption.txt").write_text(cap.replace("unlocated", "located"))
             ok, _ = gate.check_caption((Path(d) / "caption.txt").read_text(), fp.caption_from_files(Path(d)),
-                                       {"time": {"written": "2014/2015 est.", "written.basis": "null"}}, [])
+                                       {"time": {"written": "2014/2015 est.", "written.basis": "null"}},
+                                       ["#a", "#b", "#c", "#d", "#e"])
             self.assertFalse(ok)
 
     def test_rebuild_removes_stale_slides(self):
@@ -229,6 +265,98 @@ class Package(unittest.TestCase):
         m = (self.a / "manifest.json").read_text()
         self.assertNotIn(str(ROOT), m)
         self.assertIn('"pillow"', m)
+
+
+class LaunchDecisions(unittest.TestCase):
+    """#253: judgement fields, author-confirmed related links, derived tags, the quoted line."""
+
+    def card(self, inp, pid):
+        scan = inp.scan_path(pid)
+        with Image.open(scan) as im:
+            img = im.convert("RGB")
+        return fp.build_card(inp, pid, "2026-12-01", scan.read_bytes(), img)
+
+    def write(self, d, name, doc):
+        p = Path(d) / name
+        p.write_text(json.dumps(doc))
+        return p
+
+    def test_judgement_file_is_checked(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(fp.load_judgement(Path(d) / "none.json"), {})
+            ok = {"schema": fp.JUDGEMENT_SCHEMA, "pages": {"diary1": {"form": {"value": " free verse ", "by": "author"},
+                                                                     "mode": None}}}
+            self.assertEqual(fp.load_judgement(self.write(d, "j.json", ok)),
+                             {"diary1": {"form": {"value": "free verse", "by": "author"}}})
+            for bad in ({"schema": "x", "pages": {}},
+                        {"schema": fp.JUDGEMENT_SCHEMA, "pages": []},
+                        {"schema": fp.JUDGEMENT_SCHEMA, "pages": {"diary1": {"metre": {"value": "x", "by": "author"}}}},
+                        {"schema": fp.JUDGEMENT_SCHEMA, "pages": {"diary1": {"form": {"value": "x", "by": "claude"}}}},
+                        {"schema": fp.JUDGEMENT_SCHEMA, "pages": {"diary1": {"form": {"value": "", "by": "author"}}}},
+                        {"schema": fp.JUDGEMENT_SCHEMA, "pages": {"diary1": "free verse"}}):
+                with self.assertRaises(fp.Refused, msg=bad):
+                    fp.load_judgement(self.write(d, "j.json", bad))
+            (Path(d) / "broken.json").write_text("{")
+            with self.assertRaises(fp.Refused):
+                fp.load_judgement(Path(d) / "broken.json")
+
+    def test_committed_judgement_is_empty_and_related_is_the_confirmed_pair(self):
+        self.assertEqual(fp.load_judgement(), {})
+        self.assertEqual(fp.load_related(), {"diary1": ["diary62a"], "diary62a": ["diary1"]})
+
+    def test_related_file_is_checked(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(fp.load_related(Path(d) / "none.json"), {})
+            for bad in ({"schema": fp.RELATED_SCHEMA},
+                        {"schema": fp.RELATED_SCHEMA, "confirmed": [{"pages": ["a"], "by": "author"}]},
+                        {"schema": fp.RELATED_SCHEMA, "confirmed": [{"pages": ["a", "a"], "by": "author"}]},
+                        {"schema": fp.RELATED_SCHEMA, "confirmed": [{"pages": ["a", "b"], "by": "readers"}]}):
+                with self.assertRaises(fp.Refused, msg=bad):
+                    fp.load_related(self.write(d, "r.json", bad))
+
+    def test_related_shows_only_confirmed_links(self):
+        inp = fp.Inputs(ROOT)
+        self.assertEqual(dict(self.card(inp, "diary1")["text"])["related"], "vf-0121")
+        self.assertEqual(dict(self.card(inp, "diary62a")["text"])["related"], "vf-0001")
+        inp.related = {}
+        self.assertEqual(dict(self.card(inp, "diary1")["text"])["related"], "null")
+
+    def test_form_set_by_the_author_gives_poetry_and_the_form_opening(self):
+        inp = fp.Inputs(ROOT)
+        inp.judgement = {"diary1": {"form": {"value": "free verse", "by": "author"}}}
+        card = self.card(inp, "diary1")
+        self.assertEqual(dict(card["prosody"])["form"], "free verse")
+        self.assertEqual(card["record"]["judgement"]["form"]["value"], {"value": "free verse", "by": "author"})
+        tags = fp.tags_for(inp.set, card)
+        self.assertEqual(tags, ["#manuscript", "#handwriting", "#notebook", "#archive", "#poetry"])
+        cap = fp.caption_text(card, tags, inp.set)
+        self.assertTrue(cap.startswith("free verse. manuscript page, ink on ruled paper.\n\n"), cap[:60])
+        self.assertIn("\nform  free verse\n", cap)
+
+    def test_form_set_by_readers_is_shown_but_does_not_set_the_tag(self):
+        inp = fp.Inputs(ROOT)
+        inp.judgement = {"diary1": {"form": {"value": "free verse", "by": "readers"}}}
+        card = self.card(inp, "diary1")
+        self.assertEqual(dict(card["prosody"])["form"], "free verse · readers")
+        self.assertEqual(fp.tags_for(inp.set, card)[-1], "#inkonpaper")
+
+    def test_tags_need_the_set_shape(self):
+        with self.assertRaises(fp.Refused):
+            fp.tags_for({"tags": ["#a"]}, {})
+        with self.assertRaises(fp.Refused):
+            fp.tags_for({"tags": {"base": ["#a"], "form_set": "#b", "form_unset": "#c"}}, {})
+
+    def test_quoted_line_names_the_sources_only(self):
+        import prosody
+        inp = fp.Inputs(ROOT)
+        page = next(pid for pid in inp.order if any(
+            prosody.quoted_sources(fp.line_text(inp, ln)[0]) for ls in fp.page_blocks(inp, pid) for ln in ls))
+        card = self.card(inp, page)
+        quoted = dict(card["text"])["quoted"]
+        self.assertNotEqual(quoted, "null")
+        self.assertNotIn("begins", quoted)
+        tags = fp.tags_for(inp.set, card)
+        self.assertIn("\nquoted  " + quoted + "\n", fp.caption_text(card, tags, inp.set))
 
 
 class Gate(unittest.TestCase):
@@ -275,7 +403,7 @@ class Gate(unittest.TestCase):
 
     def test_caption(self):
         card = {"time": {"written": "2014/2015 est.", "written.basis": "null"}}
-        tags = ["#a", "#b"]
+        tags = ["#a", "#b", "#c", "#d", "#e"]
         self.assertTrue(gate.check_caption("x", "x", card, tags)[0])
         self.assertFalse(gate.check_caption("x", "y", card, tags)[0])
         self.assertFalse(gate.check_caption("x", "x", {"time": {"written": "2014-05-01", "written.basis": "null"}}, tags)[0])
