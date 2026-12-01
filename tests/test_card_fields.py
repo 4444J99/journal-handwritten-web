@@ -125,6 +125,43 @@ class DateEstimate(unittest.TestCase):
                                               "est_end": "2014-05-24"}}]})
         self.assertEqual(day["precision"]["value"], "day")
 
+    def test_every_written_form_the_gate_accepts(self):
+        import facsimile_gate
+        cases = {"2014 est.": ("2014-01-01", "2014-12-31"), "2014/2015 est.": ("2014-01-01", "2015-12-31"),
+                 "2014/2015": ("2014-01-01", "2015-12-31"), "2014-02/2014-03": ("2014-02-01", "2014-03-31"),
+                 "2016-02/2016-02": ("2016-02-01", "2016-02-29"),
+                 "2014-05-24/2014-05-24": ("2014-05-24", "2014-05-24")}
+        for text, want in cases.items():
+            self.assertTrue(facsimile_gate.WRITTEN_RE.match(text), text)
+            self.assertEqual(cf.parse_estimate(text), want, text)
+        for bad in ("2014-02-30/2014-03-01", "2015/2014", "sometime", None):
+            self.assertIsNone(cf.parse_estimate(bad), bad)
+        d = cf.date_estimate({"written": "2014-05-24/2014-05-24"}, [], None)
+        self.assertEqual(d["precision"]["value"], "day")
+        rec = cf.build_record(stanzas=[], tval={"written": "2014-05-24/2014-05-24", "written.place": "Springfield",
+                                                "scanned": None}, set_doc={}, piece_ids=[], chron=None,
+                              cache={"source": {"name": "s", "url": "u"}, "entries": {"2014-05-24|Springfield": {"t": 1}}},
+                              card_keys=[])
+        self.assertEqual(rec["planets"]["written"]["value"]["stamp"], "2014-05-24")
+        self.assertEqual(rec["weather"]["value"], {"t": 1})
+
+    def test_photo_anchored_cites_its_own_photo_not_the_neighbours(self):
+        def entry(piece, surface, basis, start, end, photos=(), prev=None, nxt=None):
+            return {"piece_id": piece,
+                    "witnesses": {"codex_scan": {"surface_id": surface},
+                                  "photo_witnesses": [{"photo_id": i, "witnessed_at": t} for i, t in photos]},
+                    "chronology": {"date_basis": basis, "est_start": start, "est_end": end,
+                                   "anchor_prev": prev, "anchor_next": nxt}}
+        chron = {"physical_codex_order": [
+            entry("p1", "diary1", "photo_anchored", "2013-12-29", "2014-01-02",
+                  photos=[("ph-jan", "2014-01-02T10:00:00Z"), ("ph-later", "2014-02-01T10:00:00Z")], nxt="ph-mar"),
+            entry("p1b", "diary1", "photo_anchored", "2013-12-29", "2014-01-02", nxt="ph-mar"),
+            entry("p39", "diary20", "photo_anchored", "2014-02-26", "2014-03-02",
+                  photos=[("ph-mar", "2014-03-02T10:00:00Z")], prev="ph-jan")]}
+        for piece in ("p1", "p1b"):
+            w = cf.chronology_windows([piece], chron)
+            self.assertEqual(w[0]["anchors"], ["ph-jan"], piece)
+
     def test_unknown_and_conflict(self):
         d = cf.date_estimate({"written": None}, [], None)
         self.assertEqual((d["earliest"]["value"], d["precision"]["value"]), ("unknown", "unknown"))

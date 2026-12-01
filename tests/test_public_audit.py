@@ -191,6 +191,13 @@ class Packages(unittest.TestCase):
         out = pa.audit_package(d)
         self.assertIn("card.json: record.prosody.metre: missing provenance (schemas/card-record.schema.json)", out)
         self.assertIn("card.json: record.card does not give the provenance of every displayed field", out)
+        d3 = d.parent.parent / "badcard" / "vf-0001"
+        shutil.copytree(self.clean, d3)
+        rec = json.loads((d3 / "card.json").read_text())
+        rec["record"]["card"] = 1
+        (d3 / "card.json").write_text(json.dumps(rec))
+        out = pa.audit_package(d3)
+        self.assertIn("card.json: record.card does not give the provenance of every displayed field", out)
         d2 = d.parent.parent / "norecord" / "vf-0001"
         shutil.copytree(self.clean, d2)
         rec = json.loads((d2 / "card.json").read_text())

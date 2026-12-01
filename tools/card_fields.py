@@ -39,6 +39,7 @@ and never stored (city level only, the #207 suggestion).
 from __future__ import annotations
 
 import argparse
+import calendar
 import datetime as dt
 import json
 import math
@@ -315,27 +316,71 @@ def scan_block(tval: dict, set_doc: dict) -> dict:
 
 # ------------------------------------------------------------------ date estimate
 
+_PART = r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?"
+
+
+def _bound(y, m, d, end: bool) -> str:
+    """The first (or, with end, the last) day a year, year-month or full date can mean."""
+    y = int(y)
+    if m is None:
+        return f"{y:04d}-12-31" if end else f"{y:04d}-01-01"
+    m = int(m)
+    if d is None:
+        last = calendar.monthrange(y, m)[1]
+        return f"{y:04d}-{m:02d}-{last if end else 1:02d}"
+    return dt.date(y, m, int(d)).isoformat()
+
+
 def parse_estimate(text) -> tuple[str, str] | None:
-    """'2014/2015 est.', '2014 est.', '2014-2015' -> (earliest, latest) as ISO days; None when not a year range."""
+    """The 'written' forms the lighter gate accepts (facsimile_gate.WRITTEN_RE), as (earliest, latest) days:
+    '2014 est.', '2014/2015 est.', and ranges of years, months or days such as '2014-05/2014-06' or
+    '2014-05-24/2014-05-24'. None for anything else, or a date that does not exist."""
     if not isinstance(text, str):
         return None
-    years = re.findall(r"(?<!\d)(\d{4})(?!\d)", text)
-    if not years or not re.fullmatch(r"\s*\d{4}(\s*[/\-–]\s*\d{4})?\s*(est\.?)?\s*", text):
+    try:
+        m = re.fullmatch(r"(\d{4})(?:/(\d{4}))? est\.", text)
+        if m:
+            return _bound(m.group(1), None, None, False), _bound(m.group(2) or m.group(1), None, None, True)
+        m = re.fullmatch(_PART + "/" + _PART, text)
+        if m:
+            g = m.groups()
+            lo, hi = _bound(*g[:3], end=False), _bound(*g[3:], end=True)
+            return (lo, hi) if lo <= hi else None
+    except ValueError:
         return None
-    lo, hi = min(int(y) for y in years), max(int(y) for y in years)
-    return f"{lo:04d}-01-01", f"{hi:04d}-12-31"
+    return None
+
+
+def _anchor_photo(entry: dict, entries: list) -> list[str]:
+    """The photo that dates a photo_anchored window: the earliest dated photo witness of any piece on the
+    same page (build_chronology anchors a page by its earliest confirmed photo), not the neighbours."""
+    surface = ((entry.get("witnesses") or {}).get("codex_scan") or {}).get("surface_id")
+    dated = []
+    for e in entries:
+        w = e.get("witnesses") or {}
+        if e is not entry and (surface is None or (w.get("codex_scan") or {}).get("surface_id") != surface):
+            continue
+        for ph in w.get("photo_witnesses") or []:
+            if ph.get("witnessed_at") and ph.get("photo_id"):
+                dated.append((ph["witnessed_at"], ph["photo_id"]))
+    return [min(dated)[1]] if dated else []
 
 
 def chronology_windows(piece_ids: list[str], chron: dict | None) -> list[dict]:
     """Dated windows source/chronology.json gives for these pieces (confirmed photo witnesses only)."""
     out = []
-    for e in (chron or {}).get("physical_codex_order", []) or []:
+    entries = (chron or {}).get("physical_codex_order", []) or []
+    for e in entries:
         if e.get("piece_id") not in piece_ids:
             continue
         c = e.get("chronology") or {}
         if c.get("date_basis") in ("photo_anchored", "interpolated") and c.get("est_start") and c.get("est_end"):
+            if c["date_basis"] == "photo_anchored":
+                anchors = _anchor_photo(e, entries)
+            else:
+                anchors = [a for a in (c.get("anchor_prev"), c.get("anchor_next")) if a]
             out.append({"piece": e["piece_id"], "basis": c["date_basis"], "start": c["est_start"],
-                        "end": c["est_end"], "anchors": [a for a in (c.get("anchor_prev"), c.get("anchor_next")) if a]})
+                        "end": c["est_end"], "anchors": anchors})
     return sorted(out, key=lambda w: (w["piece"], w["start"], w["end"]))
 
 

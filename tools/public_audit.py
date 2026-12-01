@@ -258,7 +258,8 @@ def audit_package(d):
     for problem in card_fields.validate(rec["record"]):
         out.append(f"card.json: {problem} (schemas/card-record.schema.json)")
     shown = [f"{dom}.{k}" for dom in fp.DOMAINS for k in fp.CARD_FIELDS[dom]]
-    if isinstance(rec["record"], dict) and list(rec["record"].get("card") or {}) != shown:
+    prov = rec["record"].get("card") if isinstance(rec["record"], dict) else None
+    if not isinstance(prov, dict) or list(prov) != shown:
         out.append("card.json: record.card does not give the provenance of every displayed field")
     rows = {dom: list(rec[dom].items()) for dom in fp.DOMAINS}
     if caption != fp.caption_text(rows, tags):
