@@ -33,4 +33,5 @@ never on the poem's page.
 ## Status
 
 - `python3 tools/check.py` OK. `tools/discourse.py build` up to date. `tests/test_discourse.py` 25 pass.
-- `python3 tools/ci_local.py`: see the pull request for the comparison with unmodified `main`.
+- `python3 tools/ci_local.py` in the cloud container: PASS on every suite (py-tests 1195 tests, 31 skipped;
+  unmodified `main` 1170, 31 skipped, same skip reasons). No failure added.
