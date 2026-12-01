@@ -1,0 +1,44 @@
+{
+  "format": "versforms-translation",
+  "formatVersion": 1,
+  "id": "p001-diary1-0.zxx.creative.placeholder",
+  "pieceId": "p001",
+  "versionId": "p001-diary1-0",
+  "sourceFingerprint": "sha256:17a2950bf426bc437f00ef97c550c2ef017c734b7d50bf20c4606a01907b9a1b",
+  "language": "zxx",
+  "direction": "ltr",
+  "type": "creative",
+  "translator": {
+    "id": "placeholder",
+    "name": "Placeholder Translator",
+    "role": "collaborator"
+  },
+  "date": "2026-12-01",
+  "status": "preview",
+  "lines": [
+    {
+      "source": [
+        "L01",
+        "L02"
+      ],
+      "text": "[placeholder L01+L02]"
+    },
+    {
+      "source": [],
+      "text": "[placeholder added line]"
+    },
+    {
+      "source": [
+        "L05"
+      ],
+      "text": "[placeholder L05]"
+    },
+    {
+      "source": [
+        "L04"
+      ],
+      "text": "[placeholder L04]"
+    }
+  ],
+  "fixture": true
+}
