@@ -33,6 +33,8 @@ Prosody (#256): `tools/prosody.py` writes one measurements file per transcribed 
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
 
+Edition readiness (#276): `tools/edition_readiness.py` reports every piece against the Edition gates (pool, lines verified, filed batch, shared scan) from the newest Studio export, nearest to publishable first, with the one next action for each, as text and a private HTML page; read-only. See `docs/edition.md`, "Readiness of every piece".
+
 Card record (#222; author, #207: card as uniform textual data that will drive audio and visuals, wants meter, prosody, weather and planetary charting, dates estimated "like archaeologists"): `tools/card_fields.py` adds a computed `record` to each package's `card.json` (prosody, scan, planets, weather from a cache only, date estimate with evidence, provenance on every field); no slide shows it. See `docs/facsimile.md`, "The card record".
 
 Sharpness options (author, #207 open decision 10; "High quality, no pixelation"): `tools/sharpness_options.py` renders never above true size, ink traced to vector outlines, and enlarged only as the blurred backdrop, for a page at 1080 x 1080 and 1135 x 1600 with pixel dimensions, none chosen; see `docs/sharpness-options.md`. Open for the author: which approach.
