@@ -93,8 +93,9 @@ holds a file named `POSTED`. Either is enough for `queue` to move past it.
 - `posted --out-root POSTS` copies every marker (including those in `_superseded/`) into
   `posted.json`. `posted --page P --date D` records one page on the author's word; the page must
   be in the notebook order and the date a real `YYYY-MM-DD`.
-- Existing entries are never overwritten. A wrong entry is corrected by editing `posted.json`
-  in a reviewed commit, on the author's word only.
+- Existing entries are never overwritten. A wrong posting date is corrected with
+  `redate --page P --was D0 --date D`, on the author's word only; it appends a dated record and
+  leaves the entry as it was (`docs/facsimile.md`, "Withdrawing, re-posting and correcting a date").
 - `posted.json` is the record that survives the container; package folders do not. Commit it
   after every run that added to it (`tools/check.py` before committing).
 
@@ -125,6 +126,8 @@ records the gate reads, all of them the author's:
 | Release a flagged page | Studio decision `vis-<page>` = `public` | `people` passes; the page is slated in its notebook place |
 | Hold a page because of a piece on it | The piece's Studio sort (Reserve or Archive) | `exposure` fails |
 | Mark a page done out of order | `posted --page P --date D` | Passed over; only when the author did post it |
+| Record that the author took a posted page down | `withdraw --page P --date D [--reason TEXT]` | Stays passed over; it leaves the reader's facsimile index and the search index; the reason is the author's words or none |
+| Record that the author put it up again | `repost --page P --date D` | Passed over as posted; the re-post takes a place on day D |
 
 The 32 flagged pages stay held until the author rules on them (issue #207, open decision:
 post, withhold, or remove from the public repository). `tools/flagged_review.py sheet` builds

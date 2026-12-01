@@ -18,6 +18,10 @@ A slot is one of the --per-day places on a day (the author's pace, 1 or 2; defau
 places are taken by the packages that passed the gate in that day's folder and by the posts
 recorded for that day. Every finding names ids, pages, dates and folders only: no poem text.
 
+The record is read through tools/release_list.py (#293): a page's posting day is its corrected
+day, a re-post takes a place on the day it went up again, and a withdrawn page appears in the
+history on the day it came down without taking a place.
+
 Nothing here posts, builds, moves or deletes a package. The module needs no Pillow except for
 the dashboard thumbnails.
 """
@@ -32,6 +36,8 @@ import json
 import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import release_list
 
 ROOT = Path(__file__).resolve().parent.parent
 POSTED_REL = Path("release") / "facsimile" / "posted.json"
@@ -149,16 +155,12 @@ def load_posted(root: Path = ROOT) -> dict:
 
 
 def record_problems(doc: dict, order=None) -> list[str]:
-    """posted.json itself: every entry a known page with a real date, every fingerprint well formed."""
-    out = []
+    """posted.json itself: every entry a known page with a real date, every change a well-formed
+    step in sequence (tools/release_list.py), every fingerprint well formed."""
     posted = doc.get("posted")
     if not isinstance(posted, dict):
         return [f"{POSTED_REL}: 'posted' is not an object"]
-    for page, day in sorted(posted.items()):
-        if order is not None and page not in order:
-            out.append(f"record: {page} is not a page in the notebook order")
-        if _iso_day(day) is None:
-            out.append(f"record: {page} has no date written YYYY-MM-DD")
+    out = release_list.problems(doc, order)
     fps = doc.get("packages", {})
     if not isinstance(fps, dict):
         return out + [f"{POSTED_REL}: 'packages' is not an object"]
@@ -178,7 +180,7 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
         raise ValueError("--per-day is 1 or 2 (the author's pace)")
     doc = load_posted(root)
     findings = record_problems(doc, order)
-    posted = doc.get("posted") if isinstance(doc.get("posted"), dict) else {}
+    posted = release_list.first_posted(doc) if isinstance(doc.get("posted"), dict) else {}
     fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     out_root = Path(out_root)
     pkgs = packages(out_root)
@@ -195,24 +197,28 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
                             + ", ".join(p["rel"] for p in ps))
 
     # more packages on a day than the day has places, when an unposted one is among them
-    # A posted page takes a place on the day it was posted (once); a package rebuilt for a
-    # posted page takes none (it is reported below). An unposted package takes a place on its
-    # folder's day when it passed the gate.
+    # A posted page takes a place on each day it went up (its first posting and every re-post,
+    # as corrected); a package rebuilt for a posted page takes none (it is reported below). An
+    # unposted package takes a place on its folder's day when it passed the gate.
     days: dict = {}
     seen = set()
+    ids = {}
+    for p in live:
+        if p["posted"] or p["page"] in posted:
+            ids.setdefault(p["page"], p["id"])
+    if isinstance(doc.get("posted"), dict):
+        for page, when, _kind in release_list.postings(doc):
+            seen.add(page)
+            if _iso_day(when):
+                days.setdefault(when, []).append((ids.get(page), page, True))
     for p in live:
         page = p["page"]
         if p["posted"] or page in posted:
-            when = posted.get(page) if page in posted else p["marker"]
-            if _iso_day(when) and page not in seen:
+            if page not in seen and _iso_day(p["marker"]):
                 seen.add(page)
-                days.setdefault(when, []).append((p["id"], page, True))
+                days.setdefault(p["marker"], []).append((p["id"], page, True))
         elif p["gate"] == "pass" and _iso_day(p["date"]):
             days.setdefault(p["date"], []).append((p["id"], page, False))
-    for page, when in posted.items():
-        if _iso_day(when) and page not in seen:
-            seen.add(page)
-            days.setdefault(when, []).append((None, page, True))
     for day, occ in sorted(days.items()):
         if len(occ) > per_day and not all(was for _, _, was in occ):
             names = ", ".join(f"{i or '-'} {pg}{' (posted)' if was else ''}" for i, pg, was in occ)
@@ -269,7 +275,8 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
     vf = vf or (lambda page: None)
     out_root = Path(out_root)
     doc = load_posted(root)
-    posted = doc.get("posted") if isinstance(doc.get("posted"), dict) else {}
+    posted = release_list.first_posted(doc) if isinstance(doc.get("posted"), dict) else {}
+    steps = release_list.history(doc) if isinstance(doc.get("posted"), dict) else []
     fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     pkgs = packages(out_root)
     live = [p for p in pkgs if not p["retired"]]
@@ -287,20 +294,24 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
         return same[0] if len(same) == 1 else None
 
     history = []
-    for page in posted:
-        when = posted[page]
+    for step in steps:
+        page = step["page"]
         p = pick(page)
-        history.append({"day": when, "page": page, "id": (p or {}).get("id") or vf(page),
-                        "package": p["rel"] if p else None, "thumb": p["dir"] if p else None})
+        h = {"day": step["date"], "page": page, "id": (p or {}).get("id") or vf(page),
+             "package": p["rel"] if p else None, "thumb": p["dir"] if p else None, "kind": step["kind"]}
+        if step.get("corrected_from"):
+            h["corrected_from"] = step["corrected_from"]
+        history.append(h)
     recorded = set(posted)
     for p in pkgs:
         if p["posted"] and p["page"] not in recorded:
             recorded.add(p["page"])
             history.append({"day": p["marker"], "page": p["page"], "id": p["id"], "package": p["rel"],
-                            "thumb": p["dir"], "unrecorded": True})
-    history.sort(key=lambda h: (str(h["day"]), str(h["id"])))
+                            "thumb": p["dir"], "kind": "posted", "unrecorded": True})
+    rank = {"posted": 0, "withdrawn": 1, "reposted": 2}
+    history.sort(key=lambda h: (str(h["day"]), str(h["id"]), rank[h["kind"]]))
 
-    post_days = {h["day"] for h in history if _iso_day(h["day"])}
+    post_days = {h["day"] for h in history if _iso_day(h["day"]) and h["kind"] != "withdrawn"}
     gaps_behind = []
     t = dt.date.fromisoformat(today)
     if post_days:
@@ -314,7 +325,7 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
     ahead, open_slots, held = [], 0, []
     for i in range(days):
         day = (t + dt.timedelta(days=i)).isoformat()
-        entries = [h | {"state": "posted"} for h in history if h["day"] == day]
+        entries = [h | {"state": h["kind"]} for h in history if h["day"] == day and h["kind"] != "withdrawn"]
         for p in live:
             if p["date"] != day or p["page"] in posted_pages:
                 continue
@@ -334,7 +345,9 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
                      if _iso_day(p["date"]) and p["date"] < today and p["page"] not in posted_pages
                      and p["gate"] == "pass"), key=lambda m: (m["day"], str(m["id"])))
     findings = check(root, out_root, per_day, order)
-    return {"missed": missed, "today": today, "per_day": per_day, "days": days, "packages_folder": out_root.is_dir(),
+    down = release_list.withdrawn(doc) if isinstance(doc.get("posted"), dict) else {}
+    return {"withdrawn": [{"day": d, "page": pg, "id": vf(pg)} for pg, d in sorted(down.items())],
+            "missed": missed, "today": today, "per_day": per_day, "days": days, "packages_folder": out_root.is_dir(),
             "history": history, "gaps_behind": gaps_behind, "ahead": ahead, "open_slots": open_slots,
             "held": held, "later": [{"day": p["date"], "page": p["page"], "id": p["id"]} for p in later],
             "retired": sum(1 for p in pkgs if p["retired"]), "findings": findings}
@@ -347,7 +360,10 @@ def report_text(s: dict) -> str:
     L.append("")
     L.append(f"Posted ({len(s['history'])})")
     for h in s["history"]:
-        tail = f"  {h['package']}" if h.get("package") else ""
+        tail = f"  {h['kind']}" if h.get("kind", "posted") != "posted" else ""
+        if h.get("corrected_from"):
+            tail += "  (corrected from " + ", ".join(h["corrected_from"]) + ")"
+        tail += f"  {h['package']}" if h.get("package") else ""
         if h.get("unrecorded"):
             tail += "  (marked POSTED, not yet in posted.json: run `posted`)"
         L.append(f"  {h['day']}  {h['id'] or '-'}  {h['page']}{tail}")
@@ -371,6 +387,9 @@ def report_text(s: dict) -> str:
     L.append(f"Open places: {s['open_slots']} of {s['days'] * s['per_day']}")
     if s["later"]:
         L.append("Slated beyond the window: " + ", ".join(f"{p['day']} {p['id']}" for p in s["later"]))
+    if s.get("withdrawn"):
+        L.append("Withdrawn, out of the queue until a re-post is recorded: "
+                 + ", ".join(f"{w['day']} {w['id'] or '-'} {w['page']}" for w in s["withdrawn"]))
     if s["held"]:
         L.append("Held (gate failed): " + ", ".join(f"{h['day']} {h['id']} {h['page']}" for h in s["held"]))
     if s["retired"]:
@@ -427,7 +446,7 @@ td,th{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-
 .slot{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);padding:6px;
 display:flex;gap:8px;align-items:center;min-width:220px}
 .slot img{width:64px;height:64px;object-fit:cover;display:block}
-.posted{border-left-color:var(--posted)}.slated{border-left-color:var(--slated)}
+.posted,.reposted{border-left-color:var(--posted)}.slated{border-left-color:var(--slated)}
 .gap{border-left-color:var(--gap);border-style:dashed;color:var(--gap)}.over{color:var(--bad)}
 .state{color:var(--mute)}ul{padding-left:18px;margin:4px 0}.bad{color:var(--bad)}.ok{color:var(--posted)}
 @media (max-width:600px){.day{width:auto}td,th{display:block;border:0;padding:4px 0}tr{display:block;
@@ -456,7 +475,13 @@ def dashboard_html(s: dict, thumbs: bool = True) -> str:
         src = thumbnail(h.get("thumb")) if thumbs else None
         img = f'<img alt="{e(str(h["id"] or ""))} slide 1" src="{src}">' if src else ""
         note = ' <span class="bad">marked POSTED, not yet in posted.json</span>' if h.get("unrecorded") else ""
-        hist.append(f'<tr><td class="day">{e(str(h["day"]))}</td><td><div class="slots"><div class="slot posted">'
+        kind = h.get("kind", "posted")
+        if kind != "posted":
+            note += f' <span class="state">{e(kind)}</span>'
+        if h.get("corrected_from"):
+            note += f' <span class="state">corrected from {e(", ".join(h["corrected_from"]))}</span>'
+        css = "gap" if kind == "withdrawn" else "posted"
+        hist.append(f'<tr><td class="day">{e(str(h["day"]))}</td><td><div class="slots"><div class="slot {css}">'
                     f'{img}<div>{e(str(h["id"] or "-"))}<br>{e(str(h["page"]))}{note}</div></div></div></td></tr>')
     findings = ("".join(f"<li>{e(f)}</li>" for f in s["findings"]))
     parts = [
@@ -474,6 +499,10 @@ def dashboard_html(s: dict, thumbs: bool = True) -> str:
     if s["later"]:
         parts.append("<h2>Slated beyond the window</h2><ul>"
                      + "".join(f"<li>{e(p['day'])} {e(str(p['id']))} {e(p['page'])}</li>" for p in s["later"])
+                     + "</ul>")
+    if s.get("withdrawn"):
+        parts.append("<h2>Withdrawn</h2><ul>"
+                     + "".join(f"<li>{e(w['day'])} {e(str(w['id'] or '-'))} {e(w['page'])}</li>" for w in s["withdrawn"])
                      + "</ul>")
     if s["held"]:
         parts.append("<h2>Held (gate failed)</h2><ul>"

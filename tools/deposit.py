@@ -218,14 +218,11 @@ def zip_bytes(vf: str, files: dict[str, bytes]) -> bytes:
 
 
 def released(root: Path) -> dict[str, str]:
-    """{page id: date} from release/facsimile/posted.json (the author's record of what was posted)."""
-    p = Path(root) / "release" / "facsimile" / "posted.json"
-    posted = (json.loads(p.read_text(encoding="utf-8")).get("posted") or {}) if p.is_file() else {}
-    out = {}
-    for pid, v in posted.items():
-        date = v.get("date") if isinstance(v, dict) else v
-        out[pid] = date
-    return out
+    """{page id: date} from release/facsimile/posted.json (the author's record of what was posted):
+    the day each page was first published, as corrected (tools/release_list.py). A page withdrawn
+    since is still a page that was published, so it stays."""
+    import release_list
+    return release_list.first_posted(release_list.load(root))
 
 
 def build(root: Path, out: Path, pages: dict[str, str]) -> list[dict]:

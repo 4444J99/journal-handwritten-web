@@ -664,8 +664,9 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         root = site.parent
         canon_path = root / "source" / "canonical.json"
         canon = json.loads(canon_path.read_text(encoding="utf-8")) if canon_path.is_file() else {}
-        posted_path = root / "release" / "facsimile" / "posted.json"
-        posted = (json.loads(posted_path.read_text(encoding="utf-8")).get("posted") or {}) if posted_path.is_file() and canon else {}
+        # pages up now, with their current posting day: a withdrawn page's card is not indexed (#293)
+        import release_list
+        posted = release_list.current(release_list.load(root)) if canon else {}
         index = search_index.build(pub, dict((canon.get("reviews") or {}).get("current") or {}), posted,
                                    source_pages=source_pages, pools=None, root=root)
         (out / "data" / "search.json").write_text(search_index.text(index), encoding="utf-8")
