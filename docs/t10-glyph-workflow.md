@@ -1,6 +1,6 @@
 # T10 private glyph capture workflow
 
-Status: implemented technical preparation; author glyph review and any new language choice remain pending. This tool does not create a translation, recognize handwriting, build a font, recover the absent `ingest_fillin.py`, or establish acceptance of Greek or any other proposed script. The bounded English/Latin pilot and its source/version association are documented in [t10-script-realizations.md](t10-script-realizations.md).
+Status: implemented technical preparation; author glyph review and any new language choice remain pending. This tool does not create a translation, recognize handwriting, build a font, recover the absent `ingest_fillin.py` (rebuilt separately as `tools/fillin_font.py`, see [font-fillin.md](font-fillin.md)), or establish acceptance of Greek or any other proposed script. The bounded English/Latin pilot and its source/version association are documented in [t10-script-realizations.md](t10-script-realizations.md).
 
 ## Boundaries and interfaces
 
