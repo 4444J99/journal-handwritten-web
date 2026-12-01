@@ -34,7 +34,7 @@ None stated in this session. The issue text (#391) set the requirement.
   smaller first atlas changes the first frame and needs the author's view (as recorded under #274).
 - Suggestion: serving the public font as a hashed file would take about 32 KB off the public
   page; it reverses the standalone-page choice in `build_public.py` and touches `post_poem.py`.
-- Suggestion: five reader modules are not copied into a public build and fail on every load;
+- Suggestion: five reader modules and three data files (`pools.json`, `redirects.json`, `translations.json`) are not written into a public build and fail on every load;
   whether the public site carries those layers is a content decision.
 
 ## Status

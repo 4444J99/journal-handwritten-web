@@ -127,6 +127,15 @@ export function scenarios(pageId) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+/** Requests that failed: network failures and HTTP errors alike (a 404 completes as a response, so its
+ *  status decides; #391). The browser's own /favicon.ico probe is not a request the page makes and comes
+ *  and goes between runs, so it is left out. records: [{url, type, status?, failed?}] -> [{path, error}]. */
+export function failures(records) {
+  return records
+    .filter(r => (r.failed || r.status >= 400) && !(new URL(r.url).pathname === "/favicon.ico" && r.type === "Other"))
+    .map(r => ({ path: new URL(r.url).pathname, error: r.failed || `HTTP ${r.status}` }));
+}
+
 async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } = {}) {
   const { browserContextId } = await cdp.send("Target.createBrowserContext", { disposeOnDetach: true });
   const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank", browserContextId });
@@ -197,7 +206,8 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
       largestImage: largest ? { path: new URL(largest.url).pathname, bytes: largest.bytes } : null,
       images: images.map(r => ({ path: new URL(r.url).pathname, bytes: r.bytes })).sort((a, b) => b.bytes - a.bytes),
       firstPaintMs: perf.fcp === null || perf.fcp === undefined ? null : Math.round(perf.fcp), cls: +(perf.cls || 0).toFixed(4), lcpMs: Math.round(perf.lcp || 0), fontLoadedMs: perf.fontAt === null || perf.fontAt === undefined ? null : Math.round(perf.fontAt), fontDisplay,
-      upscaled, errors, failed: [...reqs.values()].filter(r => r.failed).map(r => ({ path: new URL(r.url).pathname, error: r.failed })),
+      upscaled, errors,
+      failed: failures([...reqs.values()]),
     };
   } finally {
     const at = cdp.handlers ? cdp.handlers.indexOf(onEvent) : -1; if (at >= 0) cdp.handlers.splice(at, 1);

@@ -1,7 +1,7 @@
 {
   "format": "jhw-speed-budget",
   "version": 1,
-  "about": "Limits for tools/speed_budget.mjs (JHW #391), set from 3 runs per target on the slow-phone profile of tools/perf_reader.mjs on 2026-12-01 (main at 662a768, with the cite layer of #394): median times x1.5, median bytes and largest image x1.05, the most requests in any run +2, layout shift 0.01, failed requests at the most measured, no image above true size. Reports: docs/performance/2026-12-01-391-budget-*.json. See docs/performance.md.",
+  "about": "Limits for tools/speed_budget.mjs (JHW #391), set from 3 runs per target on the slow-phone profile of tools/perf_reader.mjs on 2026-12-01 (main at 662a768, with the cite layer of #394): median times x1.5, median bytes and largest image x1.05, the most requests in any run +2, layout shift 0.01, failed requests (network failures and HTTP errors, not the browser's own favicon probe) at the most measured, no image above true size. Reports: docs/performance/2026-12-01-391-budget-*.json. See docs/performance.md.",
   "targets": {
     "reader": {
       "page": "diary1",
@@ -66,7 +66,7 @@
           "requests": 17,
           "largestImageBytes": 62464,
           "cls": 0.01,
-          "failedRequests": 4,
+          "failedRequests": 7,
           "upscaledImages": 0
         },
         "page-scan": {
@@ -77,7 +77,7 @@
           "requests": 18,
           "largestImageBytes": 146432,
           "cls": 0.01,
-          "failedRequests": 5,
+          "failedRequests": 8,
           "upscaledImages": 0
         },
         "page-words": {
@@ -88,7 +88,7 @@
           "requests": 17,
           "largestImageBytes": 25600,
           "cls": 0.01,
-          "failedRequests": 5,
+          "failedRequests": 8,
           "upscaledImages": 0
         },
         "page-study": {
@@ -99,7 +99,7 @@
           "requests": 19,
           "largestImageBytes": 89088,
           "cls": 0.01,
-          "failedRequests": 5,
+          "failedRequests": 8,
           "upscaledImages": 0
         }
       }
