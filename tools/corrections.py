@@ -41,8 +41,10 @@ Rules this tool keeps:
   ``now`` before it.
 - A shown reading that changed outside the log (for example by a later Studio review) is never
   overwritten: ``apply`` leaves that line, and ``report`` and ``tools/check.py`` name it, until the
-  author logs the reading shown now as a new entry. Entries still waiting from before such a change
-  are superseded: they stay in the log and never apply.
+  author logs a new entry. Either a further correction (its ``was`` is the reading shown now), or
+  the shown reading itself adopted into the log: ``add --now`` with exactly that reading records an
+  entry from the log's last reading to it, which applies without changing any text. Entries still
+  waiting from before such a change are superseded: they stay in the log and never apply.
 - Deterministic: the same log and source give the same bytes.
 
 Exit codes: 0 done, 1 report found something out of date or validation failed, 64 usage or refused.
@@ -362,6 +364,9 @@ def plan(src: Source, logs: dict) -> dict[str, dict]:
         else:
             start = next((i for i in range(len(todo)) if todo[i]["was"] == shown and all(
                 todo[k]["was"] == todo[k - 1]["now"] for k in range(i + 1, len(todo)))), None)
+            if start is None and todo[-1]["now"] == shown and all(
+                    todo[k]["was"] == todo[k - 1]["now"] for k in range(1, len(todo))):
+                start = 0  # the entries end on the reading shown now: they adopt it, nothing shown changes
             if start is None:
                 left = (f"entries {', '.join(str(e['n']) for e in todo)} do not start from the reading shown now; "
                         "log the reading shown now as a new entry")
@@ -742,8 +747,14 @@ def add(root: Path, piece: str, line: str, now: str, kind: str, *, ref: str | No
     ch = chains(logs).get(line)
     if ch is not None and ch["piece"] != piece:
         raise Refused(f"line {line} is already logged under {ch['piece']}; add the entry there")
-    todo = (plan(src, logs).get(line) or {}).get("apply")
+    state = plan(src, logs).get(line) or {}
+    todo = state.get("apply")
     current = todo[-1]["now"] if todo else src.shown(line)
+    if not todo and state.get("left") and now == current:
+        # Adopting a reading set outside the log (e.g. a Studio review): the entry runs from the reading
+        # the log last held to the reading shown now, so the log and every surface agree without the text
+        # changing.
+        current = state["head"]
     if was is not None and was != current:
         raise Refused(f"--was is not the reading line {line} shows now")
     log = logs.get(piece) or new_log(piece)

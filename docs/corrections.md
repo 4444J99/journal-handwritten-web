@@ -79,8 +79,10 @@ commit the log with what it changed.
 is the reading shown now, through the end of the line's entries, each `was` being the `now` before
 it. When the line shows something else (the reading changed outside the log, for example by a later
 Studio review), `apply` leaves the line as it is and lists it as `left`; `report` and
-`tools/check.py` name it. The author then logs the reading shown now as a new entry (`add` fills its
-`was` from what is shown) and applies again. Unapplied entries from before that change stay in the
+`tools/check.py` name it. The author then either logs a further correction (`add` fills its `was`
+from what is shown) or adopts the shown reading into the log: `add` with exactly the reading shown
+now as `now` records an entry from the log's last reading to it. Entries that end on the reading
+shown now apply without changing any text, so the log, the history and every surface agree again. Unapplied entries from before that change stay in the
 log, never apply, and are listed by `report` as superseded.
 
 **report** lists, per piece with a log, each place out of date with the log, by line id, surface

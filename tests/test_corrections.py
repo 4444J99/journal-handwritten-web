@@ -344,6 +344,23 @@ class ApplyAndReport(unittest.TestCase):
         self.assertEqual([x["n"] for x in res["applied"]], [2])
         self.assertEqual(cx.out_of_date(quiet(cx.report, self.root)), [])
 
+    def test_adopting_a_studio_reading_into_the_log(self):
+        self.add(NEW, AT1)
+        quiet(cx.apply, self.root)
+        self.studio_review(NEWER, "2026-12-01T15:06:00Z")
+        canon = json.loads((self.root / "source/canonical.json").read_text(encoding="utf-8"))
+        quiet(cx.rebuild_surfaces, self.root, canon, [PAGE], [])  # the Studio reading, rebuilt everywhere
+        before = {n: (self.root / n).read_bytes() for n in ("site/data/j.json", "site/edition/p001.html")}
+        e = cx.add(self.root, PIECE, LINE, NEWER, "studio", date="2026-12-01", at=AT3)
+        self.assertEqual((e["was"], e["now"]), (NEW, NEWER))  # from the log's last reading to the one shown
+        res = quiet(cx.apply, self.root)
+        self.assertEqual([x["n"] for x in res["applied"]], [2])
+        self.assertEqual(res["left"], [])
+        self.assertEqual({n: (self.root / n).read_bytes() for n in before}, before)  # no text changed
+        self.assertEqual(cx.load_source(self.root).shown(LINE), NEWER)
+        self.assertEqual(cx.out_of_date(quiet(cx.report, self.root)), [])
+        self.assertEqual(cx.check(self.root), [])
+
     def test_waiting_entry_superseded_by_a_change_outside_the_log(self):
         self.add(NEW, AT1)  # not applied yet
         self.studio_review(NEWER, "2026-12-01T15:06:00Z")
