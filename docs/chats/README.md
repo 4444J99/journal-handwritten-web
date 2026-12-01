@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [WebP scan tier](2026-12-01-webp-scan-tier.md) | Issue #29: `tools/scan_tier.py` writes content-hashed WebP copies of the scans into every public build with `data/scans.json`; the reader uses them when the browser decodes WebP, JPEGs stay as the fallback; `/img/w/*` cached immutable. |
 | 2026-12-01 | [Linguistic packet](2026-12-01-linguistic-packet.md) | Issue #12: `tools/linguistic_packet.py` exports an exact-source packet for the roots-and-glyphs phase and verifies returned spans (exact substring, code-point offsets, grapheme boundaries); language, script and the LingFrame side stay with the author. |
 | 2026-12-01 | [Uncertain readings: one marking](2026-12-01-uncertain-readings.md) | Issue #280: `[[?]]` / `[[? reading]]` checked in `tools/check.py`, named the same in reader, coordinates, Studio and edition; per-piece counts in readiness; `u` notes left unconverted for the author. |
 | 2026-12-01 | [Palette options refusals](2026-12-01-palette-options.md) | Issue #288: `load_palette` refuses a non-object `card_set.options` instead of crashing and refuses empty option lists; tests added. |
