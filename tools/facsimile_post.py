@@ -9,6 +9,11 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py page diary1 --date 2026-11-30 [--db EXPORT] [--out DIR]
     python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 \
         [--db EXPORT] [--out-root DIR] [--json FILE]
+    python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
+
+`queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
+in place, with its own page and date (after a change to this tool or its inputs). A posted
+package (POSTED in its folder, or its page in posted.json) is never touched.
 
 A page counts as posted (and the queue moves past it) when release/facsimile/posted.json
 names it, or when its package folder holds a file named POSTED. `posted` writes those
@@ -20,11 +25,12 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     vf-NNNN_01.jpg ...  carousel slides, 1080 x 1080, treatment 9: the full page
                         first, then the two halves cut at the stanza gap nearest the
                         middle (pages with one block get no halves), then one card
-                        slide per domain (object, time, text, state)
-    caption.txt         the catalogue card as text, then the tags
+                        slide per domain (object, time, scan, text, prosody, planets,
+                        state)
+    caption.txt         the catalogue card as text (every domain), then the tags
     alt.txt             one line per slide, generated from the metadata alone
     tags.txt            the tags, one per line
-    card.json           the card record: the four displayed domains, then `record`, the
+    card.json           the card record: the displayed domains, then `record`, the
                         computed fields (tools/card_fields.py), each with its provenance
     gate.txt            the four-line lighter-gate report
     manifest.json       sha256 of every file, the inputs' sha256, the Pillow version
@@ -62,7 +68,7 @@ import card_fields  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
 
-TOOL_VERSION = "facsimile-post/1"
+TOOL_VERSION = "facsimile-post/2"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
 SET_FILE = ROOT / "release" / "facsimile" / "set-C.json"
 POSTED_FILE = ROOT / "release" / "facsimile" / "posted.json"
@@ -74,26 +80,34 @@ MARGIN = 90
 RED = (214, 52, 40)
 HALF_SLIVERS = [(245, 176, 40), (240, 120, 170)]          # top half amber, bottom half pink
 CYAN = (41, 203, 215)
-CARD_SLIVERS = [(245, 176, 40), (60, 200, 110), (224, 64, 160), (150, 110, 240)]
+CARD_SLIVERS = [(245, 176, 40), (60, 200, 110), (70, 150, 250), (224, 64, 160), (250, 110, 60),
+                (150, 110, 240), (200, 220, 60)]
 CARD_BG = (128, 128, 128)
 PANEL_BG, INK, NUM_INK = (14, 14, 14), (240, 240, 240), (110, 110, 110)
-PANEL_W, PAD, FONT_PX, STEP = 900, 60, 29, 46
+PAD, FONT_PX, STEP = 60, 29, 46
+KEY_COL, VAL_COL, WRAP = 3, 19, 25   # in character cells: row number, key, value (wrapped at WRAP)
 BACKDROP_DIM, BACKDROP_BLUR = 0.55, 6
-WRAP = 25
 JPEG = dict(quality=92, subsampling=0, optimize=False, progressive=False)
 INK_THRESHOLD = 120
-DOMAINS = ("object", "time", "text", "state")
+DOMAINS = ("object", "time", "scan", "text", "prosody", "planets", "state")
 OUTPUT_NAMES = ("caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json")
 # Every field the card carries, per domain, in card order. build_card() writes exactly these
 # (a test holds it to that); tools/public_audit.py refuses a card with any other field.
+# The computed record (tools/card_fields.py) is shown in the same layout: about ten fields a card,
+# one fact a line, unknowns as null (issue #248, following #207).
 CARD_FIELDS = {
     "object": ("domain", "id", "source", "locus", "class", "medium", "frame.page", "frame.spread", "original", "fixity"),
-    "time": ("domain", "written", "written.basis", "written.place", "scanned", "scanned.basis", "scanned.device",
-             "entered", "weather", "sky"),
-    "text": ("domain", "piece", "genre", "related", "stanzas", "lines", "words", "characters", "syllables",
-             "syllables.basis", "ink.cover", "meter", "prosody"),
+    "time": ("domain", "written", "written.basis", "written.place", "earliest", "earliest.basis", "latest",
+             "latest.basis", "precision", "weather", "entered"),
+    "scan": ("domain", "date", "time", "zone", "precision", "basis", "device", "resolution", "embedded"),
+    "text": ("domain", "piece", "genre", "related", "stanzas", "lines", "words", "characters", "ink.cover"),
+    "prosody": ("domain", "shape", "syllables", "syllables.basis", "per.stanza", "total", "metre", "confidence",
+                "mode", "mean"),
+    "planets": ("domain", "event", "sun", "moon", "moon.lit", "mercury", "venus", "mars", "jupiter", "saturn",
+                "uranus", "neptune"),
     "state": ("domain", "rev", "rev.date", "confirmed", "open", "readers", "text"),
 }
+BODIES = ("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune")
 
 
 class Refused(Exception):
@@ -148,6 +162,9 @@ class Inputs:
         if page_id not in self._page_ids:
             raise Refused(f"page {page_id} has no permanent identifier; run python3 tools/permanent_ids.py --write")
         return self._page_ids[page_id]
+
+    def vf_provenance(self) -> str:
+        return f"permanent identifier: {permanent_ids.REGISTRY} (page entry, scheme vf-1)"
 
     def scan_path(self, page_id: str) -> Path:
         return self.root / "site" / "img" / "p" / f"{page_id}.jpg"
@@ -217,7 +234,96 @@ def cut_fraction(blocks: list[list[dict]]) -> float | None:
 
 # ------------------------------------------------------------------ the card
 
+def _null(x) -> str:
+    return "null" if x is None or x == "" else str(x)
+
+
+def evidence_label(items) -> str | None:
+    """A date bound's evidence, short enough for one card field; the full text stays in the record."""
+    labels = []
+    for e in items or []:
+        m = re.match(r"^source/chronology\.json (\S+) (\S+) ", e)
+        if m:
+            labels.append(f"chronology {m.group(1)} {m.group(2)}")
+        elif e.startswith("set estimate"):
+            labels.append("set estimate")
+        else:
+            labels.append(e.split(" (")[0])
+    if not labels:
+        return None
+    return labels[0] + (f" +{len(labels) - 1}" if len(labels) > 1 else "")
+
+
+def weather_label(w: dict) -> str | None:
+    v = w.get("value")
+    if not isinstance(v, dict):
+        return None
+    parts = []
+    if v.get("temperature_2m_max") is not None or v.get("temperature_2m_min") is not None:
+        parts.append(f"{_null(v.get('temperature_2m_min'))}..{_null(v.get('temperature_2m_max'))} °C")
+    if v.get("precipitation_sum") is not None:
+        parts.append(f"{v['precipitation_sum']} mm")
+    if v.get("wind_speed_10m_max") is not None:
+        parts.append(f"wind {v['wind_speed_10m_max']} km/h")
+    if v.get("weather_code") is not None:
+        parts.append(f"WMO {v['weather_code']}")
+    return " · ".join(parts) or None
+
+
+def body_label(b: dict) -> str:
+    return f"{b['sign']} {b['degree_in_sign']:.2f}° ±{b['uncertainty']:.2f}°"
+
+
+def record_rows(record: dict, entered) -> dict:
+    """The displayed rows drawn from the computed record: time (date of writing), scan, prosody, planets."""
+    de, sc, pr = record["date_estimate"], record["scan"], record["prosody"]
+    val = lambda f: None if f["value"] == card_fields.UNKNOWN else f["value"]  # noqa: E731
+    rows = {
+        "time": [("earliest", val(de["earliest"])), ("earliest.basis", evidence_label(val(de["earliest_evidence"]))),
+                 ("latest", val(de["latest"])), ("latest.basis", evidence_label(val(de["latest_evidence"]))),
+                 ("precision", val(de["precision"])), ("weather", weather_label(record["weather"])),
+                 ("entered", entered)],
+        "scan": [("domain", "scan"), ("date", val(sc["date"])), ("time", val(sc["clock_time"])),
+                 ("zone", val(sc["time_zone"])), ("precision", val(sc["precision"])), ("basis", val(sc["basis"])),
+                 ("device", val(sc["device"])), ("resolution", val(sc["resolution"])),
+                 ("embedded", val(sc["embedded_metadata"]))],
+    }
+    per_line = val(pr["syllables_per_line"]) or []
+    shape, metre = val(pr["stanza_shape"]) or {}, val(pr["metre"]) or {}
+    lps = shape.get("lines_per_stanza") or []
+    syl = "".join("[" + ",".join(str(n) for n in st) + "]" for st in per_line)
+    rows["prosody"] = [
+        ("domain", "prosody"),
+        ("shape", " ".join(x for x in (shape.get("kind"), " ".join(str(n) for n in lps)) if x) or None),
+        ("syllables", syl or None), ("syllables.basis", "vowel groups" if syl else None),
+        ("per.stanza", " ".join(str(n) for n in val(pr["syllables_per_stanza"]) or []) or None),
+        ("total", val(pr["syllables_total"]) if syl else None),
+        ("metre", " ".join(x for x in (metre.get("guess"), metre.get("length")) if x) or None),
+        ("confidence", "%.3f" % metre["confidence"] if metre.get("mode") is not None else None),
+        ("mode", None if metre.get("mode") is None else
+         f"{metre['mode']} syl · {round(100 * metre['share'])}% within 1"),
+        ("mean", None if metre.get("mean") is None else f"{metre['mean']} ± {metre['spread']}"),
+    ]
+    planets = record["planets"]
+    event = "written" if isinstance(planets.get("written", {}).get("value"), dict) else "scanned"
+    chart = (planets.get(event) or {}).get("value")
+    if isinstance(chart, dict):
+        bodies = chart["bodies"]
+        rows["planets"] = [("domain", "planets"), ("event", f"{event} {chart['stamp']}")]
+        for name in BODIES:
+            rows["planets"].append((name.lower(), body_label(bodies[name])))
+            if name == "Moon":
+                rows["planets"].append(("moon.lit", "%d%%" % round(100 * chart["moon_illuminated"])))
+    else:
+        rows["planets"] = [("domain", "planets"), ("event", None)] + [
+            (k, None) for k in CARD_FIELDS["planets"][2:]]
+    return rows
+
+
 def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Image.Image) -> dict:
+    """The catalogue card: the displayed domains (CARD_FIELDS, every value text) and `record`, the
+    computed fields with their provenance. The displayed time, scan, prosody and planets rows are
+    drawn from the record, so the slides, the caption and card.json carry the same values."""
     page = inp.pages[page_id]
     sp = (page.get("reader") or {}).get("sp") or {}
     vf = inp.vf(page_id)
@@ -226,7 +332,6 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     flat = [t for ls in texts for t in ls]
     words = sum(len(t.split()) for t, _ in flat)
     chars = sum(len(t.replace(" ", "")) for t, _ in flat)
-    syl = "".join("[" + ",".join(str(sum(syllables(w) for w in t.split())) for t, _ in ls) + "]" for ls in texts)
     confirmed = sum(1 for _, s in flat if s in ("confirmed", "corrected"))
     open_notes = len((page.get("reader") or {}).get("u") or [])
     items = inp.items_on(page_id)
@@ -243,37 +348,40 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     tval = dict(s_time)
     tval.update(spread_over)
 
-    def v(x):
-        return "null" if x is None or x == "" else str(x)
-
+    record = card_fields.build_record(
+        stanzas=[[t for t, _ in ls] for ls in texts], tval=tval, set_doc=inp.set,
+        piece_ids=sorted(it["id"] for it in items), chron=inp.chronology, cache=inp.weather,
+        card_keys=[f"{d}.{k}" for d in DOMAINS for k in CARD_FIELDS[d]], page_id=page_id,
+        provenance={"object.id": inp.vf_provenance()})
+    computed = record_rows(record, date)
     card = {
         "object": [("domain", "object"), ("id", vf), ("source", s_obj.get("source")), ("locus", locus),
                    ("class", s_obj.get("class")), ("medium", s_obj.get("medium")), ("frame.page", frame_page),
                    ("frame.spread", s_obj.get("frame.spread")), ("original", s_obj.get("original")),
                    ("fixity", "sha256:" + sha256_bytes(scan_bytes)[:16])],
         "time": [("domain", "time"), ("written", tval.get("written")), ("written.basis", tval.get("written.basis")),
-                 ("written.place", tval.get("written.place")), ("scanned", tval.get("scanned")),
-                 ("scanned.basis", tval.get("scanned.basis")), ("scanned.device", tval.get("scanned.device")),
-                 ("entered", date), ("weather", tval.get("weather")), ("sky", tval.get("sky"))],
+                 ("written.place", tval.get("written.place"))] + computed["time"],
+        "scan": computed["scan"],
         "text": [("domain", "text"), ("piece", " ".join(sorted(it["id"] for it in items)) or None),
                  ("genre", " · ".join(kinds) or None), ("related", " ".join(related) or None),
                  ("stanzas", len(blocks)), ("lines", len(flat)), ("words", words), ("characters", chars),
-                 ("syllables", syl or None), ("syllables.basis", "vowel groups" if syl else None),
-                 ("ink.cover", "%.1f%%" % (100 * ink_cover(img))), ("meter", None), ("prosody", None)],
+                 ("ink.cover", "%.1f%%" % (100 * ink_cover(img)))],
+        "prosody": computed["prosody"],
+        "planets": computed["planets"],
         "state": [("domain", "state"), ("rev", "1"), ("rev.date", date), ("confirmed", f"{confirmed}/{len(flat)}"),
                   ("open", open_notes), ("readers", s_state.get("readers", "0")),
                   ("text", s_state.get("text", "link in bio"))],
     }
-    shown = {d: [(k, v(x)) for k, x in rows] for d, rows in card.items()}
-    shown["record"] = card_fields.build_record(
-        stanzas=[[t for t, _ in ls] for ls in texts], tval=tval, set_doc=inp.set,
-        piece_ids=sorted(it["id"] for it in items), chron=inp.chronology, cache=inp.weather,
-        card_keys=[f"{d}.{k}" for d in DOMAINS for k, _ in shown[d]], page_id=page_id)
+    shown = {d: [(k, _null(x)) for k, x in card[d]] for d in DOMAINS}
+    for d in DOMAINS:
+        if tuple(k for k, _ in shown[d]) != CARD_FIELDS[d]:
+            raise AssertionError(f"card domain {d} does not carry CARD_FIELDS")
+    shown["record"] = record
     return shown
 
 
 def card_record(card: dict) -> dict:
-    """card.json: the four displayed domains, then the computed record (tools/card_fields.py), which no slide shows."""
+    """card.json: the displayed domains, then the computed record (tools/card_fields.py) they draw on."""
     rec = {d: dict(card[d]) for d in DOMAINS}
     rec["record"] = card["record"]
     return rec
@@ -308,6 +416,13 @@ def wrap_value(val: str) -> list[str]:
     return textwrap.wrap(val, WRAP) or [""]
 
 
+def panel_width(font=None) -> int:
+    """One width for every card: the text grid (row number, key, value of WRAP cells) with PAD on
+    both sides, so a card's margins are equal and the cards are uniform."""
+    ch = (font or _font()).getlength("0")
+    return int(round(2 * PAD + (VAL_COL + WRAP) * ch))
+
+
 def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
     font = _font()
     ch = font.getlength("0")
@@ -318,13 +433,13 @@ def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
     ph = 2 * PAD + STEP * (len(out) - 1) + 36
     if ph > H - 2 * MARGIN:
         raise Refused(f"card of {len(out)} lines does not fit the square slide")
-    panel = Image.new("RGB", (PANEL_W, ph), PANEL_BG)
+    panel = Image.new("RGB", (panel_width(font), ph), PANEL_BG)
     d = ImageDraw.Draw(panel)
     for i, (no, k, val) in enumerate(out):
         y = PAD + i * STEP
         d.text((PAD, y), no, font=font, fill=NUM_INK)
-        d.text((PAD + 3 * ch, y), k, font=font, fill=INK)
-        d.text((PAD + 19 * ch, y), val, font=font, fill=INK)
+        d.text((PAD + KEY_COL * ch, y), k, font=font, fill=INK)
+        d.text((PAD + VAL_COL * ch, y), val, font=font, fill=INK)
     return panel
 
 
@@ -442,7 +557,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     vf = card_record(card)["object"]["id"]
-    for old in list(out_dir.glob(f"{vf}_*.jpg")) + [out_dir / n for n in OUTPUT_NAMES]:
+    for old in [p for p in out_dir.glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name)] + [out_dir / n for n in OUTPUT_NAMES]:
         if old.is_file():
             old.unlink()
     files = []
@@ -538,7 +653,35 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
             "retired": retired}
 
 
+def rebuild_queue(inp: Inputs, out_root: Path) -> dict:
+    """Rebuild, in place, every queued package that is not yet posted, with its own page and date.
+
+    The queued packages are the folders this tool built at out_root/<YYYY-MM-DD>/vf-NNNN (the
+    archive under _superseded/ is not the queue). A folder holding POSTED, or one whose page is in
+    posted.json, is never touched: not rebuilt, not cleaned, not moved. A folder whose manifest
+    does not name a known page and a real date is left as it is and reported. Deterministic: a
+    rebuild with unchanged inputs gives the same bytes.
+    """
+    out_root = Path(out_root)
+    posted = posted_pages(inp.root)
+    rebuilt, kept, left = [], [], []
+    for d in list(_package_dirs(out_root)):
+        man = _manifest(d)
+        pid, date = man.get("page"), man.get("date")
+        if (d / "POSTED").exists() or pid in posted:
+            kept.append({"dir": str(d), "page": pid, "reason": "posted"})
+            continue
+        if not isinstance(pid, str) or pid not in inp.pages or _iso_day(date) is None:
+            left.append({"dir": str(d), "reason": "manifest names no known page and date"})
+            continue
+        res = build(inp, pid, date, d)
+        rebuilt.append({"day": date, "page": pid, "id": res["id"], "dir": res["dir"], "slides": res["slides"],
+                        "gate": "pass" if gate.passed(res["gate"]) else "fail"})
+    return {"rebuilt": rebuilt, "posted": kept, "left": left}
+
+
 DAY_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SLIDE_NAME = re.compile(r"^vf-[0-9a-z.]+_\d{2}\.jpg$")
 VF_DIR = re.compile(r"^vf-\d{4}(-\d+)?$")
 
 
@@ -667,7 +810,9 @@ def main(argv=None) -> int:
     a.add_argument("--db", type=Path, help="Studio export (COLLECTION/ID.json) for reviews, pools and decisions")
     a.add_argument("--out", type=Path, help="package folder (default release/posts/<date>/vf-NNNN)")
     q = sub.add_parser("queue", help="build the next packages in notebook order")
-    q.add_argument("--start", required=True, help="first slated day, YYYY-MM-DD")
+    q.add_argument("--start", help="first slated day, YYYY-MM-DD (required unless --rebuild-queue)")
+    q.add_argument("--rebuild-queue", action="store_true",
+                   help="rebuild every queued package not yet posted, in place; never touch a posted one")
     q.add_argument("--per-day", type=int, default=2)
     q.add_argument("--count", type=int, default=16)
     q.add_argument("--db", type=Path)
@@ -704,6 +849,20 @@ def main(argv=None) -> int:
             print((Path(res["dir"]) / "gate.txt").read_text(), end="")
             print(res["dir"])
             return 0 if gate.passed(res["gate"]) else 2
+        if args.rebuild_queue:
+            res = rebuild_queue(inp, args.out_root)
+            for s in res["rebuilt"]:
+                print(f"rebuilt  {s['day']}  {s['id']}  {s['page']}  gate {s['gate']}  {s['dir']}")
+            for s in res["posted"]:
+                print(f"posted, untouched  {s['page']}  {s['dir']}")
+            for s in res["left"]:
+                print(f"left  {s['dir']}  {s['reason']}")
+            if args.json:
+                args.json.write_text(json.dumps(res, indent=1) + "\n")
+            return 0
+        if args.start is None:
+            print("queue needs --start (or --rebuild-queue)", file=sys.stderr)
+            return 64
         if not 1 <= args.per_day <= 2:
             print("--per-day is 1 or 2 (the author's pace)", file=sys.stderr)
             return 64

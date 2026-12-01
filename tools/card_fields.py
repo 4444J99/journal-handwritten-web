@@ -2,9 +2,10 @@
 """Computed fields of the catalogue card record (journal-handwritten-web #222).
 
 tools/facsimile_post.py build_card() calls build_record() and writes its result as the
-`record` member of each package's card.json, beside the four displayed domains (object,
-time, text, state). The record is data for later use (audio, visuals, estimates); it is
-not drawn on a slide and not printed in the caption, so the visual treatment is unchanged.
+`record` member of each package's card.json, beside the displayed domains
+(facsimile_post.DOMAINS). Since #248 the displayed time, scan, prosody and planets rows are
+drawn from this record, so the slides and the caption show its values in the card layout; the
+record keeps the full values (evidence lists, every chart field) with their provenance.
 
 Every field in the record is an object {"value": ..., "provenance": "..."}. The provenance
 names where the value came from: a computation in this file (with its version), a set value
@@ -463,23 +464,38 @@ def weather_block(written_day: str | None, place, cache: dict) -> dict:
 # ------------------------------------------------------------------ the record
 
 CARD_PROVENANCE = {
-    "object.domain": "fixed label", "object.id": "computed: notebook order (source/canonical.json order.pages)",
+    "object.domain": "fixed label", "object.id": "permanent identifier: site/data/ids.json (page entry, scheme vf-1)",
     "object.source": SET_PROV, "object.locus": "computed: notebook order, page side and spread (source/canonical.json)",
     "object.class": SET_PROV, "object.medium": SET_PROV,
     "object.frame.page": "computed: the page's crop box on its spread (source/canonical.json reader.sp.cb)",
     "object.frame.spread": SET_PROV, "object.original": SET_PROV,
     "object.fixity": "computed: sha256 of site/img/p/<page>.jpg, first 16 hex digits",
     "time.domain": "fixed label", "time.written": SET_PROV, "time.written.basis": SET_PROV,
-    "time.written.place": SET_PROV, "time.scanned": SET_PROV + " (spread override where one is given)",
-    "time.scanned.basis": SET_PROV, "time.scanned.device": SET_PROV, "time.entered": "input: --date (the slated day)",
-    "time.weather": SET_PROV, "time.sky": SET_PROV,
+    "time.written.place": SET_PROV,
+    "time.earliest": "record.date_estimate.earliest", "time.earliest.basis": "record.date_estimate.earliest_evidence, shortened (the first, and how many more)",
+    "time.latest": "record.date_estimate.latest", "time.latest.basis": "record.date_estimate.latest_evidence, shortened (the first, and how many more)",
+    "time.precision": "record.date_estimate.precision", "time.weather": "record.weather",
+    "time.entered": "input: --date (the slated day)",
+    "scan.domain": "fixed label", "scan.date": "record.scan.date", "scan.time": "record.scan.clock_time",
+    "scan.zone": "record.scan.time_zone", "scan.precision": "record.scan.precision", "scan.basis": "record.scan.basis",
+    "scan.device": "record.scan.device", "scan.resolution": "record.scan.resolution",
+    "scan.embedded": "record.scan.embedded_metadata",
     "text.domain": "fixed label", "text.piece": "studio/data/review.json items on the page",
     "text.genre": "studio/data/review.json item kinds", "text.related": "studio/data/review.json versions on other pages",
     "text.stanzas": PROSODY_PROV, "text.lines": PROSODY_PROV, "text.words": PROSODY_PROV,
-    "text.characters": PROSODY_PROV + "; spaces not counted", "text.syllables": SYLLABLE_PROV,
-    "text.syllables.basis": "fixed label", "text.ink.cover": "computed: share of scan pixels darker than 120/255",
-    "text.meter": "not measured on the displayed card (see record.prosody.metre)",
-    "text.prosody": "not measured on the displayed card (see record.prosody)",
+    "text.characters": PROSODY_PROV + "; spaces not counted",
+    "text.ink.cover": "computed: share of scan pixels darker than 120/255",
+    "prosody.domain": "fixed label", "prosody.shape": "record.prosody.stanza_shape (kind, then lines per stanza)",
+    "prosody.syllables": "record.prosody.syllables_per_line, one bracket per stanza",
+    "prosody.syllables.basis": "fixed label", "prosody.per.stanza": "record.prosody.syllables_per_stanza",
+    "prosody.total": "record.prosody.syllables_total", "prosody.metre": "record.prosody.metre guess and length",
+    "prosody.confidence": "record.prosody.metre confidence", "prosody.mode": "record.prosody.metre mode and share",
+    "prosody.mean": "record.prosody.metre mean and spread",
+    "planets.domain": "fixed label",
+    "planets.event": "record.planets: the chart of the writing when it is known to the day, else of the scan",
+    **{f"planets.{b}": f"record.planets <event>.bodies.{b.capitalize()} (sign, degree in sign, uncertainty)"
+       for b in ("sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune")},
+    "planets.moon.lit": "record.planets <event>.moon_illuminated",
     "state.domain": "fixed label", "state.rev": "fixed: first revision",
     "state.rev.date": "input: --date (the slated day)",
     "state.confirmed": "Studio export reviews (or source/canonical.json reviews without --db)",
@@ -489,8 +505,11 @@ CARD_PROVENANCE = {
 
 
 def build_record(*, stanzas: list[list[str]], tval: dict, set_doc: dict, piece_ids: list[str],
-                 chron: dict | None, cache: dict, card_keys: list[str], page_id: str | None = None) -> dict:
-    """The computed record for one page. card_keys: 'domain.field' for every displayed card field."""
+                 chron: dict | None, cache: dict, card_keys: list[str], page_id: str | None = None,
+                 provenance: dict | None = None) -> dict:
+    """The computed record for one page. card_keys: 'domain.field' for every displayed card field;
+    provenance overrides CARD_PROVENANCE for a key whose source depends on the repository."""
+    prov = dict(CARD_PROVENANCE, **(provenance or {}))
     dates = date_estimate(tval, piece_ids, chron, page_id)
     written_day = dates["earliest"]["value"] if dates["precision"]["value"] == "day" else None
     scan = scan_block(tval, set_doc)
@@ -509,7 +528,7 @@ def build_record(*, stanzas: list[list[str]], tval: dict, set_doc: dict, piece_i
         "planets": planets,
         "weather": weather_block(written_day, tval.get("written.place"), cache),
         "date_estimate": dates,
-        "card": {k: field(k, CARD_PROVENANCE.get(k, UNKNOWN)) for k in card_keys},
+        "card": {k: field(k, prov.get(k, UNKNOWN)) for k in card_keys},
     }
 
 
