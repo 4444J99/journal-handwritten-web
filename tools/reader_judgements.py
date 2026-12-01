@@ -341,17 +341,23 @@ def apply(path: Path, judgement_path: Path, pages=None, order=None) -> list[str]
 
 
 def _git_base_doc(root: Path, ref: str = "origin/main"):
+    """The record at `ref`: the parsed document; None when the ref has no such file (a base from
+    before this record existed). Raises Refused when the file is there but cannot be read."""
+    path = f"{ref}:{REL.as_posix()}"
     try:
-        r = subprocess.run(["git", "-C", str(root), "show", f"{ref}:{REL.as_posix()}"],
-                           capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return None
+        exists = subprocess.run(["git", "-C", str(root), "cat-file", "-e", path],
+                                capture_output=True, text=True, timeout=30).returncode == 0
+        if not exists:
+            return None
+        r = subprocess.run(["git", "-C", str(root), "show", path], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise Refused(f"cannot read the base record at {ref}: {e}")
     if r.returncode != 0:
-        return None
+        raise Refused(f"cannot read the base record at {ref}")
     try:
         return json.loads(r.stdout)
-    except ValueError:
-        return None
+    except ValueError as e:
+        raise Refused(f"the base record at {ref} is not JSON: {e}")
 
 
 BASE_REFS = ("origin/main", "main")
@@ -359,7 +365,8 @@ BASE_REFS = ("origin/main", "main")
 
 def base_doc(root: Path, base_ref: str | None = None):
     """(record at the base, ref used): the given ref, else origin/main, else main. (None, None) when
-    none can be read (a shallow checkout); a ref that has no record yet gives an empty record."""
+    none can be read (a shallow checkout); a ref that has no record yet gives an empty record; a record
+    there that cannot be read raises Refused."""
     for ref in ([base_ref] if base_ref else list(BASE_REFS)):
         try:
             r = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "--quiet", ref + "^{commit}"],
@@ -389,7 +396,10 @@ def check(root: Path = ROOT, base_ref: str | None = "", report=None) -> list[str
     out = [f"{REL.as_posix()}: schema: {p}" for p in card_fields.check(doc, schema, "file")]
     out += [f"{REL.as_posix()}: {p}" for p in problems(doc, page_ids(root))]
     if base_ref is not None:
-        base, used = base_doc(root, base_ref or None)
+        try:
+            base, used = base_doc(root, base_ref or None)
+        except Refused as e:
+            return out + [f"{REL.as_posix()}: {e}"]
         if used is None and base_ref:
             out.append(f"{REL.as_posix()}: base {base_ref!r} is not a commit; cannot check append-only")
         elif used is None:

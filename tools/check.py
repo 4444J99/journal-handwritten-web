@@ -547,7 +547,7 @@ def verify_reader_judgements(root: Path) -> list[str]:
         return []
     sys.path.insert(0, str(root / "tools"))
     import reader_judgements
-    return reader_judgements.check(root)
+    return reader_judgements.check(root, report=lambda note: print(f"reader judgements: {note}"))
 
 
 def main() -> int:
