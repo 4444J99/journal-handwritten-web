@@ -55,7 +55,7 @@ WEATHER_CACHE = ROOT / "release" / "facsimile" / "weather-cache.json"
 CHRONOLOGY = ROOT / "source" / "chronology.json"
 UNKNOWN = "unknown"
 
-PROSODY_PROV = "computed: tools/prosody.py prosody/1, source/prosody/<page>.json, from the transcription (author's correction where reviewed, else the machine reading)"
+PROSODY_PROV = "computed: tools/prosody.py prosody/2, source/prosody/<page>.json, from the own text of the transcription (author's correction where reviewed, else the machine reading; marks stripped, copied passages left out)"
 SYLLABLE_PROV = PROSODY_PROV + "; syllables from the CMU pronouncing dictionary, vowel groups (a e i o u y) for a word it lacks"
 METRE_PROV = PROSODY_PROV + "; metre from syllables per line only (the file's stress per syllable is not used here)"
 PLANET_PROV = "computed: tools/card_fields.py planets/1, P. Schlyter, 'How to compute planetary positions' (stjarnhimlen.se/comp/ppcomp.html), offline"

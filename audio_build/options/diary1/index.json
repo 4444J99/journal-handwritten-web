@@ -2,7 +2,7 @@
  "tool": "poem-audio/1",
  "page": "diary1",
  "vf": "vf-0001",
- "measurements_sha256": "6f4598f61edb122a55ad22ccb837cfcefbf4fca1c5396da73bbe8535b21790b6",
+ "measurements_sha256": "86469345465013d72d52036d2cb184b747c2af0ce876f3e0fa50c03f2869305a",
  "note": "options for the author; none is chosen; tones are stand-ins, not the author's voice",
  "options": [
   {
@@ -10,7 +10,7 @@
    "label": "OPTION 1: line, score, totals; pulse duck-pan",
    "status": "option; not chosen",
    "files": {
-    "score.json": "8717dea06ae77255fef3b4816b75cb35c7c83d8ef89f0fea7fa5b5c83cc8d6ae",
+    "score.json": "c5b0ddcb639c22657ce250b375661f22f79a5dab9d49fe9a8c5b3fdf2c05004a",
     "vf-0001_option-1_020bpm.mid": "9fb22b034b1bbf489aa648440502cfd8927910c4faf512402f594f7f99bab2a3",
     "vf-0001_option-1_030bpm.mid": "abba57af628d0be98b2068fdccaa654be69d32d9c83b65b105551e463fd58c45",
     "vf-0001_option-1_040bpm.mid": "9ea0b139e8bff343f89ccc30b50efdf06eac82a28073390b3c7cd2da68cefd87",
@@ -27,7 +27,7 @@
    "label": "OPTION 2: stanza, line, chars; pulse lfo",
    "status": "option; not chosen",
    "files": {
-    "score.json": "f1465d824cd9626acfe7c384c89a7d1f534000dccf4f8692a7407622706a952e",
+    "score.json": "40f65cdbbb5fe46c693b5e187b3e076cd8593c22ef894389a8629b9a66619f2d",
     "vf-0001_option-2_020bpm.mid": "1f361b6ecf3c799ec6974d7fa0d2c6df76b3d5de18f7b7311d3df7e8e844f542",
     "vf-0001_option-2_030bpm.mid": "d5e09ea4bda00b616475a16550265b189b033a6c139b8797afda5a4ac07dde85",
     "vf-0001_option-2_040bpm.mid": "1e1cfd2e89c5d52c66e2707c5fa717c2fab53876b500bd1b4e9aa1c427ae9708",
@@ -43,7 +43,7 @@
    "label": "OPTION 3: geometry, score, fixity; pulse pan",
    "status": "option; not chosen",
    "files": {
-    "score.json": "e00121aa1c807c26e0c7c810d8b6f0b1183c2a54882a2029101bc096b74ef645",
+    "score.json": "8a7945cd13058c36c5c9ba965971f32eecc72b56f2c6e846035153b6fc859025",
     "vf-0001_option-3_020bpm.mid": "e64986554d7fdaab9ae9c19ce16276c4b23d108dd8261124cf39f429c0282939",
     "vf-0001_option-3_030bpm.mid": "17b937f820a2e6c4b92eb330b089c72600ddabdcacd8848655da7090b7f5f7c4",
     "vf-0001_option-3_040bpm.mid": "e5f709b71728947d473d143b4b174c03f25d1595062be62fb8513179bf49bd0c",
@@ -59,7 +59,7 @@
    "label": "OPTION 4: stanza, line, chars, score, geometry, totals, fixity; pulse duck-pan",
    "status": "option; not chosen",
    "files": {
-    "score.json": "d32991b62915c5b4a8c6526bfd6a4d5844bc9ed711b3db96f6ca3082416a146b",
+    "score.json": "4d7c38df9480d7d746e93d45ce2204a0fae49080b89de9a56b30d0b183898541",
     "vf-0001_option-4_020bpm.mid": "53ae1e436a33e385fe0b75a095a88b6608ccbc09d7f07014cb2f89ef819fec05",
     "vf-0001_option-4_030bpm.mid": "72be58c9690d5d337e2a27553e8b283ff89757933adbba78dbb1c4066c378e7b",
     "vf-0001_option-4_040bpm.mid": "08a38a9674d84997442f3dff0c08b7882bac34f8ba38a40aa5880cb3996ead1b",
