@@ -90,7 +90,10 @@ apparatus notes stay a separate layer on top.
 - **Operations.** `substitute`, `insert`, `delete` over `W[nn]` units, in
   the parent's reading order; `repunctuate` when a matched word's attached
   punctuation differs. Each op lists the `parent` and `child` coordinates
-  (both resolve with `tools/validate_coord.py`) and the surface forms.
+  (both resolve with `tools/validate_coord.py`), the surface forms, and
+  `at`: the index of the parent word where the op starts, counting from 0
+  across the whole piece (an insertion's `at` is the parent word it
+  precedes).
 - **Morphemes.** A one-for-one substitution where both words carry
   morphemes also gets a `.m[nn]` breakdown. Unenriched words (empty
   `morphemes`) get none, because an empty list means "not enriched".
@@ -107,3 +110,36 @@ python3 tools/variorum_diff.py --parent-ast r0.json --child-ast r1.json --embed 
 Output contains line text, so write it outside the repository. Versions
 carrying `[[ins: …]]` / `[[struck: …]]` markup are compared as tokenized,
 literally, as the builder's known limitation above states.
+
+## TEI P5 export (step 5)
+
+`tools/tei_emit.py` writes one TEI P5 document per piece from its AST. TEI
+is an export target only; the working store is unchanged. The emitter adds no
+prose: every string is line text, an identifier, a coordinate or a capture
+value. The `publicationStmt` carries the fixed technical line "Unpublished
+export.", as TEI requires one.
+
+- **Text.** `div type="poem"` (`n` = slot, `subtype` = Codex or
+  Supplementum), one `lg` per stanza (`P`), one `l` per line (`n` =
+  poem-total line number). Each word is a `w` whose `xml:id` is its
+  micro-address, so `P01.S01.L01.W01` in the AST is `#P01.S01.L01.W01` in
+  TEI. Attached punctuation is a `pc` inside the `w` (`…W01.p1`). Morphemes
+  become `seg type="morpheme"` only when they rebuild the word exactly.
+- **Apparatus.** With `--compare-version`, the diff of step 4 becomes
+  parallel segmentation: `app` / `lem wit="#r0"` / `rdg wit="#r1"`, with the
+  two versions listed in `listWit`. A change spanning lines is split per
+  parent line, so the base lines stay whole, and the child words go with
+  the first part. Reading the plain `w`s plus every `lem` gives back the
+  base version, and the plain `w`s plus every `rdg` give back the other one
+  (tested). Human apparatus notes are not emitted.
+- **Facsimile.** With `--capture`, a record of derived metadata only
+  (`graphic`, `width`, `height`, `lines: {L01: [ulx, uly, lrx, lry]}`)
+  becomes `facsimile/surface/graphic/zone`. Each line with a box gets
+  `@facs` pointing at its zone. Boxes outside the surface, or lines the
+  piece lacks, are refused (exit 2).
+
+```
+python3 tools/tei_emit.py --piece p001 --version p001-diary1-0 --compare-version p001-diary62a-0 --out p001.tei.xml
+```
+
+Output contains line text, so write it outside the repository.
