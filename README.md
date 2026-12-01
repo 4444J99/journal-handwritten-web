@@ -196,6 +196,7 @@ tools/share_cards.py      share/<vf>/ link-preview pages and 1200x630 card image
 tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
 tools/short_links.py      a short link per released piece (/p001/) and the link-in-bio index links/ (docs/short-links.md)
 tools/broadside.py        printable Letter/A4 sheet of each released piece: facsimile, text, card (docs/broadside.md)
+tools/cite.py             data/cite.json, what the reader's Cite control cites, for released pieces (docs/cite.md)
 release/public.json       the released pieces — the only content that leaves this repository
 exports/                  studio database exports, one JSON file per document (rebuild input)
 docs/chats/               one plan record per Project chat
@@ -391,6 +392,9 @@ released pieces newest first for the account's profile link ([docs/short-links.m
 It also writes `share/<vf>/index.html` and `share/<vf>.png` for each released piece. These are
 Open Graph and Twitter tags and a 1200 x 630 image of the piece's catalogue card, so a pasted share
 address unfurls ([docs/share.md](docs/share.md)).
+It writes `data/cite.json` as well. The reader's Cite control reads it to give a copyable
+reference (prose and BibLaTeX) for a released version, or for a line or sub-word span of one
+([docs/cite.md](docs/cite.md)).
 
 The build copies only the pages those pieces sit on, a fresh atlas holding only those pages,
 and data for those pieces. Other pieces' text on a shared page is withheld, but the page scan
