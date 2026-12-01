@@ -112,7 +112,8 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(meta["related_identifiers"],
                          [{"identifier": f"https://example.org/sub/id/{self.vf}", "relation": "isIdenticalTo",
                            "resource_type": "image"}])
-        self.assertEqual(meta["keywords"], ["manuscript", "handwriting", "poetry", "archive"])
+        # the page's tag set (tools/tag_set.py), without the #
+        self.assertEqual(meta["keywords"], ["poetry", "handwriting", "manuscript"])
         self.assertTrue(meta["description"].startswith("<pre>domain  object\n"))
         rows = list(csv.DictReader(io.StringIO(files["internetarchive.csv"].decode())))
         self.assertEqual({r["identifier"] for r in rows}, {f"versforms-{self.vf}"})

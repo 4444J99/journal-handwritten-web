@@ -51,6 +51,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_post as fp  # noqa: E402
+import tag_set  # noqa: E402
 
 TOOL_VERSION = "deposit/1"
 SETTINGS = Path("release") / "deposit" / "settings.json"
@@ -183,7 +184,7 @@ def bundle_files(inp: fp.Inputs, page_id: str, date: str, settings: dict) -> dic
         img = im.convert("RGB")
     card = fp.build_card(inp, page_id, date, scan_bytes, img)
     vf = inp.vf(page_id)
-    tags = list(inp.set.get("tags") or [])
+    tags = tag_set.page_tags(inp, page_id, inp.tag_vocab)
     scan_name = f"{vf}.jpg"
     out = {
         scan_name: scan_bytes,
