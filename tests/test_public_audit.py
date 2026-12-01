@@ -1,0 +1,185 @@
+"""public_audit: public lines against the author's reading, site findings, facsimile package checks.
+
+Line fixtures are synthetic; no poem text is used or printed."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import facsimile_post as fp  # noqa: E402
+import public_audit as pa  # noqa: E402
+
+MACHINE = ["mline a", "mline b", "mline c", "mline d", "mline e", "mline f"]
+
+
+def repo_page():
+    return {"id": "pg1", "B": [{"t": 0, "L": list(MACHINE[:3])}, {"t": 0, "L": list(MACHINE[3:])},
+                               {"t": 4, "L": ["qline"]}, {"t": 0, "L": ["other piece"]}]}
+
+
+REVIEWS = {
+    "pg1-0-0": {"status": "corrected", "original": "mline a", "text": "fixed a"},
+    "pg1-0-1": {"status": "confirmed", "original": "mline b"},
+    "pg1-0-2": {"status": "corrected", "original": "an older machine line", "text": "stale fix"},
+    "pg1-1-0": {"status": "corrected", "original": "mline d", "text": "fixed d"},
+}
+ACCEPTED = {"pg1-1-1": "accepted e"}
+
+
+class Lines(unittest.TestCase):
+    def test_statuses(self):
+        pub = {"id": "pg1", "B": [{"t": 0, "L": ["fixed a", "mline b", "mline c"]},
+                                  {"t": 0, "L": ["mline d", "accepted e", "something else"]},
+                                  {"t": 4, "L": ["qline"]}, {"t": 0, "L": []}]}
+        rows, findings = pa.audit_lines([pub], {"pg1": repo_page()}, REVIEWS, ACCEPTED)
+        self.assertEqual(findings, [])
+        self.assertEqual(dict(rows), {
+            "pg1-0-0": "author",       # corrected, correction live
+            "pg1-0-1": "author",       # confirmed
+            "pg1-0-2": "unreviewed",   # review made against another machine line does not count
+            "pg1-1-0": "superseded",   # author corrected it, site still shows the machine line
+            "pg1-1-1": "author",       # accepted reading
+            "pg1-1-2": "differs",      # neither
+            "pg1-2-0": "withheld",     # quotation block
+        })
+
+    def test_layout_findings(self):
+        pub = {"id": "pg1", "B": [{"t": 0, "L": ["fixed a"]}, {"t": 0, "L": []}, {"t": 4, "L": []}, {"t": 0, "L": []}]}
+        rows, findings = pa.audit_lines([pub], {"pg1": repo_page()}, REVIEWS, ACCEPTED)
+        self.assertEqual(rows, [])
+        self.assertEqual(findings, ["block pg1-0: the site has 1 lines, the repository 3"])
+        rows, findings = pa.audit_lines([{"id": "pg1", "B": []}, {"id": "nope", "B": []}], {"pg1": repo_page()}, {}, {})
+        self.assertEqual(len(findings), 2)
+
+    def test_line_ids_follow_the_block(self):
+        page = repo_page()
+        page["B"][1]["lineIds"] = ["x-1", "x-2", "x-3"]
+        reading, basis = pa.author_reading("pg1", 1, 1, "mline e", page["B"][1], {}, {"x-2": "accepted by id"})
+        self.assertEqual((reading, basis), ("accepted by id", "accepted"))
+
+
+def write_site(d, pages, pieces, prov, html="<title>versforms</title>"):
+    (d / "data").mkdir(parents=True, exist_ok=True)
+    (d / "data" / "j.json").write_text(json.dumps({"pages": pages, "pieces": pieces, "prov": prov}))
+    (d / "index.html").write_text(html)
+
+
+class Site(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+        self.src = SimpleNamespace(j={"acceptedReadings": ACCEPTED}, jpages={"pg1": repo_page()}, public=[])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pub_page(self, notes=()):
+        return {"id": "pg1", "u": list(notes), "B": [{"t": 0, "L": ["fixed a", "mline b"] + ["mline c"]},
+                                                     {"t": 0, "L": []}, {"t": 4, "L": []}, {"t": 0, "L": []}]}
+
+    def test_release_list_notes_and_prov(self):
+        html = "<title>versforms</title><script>'Machine transcription ('</script>"
+        write_site(self.d, [self.pub_page(["a note"])], [{"id": "p9"}], {"verified": False}, html)
+        res = pa.audit_site(self.d, self.src, {"reviews": REVIEWS}, strings=False)
+        text = "\n".join(res["findings"])
+        self.assertIn("1 public line(s) unreviewed: pg1-0-2", text)
+        self.assertIn("page reading notes on the site: 1 note(s)", text)
+        self.assertIn("on the site but not in release/public.json: p9", text)
+        self.assertNotIn("info panel", text)  # not every line is the author's, so 'not yet checked' is true
+
+    def test_prov_false_although_every_line_is_the_authors(self):
+        reviews = dict(REVIEWS, **{"pg1-0-2": {"status": "confirmed", "original": "mline c"}})
+        html = "<script>'Machine transcription ('</script>"
+        write_site(self.d, [self.pub_page()], [{"id": "p9"}], {"verified": False}, html)
+        self.src.public = ["p9"]
+        res = pa.audit_site(self.d, self.src, {"reviews": reviews}, strings=False)
+        self.assertEqual(res["counts"]["author"], 3)
+        self.assertEqual(len(res["findings"]), 1)
+        self.assertIn("not yet checked by the author", res["findings"][0])
+
+    def test_report_has_no_line_text(self):
+        write_site(self.d, [self.pub_page(["a note"])], [{"id": "p9"}], {})
+        res = pa.audit_site(self.d, self.src, {"reviews": REVIEWS}, strings=False)
+        text, n = pa.render(res, None, "fixture", "export")
+        self.assertGreater(n, 0)
+        for s in MACHINE + ["fixed a", "fixed d", "accepted e", "stale fix", "a note"]:
+            self.assertNotIn(s, text)
+
+    def test_missing_data_is_a_stop(self):
+        with self.assertRaises(pa.Stop):
+            pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)
+
+
+class Packages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.clean = Path(cls.tmp.name) / "posts" / "2026-11-30" / "vf-0001"
+        fp.build(fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14"), "diary1", "2026-11-30", cls.clean)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def copy(self):
+        d = Path(self.tmp.name) / "work" / self.id().rsplit(".", 1)[-1] / "vf-0001"
+        shutil.copytree(self.clean, d)
+        return d
+
+    def test_clean_package_and_card_fields(self):
+        self.assertEqual(pa.audit_package(self.clean), [])
+        rec = json.loads((self.clean / "card.json").read_text())
+        self.assertEqual({d: tuple(rec[d]) for d in fp.DOMAINS}, fp.CARD_FIELDS)
+
+    def test_edited_caption(self):
+        d = self.copy()
+        with open(d / "caption.txt", "a", encoding="utf-8") as f:
+            f.write("a line someone added\n")
+        out = pa.audit_package(d)
+        self.assertIn("caption.txt: changed since the build (sha256 differs from the manifest)", out)
+        self.assertIn("caption.txt: not the card text plus the tags", out)
+
+    def test_extra_card_field_and_alt(self):
+        d = self.copy()
+        rec = json.loads((d / "card.json").read_text())
+        rec["text"]["mood"] = "x"
+        (d / "card.json").write_text(json.dumps(rec))
+        self.assertIn("card.json: fields are not exactly the card's fields (facsimile_post.CARD_FIELDS)", pa.audit_package(d))
+        d2 = d.parent.parent / "alt" / "vf-0001"
+        shutil.copytree(self.clean, d2)
+        (d2 / "alt.txt").write_text((d2 / "alt.txt").read_text().replace("Slide 1: scan", "Slide 1: a lovely scan"))
+        self.assertIn("alt.txt: not the machine template filled from card.json", pa.audit_package(d2))
+
+    def test_gate_fail_stray_file_and_superseded_skipped(self):
+        d = self.copy()
+        g = (d / "gate.txt").read_text().replace("2 people    PASS", "2 people    FAIL")
+        (d / "gate.txt").write_text(g)
+        (d / "notes.txt").write_text("x")
+        out = pa.audit_package(d)
+        self.assertIn("gate.txt: check 2 people FAIL", out)
+        self.assertIn("notes.txt: not in the manifest", out)
+        root = Path(self.tmp.name) / "tree"
+        shutil.copytree(self.clean, root / "2026-12-01" / "vf-0001")
+        shutil.copytree(self.clean, root / "_superseded" / "2026-11-30" / "vf-0001")
+        self.assertEqual([p.relative_to(root).as_posix() for p in pa.package_dirs(root)], ["2026-12-01/vf-0001"])
+
+
+class Cli(unittest.TestCase):
+    def test_usage(self):
+        self.assertEqual(pa.main([]), pa.EXIT_USAGE)
+        self.assertEqual(pa.main(["--site", "x"]), pa.EXIT_USAGE)
+        self.assertEqual(pa.main(["--url", "https://example.invalid", "--db", "x"]), pa.EXIT_USAGE)
+
+    def test_posts_only_run_exit_codes(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.assertEqual(pa.main(["--posts", t, "--out", str(Path(t) / "r.txt")]), pa.EXIT_OK)
+            self.assertIn("facsimile packages: 0", (Path(t) / "r.txt").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -87,3 +87,24 @@ clock, so the same inputs give the same bytes.
 4. **caption**: byte-identical to the caption rendered from `card.json` and `tags.txt` as written to disk, `written` a year range or an estimate with a `written.basis` key, at most five tags, no `#versforms`, no URL, at most 2,200 characters.
 
 Tests: `tests/test_facsimile_post.py` (builds `diary1` twice and compares every byte).
+
+## Auditing what readers see (`tools/public_audit.py`)
+
+A read-only check of the author's rule that nothing a reader sees is AI-written creative or
+interpretive text. It never corrects a line, changes a review or release list, or prints poem
+text (lines are named `page-block-line` and counted).
+
+    python3 tools/public_audit.py --db EXPORT --url https://versforms.pages.dev --workdir OUTSIDE_REPO/live \
+        --posts OUTSIDE_REPO/posts --out OUTSIDE_REPO/public-audit.txt
+    python3 tools/public_audit.py --db EXPORT --site BUILT_DIR      # a build_public.py / post_poem.py build
+
+- Site: every published line is compared with the reading the repository would publish now
+  (`author`, `superseded`, `unreviewed`, `differs`, `withheld`); page reading notes must be
+  absent; `prov.verified` is checked against the line results; the pieces on the site are
+  compared with `release/public.json`; reader-visible strings are listed with
+  `post_poem.audit_strings` for the author to judge.
+- Packages: file hashes against `manifest.json`, `card.json` fields exactly
+  `facsimile_post.CARD_FIELDS`, caption = card + tags, tags = the set's list, alt text = the
+  machine template filled from the card, four PASS lines in `gate.txt`. `_superseded/` is skipped.
+
+Exit codes: 0 no findings, 2 findings, 3 inputs unreadable, 64 usage. Tests: `tests/test_public_audit.py`.

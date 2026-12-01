@@ -81,6 +81,16 @@ JPEG = dict(quality=92, subsampling=0, optimize=False, progressive=False)
 INK_THRESHOLD = 120
 DOMAINS = ("object", "time", "text", "state")
 OUTPUT_NAMES = ("caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json")
+# Every field the card carries, per domain, in card order. build_card() writes exactly these
+# (a test holds it to that); tools/public_audit.py refuses a card with any other field.
+CARD_FIELDS = {
+    "object": ("domain", "id", "source", "locus", "class", "medium", "frame.page", "frame.spread", "original", "fixity"),
+    "time": ("domain", "written", "written.basis", "written.place", "scanned", "scanned.basis", "scanned.device",
+             "entered", "weather", "sky"),
+    "text": ("domain", "piece", "genre", "related", "stanzas", "lines", "words", "characters", "syllables",
+             "syllables.basis", "ink.cover", "meter", "prosody"),
+    "state": ("domain", "rev", "rev.date", "confirmed", "open", "readers", "text"),
+}
 
 
 class Refused(Exception):
