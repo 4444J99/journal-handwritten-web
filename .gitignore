@@ -29,3 +29,6 @@ production/tools/.build/
 
 # Private flagged-page review sheet (tools/flagged_review.py): never published, never committed
 /release/review/
+
+# Deposit bundles (tools/deposit.py): rebuilt deterministically, never committed
+/release/deposits/
