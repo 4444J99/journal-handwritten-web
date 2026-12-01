@@ -52,6 +52,7 @@ prints are today's:
 
 ```
 2026-12-01  vf-0001  diary1  POSTS/2026-12-01/vf-0001
+skip  vf-0002  diary2  copied passage, held until the author clears it (SOURCE)
 skip  vf-0007  diary4a  flagged page, held until the author rules on it
 retired  POSTS/2026-11-30/vf-0001 -> POSTS/_superseded/2026-12-01/2026-11-30/vf-0001
 ```
@@ -110,8 +111,11 @@ holds a file named `POSTED`. Either is enough for `queue` to move past it.
 
 1. posted (in `posted.json` or a `POSTED` marker): passed over;
 2. visibility-flagged in `studio/data/review.json`: skipped, `held until the author rules on it`;
-3. otherwise built for the current day; a failing gate is skipped with the failing checks;
-4. a passing page takes the next slot; after `--per-day` slots the day moves on.
+3. holding a copied passage (`[[quoted passage: SOURCE; ..]]` in its transcription): skipped,
+   `copied passage, held until the author clears it (SOURCE · ...)`, until his Studio decision
+   `quoted-<page>` is `post` (#409); without `--db` every such page is held;
+4. otherwise built for the current day; a failing gate is skipped with the failing checks;
+5. a passing page takes the next slot; after `--per-day` slots the day moves on.
 
 It stops after `--count` slots. Nothing posted means nothing moves: the same pages are slated again
 from the new `--start`, so the schedule slips a day at a time. The unposted folders the new run no
@@ -129,6 +133,7 @@ records the gate reads, all of them the author's:
 |---|---|---|
 | Hold one page | Studio decision `vis-<page>` = `private` | `people` fails; `queue` skips it every run until the decision changes |
 | Release a flagged page | Studio decision `vis-<page>` = `public` | `people` passes; the page is slated in its notebook place |
+| Release a page holding a copied passage | Studio decision `quoted-<page>` = `post` | the hold lifts; the page is slated in its notebook place (read with `--db`) |
 | Hold a page because of a piece on it | The piece's Studio sort (Reserve or Archive) | `exposure` fails |
 | Mark a page done out of order | `posted --page P --date D` | Passed over; only when the author did post it |
 | Record that the author took a posted page down | `withdraw --page P --date D [--reason TEXT]` | Stays passed over; it leaves the reader's facsimile index and the search index; the reason is the author's words or none |
@@ -139,6 +144,12 @@ post, withhold, or remove from the public repository). `tools/flagged_review.py 
 the review sheet for that ruling (see `docs/facsimile.md`, "Flagged pages"). Do not record a page
 as posted to skip it: `posted.json` is a record of what was posted. Every change above appears
 in the next export and takes effect on the next `queue` run.
+
+The pages holding copied passages stay held until the author clears each (2026-10-26: copied
+passages are his to review before release; #253: those pages are for him to check;
+`docs/decisions.md`, "Left open" 23). `python3 tools/facsimile_post.py quoted --db EXPORT` lists them
+in notebook order with the sources named (never the copied words), whether each is also flagged, and
+his decision. Clearing one is his act in the Studio; nothing here clears a page.
 
 ## Rebuilding after the card or look changes
 
@@ -256,6 +267,8 @@ or `studio/`, `python3 tools/check.py --write` to refresh the manifest shards
 
 ## Hand-off batch
 
-To hand a set to a posting agent: `python3 tools/facsimile_batch.py write --out-root POSTS`, then
-`python3 tools/facsimile_batch.py check POSTS/batch-<day>`. The batch carries no posting times; the
+To hand a set to a posting agent: `python3 tools/facsimile_batch.py write --out-root POSTS --db EXPORT`,
+then `python3 tools/facsimile_batch.py check POSTS/batch-<day> --db EXPORT`. A page holding a copied
+passage the author has not cleared is never taken, and `check` fails a row that holds one (without
+`--db` every such row fails). The batch carries no posting times; the
 author gives them. See `docs/facsimile.md`, "Hand-off batch".

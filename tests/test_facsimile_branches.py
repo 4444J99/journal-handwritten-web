@@ -59,6 +59,14 @@ def inputs(**over):
     return inp
 
 
+def cleared(**over):
+    """inputs() with the author's Studio decision quoted-diary2 = post (#409)."""
+    inp = inputs(**over)
+    inp.db = copy.deepcopy(inp.db)
+    inp.db.setdefault("decisions", {})["quoted-diary2"] = {"choice": "post"}
+    return inp
+
+
 def quiet(fn, *a, **kw):
     """Run fn with stdout and stderr captured; returns (result, stdout, stderr)."""
     out, err = io.StringIO(), io.StringIO()
@@ -321,25 +329,26 @@ class GateInPackage(unittest.TestCase):
 
 class Queue(unittest.TestCase):
     def test_held_page_is_skipped_never_built(self):
-        inp = inputs(order=["diary1", "diary4a", "diary2"])
+        # diary2a: diary2 holds a copied passage and is held for that (#409, tests/test_facsimile_quoted.py)
+        inp = inputs(order=["diary1", "diary4a", "diary2a"])
         self.assertIn("diary4a", inp.flagged)
         with tempfile.TemporaryDirectory() as d:
             res = fp.queue(inp, "2026-12-01", 1, 5, Path(d))
-            self.assertEqual([s["page"] for s in res["slots"]], ["diary1", "diary2"])
+            self.assertEqual([s["page"] for s in res["slots"]], ["diary1", "diary2a"])
             self.assertEqual([s["day"] for s in res["slots"]], ["2026-12-01", "2026-12-02"])
             self.assertEqual(res["skipped"], [{"page": "diary4a", "id": inp.vf("diary4a"),
                                                "reason": "flagged page, held until the author rules on it"}])
             self.assertEqual(list(Path(d).glob(f"*/{inp.vf('diary4a')}")), [])
 
     def test_failing_page_is_skipped_with_every_reason_and_its_folder_kept(self):
-        inp = inputs(order=["diary1", "diary2"])
+        inp = inputs(order=["diary1", "diary2a"])
         inp.db = copy.deepcopy(inp.db)
         inp.db["release"]["p001"] = {"pool": "reserve"}
         inp.flagged = set(inp.flagged) | {"x"}
         with tempfile.TemporaryDirectory() as d, mock.patch.object(fp, "save_jpeg", failing_jpeg):
             res = fp.queue(inp, "2026-12-01", 2, 5, Path(d))
             self.assertEqual(res["slots"], [])
-            self.assertEqual([s["page"] for s in res["skipped"]], ["diary1", "diary2"])
+            self.assertEqual([s["page"] for s in res["skipped"]], ["diary1", "diary2a"])
             r = res["skipped"][0]["reason"]
             self.assertTrue(r.startswith("lighter gate failed: exposure: "))
             self.assertIn("; metadata: ", r)
@@ -349,11 +358,11 @@ class Queue(unittest.TestCase):
             self.assertTrue((Path(res["skipped"][0]["dir"]) / "gate.txt").is_file())
 
     def test_posted_json_page_is_never_built(self):
-        inp = inputs(order=["diary1", "diary2"])
+        inp = inputs(order=["diary1", "diary2a"])
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(fp, "posted_pages", lambda root=ROOT: {"diary1": "2026-11-30"}):
             res = fp.queue(inp, "2026-12-01", 2, 5, Path(d))
-            self.assertEqual([s["page"] for s in res["slots"]], ["diary2"])
+            self.assertEqual([s["page"] for s in res["slots"]], ["diary2a"])
             self.assertEqual(res["posted"], ["diary1"])
             self.assertEqual(list(Path(d).glob("*/vf-0001")), [])
 
@@ -374,12 +383,13 @@ class Queue(unittest.TestCase):
 
     def test_queue_is_deterministic(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-            fp.queue(inputs(order=["diary1", "diary2", "diary2a"]), "2026-12-01", 2, 3, Path(a))
-            fp.queue(inputs(order=["diary1", "diary2", "diary2a"]), "2026-12-01", 2, 3, Path(b))
+            # diary2 holds a copied passage: the author's clearance (#409) keeps it in this queue
+            fp.queue(cleared(order=["diary1", "diary2", "diary2a"]), "2026-12-01", 2, 3, Path(a))
+            fp.queue(cleared(order=["diary1", "diary2", "diary2a"]), "2026-12-01", 2, 3, Path(b))
             self.assertEqual(tree(a), tree(b))
             self.assertEqual(len([k for k in tree(a) if k.endswith("manifest.json")]), 3)
             before = tree(a)
-            r = fp.rebuild_queue(inputs(), Path(a))
+            r = fp.rebuild_queue(cleared(), Path(a))
             self.assertEqual(len(r["rebuilt"]), 3)
             self.assertEqual(tree(a), before)
 

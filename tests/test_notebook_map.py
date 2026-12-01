@@ -26,7 +26,8 @@ def _w(path: Path, doc) -> None:
 
 
 def page(pid, spread="right"):
-    return {"id": pid, "reader": {"sp": {"s": spread, "cb": None if spread == "whole spread" else [0, 0, 10, 10]}}}
+    return {"id": pid, "blockIds": [f"{pid}-0"],
+            "reader": {"sp": {"s": spread, "cb": None if spread == "whole spread" else [0, 0, 10, 10]}}}
 
 
 def version(vid, piece, *pages):
@@ -35,13 +36,17 @@ def version(vid, piece, *pages):
 
 def fixture(root: Path) -> Path:
     """Six pages: a1 released (posted), a2 flagged, a3 holding a public piece that runs onto a4,
-    a4 a whole spread, a5 a scan identical to a2's, a6 holding a reserve piece and a flagged spread."""
+    a4 a whole spread, a5 a scan identical to a2's, a6 holding a reserve piece and a flagged spread.
+    a3 holds a copied passage (#409); every other line is a placeholder."""
     order = ["a1", "a2", "a3", "a4", "a5", "a6"]
     _w(root / "source" / "canonical.json", {
         "pages": [page("a1"), page("a2"), page("a3"), page("a4", "whole spread"), page("a5"), page("a6")],
         "versions": [version("q1-a1", "q1", "a1"), version("q2-a2", "q2", "a2"), version("q3-a3", "q3", "a3", "a4"),
                      version("q0-a3", "q0", "a3"), version("q4-a5", "q4", "a5"), version("q5-a6", "q5", "a6")],
         "order": {"pages": order, "pieces": ["q0", "q1", "q2", "q3", "q4", "q5"]},
+        "blocks": [{"id": f"{p}-0", "lineIds": [f"{p}-0-0"]} for p in order],
+        "lines": [{"id": f"{p}-0-0", "originalText": "[[quoted passage: A Source; begins 'x']]" if p == "a3"
+                   else "placeholder"} for p in order],
     })
     _w(root / "studio" / "data" / "review.json", {"flagged": [
         {"key": "vis-a2", "page": "a2", "spread": False},
@@ -102,6 +107,10 @@ class Fixture(unittest.TestCase):
         self.assertEqual(self.rows["a3"]["pieces"], ["q0", "q3"])
         self.assertEqual(self.rows["a4"]["pieces"], ["q3"])
 
+    def test_copied(self):
+        self.assertEqual({p: r["copied"] for p, r in self.rows.items()},
+                         {"a1": "", "a2": "", "a3": "held", "a4": "", "a5": "", "a6": ""})
+
     def test_flags(self):
         self.assertEqual(self.rows["a2"]["flagged"], ["page"])
         self.assertEqual(self.rows["a6"]["flagged"], ["spread"])
@@ -157,11 +166,11 @@ class Fixture(unittest.TestCase):
         for ln in rows:
             cells = [c.strip() for c in ln.strip("|").split("|")]
             if cells[1] in ("`a2`", "`a5`", "`a6`"):
-                self.assertEqual(cells[7:], ["", ""], ln)
+                self.assertEqual(cells[8:], ["", ""], ln)
 
     def test_index_counts(self):
         idx = nm.build(self.root)["README.md"]
-        self.assertIn("| [C](C.md) | C · notebook | 6 | 6 | 2 | 2 | 2 | 3 |", idx)
+        self.assertIn("| [C](C.md) | C · notebook | 6 | 6 | 2 | 1 | 2 | 2 | 3 |", idx)
         self.assertIn("../release-daily.md", idx)
 
     def test_deterministic_bytes(self):
@@ -243,7 +252,7 @@ class Posts(unittest.TestCase):
         rc = quiet(nm.main, ["--root", str(self.root), "--out", str(self.out), "--posts", str(self.posts)])
         self.assertEqual(rc, 0)
         md = (self.out / "C.md").read_text()
-        self.assertIn("| 1 | `a1` | vf-0001 | q1 |  | pass | 2026-12-01 | posted 2026-12-01 |", md)
+        self.assertIn("| 1 | `a1` | vf-0001 | q1 |  |  | pass | 2026-12-01 | posted 2026-12-01 |", md)
         self.assertNotIn(str(self.posts), md)
         self.assertFalse((self.root / "docs" / "notebooks").exists())
 

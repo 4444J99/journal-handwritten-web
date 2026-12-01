@@ -223,18 +223,21 @@ The author asked for the whole first set prepared in one format, checkable as a 
 hand to a posting agent (Meta's Muse) to post on a schedule.
 
 ```
-python3 tools/facsimile_batch.py write [--out-root POSTS] [--count N] [--out DIR]
-python3 tools/facsimile_batch.py check DIR
+python3 tools/facsimile_batch.py write [--out-root POSTS] [--count N] [--out DIR] [--db EXPORT]
+python3 tools/facsimile_batch.py check DIR [--db EXPORT]
 ```
 
-`write` gathers every live package that is not posted, passed the gate and the limits, and still
-matches its manifest, in slot order, into one folder (default `<out-root>/batch-<first day>`):
+`write` gathers every live package that is not posted, passed the gate and the limits, still
+matches its manifest, and whose page is not held for a copied passage (see "Pages with copied
+passages"), in slot order, into one folder (default `<out-root>/batch-<first day>`):
 `NN_vf-NNNN.jpg` (the post's image, byte for byte), `manifest.json` and `manifest.csv` (n, set of
 three, day, time, page, id, image, image sha256, caption, alt, tags, package) and `HANDOFF.md`
 (technical instructions for the agent). `time` is always null: the cadence and times are the
 author's. `check` re-reads the folder from its files and exits 2 on a changed or missing image, a
 wrong size or file metadata, a long caption or alt text, a tag count other than five, tags missing
-from the caption, a CSV that disagrees with the JSON, or a set of more than three. The folder is
+from the caption, a CSV that disagrees with the JSON, a set of more than three, or a row whose page
+holds a copied passage the author has not cleared (read with `--db`; without it every such row
+fails). The folder is
 never written under `site/`, `studio/` or `studio-cf/`. Tests: `tests/test_facsimile_batch.py`.
 
 ## Treatment 9 (option tools only)
@@ -470,6 +473,27 @@ posting log holds a package whose manifest says `"limits": "fail"` as it holds a
 Rebuilding the same page with the same inputs gives byte-identical files, `limits.txt` included.
 
 Tests: `tests/test_facsimile_limits.py`.
+
+## Pages with copied passages (#409)
+
+A page whose transcription holds a copied passage (`[[quoted passage: SOURCE; begins ..]]`) is held
+from the queue and the hand-off batch until the author clears it: his Studio decision
+`quoted-<page>` with `choice` exactly `post`, read from the `--db` export like `vis-<page>`. Any
+other choice, or none, holds the page; without `--db` every such page is held. The author decided
+(2026-10-26) that copied passages are cited by source and opening words only and that such pages
+need his review before release, and #253 leaves the pages with copied passages for him to check
+(`docs/decisions.md`, "Left open" 23).
+
+    python3 tools/facsimile_post.py quoted [--db EXPORT] [--json FILE]
+
+lists every page holding a copied passage in notebook order: its place, permanent id, page, whether
+it is held or cleared (and his decision when the export holds one), whether it is also flagged, and
+the sources as transcribed (up to the first semicolon; never the copied words). The queue's skip
+line reads `copied passage, held until the author clears it (SOURCE · ...)`; `page` builds a held
+page by hand with a note on stderr, and the batch leaves it out; `queue --rebuild-queue` reports
+`held:` beside a rebuilt package whose page is held. The notebook map's `copied` column marks these
+pages. The hold is not a lighter-gate check: `gate.txt` keeps its four lines. Nothing here
+clears a page. Tests: `tests/test_facsimile_quoted.py`.
 
 ## Flagged pages (`tools/flagged_review.py`)
 

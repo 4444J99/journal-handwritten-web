@@ -207,3 +207,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
 | 2026-12-01 | [Planner run: eight new workforce issues](2026-12-01-planner-queue-refill.md) | Issue #408: filed #409 to #416 (copied-passage hold, form and mode in the Studio, batch times from a stated cadence, as-posted caption drift, live-site check, typeset post options, one-command daily run, erasure masking on scans). |
+| 2026-12-01 | [Facsimile: copied-passage hold](2026-12-01-facsimile-quoted-hold.md) | Issue #409: pages holding copied passages are held from the facsimile queue and hand-off batch until the author's Studio decision `quoted-<page>` = `post`; `facsimile_post.py quoted` lists them; notebook map `copied` column. |

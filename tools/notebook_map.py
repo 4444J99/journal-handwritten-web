@@ -18,6 +18,10 @@ is released. Everything is read from the repository's own records:
   permanent id    site/data/ids.json
   pieces          source/canonical.json versions (a piece is on a page when a version has a member there)
   flagged         studio/data/review.json flagged ('page' for vis-<page>, 'spread' for vis-<page>-spread)
+  copied          'held' when the page's transcription holds a copied passage ([[quoted passage: ..]],
+                  tools/prosody.py page_quoted_sources): the facsimile queue holds such a page until
+                  the author's Studio decision quoted-<page> is "post" (#409), which this map does
+                  not read
   gate            without --posts: the lighter gate's record checks, which need no Studio export and
                   no built package (tools/facsimile_gate.py check_exposure with the reader's pools in
                   site/data/pools.json, check_people with no author decisions), the same reading
@@ -33,7 +37,8 @@ is released. Everything is read from the repository's own records:
 
 Thumbnails appear only for a released page (posted, or holding a piece in release/public.json)
 and only as a link to the small scan the reader already publishes (site/img/m/<page>.jpg); no
-image is made or copied. No poem text is read or written: pieces appear by id only.
+image is made or copied. No poem text is written: pieces appear by id only, and a line's text is
+read only to find its copied-passage markers.
 
 Deterministic: the same inputs give the same bytes (no clock, no environment, no absolute paths).
 Exit codes: 0 done (or --check matched), 1 --check found a difference, 2 the records cannot be read
@@ -51,6 +56,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_gate as gate  # noqa: E402
+import prosody  # noqa: E402
 import release_list  # noqa: E402
 
 TOOL_VERSION = "notebook-map/1"
@@ -111,6 +117,8 @@ class Records:
             if kind not in self.flags.setdefault(f["page"], []):
                 self.flags[f["page"]].append(kind)
         self.flagged = set(self.flags)
+        reviews = dict(canon.get("reviews", {}).get("current", {}))
+        self.copied = {pg for pg in self.order if prosody.page_quoted_sources(canon, reviews, pg)}
         ids = _json(self.root / "site" / "data" / "ids.json")
         self.vf = {e["native"]: i for i, e in (ids.get("ids") or {}).items()
                    if e.get("kind") == "page" and not e.get("forward")}
@@ -203,7 +211,7 @@ def page_row(rec: Records, n: int, page_id: str, posts: Path | None) -> dict:
         if (folder / "POSTED").exists() and page_id not in rec.posted and page_id not in rec.withdrawn:
             released.append("marked posted")
     return {"n": n, "page": page_id, "id": vf, "pieces": pieces, "flagged": rec.flags.get(page_id, []),
-            "gate": gate_s, "package": package, "released": released,
+            "copied": "held" if page_id in rec.copied else "", "gate": gate_s, "package": package, "released": released,
             "withdrawn": rec.withdrawn.get(page_id),
             "thumb": bool(released) and rec.thumb(page_id).is_file()}
 
@@ -227,6 +235,7 @@ def summary(rows: list[dict]) -> dict:
         "pages": len(rows),
         "pieces": len({p for r in rows for p in r["pieces"]}),
         "flagged": sum(1 for r in rows if r["flagged"]),
+        "copied": sum(1 for r in rows if r["copied"]),
         "gate pass": sum(1 for r in rows if r["gate"] in ("pass", "record pass")),
         "package": sum(1 for r in rows if r["package"] != "no"),
         "released": sum(1 for r in rows if r["released"]),
@@ -236,7 +245,9 @@ def summary(rows: list[dict]) -> dict:
 LEGEND_RECORD = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
 identifier (`site/data/ids.json`); `pieces` the pieces with a version on the page; `flagged` `page` when
-`studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `gate` the lighter
+`studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
+the page's transcription holds a copied passage, which the facsimile queue holds until the author's Studio
+decision `quoted-<page>` is `post` (#409; not read here); `gate` the lighter
 gate's record checks (`exposure` from the scan and the reader's pools, `people` from the flag list with no
 Studio decisions), so a flagged page reads `record fail: people` until the author's decision is in an export;
 the `metadata` and `caption` checks and the Studio export's sort need a built package and are not in this column;
@@ -247,7 +258,9 @@ for a released page, linking the reader's own small scan."""
 LEGEND_POSTS = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
 identifier (`site/data/ids.json`); `pieces` the pieces with a version on the page; `flagged` `page` when
-`studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `gate` the four-line
+`studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
+the page's transcription holds a copied passage, which the facsimile queue holds until the author's Studio
+decision `quoted-<page>` is `post` (#409; not read here); `gate` the four-line
 `gate.txt` of the page's newest dated package folder; `package` that folder's date; `released` the date in
 `release/facsimile/posted.json`, the page's pieces in `release/public.json`, and `marked posted` for a
 `POSTED` marker not yet recorded. A thumbnail is shown only for a released page, linking the reader's own
@@ -261,29 +274,30 @@ def render_notebook(rec: Records, name: str, rows: list[dict], out: Path, posts:
              f"Set record: `release/facsimile/{src['file']}`" + (f" (`{src['source']}`)" if src["source"] else "") + ".",
              "", " · ".join(f"{k}: {v}" for k, v in s.items()), "",
              LEGEND_POSTS if posts is not None else LEGEND_RECORD, "",
-             "| # | page | id | pieces | flagged | gate | package | released | thumbnail |",
-             "|---:|---|---|---|---|---|---|---|---|"]
+             "| # | page | id | pieces | flagged | copied | gate | package | released | thumbnail |",
+             "|---:|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         thumb = ""
         if r["thumb"]:
             thumb = f'<img src="{_rel(rec.thumb(r["page"]), out)}" width="60" alt="{r["id"]}">'
         lines.append("| " + " | ".join([
             str(r["n"]), f"`{r['page']}`", r["id"], _cell(", ".join(r["pieces"])), ", ".join(r["flagged"]),
-            _cell(r["gate"]), r["package"], _cell("; ".join(r["released"] + ([f"withdrawn {r['withdrawn']}"] if r.get("withdrawn") else []))), thumb]) + " |")
+            r["copied"], _cell(r["gate"]), r["package"], _cell("; ".join(r["released"] + ([f"withdrawn {r['withdrawn']}"] if r.get("withdrawn") else []))), thumb]) + " |")
     return "\n".join(lines) + "\n"
 
 
 def render_index(rec: Records, books: dict[str, list[dict]], posts: Path | None) -> str:
     lines = ["# Notebooks", "", GENERATED, "",
-             "One page per notebook: each page in notebook order with its pieces, visibility flags, lighter-gate "
+             "One page per notebook: each page in notebook order with its pieces, visibility flags, copied-passage "
+             "holds, lighter-gate "
              "result as far as it is known, facsimile package and release state. "
              + ("This copy reads built packages from a posts folder (`--posts`)." if posts is not None else
                 "The gate column holds the record checks only; `--out DIR --posts POSTS` writes a copy that "
                 "reads each page's built package."), ""]
     if posts is None:
         lines += ["Operator page: [`docs/release-daily.md`](../release-daily.md).", ""]
-    lines += ["| notebook | source | pages | pieces | flagged | gate pass | package | released |",
-              "|---|---|---:|---:|---:|---:|---:|---:|"]
+    lines += ["| notebook | source | pages | pieces | flagged | copied | gate pass | package | released |",
+              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for name, rows in books.items():
         s = summary(rows)
         src = rec.sets[name]["source"] or ""

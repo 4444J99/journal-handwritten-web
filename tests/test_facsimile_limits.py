@@ -274,7 +274,8 @@ class PackageCommand(unittest.TestCase):
                 mock.patch.object(fp, "posted_pages", lambda root=None: {}):
             res = fp.queue(inp, "2026-11-30", 1, 1, Path(t))
             self.assertEqual(res["slots"], [])
-            reasons = [s["reason"] for s in res["skipped"] if "flagged" not in s["reason"]]
+            reasons = [s["reason"] for s in res["skipped"]
+                       if "flagged" not in s["reason"] and not s["reason"].startswith("copied passage")]
             self.assertTrue(reasons)
             self.assertTrue(all(r.startswith("platform limits failed: tags: 5 hashtags (at most 1)") for r in reasons),
                             reasons)
