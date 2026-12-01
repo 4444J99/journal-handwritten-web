@@ -147,6 +147,9 @@ test('reader search: verified index only, keyboard, addresses, offline, missing 
         assert.equal(await ev('window.__jc.side'), 'book');
 
         // 4. With the network gone, search still works from the loaded index.
+        // Let loads the navigation above started (the facsimile index, data/cards.json, is fetched
+        // lazily) finish first: one in flight when the count is taken lands after it (seen on main).
+        for (let last = -1; last !== state.served;) { last = state.served; await new Promise(r => setTimeout(r, 300)); }
         state.offline = true;
         const before = state.served;
         await openSearch();

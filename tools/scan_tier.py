@@ -117,7 +117,7 @@ def build(out, quality=DEFAULT_QUALITY):
         jpg_total += jpg_bytes
         kept_total += len(data)
     write_map(out, files, quality)
-    return {"mapped": len(files), "skipped": skipped, "jpg_bytes": jpg_total, "webp_bytes": kept_total}
+    return {"mapped": len(files), "skipped": skipped, "jpg_bytes": jpg_total, "webp_bytes": kept_total, "files": files}
 
 
 def write_map(out, files=None, quality=None):

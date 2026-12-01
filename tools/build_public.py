@@ -29,6 +29,8 @@ A non-empty build also
   - drops prov.repo, prov.commit and prov.path from data/j.json (the engine only prints
     them in the info panel and tolerates their absence),
   - renumbers the piece links of published blocks to the published piece list,
+  - writes manifest.webmanifest, icons/ (from the author's traced crown mark) and sw.js and
+    links them from index.html, so the site installs as an app (tools/web_app.py, #40),
   - sets the page title to "versforms" and renames the handwriting font family to
     "ajp-scribbles" in index.html (CSS, canvas font strings, the font-load call, visible text)
     and, through tools/font_rename.py run with the font venv python, inside the font
@@ -333,7 +335,7 @@ def build_scan_tier(out, mode="auto"):
         raise scan_tier.TierUnavailable("Pillow with WebP support is not available; the WebP scan tier was required")
     if mode is False or not scan_tier.webp_available():
         scan_tier.write_map(out)  # the empty map: the reader asks for it and loads the JPEGs
-        return {"mapped": 0, "skipped_reason": "disabled" if mode is False else "Pillow with WebP support is not available"}
+        return {"mapped": 0, "files": {}, "skipped_reason": "disabled" if mode is False else "Pillow with WebP support is not available"}
     return scan_tier.build(out)
 
 
@@ -690,8 +692,9 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         root = site.parent
         canon_path = root / "source" / "canonical.json"
         canon = json.loads(canon_path.read_text(encoding="utf-8")) if canon_path.is_file() else {}
-        posted_path = root / "release" / "facsimile" / "posted.json"
-        posted = (json.loads(posted_path.read_text(encoding="utf-8")).get("posted") or {}) if posted_path.is_file() and canon else {}
+        # pages up now, with their current posting day: a withdrawn page's card is not indexed (#293)
+        import release_list
+        posted = release_list.current(release_list.load(root)) if canon else {}
         index = search_index.build(pub, dict((canon.get("reviews") or {}).get("current") or {}), posted,
                                    source_pages=source_pages, pools=None, root=root)
         (out / "data" / "search.json").write_text(search_index.text(index), encoding="utf-8")
@@ -742,6 +745,10 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
                 html, fonts = rename_embedded_fonts(html, site=site)
             except FontToolError as e:
                 font_error = str(e)
+        # Installable app (JHW #40): manifest, icons from the author's mark, service worker.
+        import web_app
+        app = web_app.write(out, site=site)
+        html = web_app.link_tags(html, icons=any(f.startswith("icons/") for f in app))
         (out / "index.html").write_text(add_noindex(html), encoding="utf-8")
         scans = build_scan_tier(out, webp)
         (out / "_headers").write_text(HEADERS + (SCAN_TIER_HEADERS if scans and scans["mapped"] else ""))
@@ -755,7 +762,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
             "pools": pools, "translations": translations_written, "search": search_entries,
-            "cards": cards_written, "feed": feed, "scans": scans}
+            "cards": cards_written, "feed": feed, "app": app if want else [], "scans": scans}
 
 
 def main():

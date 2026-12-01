@@ -2,6 +2,21 @@
 
 Prepared review handoff within the T06 identity and audience packet. Refreshed against accessible repository evidence on **2026-11-06 UTC**, following the **2026-11-05 America/New_York review baseline**. This document prepares private operational work; it grants no release, scheduling, account, spending, or outreach authority.
 
+## 0. Refresh, 2026-12-01 (#43)
+
+This section brings the document up to date with the author's later decisions in #207 and #253. Where it disagrees with the sections below, this section is correct. The older sections are kept as dated evidence.
+
+| Item | State on 2026-12-01 | Source |
+|---|---|---|
+| What the author asked for in #43 | He wants press and critical attention for the project and sees the collection as a living organism. That is all he decided. Pitching at poem 10 or 25 and writing a description after a month of posting were assistant suggestions. | #43, `docs/decisions.md` (Release and posting, 2026-10-31) |
+| Entry criterion "at least one cleared public release exists" | **Met.** The author posted page 1 (`diary1`, `vf-0001`) to Instagram `versforms` on 2026-11-30 as a facsimile: one image, with the catalogue card as the caption. `release/facsimile/posted.json` has not yet recorded it. That is #253's work, and this refresh does not write it. | #253 |
+| What gets released | Pages from the archive in the facsimile format, filed by page for now, with metadata in the caption only. A typeset post is a different post type. "There's no main thing anymore." The poem-count wording used below (`n/100`, poem 10 or 25) predates this. If a count is ever used as a reminder, it counts facsimile pages posted. | #207, #253 |
+| The Reserve | **Dropped** ("my instinct is drop it"). Where Sections 2 to 4 mention Reserve material, that no longer applies. Pages flagged for a public-or-private call are still held until he decides (Left open #6 in `docs/decisions.md`). | #207 |
+| Copyright filing | Filing gates the later typeset Edition. It does not gate the facsimile. GRUW is still undecided. | `docs/decisions.md` (Copyright) |
+| `[AUTHOR_PROJECT_DESCRIPTION]`, `[AUTHOR_BIO]` | **Empty.** The profile Name, Bio and Links are blank, and the author will write them himself. Any profile or press text must not describe the work as a single notebook, because photos, iOS notes and other material belong to the corpus. | #253 |
+| Live reader | `versforms.pages.dev` is live and carries `noindex`. A press link to it waits on his choice about indexing and on a check that the posted page shows. | #253, `docs/noindex.md` |
+| Next permitted step | No target has been contacted, and nothing here allows outreach. The target-sheet fields in Section 3 and the placeholders in Section 5 are ready. Once the author has written the description, someone can research three to five targets against the Section 3 criteria for his review. Choosing outlets, writing copy and sending anything are his to do. | Section 3 |
+
 ## 1. Verified state and limits
 
 | Item | Observed status | Operational consequence |
@@ -73,14 +88,14 @@ A practical proposed first pass is **three to five qualified targets**, each wit
 
 ## 4. T07 media-kit intake: finite assets, provenance, and acceptance
 
-T07 owns production exports and its media-kit manifest. T06 consumes those outputs. This draft does not regenerate the avatar, substitute a new design, rename the font, create a competing kit, or draw from ETCETER4 materials.
+T07 owns production exports and its media-kit manifest. T06 consumes those outputs. This draft does not regenerate the avatar, substitute a new design, rename the font, create a competing kit, or draw from the music project's materials.
 
 | Asset request to T07 | Required inputs / acceptance | Current state |
 |---|---|---|
 | Existing avatar v2 and approved derivatives | Source artifact locator, original author/producer and date, source hash where retrievable, preview references, explicit arm-treatment decision, approved crop/background/export list. Identify an inaccessible original by its precise known locator; label a recovered preview as a preview. | Existing recovery/provenance work belongs to the T06 avatar handoff; production acceptance remains subject to the unresolved treatment decision and actual available sources. No substitute generated here. |
 | One cleared poem's press/distribution assets | Exact piece/version IDs and canonical release receipt; approved rendition/crop/full-scan bounds; no additional adjacent or withheld content; output file hashes and dimensions. | No cleared release in the inspected T03 packet. Await the canonical receipt, then T07 exports. |
 | Reader/site screenshots | Accepted reader revision and output manifest; author-approved visible text; exact viewport and capture date; screens exclude private controls, withholding leaks, and uncleared works. | May be drafted privately from a candidate, but no public-ready screenshot is certified here. |
-| Font specimen, only if selected | Correct `ajp-scribbles` name, accepted font file/hash and metadata, cleared sample text, author-approved specimen wording. Font distribution/reuse must follow the actual agreed scope. | Optional; do not reuse historically named ETCETER4 font artifacts as though renamed or approved. |
+| Font specimen, only if selected | Correct `ajp-scribbles` name, accepted font file/hash and metadata, cleared sample text, author-approved specimen wording. Font distribution/reuse must follow the actual agreed scope. | Optional; do not reuse font artifacts that carry the music project's old name as though renamed or approved. |
 | Author portrait, only if supplied/selected | Existing author-supplied asset and permission/credit instructions; exact chosen crop/export. | Optional input, not a request to synthesize a portrait. |
 | Kit index and credits | Manifest linking exact outputs, source provenance, approval/receipt references, approved credit/attribution and reuse limits, and designated contact once chosen. | No accessible completed T07 kit receipt located. Request its existing locator or deliver these rows as intake. |
 
@@ -125,4 +140,4 @@ All sources below are accessible repository evidence unless expressly identified
 - **S7 — canonical interface and procedure:** [release-clearance-contract.md](https://github.com/4444J99/journal-handwritten-web/blob/8d16284ba8b80f18398d08b8de931d8812f30429/docs/releases/release-clearance-contract.md), [t03-release-procedure.md](https://github.com/4444J99/journal-handwritten-web/blob/8d16284ba8b80f18398d08b8de931d8812f30429/docs/releases/t03-release-procedure.md), and [t03-author-decisions.md](https://github.com/4444J99/journal-handwritten-web/blob/8d16284ba8b80f18398d08b8de931d8812f30429/docs/releases/t03-author-decisions.md).
 - **S8 — specific pending packet:** [packet.json](https://github.com/4444J99/journal-handwritten-web/blob/8d16284ba8b80f18398d08b8de931d8812f30429/release/packets/2026-11-05-t03-current/packet.json), private-review output inventory and status; do not publish the directory as a kit.
 - **S9 — unresolved execution reconciliation:** [review `5793330932`](https://github.com/4444J99/journal-handwritten-web/pull/101#pullrequestreview-5793330932), [discussion `4487062599`](https://github.com/4444J99/journal-handwritten-web/pull/101#discussion_r4487062599), and [accepted-head posting code](https://github.com/4444J99/journal-handwritten-web/blob/15cad30cb923161716be51b2d075a6b98062cad4/tools/post_poem.py). The accepted-head call and current-main continuation were independently inspected during T06; actual remote push behavior was not exercised.
-- **S10 — repository instructions:** `CLAUDE.md` read from the accessible checkout before drafting. Author/AI role boundary, dated chat logging, existing plan ownership, and ETCETER4 separation apply. The T06 branch includes the required log and plan addenda.
+- **S10 — repository instructions:** `CLAUDE.md` read from the accessible checkout before drafting. Author/AI role boundary, dated chat logging, existing plan ownership, and separation from the music project apply. The T06 branch includes the required log and plan addenda.
