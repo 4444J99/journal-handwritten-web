@@ -30,7 +30,7 @@ class RestoreMissing(unittest.TestCase):
             ids = rmr.missing_author_reviews(rmr.load_reviews(prior), rmr.load_reviews(current))
             self.assertEqual(ids, ["diary1-0-1"])
 
-            code = rmr.main([str(prior), str(current), "--out", str(out)])
+            code = rmr.main([str(prior), str(current), "--out", str(out), "--ids", "diary1-0-1"])
             self.assertEqual(code, 0)
             restored = json.loads((out / "reviews" / "diary1-0-1.json").read_text())
             self.assertEqual(restored["status"], "corrected")
@@ -66,6 +66,23 @@ class RestoreMissing(unittest.TestCase):
             write_review(prior, "a-0-0", doc)
             write_review(current, "a-0-0", doc)
             self.assertEqual(rmr.main([str(prior), str(current), "--list"]), 1)
+
+    def test_absent_current_reviews_dir_is_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            prior, current = tmp / "prior", tmp / "current"
+            write_review(prior, "a-0-0", {"status": "confirmed", "at": "t", "original": "x"})
+            current.mkdir()
+            self.assertEqual(rmr.load_reviews(current), {})
+            self.assertEqual(rmr.missing_author_reviews(rmr.load_reviews(prior), rmr.load_reviews(current)), ["a-0-0"])
+
+    def test_out_requires_ids_or_all_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            prior, current, out = tmp / "prior", tmp / "current", tmp / "out"
+            write_review(prior, "a-0-0", {"status": "confirmed", "at": "t", "original": "x"})
+            (current / "reviews").mkdir(parents=True)
+            self.assertEqual(rmr.main([str(prior), str(current), "--out", str(out)]), 64)
 
 
 if __name__ == "__main__":

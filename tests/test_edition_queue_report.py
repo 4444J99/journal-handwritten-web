@@ -21,6 +21,7 @@ class EditionQueueReport(unittest.TestCase):
                 "PASS  gate (a) in Series [p001]: pool is 'series'",
                 "some unrelated log line with SECRET WORDS",
                 "FAIL  gate (b) every line confirmed or corrected [p001]: 1 of 2",
+                "WARN  stop embedded font: needs --accept-embedded-font",
                 "REFUSED: 1 gate(s) failed.",
             ]
         )
@@ -32,6 +33,7 @@ class EditionQueueReport(unittest.TestCase):
                 "Posting p001 (dry run)",
                 "PASS  gate (a) in Series [p001]: pool is 'series'",
                 "FAIL  gate (b) every line confirmed or corrected [p001]: 1 of 2",
+                "WARN  stop embedded font: needs --accept-embedded-font",
                 "REFUSED: 1 gate(s) failed.",
             ],
         )

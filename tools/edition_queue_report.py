@@ -27,7 +27,20 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KEEP_PREFIXES = ("PASS", "FAIL", "SKIP", "REFUSED", "Posting", "export", "versions", "WARNING", "DRY RUN", "would write", "build:")
+KEEP_PREFIXES = (
+    "PASS",
+    "FAIL",
+    "SKIP",
+    "REFUSED",
+    "Posting",
+    "export",
+    "versions",
+    "WARNING",
+    "WARN",
+    "DRY RUN",
+    "would write",
+    "build:",
+)
 
 
 def default_python() -> str:
@@ -99,6 +112,12 @@ def main(argv=None) -> int:
     if bool(a.pieces) == bool(a.pages):
         print("give exactly one of --pieces or --pages", file=sys.stderr)
         return 64
+    # Resolve before the child runs with cwd=ROOT, so relative paths keep the caller's meaning.
+    db = a.db.expanduser().resolve()
+    workdir = a.workdir.expanduser().resolve()
+    out = a.out.expanduser().resolve()
+    python = str(Path(a.python).expanduser().resolve()) if a.python != sys.executable else a.python
+
     pieces = list(a.pieces) if a.pieces else pages_to_pieces(ROOT, list(a.pages))
     if not pieces:
         print("no pieces to report", file=sys.stderr)
@@ -106,22 +125,22 @@ def main(argv=None) -> int:
 
     lines = [
         f"Edition dry-run report",
-        f"export: {a.db}",
+        f"export: {db}",
         f"pieces: {', '.join(pieces)}",
         "",
     ]
     crashed = False
     for pid in pieces:
-        code, kept = run_one(a.python, pid, a.db, a.workdir)
+        code, kept = run_one(python, pid, db, workdir)
         lines.append(f"=== {pid} exit={code} ===")
         lines.extend(kept if kept else ["(no gate lines captured)"])
         lines.append("")
         if code not in (0, 2, 3):
             crashed = True
 
-    a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
-    print(f"wrote {a.out}", file=sys.stderr)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    print(f"wrote {out}", file=sys.stderr)
     return 1 if crashed else 0
 
 

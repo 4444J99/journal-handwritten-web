@@ -127,12 +127,15 @@ If a newer Studio export is missing reviews that an older export still holds as
 new confirmation):
 
 ```
-python3 tools/restore_missing_reviews.py PRIOR_EXPORT CURRENT_EXPORT --out RESTORE_DIR
+python3 tools/restore_missing_reviews.py PRIOR_EXPORT CURRENT_EXPORT --list
+python3 tools/restore_missing_reviews.py PRIOR_EXPORT CURRENT_EXPORT --out RESTORE_DIR --ids ID …
 python3 studio-cf/import_export.py RESTORE_DIR --sql-out restore.sql --remote
 # then run the printed wrangler command; keep RESTORE_DIR outside the repository
 ```
 
-`restore_missing_reviews.py` prints only review ids and statuses. Re-export with
+A missing review may be an intentional Studio undo (delete). Writing a pack
+needs `--ids` for the known losses, or `--all-missing` only when a mass loss is
+already established. The tool prints only review ids and statuses. Re-export with
 `studio-cf/export_db.py` after the apply, then re-run the Edition dry-run.
 
 ## Tests
