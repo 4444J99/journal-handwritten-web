@@ -142,7 +142,8 @@ the erasure drops is masked on the scan, and each kept line is left untouched.
   over the line's box and one 1.5px ink rule through it at 46% of its height. It is presentation
   only and adds no text.
 - **Where, in the reader.** While an erasure is the version in view, masks are drawn on every scan
-  leaf of its page (book scan view, study scan), on the facsimile dialog's scan (the overlay follows
+  leaf of its page (book scan view, study scan; on an original spread the box is placed through the page's
+  crop `sp.cb`, and a spread without one gets no mask), on the facsimile dialog's scan (the overlay follows
   the image through zoom), and on the canvas draw path (`drawItem`: the whole-page crop and each
   line crop). An erasure keeps blocks its source version owns, so no line names it: the erasure is
   "in view" when the reader chose it (its version control, or a `#piece/<piece>/<version>` link),

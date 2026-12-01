@@ -3052,7 +3052,7 @@ function renderStudy(dir = 0){
     scan=leafHTML({p,x:0,y:0,w:sw,h:sh});
   } else if (useSpread){
     const cb = sp.cb;
-    scan = `<div class="leaf" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="${esc(scanURL(`img/s/${sp.f}.jpg`))}" alt="Spread, page ${esc(label(p.id))}" draggable="false" style="height:100%">` +
+    scan = `<div class="leaf" data-pid="${p.id}"${cb ? ` data-spread="${cb.join(",")}"` : ` data-spread=""`} style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="${esc(scanURL(`img/s/${sp.f}.jpg`))}" alt="Spread, page ${esc(label(p.id))}" draggable="false" style="height:100%">` +
       `<svg viewBox="0 0 3300 2550" preserveAspectRatio="none" aria-hidden="true">${cb ? `<rect class="crop" x="${cb[0]}" y="${cb[1]}" width="${cb[2] - cb[0]}" height="${cb[3] - cb[1]}"></rect>` : ""}</svg></div>`;
   } else {
     scan = `<div class="leaf tap${B.outline ? " ol" : ""}" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img ${scanImgAttrs(p, sw)} alt="Page ${esc(label(p.id))}" decoding="async" draggable="false" style="height:100%">${rectsSVG(p)}</div>`;
@@ -4299,12 +4299,15 @@ function syncErasure(){
   paintErasure();
   if (changed && typeof clearTiles === "function"){ tileGen++; clearTiles(); setDirty(); }
 }
-function erasureSVG(pid, cls){
+// frame: [viewW, viewH, x0, y0, x1, y1], where the page lies in the drawn image (default: the page fills it).
+// An original spread (Study view) draws the page at its crop sp.cb inside the 3300 x 2550 spread.
+function erasureSVG(pid, cls, frame = [1000, 1000, 0, 0, 1000, 1000]){
   const ms = ERASE.pages.get(pid); if (!ms) return null;
+  const [VW, VH, fx0, fy0, fx1, fy1] = frame, fx = n => fx0 + n * (fx1 - fx0), fy = n => fy0 + n * (fy1 - fy0);
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", cls); svg.setAttribute("viewBox", "0 0 1000 1000"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", cls); svg.setAttribute("viewBox", `0 0 ${VW} ${VH}`); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
   for (const m of ms){
-    const [x0, y0, x1, y1] = m.box.map(n => n * 1000), r = document.createElementNS(ns, "rect"), l = document.createElementNS(ns, "line");
+    const x0 = fx(m.box[0]), y0 = fy(m.box[1]), x1 = fx(m.box[2]), y1 = fy(m.box[3]), r = document.createElementNS(ns, "rect"), l = document.createElementNS(ns, "line");
     r.setAttribute("class", "er-mask"); r.dataset.erased = m.key;
     r.setAttribute("x", x0.toFixed(2)); r.setAttribute("y", y0.toFixed(2)); r.setAttribute("width", (x1 - x0).toFixed(2)); r.setAttribute("height", (y1 - y0).toFixed(2));
     const ym = (y0 + (y1 - y0) * .46).toFixed(2);
@@ -4316,9 +4319,12 @@ function erasureSVG(pid, cls){
 let facsMaskRO = null;
 function paintErasure(){
   for (const leaf of document.querySelectorAll(".leaf[data-pid]")){
-    const old = leaf.querySelector(":scope > svg.erm"), want = ERASE.pages.has(leaf.dataset.pid) && !BYID[leaf.dataset.pid]?.derivedRender;
+    // An original spread with no recorded page crop cannot place a page box, so it gets no mask.
+    const cb = leaf.dataset.spread !== undefined ? leaf.dataset.spread.split(",").map(Number) : null;
+    const frame = cb ? (cb.length === 4 && cb.every(Number.isFinite) ? [3300, 2550, ...cb] : null) : undefined;
+    const old = leaf.querySelector(":scope > svg.erm"), want = ERASE.pages.has(leaf.dataset.pid) && !BYID[leaf.dataset.pid]?.derivedRender && frame !== null;
     if (old && (!want || old.dataset.key !== ERASE.key)) old.remove();
-    if (want && (!old || old.dataset.key !== ERASE.key)){ const svg = erasureSVG(leaf.dataset.pid, "erm"); svg.dataset.key = ERASE.key; leaf.append(svg); }
+    if (want && (!old || old.dataset.key !== ERASE.key)){ const svg = erasureSVG(leaf.dataset.pid, "erm", frame); svg.dataset.key = ERASE.key; leaf.append(svg); }
   }
   // The facsimile dialog shows the open page's scan; its overlay tracks the image's box through zoom.
   const img = document.querySelector("#fx-panel-scan img.fx-scan"), panel = img && img.parentElement;

@@ -176,3 +176,36 @@ for (const c of CASES) {
     }
   });
 }
+
+// Study view's original spread draws the page at its crop (sp.cb) inside the
+// 3300 x 2550 spread; a mask must follow the page box there. The fixture page
+// has no spread image, so this case serves one (an existing spread file) for it.
+test('erasure masks follow the page crop on an original spread', { skip, timeout: 90000 }, async () => {
+  if (!server) await serve();
+  const j = JSON.parse(J), pg = j.pages.find(p => p.id === PAGE);
+  pg.sp = { ...pg.sp, f: 'diary37' };
+  const cb = pg.sp.cb;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.route('**/data/j.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(j) }));
+  try {
+    await openErasure(page);
+    await page.evaluate(() => document.querySelector('[data-v="study"]').click());
+    await page.evaluate(() => document.getElementById('b-spread').click());
+    await page.waitForFunction(() => document.querySelector('.study .leaf[data-spread] svg.erm'), null, { timeout: 10000 });
+    const got = await page.evaluate(() => {
+      const leaf = document.querySelector('.study .leaf[data-spread]'), L = leaf.getBoundingClientRect();
+      return [...leaf.querySelectorAll('svg.erm rect.er-mask')].map(m => { const b = m.getBoundingClientRect();
+        return { k: m.dataset.erased, x: (b.left - L.left) / L.width, y: (b.top - L.top) / L.height, w: b.width / L.width, h: b.height / L.height }; });
+    });
+    assert.deepEqual(got.map(g => g.k).sort(), [...DROPPED].sort());
+    for (const g of got) {
+      const [b, l] = g.k.split('-').map(Number), e = pg.x.find(x => x[0] === b && x[1] === l);
+      const ex = (cb[0] + e[2] * (cb[2] - cb[0])) / 3300, ey = (cb[1] + e[3] * (cb[3] - cb[1])) / 2550;
+      const ew = (e[4] - e[2]) * (cb[2] - cb[0]) / 3300, eh = (e[5] - e[3]) * (cb[3] - cb[1]) / 2550;
+      for (const [a, z] of [[g.x, ex], [g.y, ey], [g.w, ew], [g.h, eh]]) assert.ok(Math.abs(a - z) < 0.002, `mask ${g.k} sits on its page box in the spread`);
+    }
+  } finally {
+    await context.close();
+  }
+});
