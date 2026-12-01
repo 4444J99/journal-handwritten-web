@@ -6,6 +6,8 @@ Author decisions (issue #207, 2026-11-29): release means the facsimile (scanned 
 
 Public content audit (WANTED, "show the work alone"; author's rule: no AI-written creative or interpretive text a reader sees): `tools/public_audit.py` checks the live or built site's lines against the author's readings and the facsimile packages' card, caption, tags and alt text against the record; report only. First run 2026-12-01: all 22 public lines of p001 are the author's reading; finding: `release/public.json` is empty while p001 is live (left for the author, since a later Edition post rebuilds the site from that list).
 
+Stable addresses (author, #207: "URLs can change and that must be solved"): every page, piece, version and card has a permanent identifier (`vf-0001`, `vf-p001`, `vf-p001.2`; a card carries its page's), kept in `site/data/ids.json`; `site/data/redirects.json` holds every address the site has given out, append-only and checked against git history; `/id/<ID>` resolves (`site/id/`) and the reader forwards listed addresses. Tooling: `tools/permanent_ids.py`; see `docs/contracts/permanent-ids.md`. Suggestion (Claude, not decided): ship a copy filtered to published pieces with the public reader so `/id/` also resolves there.
+
 Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement (A–E, card placement and time/space layouts), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
 
 ## Public-by-design repository and multi-lane corpus — 2026-11-25

@@ -58,6 +58,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_gate as gate  # noqa: E402
+import permanent_ids  # noqa: E402
 
 TOOL_VERSION = "facsimile-post/1"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
@@ -123,6 +124,7 @@ class Inputs:
             if k not in spreads:
                 spreads.append(k)
         self.spreads = spreads
+        self._page_ids = None
         self.db_dir = db_dir
         if db_dir is not None:
             self.db = load_export(Path(db_dir))
@@ -132,7 +134,14 @@ class Inputs:
             self.reviews = dict(self.canon.get("reviews", {}).get("current", {}))
 
     def vf(self, page_id: str) -> str:
-        return "vf-%04d" % (self.order.index(page_id) + 1)
+        """The page's permanent identifier (site/data/ids.json), printed as the card's id."""
+        if self._page_ids is None:
+            reg = permanent_ids.load(self.root, permanent_ids.REGISTRY) or {}
+            self._page_ids = {e["native"]: i for i, e in (reg.get("ids") or {}).items()
+                              if e.get("kind") == "page" and not e.get("forward")}
+        if page_id not in self._page_ids:
+            raise Refused(f"page {page_id} has no permanent identifier; run python3 tools/permanent_ids.py --write")
+        return self._page_ids[page_id]
 
     def scan_path(self, page_id: str) -> Path:
         return self.root / "site" / "img" / "p" / f"{page_id}.jpg"

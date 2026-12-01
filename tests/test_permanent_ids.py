@@ -1,0 +1,213 @@
+"""Permanent identifiers and the redirect map (JHW #224, docs/contracts/permanent-ids.md)."""
+import copy
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import permanent_ids as pid  # noqa: E402
+
+
+def fake_data(pages, pieces, order=None):
+    """A Data with the given pages ({id: block count}) and pieces ({id: [(version id, page, top?)]})."""
+    d = pid.Data.__new__(pid.Data)
+    d.pages = {p: {"id": p, "B": [{}] * n} for p, n in pages.items()}
+    d.page_order = list(order or pages)
+    d.j = {"pages": list(d.pages.values()),
+           "pieces": [{"id": k, "top": 0, "V": [{"id": v, "s": "j", "P": [[pg, [0]]]} for v, pg in vs]}
+                      for k, vs in pieces.items()]}
+    d.pieces = {p["id"]: p for p in d.j["pieces"]}
+    d.versions = {v["id"]: (p, v) for p in d.j["pieces"] for v in p["V"]}
+    return d
+
+
+def history(rel: Path) -> list[dict]:
+    """Every committed version of `rel` (an empty list outside a git checkout or for a new file)."""
+    try:
+        revs = subprocess.run(["git", "log", "--format=%H", "--", str(rel)], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    out = []
+    for rev in revs:
+        p = subprocess.run(["git", "show", f"{rev}:{rel.as_posix()}"], cwd=ROOT, capture_output=True, text=True)
+        if p.returncode == 0:
+            out.append(json.loads(p.stdout))
+    return out
+
+
+class Committed(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = pid.Data(ROOT)
+        cls.registry = json.loads((ROOT / pid.REGISTRY).read_text())
+        cls.redirects = json.loads((ROOT / pid.REDIRECTS).read_text())
+
+    def test_files_match_the_reader_data(self):
+        registry, redirects = pid.build(ROOT)
+        self.assertEqual(pid.dumps(registry), (ROOT / pid.REGISTRY).read_text(),
+                         "site/data/ids.json is out of date: python3 tools/permanent_ids.py --write")
+        self.assertEqual(pid.dumps(redirects), (ROOT / pid.REDIRECTS).read_text(),
+                         "site/data/redirects.json is out of date: python3 tools/permanent_ids.py --write")
+
+    def test_every_invariant_holds_against_every_earlier_committed_map(self):
+        earlier = history(pid.REDIRECTS) + history(pid.REGISTRY)
+        self.assertEqual(pid.verify(self.data, self.registry, self.redirects, earlier), [])
+
+    def test_every_page_piece_and_version_has_exactly_one_identifier(self):
+        ids = self.registry["ids"]
+        kinds = {k: sorted(e["native"] for e in ids.values() if e["kind"] == k and not e.get("forward"))
+                 for k in pid.KINDS}
+        self.assertEqual(kinds["page"], sorted(self.data.pages))
+        self.assertEqual(kinds["piece"], sorted(self.data.pieces))
+        self.assertEqual(kinds["version"], sorted(self.data.versions))
+        for ident in ids:
+            self.assertEqual(pid.normalize(ident), ident)
+            self.assertIsNotNone(pid.kind_of(ident), ident)
+
+    def test_page_numbers_are_the_card_numbers_already_given_out(self):
+        # Before the registry, cards numbered pages by codex order (vf-0001 = diary1, vf-0121 = diary62a).
+        ids = self.registry["ids"]
+        for n, page in enumerate(self.data.page_order, 1):
+            self.assertEqual(ids["vf-%04d" % n]["native"], page)
+
+    def test_versions_belong_to_their_piece(self):
+        ids = self.registry["ids"]
+        for ident, e in ids.items():
+            if e["kind"] == "version":
+                self.assertTrue(ident.startswith(e["piece"] + "."), ident)
+                self.assertEqual(self.data.versions[e["native"]][0]["id"], ids[e["piece"]]["native"])
+
+    def test_addresses_given_out_by_hand_are_kept(self):
+        a = self.redirects["addresses"]
+        self.assertEqual(a["/"], {"to": "/"})
+        self.assertEqual(a["/#p001"]["id"], "vf-p001")
+        self.assertEqual(a["/id/vf-0001"], {"id": "vf-0001", "to": "/#read-diary1"})
+        self.assertEqual(a["/#study-diary1"]["id"], "vf-0001")
+
+    def test_check_mode_passes_on_the_committed_tree(self):
+        self.assertEqual(pid.main(["--root", str(ROOT)]), 0)
+
+
+class Rules(unittest.TestCase):
+    def setUp(self):
+        self.data = fake_data({"a1": 2, "a2": 1}, {"p001": [("p001-a1-0", "a1"), ("p001-a2-0", "a2")],
+                                                   "p002": [("p002-a2-0", "a2")]})
+        self.reg = pid.build_registry(self.data, None)
+        self.red = pid.build_redirects(self.data, self.reg, None)
+
+    def test_first_build(self):
+        self.assertEqual(list(self.reg["ids"]), ["vf-0001", "vf-0002", "vf-p001", "vf-p002",
+                                                 "vf-p001.1", "vf-p001.2", "vf-p002.1"])
+        self.assertEqual(self.reg["ids"]["vf-p001"]["href"], "/#piece/p001/p001-a1-0")
+        self.assertEqual(self.reg["ids"]["vf-p001.2"]["href"], "/#piece/p001/p001-a2-0")
+        self.assertEqual(pid.verify(self.data, self.reg, self.red), [])
+
+    def test_a_page_inserted_earlier_in_the_order_takes_the_next_number(self):
+        data = fake_data({"a0": 1, "a1": 2, "a2": 1}, {"p001": [("p001-a1-0", "a1"), ("p001-a2-0", "a2")],
+                                                       "p002": [("p002-a2-0", "a2")]})
+        reg = pid.build_registry(data, self.reg)
+        self.assertEqual(reg["ids"]["vf-0001"]["native"], "a1")
+        self.assertEqual(reg["ids"]["vf-0002"]["native"], "a2")
+        self.assertEqual(reg["ids"]["vf-0003"]["native"], "a0")
+
+    def test_a_new_version_takes_the_next_number_in_its_piece(self):
+        data = fake_data({"a1": 2, "a2": 1}, {"p001": [("p001-a2-1", "a2"), ("p001-a1-0", "a1"), ("p001-a2-0", "a2")],
+                                              "p002": [("p002-a2-0", "a2")]})
+        reg = pid.build_registry(data, self.reg)
+        self.assertEqual(reg["ids"]["vf-p001.3"]["native"], "p001-a2-1")
+        self.assertEqual(reg["ids"]["vf-p001.1"]["native"], "p001-a1-0")
+
+    def test_a_vanished_object_is_refused_until_forwarded(self):
+        data = fake_data({"a1": 2, "b2": 1}, {"p001": [("p001-a1-0", "a1"), ("p001-b2-0", "b2")],
+                                              "p002": [("p002-b2-0", "b2")]})
+        with self.assertRaises(pid.Refused):
+            pid.build_registry(data, self.reg)
+        prior = copy.deepcopy(self.reg)
+        prior["ids"]["vf-0002"]["forward"] = "vf-0003"
+        prior["ids"]["vf-p001.2"]["forward"] = "vf-p001.3"
+        prior["ids"]["vf-p002.1"]["forward"] = "vf-p002.2"
+        # The replacements are registered in the same build, so the forwards resolve.
+        reg = pid.build_registry(data, prior)
+        self.assertEqual(reg["ids"]["vf-0003"]["native"], "b2")
+        self.assertEqual(reg["ids"]["vf-0002"]["href"], "/#read-b2")
+        self.assertEqual(reg["ids"]["vf-p001.2"]["href"], "/#piece/p001/p001-b2-0")
+        red = pid.build_redirects(data, reg, self.red)
+        # The old page's addresses keep their owner and now lead to the page that replaced it.
+        self.assertEqual(red["addresses"]["/#read-a2"], {"id": "vf-0002", "to": "/#read-b2"})
+        self.assertEqual(red["addresses"]["/#piece/p001/p001-a2-0"]["to"], "/#piece/p001/p001-b2-0")
+        self.assertEqual(red["addresses"]["/#read-b2"]["id"], "vf-0003")
+        self.assertEqual(pid.verify(data, reg, red, [self.red, self.reg]), [])
+
+    def test_forward_loops_and_unknown_forwards_are_refused(self):
+        data = fake_data({"a1": 2}, {"p001": [("p001-a1-0", "a1")]})
+        prior = copy.deepcopy(self.reg)
+        prior["ids"]["vf-0002"]["forward"] = "vf-0002"
+        with self.assertRaises(pid.Refused):
+            pid.build_registry(data, prior)
+        prior["ids"]["vf-0002"]["forward"] = "vf-9999"
+        with self.assertRaises(pid.Refused):
+            pid.build_registry(data, prior)
+
+    def test_an_identifier_is_never_given_to_a_different_piece(self):
+        prior = copy.deepcopy(self.reg)
+        prior["ids"]["vf-p002"]["native"] = "p009"   # p002's identifier already belongs to another piece
+        prior["ids"]["vf-p002"]["forward"] = "vf-p001"
+        with self.assertRaises(pid.Refused):
+            pid.build_registry(self.data, prior)
+
+    def test_a_mismatched_kind_is_refused(self):
+        prior = copy.deepcopy(self.reg)
+        prior["ids"]["vf-0001"]["kind"] = "piece"
+        with self.assertRaises(pid.Refused):
+            pid.build_registry(self.data, prior)
+
+    def test_verify_catches_a_removed_or_reassigned_address(self):
+        red = copy.deepcopy(self.red)
+        del red["addresses"]["/#read-a1"]
+        self.assertTrue(any("removed" in p for p in pid.verify(self.data, self.reg, red, [self.red])))
+        red = copy.deepcopy(self.red)
+        red["addresses"]["/#read-a1"] = {"id": "vf-0002", "to": "/#read-a2"}
+        self.assertTrue(any("changed owner" in p for p in pid.verify(self.data, self.reg, red, [self.red])))
+
+    def test_verify_catches_a_dead_target_and_a_removed_identifier(self):
+        red = copy.deepcopy(self.red)
+        red["addresses"]["/#read-a1"]["to"] = "/#read-zz"
+        self.assertTrue(pid.verify(self.data, self.reg, red))
+        reg = copy.deepcopy(self.reg)
+        del reg["ids"]["vf-p002.1"]
+        problems = pid.verify(self.data, reg, self.red, [self.reg])
+        self.assertTrue(any("vf-p002.1" in p and "removed" in p for p in problems))
+        self.assertTrue(any("p002-a2-0 has no permanent identifier" in p for p in problems))
+
+    def test_rebuilding_keeps_earlier_addresses(self):
+        reg = pid.build_registry(self.data, self.reg)
+        red = pid.build_redirects(self.data, reg, {"addresses": {**self.red["addresses"], "/#p002": {"id": "vf-p002"}}})
+        self.assertEqual(red["addresses"]["/#p002"], {"id": "vf-p002", "to": "/#piece/p002/p002-a2-0"})
+        self.assertEqual(pid.dumps(pid.build_registry(self.data, reg)), pid.dumps(reg))
+
+    def test_normalize(self):
+        self.assertEqual(pid.normalize(" VF-0001/ "), "vf-0001")
+        self.assertEqual(pid.kind_of("vf-p001.12"), "version")
+        self.assertIsNone(pid.kind_of("vf-p001.0"))
+        self.assertIsNone(pid.kind_of("diary1"))
+
+
+class Card(unittest.TestCase):
+    def test_the_card_prints_the_registry_identifier(self):
+        import facsimile_post as fp
+        inp = fp.Inputs(ROOT)
+        reg = json.loads((ROOT / pid.REGISTRY).read_text())["ids"]
+        for ident, e in reg.items():
+            if e["kind"] == "page":
+                self.assertEqual(inp.vf(e["native"]), ident)
+        inp._page_ids = {}
+        with self.assertRaises(fp.Refused):
+            inp.vf("diary1")
+
+
+if __name__ == "__main__":
+    unittest.main()
