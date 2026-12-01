@@ -193,7 +193,14 @@ python3 tools/source_foundation.py rebuild --write
 ```
 
 The descriptor must name `pieceId`, a new `versionId`, `pageId`, `blockId`, and
-`lineId`. The supplied JPEG is retained byte for byte. The preserved page image
+`lineId`. The photo becomes the newest version of the existing piece `pieceId`. For a
+new poem (#63: journal poems are edited *and* new ones written), add
+`"newPiece": true` and `"kind": "poem"` (or `"song lyric"`): `pieceId` must then
+be unused, and the photo starts a piece of its own, appended to the piece
+order, with this version as its whole stack (`top` 0, reading order `[0]`) and a
+studio catalog entry with an empty first line, the given kind and status `new`
+(it counts in `tools/hundred_goal.py` as a new poem in progress). Pool, number,
+completeness and final version are not set; they stay the author's. The supplied JPEG is retained byte for byte. The preserved page image
 is a byte copy; display sizes record the Pillow version, resize method, quality,
 subsampling, metadata omission and output hashes. A cleaned source and atlas
 cell are not invented. The page/version stays `staged-untranscribed`, with

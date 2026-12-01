@@ -666,16 +666,34 @@ def commit_proposal(root, db, proposed, destination, *, assets=None, expected_di
         lock.unlink()
 
 
+NEW_PIECE_KINDS = ("poem", "song lyric")
+NEW_PIECE_STATUS = "new"
+NEW_PIECE_GROUP = 2  # the studio's group for pieces not marked complete
+
+
 def stage_photo(source, descriptor, photo):
     """Explicit new IDs and unknown transcription, with reproducible derivatives."""
     from PIL import Image, __version__ as pillow_version
     validate(source)
     pid, vid, page_id, block_id, line_id = [identifier(descriptor[k]) for k in ("pieceId", "versionId", "pageId", "blockId", "lineId")]
     pieces = index(source["pieces"], "piece")
-    if pid not in pieces:
-        raise Invalid("photo ingest attaches only to an explicit existing piece")
-    piece_index = source["order"]["pieces"].index(pid)
-    version_index = len(pieces[pid]["versionIds"])
+    new_piece = descriptor.get("newPiece") is True
+    if new_piece:
+        # A new poem (#63: "write new ones"): its first version is this photo. The kind is the
+        # author's, named in the descriptor; the status 'new' says only that nobody has called
+        # it complete yet. Pool, number and final version stay unset.
+        if pid in pieces:
+            raise Invalid("new piece ID collision")
+        kind = descriptor.get("kind")
+        if kind not in NEW_PIECE_KINDS:
+            raise Invalid("a new piece names its kind: " + " or ".join(NEW_PIECE_KINDS))
+        piece_index = len(source["order"]["pieces"])
+        version_index = 0
+    else:
+        if pid not in pieces:
+            raise Invalid("photo ingest attaches only to an explicit existing piece (set newPiece for a new poem)")
+        piece_index = source["order"]["pieces"].index(pid)
+        version_index = len(pieces[pid]["versionIds"])
     for name, value in (("versions", vid), ("pages", page_id), ("blocks", block_id), ("lines", line_id)):
         if value in index(source[name], name):
             raise Invalid("photo ingest ID collision")
@@ -723,6 +741,12 @@ def stage_photo(source, descriptor, photo):
     updated["lines"].append({"id": line_id, "pageId": page_id, "blockId": block_id, "originalText": None,
                              "readerOriginalText": None, "transcriptionStatus": "untranscribed", "studio": {},
                              "geometry": {"readerRow": None, "studioBox": None, "status": "unavailable", "reason": "unreviewed-photo-ingest"}})
+    if new_piece:
+        # the photo is the whole stack: top and reading order are its only version
+        updated["pieces"].append({"id": pid, "versionIds": [], "reader": {"id": pid, "top": 0, "st": [0]}})
+        updated["order"]["pieces"].append(pid)
+        updated["studio"].setdefault("items", []).append(
+            {"id": pid, "first": "", "kind": kind, "status": NEW_PIECE_STATUS, "g": NEW_PIECE_GROUP, "versions": []})
     index(updated["pieces"], "piece")[pid]["versionIds"].append(vid)
     updated["versions"].append({"id": vid, "pieceId": pid, "members": [{"pageId": page_id, "blockIds": [block_id]}],
                                 "reader": {"id": vid, "s": "j", "d": None, "sourceStatus": "staged-untranscribed"}})
