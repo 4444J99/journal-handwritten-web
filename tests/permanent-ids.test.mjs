@@ -88,6 +88,34 @@ test('the reader forwards a listed address to where it lives now, before reading
   assert.deepEqual(h.calls, []);
 });
 
+test('numbered links are never rewritten, so the reader\'s pool gate still runs on them', async () => {
+  const code = await forwardHarness();
+  const map = {addresses: {'/#p001': {id: 'vf-p001', to: '/#piece/p001/p001-diary1-0'}, '/#P001': {id: 'vf-p001', to: '/#piece/p001/p001-diary1-0'}}};
+  for (const hash of ['#p001', '#P001']) {
+    const h = run(code, hash, map);
+    await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+    assert.deepEqual(h.calls, [], hash);
+  }
+  // The committed map does list #p001, and the reader still leaves it alone.
+  const h = run(code, '#p001', redirects);
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, []);
+});
+
+test('a focused page address follows its page and keeps the focus', async () => {
+  const code = await forwardHarness();
+  const map = {addresses: {'/#study-a1': {id: 'vf-0001', to: '/#study-b1'}, '/#read-b1': {id: 'vf-0002', to: '/#read-b1'}}};
+  let h = run(code, '#study-a1-2-5', map);
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, ['/?x=1#study-b1-2-5']);
+  h = run(code, '#read-b1-0-0', map);   // page did not move: nothing to do
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, []);
+  h = run(code, '#study-zz-0-0', map);  // unknown page: read as given
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, []);
+});
+
 test('without a map (the public build ships none) every hash is read as given', async () => {
   const code = await forwardHarness();
   for (const fetchImpl of [async () => ({ok: false, status: 404}), async () => { throw new Error('offline'); }, async () => ({ok: true, json: async () => ({nope: 1})})]) {

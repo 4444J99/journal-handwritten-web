@@ -46,7 +46,10 @@ release acceptance). An address keeps the identifier it was first given.
   serve `/id/index.html` for `/id/*`. An unknown identifier opens the reader root.
 - **Reader addresses**: the reader loads `data/redirects.json` with its other data and, before it
   reads a hash, replaces a listed address with its current one (`forwardHash` in
-  `site/index.html`). Without the file every hash is read as given.
+  `site/index.html`). A page address with a block/line focus (`#study-<page>-<b>-<l>`) follows
+  its bare page address and keeps the focus. Numbered links (`#p<nnn>`) are never rewritten, so
+  the reader's pool gate (Reserve, Archive, unclassified refuse) always runs on them. Without the
+  file every hash is read as given.
 - **Public build**: like `pools.json`, the registry and the map name every piece, including ones
   that are not published, so the public reader (`studio-cf`, `tools/build_public.py`) does not
   ship them. Serving identifiers there needs a filtered copy limited to the published pieces in
