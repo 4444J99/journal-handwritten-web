@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Readers' judgements of form and mode](2026-12-01-reader-judgements.md) | Issue #421: `tools/reader_judgements.py` and the append-only `release/facsimile/reader-judgements.json` (vocabulary from #253, `threshold: null`, Left open 10); `apply` never overwrites the author. |
 | 2026-12-01 | [One command for the daily facsimile run](2026-12-01-release-day-command.md) | Issue #415: `tools/release_day.py` runs the sweep, queue, edition and map refresh, posting-log and batch checks in order; dry run by default, `--write` prints the `git add` list. |
 | 2026-12-01 | [Asks across the chat records](2026-12-01-asks-rollup.md) | Issue #389: `tools/asks.py` rolls the `worked` ledgers into `docs/asks.md` (each ask once, newest record wins, waiting-on-the-author first), snapshot in `docs/asks/ledgers.json`; `tests/test_asks.py`. |
 | 2026-12-01 | [Facsimile: as-posted captions and drift](2026-12-01-facsimile-caption-drift.md) | Issue #412: `posted --caption-file` and the POSTED sweep keep each as-posted caption's sha256 and card fields in `posted.json`; `drift` lists fields changed since (report only); page 1 has no recorded caption. |

@@ -540,6 +540,16 @@ def verify_cadence(root: Path) -> list[str]:
     return facsimile_batch.check_record(root)
 
 
+def verify_reader_judgements(root: Path) -> list[str]:
+    """Readers' judgements (release/facsimile/reader-judgements.json, #421): the schema, numbering,
+    pages, vocabulary and dates, and that the change only appended to origin/main's record."""
+    if not (root / "tools" / "reader_judgements.py").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import reader_judgements
+    return reader_judgements.check(root)
+
+
 def main() -> int:
     conflicts = record_conflicts()
     if conflicts:
@@ -670,6 +680,12 @@ def main() -> int:
         print(f"CADENCE {p}")
     problems += len(cadence_problems)
     print(f"cadence: {len(cadence_problems)} problem(s)")
+
+    reader_problems = verify_reader_judgements(ROOT)
+    for p in reader_problems:
+        print(f"READERS {p}")
+    problems += len(reader_problems)
+    print(f"reader judgements: {len(reader_problems)} problem(s)")
 
     # the single source of every page's prosody (#256): present, well-formed, current.
     # A checkout without the canonical source (a scratch fixture) has no pages to measure.
