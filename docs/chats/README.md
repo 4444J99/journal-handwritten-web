@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Archive bundle rebuilt](2026-12-01-archive-bundle.md) | Issue #8: `tools/archive_bundle.py` rebuilds the lost archive bundle (per-page text and Markdown, journal.json with draft groups, flagged pages, images, spreads, SHA-256 manifest) into a git-ignored folder; font sheet and flagged-page rulings remain the author's. |
 | 2026-12-01 | [WebP scan tier](2026-12-01-webp-scan-tier.md) | Issue #29: `tools/scan_tier.py` writes content-hashed WebP copies of the scans into every public build with `data/scans.json`; the reader uses them when the browser decodes WebP, JPEGs stay as the fallback; `/img/w/*` cached immutable. |
 | 2026-12-01 | [Repository seams map](2026-12-01-ecosystem-map.md) | Issue #206: `docs/ecosystem.md` records, for each repository the author named and the others with a seam, whether this repository is wired to it, holds a contract for it, or has none; `tests/test_ecosystem_doc.py` keeps the cited paths and claims true. |
 | 2026-12-01 | [Pronunciation pipeline](2026-12-01-pronunciation-pipeline.md) | Issue #35 Phase 3: `tools/pronunciation.py` looks up every transcribed word in the CMU dictionary without guessing, queues variants, unknown, illegible and non-word tokens for the author, records his pronunciations in `author.json`, and commits a text-free summary of the diphones the corpus needs. |
