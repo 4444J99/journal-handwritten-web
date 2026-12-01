@@ -242,7 +242,7 @@ def card_text(data: Data, page_id: str) -> str:
 # ------------------------------------------------------------------ the page
 
 CSS = """
-:root{--paper:#fbfaf7;--ink:#1b1b1b;--mute:#8a8780;--rule:#dedbd3;--card-bg:#0e0e0e;--card-ink:#f0f0f0}
+:root{--paper:#fbfaf7;--ink:#1b1b1b;--mute:#6b6862;--rule:#dedbd3;--card-bg:#0e0e0e;--card-ink:#f0f0f0}
 @media (prefers-color-scheme:dark){:root{--paper:#141413;--ink:#e9e7e1;--mute:#86837c;--rule:#33322f}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}

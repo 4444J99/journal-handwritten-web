@@ -1,0 +1,61 @@
+{
+  "schema": "versforms.tag-vocabulary.v1",
+  "_doc": "The tag vocabulary for facsimile posts (journal-handwritten-web #287). tools/tag_set.py derives a piece's tags from its metadata only: for each facet, in the fixed order form, meter, discipline, genre, medium, notebook, the metadata value is looked up in that facet's map; a value with no entry gives no tag. Tags are de-duplicated and capped at max (Instagram allows five, #207); a tag in forbidden is never used. A piece with fewer than min tags is listed by `python3 tools/tag_set.py report`. The words follow the record's proposal in #207 (#manuscript #handwriting #poetry, without #versforms); which tags to use is open decision 5 in docs/decisions.md, so this file is the place to change them.",
+  "max": 5,
+  "min": 3,
+  "forbidden": ["#versforms"],
+  "facets": [
+    {
+      "facet": "form",
+      "source": "source/prosody/<page>.json lines_per_stanza.kind (tools/prosody.py)",
+      "map": {
+        "uniform couplet": "#couplets",
+        "uniform tercet": "#tercets",
+        "uniform quatrain": "#quatrains",
+        "uniform sestet": "#sestets"
+      }
+    },
+    {
+      "facet": "meter",
+      "source": "source/prosody/<page>.json metre: guess, then length when there is one (tools/prosody.py)",
+      "map": {
+        "regular dimeter": "#dimeter",
+        "regular trimeter": "#trimeter",
+        "regular tetrameter": "#tetrameter",
+        "regular pentameter": "#pentameter",
+        "regular hexameter": "#hexameter"
+      }
+    },
+    {
+      "facet": "discipline",
+      "source": "studio/data/review.json item kind",
+      "map": {
+        "poem": "#poetry",
+        "song lyric": "#songwriting",
+        "prose": "#prose"
+      }
+    },
+    {
+      "facet": "genre",
+      "source": "studio/data/review.json item kind",
+      "map": {
+        "song lyric": "#lyrics",
+        "letter": "#letters"
+      }
+    },
+    {
+      "facet": "medium",
+      "source": "release/facsimile/set-C.json object.medium",
+      "map": {
+        "ink on ruled paper": "#handwriting"
+      }
+    },
+    {
+      "facet": "notebook",
+      "source": "release/facsimile/set-C.json object.source",
+      "map": {
+        "C · notebook": "#manuscript"
+      }
+    }
+  ]
+}
