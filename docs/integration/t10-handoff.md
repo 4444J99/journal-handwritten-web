@@ -50,7 +50,7 @@ Keep the repositories as independent versioned units. A later **local, private d
 
 Return derivative diagnostics in a separate namespace, with processor/version/config identity, `sourceLineId`, codepoint start/end offsets and the exact corresponding source substring. Treat any external atom ID as processor-local. Validate every returned span against the exact input; once a script is selected, also check the relevant grapheme boundaries and segmentation conventions. Do not normalize, strip, rewrite, or regenerate the source to make a span match.
 
-This adapter is **not implemented** because the inspected API lacks the required stable source-span guarantee and the selected language is pending. Do not wire the narrative/generation/recursive-rewriting paths into author presentation text. No network/model downloads, external text processing, dependency installation, or corpus sharing are prerequisites for the delivered fixture.
+The journal side of this adapter (packet export and span verification) is now implemented in [`tools/linguistic_packet.py`](../../tools/linguistic_packet.py); see [linguistic-packet.md](../linguistic-packet.md). The processor side remains **not implemented** because the inspected API lacks the required stable source-span guarantee and the selected language is pending. Do not wire the narrative/generation/recursive-rewriting paths into author presentation text. No network/model downloads, external text processing, dependency installation, or corpus sharing are prerequisites for the delivered fixture.
 
 ## Issue disposition
 

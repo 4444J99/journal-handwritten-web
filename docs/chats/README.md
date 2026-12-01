@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Linguistic packet](2026-12-01-linguistic-packet.md) | Issue #12: `tools/linguistic_packet.py` exports an exact-source packet for the roots-and-glyphs phase and verifies returned spans (exact substring, code-point offsets, grapheme boundaries); language, script and the LingFrame side stay with the author. |
 | 2026-12-01 | [Uncertain readings: one marking](2026-12-01-uncertain-readings.md) | Issue #280: `[[?]]` / `[[? reading]]` checked in `tools/check.py`, named the same in reader, coordinates, Studio and edition; per-piece counts in readiness; `u` notes left unconverted for the author. |
 | 2026-12-01 | [Palette options refusals](2026-12-01-palette-options.md) | Issue #288: `load_palette` refuses a non-object `card_set.options` instead of crashing and refuses empty option lists; tests added. |
 | 2026-12-01 | [Verify tab: session summary](2026-12-01-verify-session-summary.md) | Issue #275: Last session panel on the Verify list (lines confirmed/corrected, pieces verified, nearest to done, Start for the next session); read-only over reviews. |
@@ -69,6 +70,7 @@ Conventions
 | 2026-12-01 | [Discourse track scaffold](2026-12-01-discourse-scaffold.md) | `tools/discourse.py` builds `site/discourse/` (entries and methods pages, permanent label band, own layout) from `source/discourse/`; shipped empty; no entry renders without its label and declared method; never on a poem page (#269). |
 | 2026-12-01 | [Edition readiness report](2026-12-01-edition-readiness.md) | `tools/edition_readiness.py`: every piece against the Edition gates (pool, lines verified, filed batch, shared scan) from the newest export, nearest to publishable first, one next action each; text and private HTML; read-only (#276). |
 | 2026-12-01 | [Facsimile tooling: every branch tested](2026-12-01-facsimile-branch-coverage.md) | `tests/test_facsimile_branches.py`: 100% statement and branch coverage of `facsimile_post.py` and `facsimile_gate.py`; fixes: a JPEG with no image data no longer passes the metadata check, and a package date must be a real YYYY-MM-DD (#273). |
+| 2026-12-01 | [Accessibility pass on the reader and the Studio](2026-12-01-accessibility-pass.md) | Offline headless-Chrome accessibility test in the gate; contrast, focus-indicator and Tab-order fixes in the reader, edition page and Studio. |
 | 2026-12-01 | [Tag set from metadata](2026-12-01-tag-set.md) | `tools/tag_set.py` and `release/facsimile/tags.json`: each piece's tags from form, meter, discipline, genre, medium and notebook, in that order, de-duplicated, at most five, never `#versforms`; used by the facsimile and deposit packages; report of pieces with too few tags (#287). |
 | 2026-11-28 | [First-post runbook for p001](2026-11-28-first-post-runbook.md) | Runbook for issue #113 under `docs/`: gates, Studio posting steps, rollback. Nothing posted. |
 | 2026-11-26 | [Per-poem record and scheduler: update onto main](2026-11-26-release-gate-pr-update.md) | Merged main, regenerated poem records and manifest; scheduler ledger tracked and dated by actual run; note release needs clearance evidence; tests added. |
