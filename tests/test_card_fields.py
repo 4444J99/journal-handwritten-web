@@ -1,0 +1,281 @@
+"""Computed fields of the catalogue card record (journal-handwritten-web #222)."""
+import datetime as dt
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import card_fields as cf  # noqa: E402
+import facsimile_post as fp  # noqa: E402
+
+# Geocentric true-ecliptic longitudes of date from astropy 7 (built-in ephemeris), degrees.
+REFERENCE = {
+    "1990-04-19T00:00": {"Sun": 28.680, "Moon": 306.954, "Mercury": 46.619, "Venus": 343.306, "Mars": 328.563,
+                         "Jupiter": 95.042, "Saturn": 295.131, "Uranus": 279.592, "Neptune": 284.572},
+    "2015-09-17T20:50": {"Sun": 174.646, "Moon": 224.480, "Mercury": 195.920, "Venus": 136.784, "Mars": 145.463,
+                         "Jupiter": 158.099, "Saturn": 239.987, "Uranus": 19.451, "Neptune": 337.955},
+    "2024-06-01T12:00": {"Sun": 71.480, "Moon": 5.060, "Mercury": 56.486, "Venus": 70.627, "Mars": 24.255,
+                         "Jupiter": 61.535, "Saturn": 348.762, "Uranus": 54.200, "Neptune": 359.675},
+}
+# Measured against astropy every 97 days, 1990-2026: Moon 4.8', the rest at most 2.5'.
+TOLERANCE = {"Moon": 5 / 60.0}
+DEFAULT_TOLERANCE = 3 / 60.0  # degrees
+
+
+def every_field(node, path="record"):
+    """Yield (path, node) for every {value, provenance} leaf; fail on a dict leaf that has neither."""
+    if isinstance(node, dict) and "provenance" in node:
+        yield path, node
+        return
+    assert isinstance(node, dict) and node, f"{path} is not a field and holds no fields"
+    for k, v in node.items():
+        yield from every_field(v, f"{path}.{k}")
+
+
+class Prosody(unittest.TestCase):
+    def test_counts_and_shape(self):
+        # vowel groups: "one" counts 2 (o, e), "b" 1 (the floor), "beautiful" 3 (eau, i, u)
+        p = cf.prosody([["one two three", "four"], ["a b", "beautiful day"]])
+        self.assertEqual(p["lines"]["value"], 4)
+        self.assertEqual(p["stanzas"]["value"], 2)
+        self.assertEqual(p["stanza_shape"]["value"], {"lines_per_stanza": [2, 2], "kind": "uniform couplet"})
+        self.assertEqual(p["syllables_per_line"]["value"], [[4, 1], [2, 4]])
+        self.assertEqual(p["syllables_per_stanza"]["value"], [5, 6])
+        self.assertEqual(p["syllables_total"]["value"], 11)
+        self.assertEqual(cf.prosody([["x"], ["y", "z"]])["stanza_shape"]["value"]["kind"], "mixed")
+
+    def test_syllables_match_the_displayed_card(self):
+        for w in ("youve", "minotaur", "the", "rhythm", "", "1999", "queueing"):
+            self.assertEqual(cf.syllables(w), fp.syllables(w))
+
+    def test_metre_guess_states_confidence_as_numbers(self):
+        reg = cf.metre_guess([10, 10, 11, 9, 10, 10, 12, 10])
+        self.assertEqual((reg["guess"], reg["mode"], reg["length"]), ("regular", 10, "pentameter"))
+        self.assertEqual(reg["confidence"], 0.875)
+        irr = cf.metre_guess([2, 9, 4, 12, 1, 7, 15, 3])
+        self.assertEqual(irr["guess"], "irregular")
+        self.assertIsNone(irr["length"])
+        self.assertGreater(irr["confidence"], 0.5)
+        self.assertEqual(cf.metre_guess([8, 8])["guess"], "undetermined")
+        self.assertEqual(cf.metre_guess([])["confidence"], 0.0)
+        for g in (reg, irr):
+            self.assertIsInstance(g["confidence"], float)
+
+
+class Planets(unittest.TestCase):
+    def test_against_a_full_ephemeris(self):
+        for stamp, ref in REFERENCE.items():
+            got = cf.longitudes(dt.datetime.fromisoformat(stamp))
+            for body, lon in ref.items():
+                self.assertLess(cf._sep(got[body], lon), TOLERANCE.get(body, DEFAULT_TOLERANCE), f"{stamp} {body}")
+
+    def test_windows_for_an_unknown_time_zone(self):
+        lo, hi, prec = cf.utc_window("2015-09-17T21:50")
+        self.assertEqual((lo.isoformat(), hi.isoformat(), prec), ("2015-09-17T07:50:00", "2015-09-18T09:50:00", "minute"))
+        lo, hi, prec = cf.utc_window("2015-09-17")
+        self.assertEqual((lo.isoformat(), hi.isoformat(), prec), ("2015-09-16T10:00:00", "2015-09-18T12:00:00", "day"))
+
+    def test_chart_signs_and_uncertainty(self):
+        c = cf.chart("2015-09-17T21:50")
+        self.assertEqual(c["computed_at_utc"], "2015-09-17T20:50")
+        self.assertEqual(c["bodies"]["Sun"]["sign"], "Virgo")
+        self.assertEqual(c["time_zone"], "unknown")
+        # the Moon moves about 13 degrees a day: across a 26-hour window, several degrees either side
+        self.assertGreater(c["bodies"]["Moon"]["uncertainty"], 5)
+        self.assertLess(c["bodies"]["Neptune"]["uncertainty"], 0.1)
+        for b in c["bodies"].values():
+            self.assertAlmostEqual(b["degree_in_sign"], b["longitude"] % 30, places=1)
+        self.assertEqual(c, cf.chart("2015-09-17T21:50"))
+
+
+class DateEstimate(unittest.TestCase):
+    TVAL = {"written": "2014/2015 est.", "written.basis": None, "scanned": "2015-09-17T21:50"}
+
+    def test_set_estimate_bounds_with_evidence(self):
+        d = cf.date_estimate(self.TVAL, ["p1"], None)
+        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-01-01", "2015-12-31"))
+        self.assertTrue(d["earliest_evidence"]["value"] and d["latest_evidence"]["value"])
+        self.assertEqual(d["precision"]["value"], "range")
+        self.assertEqual(d["span_days"]["value"], 730)
+        self.assertIn("Two-Clock", d["excluded"]["value"][0])
+
+    def test_scan_time_never_bounds_the_writing(self):
+        later = dict(self.TVAL, scanned="2014-02-01")
+        self.assertEqual(cf.date_estimate(later, [], None), cf.date_estimate(self.TVAL, [], None))
+
+    def test_chronology_narrows_and_names_its_anchors(self):
+        chron = {"physical_codex_order": [
+            {"piece_id": "p1", "chronology": {"date_basis": "interpolated", "est_start": "2014-05-01",
+                                              "est_end": "2014-06-10", "anchor_prev": "ph-a", "anchor_next": "ph-b"}},
+            {"piece_id": "p2", "chronology": {"date_basis": "photo_anchored", "est_start": "2014-05-20",
+                                              "est_end": "2014-05-24", "anchor_prev": None, "anchor_next": None}},
+            {"piece_id": "p3", "chronology": {"date_basis": "extrapolated_head", "est_start": "2014-01-02",
+                                              "est_end": "2014-01-02"}}]}
+        d = cf.date_estimate(self.TVAL, ["p1", "p2", "p3"], chron)
+        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-05-20", "2014-05-24"))
+        self.assertIn("p2 photo_anchored", d["earliest_evidence"]["value"][0])
+        one = cf.date_estimate(self.TVAL, ["p1"], chron)
+        self.assertIn("anchors ph-a ph-b", one["latest_evidence"]["value"][0])
+        day = cf.date_estimate({"written": None}, ["p2"], {"physical_codex_order": [
+            {"piece_id": "p2", "chronology": {"date_basis": "photo_anchored", "est_start": "2014-05-24",
+                                              "est_end": "2014-05-24"}}]})
+        self.assertEqual(day["precision"]["value"], "day")
+
+    def test_unknown_and_conflict(self):
+        d = cf.date_estimate({"written": None}, [], None)
+        self.assertEqual((d["earliest"]["value"], d["precision"]["value"]), ("unknown", "unknown"))
+        self.assertEqual(cf.parse_estimate("sometime"), None)
+        self.assertEqual(cf.parse_estimate("2014 est."), ("2014-01-01", "2014-12-31"))
+        chron = {"physical_codex_order": [{"piece_id": "p", "chronology": {
+            "date_basis": "photo_anchored", "est_start": "2016-03-01", "est_end": "2016-03-05"}}]}
+        self.assertEqual(cf.date_estimate(self.TVAL, ["p"], chron)["precision"]["value"], "conflict")
+
+
+class Weather(unittest.TestCase):
+    CACHE = {"source": {"name": "Open-Meteo Historical Weather API (ERA5 reanalysis)", "url": cf.OPEN_METEO},
+             "entries": {"2014-05-24|Springfield, Illinois, USA": {"temperature_2m_max": 24.1}}}
+
+    def test_unknown_without_day_or_place(self):
+        w = cf.weather_block(None, None, self.CACHE)
+        self.assertEqual(w["value"], "unknown")
+        self.assertIn("to the day", w["reason"])
+        self.assertIn("city-level place", w["reason"])
+        self.assertEqual(cf.weather_block("2014-05-24", "null", self.CACHE)["value"], "unknown")
+
+    def test_from_the_cache_with_its_source(self):
+        w = cf.weather_block("2014-05-24", "Springfield, Illinois, USA", self.CACHE)
+        self.assertEqual(w["value"], {"temperature_2m_max": 24.1})
+        self.assertEqual(w["source"]["name"], self.CACHE["source"]["name"])
+        miss = cf.weather_block("2014-05-25", "Springfield, Illinois, USA", self.CACHE)
+        self.assertEqual(miss["value"], "unknown")
+        self.assertIn("no cached entry", miss["reason"])
+
+    def test_cache_fill_stores_city_not_coordinates(self):
+        body = json.dumps({"daily": {"time": ["2014-05-24"], "temperature_2m_max": [24.1], "temperature_2m_min": [12.0],
+                                     "precipitation_sum": [0.0], "weather_code": [1], "wind_speed_10m_max": [9.8]}})
+        seen = []
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def opener(url, timeout):
+            seen.append(url)
+            return Resp(body.encode())
+
+        values = cf.fetch_day("2014-05-24", 39.7817, -89.6501, opener=opener)
+        self.assertIn("latitude=39.78", seen[0])
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "weather-cache.json"
+            cf.add_to_cache("2014-05-24", "Springfield, Illinois, USA", values, p)
+            text = p.read_text()
+            self.assertNotIn("39.78", text)
+            self.assertNotIn("89.65", text)
+            doc = json.loads(text)
+            self.assertEqual(doc["source"]["name"], cf.CACHE_SOURCE["name"])
+            self.assertIn("2014-05-24|Springfield, Illinois, USA", doc["entries"])
+            with self.assertRaises(ValueError):
+                cf.add_to_cache("2014-05-24", "39.78,-89.65", values, p)
+        with self.assertRaises(ValueError):
+            cf.fetch_day("2014-05-25", 0, 0, opener=opener)
+
+    def test_repository_cache_names_its_source(self):
+        doc = cf.load_cache()
+        self.assertTrue(doc["source"]["name"] and doc["source"]["url"])
+        self.assertIsInstance(doc["entries"], dict)
+
+
+class Schema(unittest.TestCase):
+    def test_checker_catches_missing_provenance_and_extras(self):
+        rec = self.record("diary1")
+        self.assertEqual(cf.validate(rec), [])
+        bad = json.loads(json.dumps(rec))
+        del bad["prosody"]["lines"]["provenance"]
+        bad["scan"]["colour"] = cf.field("x", "y")
+        bad["date_estimate"]["precision"]["value"] = "soon"
+        problems = cf.validate(bad)
+        self.assertTrue(any("prosody.lines: missing provenance" in p for p in problems), problems)
+        self.assertTrue(any("scan: unexpected colour" in p for p in problems), problems)
+        self.assertTrue(any("date_estimate.precision.value" in p for p in problems), problems)
+
+    @staticmethod
+    def record(page):
+        from PIL import Image
+        inp = fp.Inputs(ROOT, None)
+        scan = inp.scan_path(page)
+        with Image.open(scan) as im:
+            card = fp.build_card(inp, page, "2026-11-30", scan.read_bytes(), im.convert("RGB"))
+        return card["record"]
+
+    def test_every_field_has_provenance_on_every_page(self):
+        inp = fp.Inputs(ROOT, None)
+        for page in inp.order[:3] + ["diary62a"]:
+            rec = self.record(page)
+            self.assertEqual(cf.validate(rec), [], page)
+            paths = dict(every_field(rec))
+            self.assertTrue(all(isinstance(f["provenance"], str) and f["provenance"] for f in paths.values()))
+            self.assertIn("record.prosody.metre", paths)
+            self.assertIn("record.weather", paths)
+            self.assertIn("record.planets.scanned", paths)
+            self.assertEqual(list(rec["card"]), [f"{d}.{k}" for d in fp.DOMAINS for k in fp.CARD_FIELDS[d]])
+            self.assertTrue(all(f["provenance"] != "unknown" for f in rec["card"].values()))
+
+
+class Diary1(unittest.TestCase):
+    """The record for diary1 against the 2026-11-29 record (#207)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rec = Schema.record("diary1")
+
+    def test_prosody_matches_the_displayed_card(self):
+        p = self.rec["prosody"]
+        self.assertEqual((p["lines"]["value"], p["stanzas"]["value"]), (22, 6))
+        self.assertEqual(p["stanza_shape"]["value"]["lines_per_stanza"], [3, 4, 4, 4, 3, 4])
+
+    def test_scan_fields_from_the_scan_provenance(self):
+        s = self.rec["scan"]
+        self.assertEqual((s["date"]["value"], s["clock_time"]["value"], s["precision"]["value"]),
+                         ("2015-09-17", "21:50", "minute"))
+        self.assertEqual(s["time_zone"]["value"], "unknown")
+        self.assertEqual(s["spread_pixels"]["value"], "3300 x 2550 px")
+        self.assertIn("diary_originals.zip", s["archive"]["value"])
+
+    def test_planets_for_the_scan_only(self):
+        pl = self.rec["planets"]
+        self.assertEqual(pl["written"]["value"], "unknown")
+        self.assertEqual(pl["scanned"]["value"]["stamp"], "2015-09-17T21:50")
+        self.assertIn("Schlyter", pl["scanned"]["provenance"])
+
+    def test_weather_unknown_and_dates_from_the_set(self):
+        self.assertEqual(self.rec["weather"]["value"], "unknown")
+        d = self.rec["date_estimate"]
+        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-01-01", "2015-12-31"))
+
+    def test_day_only_spread(self):
+        rec = Schema.record("diary2")
+        self.assertEqual(rec["scan"]["clock_time"]["value"], "unknown")
+        self.assertEqual(rec["scan"]["precision"]["value"], "day")
+        self.assertEqual(rec["planets"]["scanned"]["value"]["precision"], "day")
+
+
+class Cli(unittest.TestCase):
+    def test_planets_command(self):
+        import contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(cf.main(["planets", "2015-09-17"]), 0)
+        self.assertEqual(json.loads(buf.getvalue())["precision"], "day")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cf.main(["planets", "not-a-date"]), 64)
+
+
+if __name__ == "__main__":
+    unittest.main()

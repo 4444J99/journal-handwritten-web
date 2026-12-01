@@ -1,0 +1,15 @@
+{
+ "_doc": "Cached public historical weather for the card record (tools/card_fields.py). Keys are 'YYYY-MM-DD|City, Region, Country'; the builder reads this file only and never the network. Add a day with: python3 tools/card_fields.py weather-add --date D --place P --lat X --lon Y (coordinates are not stored).",
+ "source": {
+  "name": "Open-Meteo Historical Weather API (ERA5 reanalysis)",
+  "url": "https://archive-api.open-meteo.com/v1/archive",
+  "licence": "CC BY 4.0",
+  "units": {
+   "temperature": "°C",
+   "precipitation": "mm",
+   "wind": "km/h"
+  },
+  "weather_code": "WMO code"
+ },
+ "entries": {}
+}
