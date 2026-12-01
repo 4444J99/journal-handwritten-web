@@ -93,9 +93,11 @@ class PacketDryRun(unittest.TestCase):
             # + manifest.webmanifest, sw.js and four icons/ (installable app, #40)
             # + data/scans.json and one img/w/<hash>.webp per mapped scan (WebP scan tier, #29)
             # + share/<vf>/index.html and share/<vf>.png (share page and card image, #342)
+            # + the short link p001/index.html and the link-in-bio index links/index.html (#316)
+            # + piece-nav.mjs (#294)
             paths = [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]]
             webp = sorted(f for f in paths if f.startswith("img/w/"))
-            self.assertEqual(len(paths) - len(webp), 26)
+            self.assertEqual(len(paths) - len(webp), 29)
             self.assertIn("data/scans.json", paths)
             mapped = json.loads((Path(tmp) / "one/preview/data/scans.json").read_text())["files"]
             self.assertEqual(webp, sorted(e["src"] for e in mapped.values()))
@@ -105,7 +107,10 @@ class PacketDryRun(unittest.TestCase):
             share = sorted(f for f in paths if f.startswith("share/"))
             self.assertEqual(len(share), 2)
             self.assertTrue(share[0].endswith(".png") and share[1].endswith("/index.html"))
+            self.assertIn("p001/index.html", paths)
+            self.assertIn("links/index.html", paths)
             self.assertIn("reader-facsimile.mjs", paths)
+            self.assertIn("piece-nav.mjs", paths)
             self.assertIn("data/cards.json", paths)
             cards = json.loads((Path(tmp) / "one/preview/data/cards.json").read_text())
             self.assertTrue(cards["pages"])

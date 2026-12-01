@@ -2,7 +2,7 @@
  "tool": "poem-audio/1",
  "page": "diary1",
  "vf": "vf-0001",
- "measurements_sha256": "6f4598f61edb122a55ad22ccb837cfcefbf4fca1c5396da73bbe8535b21790b6",
+ "measurements_sha256": "dbd38bfbf68cca45161361e300dd17dd874627af34a4aa8d09120a3984319430",
  "note": "options for the author; none is chosen; tones are stand-ins, not the author's voice",
  "options": [
   {
@@ -10,7 +10,7 @@
    "label": "OPTION 1: line, score, totals; pulse duck-pan",
    "status": "option; not chosen",
    "files": {
-    "score.json": "8717dea06ae77255fef3b4816b75cb35c7c83d8ef89f0fea7fa5b5c83cc8d6ae",
+    "score.json": "c681e652c012be7ab55f40881a3aec8f9e5cf8aa6919fbcb85433e02e74b68d2",
     "vf-0001_option-1_020bpm.mid": "9fb22b034b1bbf489aa648440502cfd8927910c4faf512402f594f7f99bab2a3",
     "vf-0001_option-1_030bpm.mid": "abba57af628d0be98b2068fdccaa654be69d32d9c83b65b105551e463fd58c45",
     "vf-0001_option-1_040bpm.mid": "9ea0b139e8bff343f89ccc30b50efdf06eac82a28073390b3c7cd2da68cefd87",
@@ -27,7 +27,7 @@
    "label": "OPTION 2: stanza, line, chars; pulse lfo",
    "status": "option; not chosen",
    "files": {
-    "score.json": "f1465d824cd9626acfe7c384c89a7d1f534000dccf4f8692a7407622706a952e",
+    "score.json": "5fcc925985b21a880189dd47afdb0eed2cf02091727be9265bdaaea54a7166f1",
     "vf-0001_option-2_020bpm.mid": "1f361b6ecf3c799ec6974d7fa0d2c6df76b3d5de18f7b7311d3df7e8e844f542",
     "vf-0001_option-2_030bpm.mid": "d5e09ea4bda00b616475a16550265b189b033a6c139b8797afda5a4ac07dde85",
     "vf-0001_option-2_040bpm.mid": "1e1cfd2e89c5d52c66e2707c5fa717c2fab53876b500bd1b4e9aa1c427ae9708",
@@ -43,7 +43,7 @@
    "label": "OPTION 3: geometry, score, fixity; pulse pan",
    "status": "option; not chosen",
    "files": {
-    "score.json": "e00121aa1c807c26e0c7c810d8b6f0b1183c2a54882a2029101bc096b74ef645",
+    "score.json": "ead956a0d96544f43e5e71f5e5befcaca45cfbb2e6f021d90b4760589d697152",
     "vf-0001_option-3_020bpm.mid": "e64986554d7fdaab9ae9c19ce16276c4b23d108dd8261124cf39f429c0282939",
     "vf-0001_option-3_030bpm.mid": "17b937f820a2e6c4b92eb330b089c72600ddabdcacd8848655da7090b7f5f7c4",
     "vf-0001_option-3_040bpm.mid": "e5f709b71728947d473d143b4b174c03f25d1595062be62fb8513179bf49bd0c",
@@ -59,7 +59,7 @@
    "label": "OPTION 4: stanza, line, chars, score, geometry, totals, fixity; pulse duck-pan",
    "status": "option; not chosen",
    "files": {
-    "score.json": "d32991b62915c5b4a8c6526bfd6a4d5844bc9ed711b3db96f6ca3082416a146b",
+    "score.json": "0aad43244812f132b87a4bc46623e717048beeb57f3f583df82e1bb9c7fcf5ab",
     "vf-0001_option-4_020bpm.mid": "53ae1e436a33e385fe0b75a095a88b6608ccbc09d7f07014cb2f89ef819fec05",
     "vf-0001_option-4_030bpm.mid": "72be58c9690d5d337e2a27553e8b283ff89757933adbba78dbb1c4066c378e7b",
     "vf-0001_option-4_040bpm.mid": "08a38a9674d84997442f3dff0c08b7882bac34f8ba38a40aa5880cb3996ead1b",
@@ -69,6 +69,22 @@
    },
    "timeline_ticks": 51000,
    "seconds_by_bpm": {"20": 318.75, "30": 212.5, "40": 159.375, "60": 106.25, "100": 63.75}
+  },
+  {
+   "option": "5",
+   "label": "OPTION 5: line, revisions, witnesses; pulse duck-pan",
+   "status": "option; not chosen",
+   "files": {
+    "score.json": "4b47f5c4844fc3e4dc5642becbe0f351364077a90b43325a2b6159925d61b99b",
+    "vf-0001_option-5_020bpm.mid": "ff426879f2273fea08fa8abe620594a49d19f6da96bcd61a876f44a86435b896",
+    "vf-0001_option-5_030bpm.mid": "830ce14e8f84859cee1d1e921e8b9229277901835a9f4424ff7417a091da8a32",
+    "vf-0001_option-5_040bpm.mid": "84dd2f873c1e66b3478c15f5a727704ae7097baf53b2cd25ee5dc729fd0e5ff1",
+    "vf-0001_option-5_060bpm.mid": "7475449742617f6f0ca0de9beb6154fcc18c76c6c6b28014d63130b22c55be71",
+    "vf-0001_option-5_100bpm.mid": "02f46df9c7ee49fc4614d8281cd0f53228ef13fb1553b97515d00ac11a2dff2c",
+    "vf-0001_option-5_060bpm.wav": "4c7a58b25971cf1261981df9ec79a5bcd5357bc454310694dc6a72077a0a94b5"
+   },
+   "timeline_ticks": 48960,
+   "seconds_by_bpm": {"20": 306.0, "30": 204.0, "40": 153.0, "60": 102.0, "100": 61.2}
   }
  ]
 }

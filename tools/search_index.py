@@ -46,6 +46,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 OUT = Path("site") / "data" / "search.json"
 FORMAT = "versforms-search-index"
 VERSION = 1
+MIN_QUERY = 2   # the reader's search ignores a query shorter than this (site/search-layer.mjs)
 SHOWN_POOLS = ("series", "unsorted")
 DOC = ("Search index for the reader (tools/search_index.py, issue #258): verified readings of published "
        "lines and the fields of posted catalogue cards only. Generated; do not edit.")
@@ -180,7 +181,8 @@ def card_entries(data: dict, posted: dict, root: Path = ROOT) -> list[dict]:
         ident = dict(card["object"])["id"]
         for d in fp.DOMAINS:
             for key, value in card[d]:
-                if key == "domain" or value == "null":
+                # a value shorter than the shortest query the reader runs could never be found
+                if key == "domain" or value == "null" or len(value.strip()) < MIN_QUERY:
                     continue
                 out.append({"k": "card", "page": page_id, "id": ident, "f": f"{d}.{key}", "t": value,
                             "a": f"#read-{page_id}"})

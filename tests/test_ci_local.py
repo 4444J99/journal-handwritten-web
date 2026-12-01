@@ -123,6 +123,36 @@ class StatusNeedsAnUnchangedCheckout(unittest.TestCase):
         self.assertNotIn("changed while the suites ran", p.stderr)
 
 
+class PhoneViewportsSuite(unittest.TestCase):
+    """Issue #315: the headless phone-viewport tests run as their own suite, not also inside node-tests."""
+
+    def test_phone_tests_are_their_own_suite(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            (root / "tests").mkdir()
+            (root / "tests" / "other.test.mjs").write_text("")
+            (root / "tests" / ci_local.PHONE_TESTS).write_text("")
+            plan = {name: cmd for name, cmd, _ in ci_local.plan(root, sys.executable)}
+            self.assertIn("phone-viewports", ci_local.SUITES)
+            self.assertEqual(plan["phone-viewports"][-1], str(root / "tests" / ci_local.PHONE_TESTS))
+            self.assertNotIn(str(root / "tests" / ci_local.PHONE_TESTS), plan["node-tests"])
+            self.assertIn(str(root / "tests" / "other.test.mjs"), plan["node-tests"])
+            names = [name for name, _, _ in ci_local.plan(root, sys.executable)]
+            self.assertEqual(names.index("phone-viewports"), names.index("node-tests") + 1)
+
+    def test_no_phone_suite_without_the_file(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            self.assertNotIn("phone-viewports", [name for name, _, _ in ci_local.plan(root, sys.executable)])
+
+    def test_the_repository_has_the_phone_suite(self):
+        self.assertTrue((TOOLS.parent / "tests" / ci_local.PHONE_TESTS).exists())
+
+
 class SkippedCoverageIsVisible(unittest.TestCase):
     def test_successful_suites_report_skips_in_console_and_receipt(self):
         with tempfile.TemporaryDirectory() as base:

@@ -594,6 +594,16 @@ def main() -> int:
     problems += len(pron_problems)
     print(f"pronunciation: {len(pron_problems)} problem(s)")
 
+    # the thesis committee (#203): eleven seats, their prompts, and any dossier's operator profile.
+    committee_problems = []
+    if (ROOT / "tools" / "committee.py").is_file():
+        import committee
+        committee_problems = committee.run_check(ROOT)
+    for p in committee_problems:
+        print(f"COMMITTEE {p}  (python3 tools/committee.py check)")
+    problems += len(committee_problems)
+    print(f"committee: {len(committee_problems)} problem(s)")
+
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
 
