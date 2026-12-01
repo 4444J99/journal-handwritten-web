@@ -26,6 +26,8 @@ Card record (#222; author, #207: card as uniform textual data that will drive au
 
 Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement A–E x card placement (end, between stanzas, start) x 15 and 30 s as playable silent reels (the 1/4 metadata is a share of duration, #223), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
 
+Sharpness options (author, #207 open decision 10; "High quality, no pixelation"): `tools/sharpness_options.py` renders never above true size, ink traced to vector outlines, and enlarged only as the blurred backdrop, for a page at 1080 x 1080 and 1135 x 1600 with pixel dimensions, none chosen; see `docs/sharpness-options.md`. Open for the author: which approach.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;
