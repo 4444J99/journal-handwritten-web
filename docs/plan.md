@@ -299,7 +299,9 @@ Work is in an isolated branch `t08/source-regions-pilot-2026-11-05`; nothing is 
 - **Evidence**: owner prototype reproduced headless — 0 atlas pixels outside 22 line regions, all 22
   source line ids used, no console errors (`docs/pilots/t08-p001/evidence/`).
 - **Hand-offs**: Cut and Key Sheet/page:line:word cipher contracts are prepared for author-operated
-  tools and staged through the studio integrator; no UI is built. T02's identifier/deposit contract
+  tools and staged through the studio integrator; no UI is built. The Key Sheet contract now has its private tool,
+  `tools/key_sheet.py` (validate, encipher, resolve; 2026-12-01, issue #52); it waits for the author's
+  key sheet and sentence. T02's identifier/deposit contract
   was not located, so ids stay provisional. T03's clearance contract is a draft (PR #119), not
   authority.
 - **Open artistic questions** remain as mapped in `docs/pilots/t08-p001/decision-map.md`: chance vs
