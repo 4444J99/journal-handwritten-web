@@ -54,3 +54,40 @@ and the scan's checksum. The tool refuses to write a text file that would carry 
 poem. Nothing is shown above its true size. WAV, MIDI, storyboards and the sheet are
 byte-identical for the same inputs; reels are encoded with bit-exact flags on two threads and
 were byte-identical across two runs on 2026-11-30.
+
+## Pairings: reels with the audio options
+
+The reels above are silent and the audio and MIDI options of `tools/poem_audio.py`
+(`docs/audio/poem-audio.md`) are rendered separately. `tools/reel_audio_pairs.py` (#255) puts
+them together so the author can hear and see them at once: every movement A to E at one length
+(30 s by default) and every card placement, with each audio option (1 to 4) at two tempos (30 and
+60 BPM by default). For diary1 that is 15 reels x 4 options x 2 tempos = 120 MP4s. Nothing is
+marked chosen.
+
+```
+python3 tools/reel_audio_pairs.py diary1 --date 2026-12-01 \
+    --out OUTSIDE_REPO/pairs/2026-12-01/vf-0001 \
+    [--db EXPORT] [--measurements audio_build/measurements/diary1.json] \
+    [--seconds 30] [--fps 24] [--bpm 30 60] [--options 1 2 3 4] [--places end between start]
+```
+
+| Output | Contents |
+|---|---|
+| `index.html` | One row per pairing: movement, card placement, length and frames; audio option, its layers and pulse mode, tempo; poem frames and seconds, card start and end; score ticks, the ticks and pulse steps under the card, how many times each loop plays; the playable MP4 and its WAV |
+| `pairs/<reel>_option-<k>_<bpm>bpm.mp4` | 1080 x 1920 H.264 reel with the option's audio (AAC 160 kb/s) |
+| `reel/`, `audio/` | The silent reels and storyboards, and each option's audio cut to the reel |
+| `pairs.json`, `manifest.json` | The index's parameters, and the sha256 of every file and input |
+
+Timing:
+
+- frames = seconds x fps; the poem has round half up of 3/4 of them and the card the rest (30 s at
+  24 fps: 540 + 180 frames, 22.5 s + 7.5 s), the same rule as the reels.
+- The audio starts with the reel's first frame and is cut at its last: exactly seconds x 11,025
+  samples, the last second faded linearly to silence. The score is rendered only as far as the reel
+  needs: ceil(seconds x BPM x 480 / 60) ticks.
+- Frame f starts at tick floor(f x BPM x 480 / (60 x fps)); the index gives the card's tick window
+  and the pulse steps that fall in it.
+
+The tones are synthesised stand-ins, not the author's voice. The tool refuses an output folder
+inside the repository and refuses to write an index that would carry a line of the poem.
+`tests/test_reel_audio_pairs.py` covers the timing maths, the cut and fade, and the index.
