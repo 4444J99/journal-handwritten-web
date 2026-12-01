@@ -16,11 +16,14 @@ const CITY = Q.get("city") === "all58" ? "all58" : "p001";
 const VIEWS = ["architecture", "spiral", "reading"];
 const UNITS = ["poem", "stanza", "line", "word", "glyph"];
 const SPIRAL_UNITS = ["line", "page"];
-const SEED = Number.isFinite(parseInt(Q.get("seed"), 10)) ? parseInt(Q.get("seed"), 10) : 1;
+let SEED = Number.isFinite(parseInt(Q.get("seed"), 10)) ? parseInt(Q.get("seed"), 10) : 1; // replaced by the visit seed at boot
 const T_PARAM = Q.has("t") && Number.isFinite(parseFloat(Q.get("t"))) ? Math.max(0, parseFloat(Q.get("t"))) : null;
 const DT = 1 / 30;          // fixed simulation step (seconds)
-const CAP = 400;            // live sprite cap
-const RAMP = 12;            // seconds from empty paper to the dense field
+// reading-animation parameters; boot replaces them with the visit's (visit.mjs). These are its NEUTRAL values.
+let VP = { cap: 400, ramp: 12, mix: { line: 0.18, word: 0.52, glyph: 0.30 }, lifeScale: 1, tilt: 0.9 };
+let VM = null, VISIT = null;              // visit.mjs module and this load's resolved visit
+const MOTION_OPT_IN = Q.get("motion") === "1";
+let MOTION = { x: 0, y: 0 }, motionAsked = false, bloomN = 0, blooms = 0;
 const REDUCED_T = 14;       // the one static frame under prefers-reduced-motion
 const FH = 64, FG = 2, SB = 34, BGAP = 160; // floor height, floor gap, stanza setback, gap between buildings (world units)
 const OVF_MIN = 8, OVF_MAX = 16;                     // how far (world units) a crop may overflow its floor, top and bottom
@@ -83,7 +86,7 @@ function pieceFromAtoms(a) {
     p.stanzas.push(S);
   }
   for (const L of p.lines) {
-    for (const w of L.words) { p.words.push({ ln: L, box: w.box }); for (const g of w.glyphs) p.glyphs.push({ ln: L, box: g }); }
+    for (const w of L.words) { p.words.push({ ln: L, box: w.box, glyphs: w.glyphs }); for (const g of w.glyphs) p.glyphs.push({ ln: L, box: g }); }
     for (const m of L.marks) p.glyphs.push({ ln: L, box: m });
   }
   return p;
@@ -485,35 +488,68 @@ function readingGeom() {
 const sim = { rng: null, t: 0, n: 0, acc: 0, live: [], nseq: 0 };
 function simReset() { sim.rng = mulberry32(SEED); sim.t = 0; sim.n = 0; sim.acc = 0; sim.live = []; sim.nseq = 0; }
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-function spawn() {
-  const r = sim.rng, p = P001, K = RG.keep;
-  const u = r(), kind = u < 0.18 ? "line" : u < 0.70 ? "word" : "glyph";
-  let L, s, tag;
-  if (kind === "line") { L = p.lines[Math.floor(r() * p.lines.length)]; s = wholeLine(L); }
-  else { const arr = kind === "word" ? p.words : p.glyphs; const e = arr[Math.floor(r() * arr.length)]; L = e.ln; s = subRect(L, e.box); }
-  if (!s) return;
-  const ang = r() < 0.7 ? (r() + r() + r() - 1.5) * 0.9 : (r() * 2 - 1) * Math.PI;
-  const rel = Math.min(1.3, Math.max(0.5, RG.k / 0.5));
-  const sc0 = (kind === "line" ? 0.2 + r() * 0.35 : kind === "word" ? 0.5 + r() * 1.1 : 0.8 + r() * 2.4) * rel;
-  const a0 = 0.12 + r() * 0.43, life = 5 + r() * 6;
-  let placed = null;
-  for (let tries = 0; tries < 12 && !placed; tries++) {
-    const x = r() * vw, y = r() * vh;
+const rel = () => Math.min(1.3, Math.max(0.5, RG.k / 0.5));
+function scaleFor(kind, r) { return (kind === "line" ? 0.2 + r() * 0.35 : kind === "word" ? 0.5 + r() * 1.1 : 0.8 + r() * 2.4) * rel(); }
+// a position whose rotated bounding box is clear of the keep-out (shrinking by 0.8 up to 6 times); pick(try) -> [x, y]
+function place(s, ang, sc0, pick) {
+  const K = RG.keep;
+  for (let tries = 0; tries < 12; tries++) {
+    const [x, y] = pick(tries);
     let sc = sc0;
     for (let j = 0; j < 7; j++) {
       const cs = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang));      // half extents of the rotated sprite's bounding box
       const hx = (cs * s.pw + sn * s.ph) / 2 * sc, hy = (sn * s.pw + cs * s.ph) / 2 * sc;
-      if (x + hx <= K.x0 || x - hx >= K.x1 || y + hy <= K.y0 || y - hy >= K.y1) { placed = { x, y, sc }; break; }
+      if (x + hx <= K.x0 || x - hx >= K.x1 || y + hy <= K.y0 || y - hy >= K.y1) return { x, y, sc };
       sc *= 0.8;
     }
   }
-  if (!s || !placed) return;
+  return null;
+}
+function spawn() {
+  const r = sim.rng, p = P001;
+  const kind = VM ? VM.pickKind(VP.mix, r()) : (u => u < 0.18 ? "line" : u < 0.70 ? "word" : "glyph")(r());
+  let L, s;
+  if (kind === "line") { L = p.lines[Math.floor(r() * p.lines.length)]; s = wholeLine(L); }
+  else { const arr = kind === "word" ? p.words : p.glyphs; const e = arr[Math.floor(r() * arr.length)]; L = e.ln; s = subRect(L, e.box); }
+  if (!s) return;
+  const ang = r() < 0.7 ? (r() + r() + r() - 1.5) * VP.tilt : (r() * 2 - 1) * Math.PI;
+  const sc0 = scaleFor(kind, r);
+  const a0 = 0.12 + r() * 0.43, life = (5 + r() * 6) * VP.lifeScale * (VM ? VM.dwellFactor(sim.t) : 1);
+  const placed = place(s, ang, sc0, () => [r() * vw, r() * vh]);
+  if (!placed) return;
   sim.live.push({ kind, L, s, ang, sc: placed.sc, x: placed.x, y: placed.y, a0, born: sim.t, life, id: sim.nseq++ });
+}
+// A tap on a word in the column releases that word's own crop and its glyph crops into the dead space beside the
+// column on the tapped side (a tap between words releases the line and its words). Nothing new is drawn: the crops
+// are the same atlas crops the field already uses, and the column itself never animates.
+function bloomAt(x, y) {
+  if (!VM || !P001 || !P001.ready || !RG || reduced()) return 0;
+  const hit = VM.hitUnit(x, y, P001.words, P001.lines, RG, PB);
+  if (!hit) return 0;
+  const r = mulberry32((SEED ^ VM.hash32("bloom:" + bloomN++)) >>> 0);
+  const pool = [];
+  if (hit.kind === "word") { pool.push({ kind: "word", L: hit.unit.ln, box: hit.unit.box }); for (const g of hit.unit.glyphs || []) pool.push({ kind: "glyph", L: hit.unit.ln, box: g }); }
+  else { pool.push({ kind: "line", L: hit.unit, box: hit.unit.box }); for (const w of P001.words) if (w.ln === hit.unit) pool.push({ kind: "word", L: hit.unit, box: w.box }); }
+  const K = RG.keep, left = x - K.x0 <= K.x1 - x, side = left ? K.x0 : K.x1, room = left ? K.x0 : vw - K.x1;
+  let n = 0;
+  for (let i = 0; i < VM.BLOOM_SIZE; i++) {
+    const it = pool[i % pool.length], s = subRect(it.L, it.box);
+    if (!s) continue;
+    const ang = (r() + r() - 1) * VP.tilt, sc0 = scaleFor(it.kind, r);
+    const near = t => [side + (left ? -1 : 1) * r() * Math.max(40, room), y + (r() * 2 - 1) * (120 + 40 * t)];
+    const placed = place(s, ang, sc0, t => t < 8 ? near(t) : [r() * vw, r() * vh]);
+    if (!placed) continue;
+    sim.live.push({ kind: it.kind, L: it.L, s, ang, sc: placed.sc, x: placed.x, y: placed.y, a0: 0.25 + r() * 0.4,
+      born: sim.t + i * 0.04, life: (4 + r() * 4) * VP.lifeScale, id: sim.nseq++, bloom: true });
+    n++;
+  }
+  if (n) { blooms++; schedule(); }
+  return n;
 }
 function simStep() {
   sim.n++; sim.t = sim.n / 30;
   sim.live = sim.live.filter(s => sim.t - s.born < s.life);
-  const target = Math.round(CAP * smooth(sim.t / RAMP));
+  const target = Math.round(VP.cap * smooth(sim.t / VP.ramp));
   for (let n = 0; n < 3 && sim.live.length < target; n++) spawn();
 }
 function simAdvance(dt) { sim.acc += dt; while (sim.acc >= DT) { sim.acc -= DT; simStep(); } }
@@ -521,15 +557,15 @@ function simTo(t) { readingGeom(); simReset(); const n = Math.round(t / DT); for
 let frozen = T_PARAM !== null;
 let simTarget = T_PARAM !== null ? T_PARAM : 0;           // time the sim should be at after a reset
 
-function spriteAlpha(s) { const age = sim.t - s.born; const fin = Math.min(1, age / 0.7); const fo = age < s.life * 0.55 ? 1 : Math.max(0, (s.life - age) / (s.life * 0.45)); return s.a0 * fin * fo; }
+function spriteAlpha(s) { const age = sim.t - s.born; if (age < 0) return 0; const fin = Math.min(1, age / 0.7); const fo = age < s.life * 0.55 ? 1 : Math.max(0, (s.life - age) / (s.life * 0.45)); return s.a0 * fin * fo; }
 function drawReading() {
   const g = ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0);
   // animation in the dead space
   g.globalCompositeOperation = TH.dark ? "screen" : "multiply";
   for (const s of sim.live) {
     const a = spriteAlpha(s); if (a <= 0.002) continue;
-    const c = Math.cos(s.ang) * s.sc, n = Math.sin(s.ang) * s.sc;
-    g.globalAlpha = a; g.setTransform(dpr * c, dpr * n, -dpr * n, dpr * c, dpr * s.x, dpr * s.y);
+    const c = Math.cos(s.ang) * s.sc, n = Math.sin(s.ang) * s.sc, dep = 0.5 + 0.5 * Math.min(1, s.sc); // larger sprites sit nearer
+    g.globalAlpha = a; g.setTransform(dpr * c, dpr * n, -dpr * n, dpr * c, dpr * (s.x + MOTION.x * dep), dpr * (s.y + MOTION.y * dep));
     SCR = dpr * s.sc; blit(s.L.piece, s.s.sx, s.s.sy, s.s.sw, s.s.sh, -s.s.pw / 2, -s.s.ph / 2, s.s.pw, s.s.ph);
   }
   g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -621,7 +657,7 @@ function clampCam() {
 function buildingAt(wx, wy) { return CITYB.find(b => wx >= b.x0 - 6 && wx <= b.x1 + 6 && wy <= 6 && wy >= -b.H - 6) || null; }
 function tapAt(x, y) {
   if (VIEW === "reading") {
-    const K = RG.keep; if (x < K.x0 || x > K.x1 || y < K.y0 || y > K.y1) leaveReading(); return;
+    const K = RG.keep; if (x < K.x0 || x > K.x1 || y < K.y0 || y > K.y1) leaveReading(); else bloomAt(x, y); return;
   }
   const c = curCam(), wx = (x - vw / 2) / c.z + c.x, wy = (y - vh / 2) / c.z + c.y;
   let hit = null;
@@ -638,7 +674,17 @@ function tapAt(x, y) {
   if (dbl) { toggleSel(); setView(VIEW === "architecture" ? "spiral" : "architecture"); }
   else toggleSel();
 }
+// Movement (opt-in with ?motion=1): device tilt shifts the field a little, bounded by half the keep-out margin.
+// iOS asks for permission, which must come from a user gesture: the first touch asks once.
+function onTilt(e) { if (!VM || !RG) return; const m = (RG.keep.x1 - RG.keep.x0 - RG.w) / 2; MOTION = VM.motionOffset(e.beta, e.gamma, m); if (VIEW === "reading") invalidate(); }
+function askMotion() {
+  if (!MOTION_OPT_IN || motionAsked) return; motionAsked = true;
+  const D = window.DeviceOrientationEvent;
+  if (D && typeof D.requestPermission === "function") D.requestPermission().then(st => { if (st === "granted") window.addEventListener("deviceorientation", onTilt); }).catch(() => {});
+  else window.addEventListener("deviceorientation", onTilt);
+}
 cv.addEventListener("pointerdown", e => {
+  askMotion();
   cv.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
   tapInfo = ptrs.size === 1 ? { t: performance.now(), moved: 0 } : null;
@@ -716,6 +762,8 @@ window.__alive = {
       selectorOpen: selOpen && VIEW !== "reading", time: sim.t, frozen, reduced: reduced(), animating: animating(), frames, dark: TH.dark,
       sprites: l, spriteCount: l.length, spriteSources: by, keepOut: RG ? RG.keep : null, viewport: { w: vw, h: vh, dpr },
       pieces: PIECES.length, readyPieces: PIECES.filter(p => p.ready).length, failed: failed.slice(),
+      visit: VISIT ? { deterministic: VISIT.deterministic, seed: SEED, hour: VISIT.hour, doy: VISIT.doy, visit: VISIT.visit, params: VP } : null,
+      motion: { optIn: MOTION_OPT_IN, x: MOTION.x, y: MOTION.y }, blooms, bloomSprites: sim.live.filter(s => s.bloom).length,
     };
   },
   sourcesUsed() { return [...new Set(sim.live.map(s => s.L.id))].sort(); },
@@ -747,11 +795,21 @@ window.__alive = {
   fit() { if (VIEW === "spiral") fitSpiral(); else fitArch(); invalidate(); render(); },
   buildings() { return CITYB.map(b => ({ id: b.p.id, x0: b.x0, x1: b.x1, h: b.H, lines: b.p.lines.length })); },
   tap(x, y) { tapAt(x, y); render(); },
+  tilt(beta, gamma) { onTilt({ beta, gamma }); render(); return { x: MOTION.x, y: MOTION.y }; },
+  wordRects() { return P001 && RG && VM ? P001.words.map(w => VM.boxToScreen(w.box, RG, PB)) : null; },
   render() { render(); },
 };
 
 // ------------------------------------------------------------------ boot
+function visitStore() {
+  try { const ls = window.localStorage; return { get: k => ls.getItem(k), set: (k, v) => ls.setItem(k, v) }; } catch { return null; }
+}
 async function boot() {
+  try {
+    VM = await import("./visit.mjs");
+    VISIT = VM.resolveVisit(Q, new Date(), visitStore(), Math.random);
+    SEED = VISIT.seed; VP = VISIT.params;
+  } catch (e) { failed.push("visit:" + e.message); }   // the neutral parameters stay in force
   readTheme();
   resize();
   const j = async u => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); };
