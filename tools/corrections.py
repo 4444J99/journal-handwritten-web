@@ -437,6 +437,18 @@ def _posted(root: Path) -> dict:
     return dict(json.loads(p.read_text(encoding="utf-8")).get("posted") or {}) if p.is_file() else {}
 
 
+def package_folders(posts: Path):
+    """Every folder at <posts>/<YYYY-MM-DD>/vf-NNNN, in order, whether or not its manifest can be read
+    (facsimile_post writes the manifest last, so a folder without one is an interrupted build)."""
+    from posting_log import DAY_DIR, VF_DIR
+    posts = Path(posts)
+    if not posts.is_dir():
+        return
+    for day in sorted(p for p in posts.iterdir() if p.is_dir() and not p.is_symlink() and DAY_DIR.match(p.name)):
+        for d in sorted(p for p in day.iterdir() if p.is_dir() and not p.is_symlink() and VF_DIR.match(p.name)):
+            yield d
+
+
 def package_inputs(root: Path, db: Path | None, canon: dict, logged: list[str]):
     """facsimile_post Inputs whose reviews carry the canonical review of every logged line, so a package
     built from a Studio export shows the logged reading too."""
@@ -566,7 +578,7 @@ def report(root: Path, db: Path | None = None, posts: Path | None = None, *, pac
         if posts.is_dir():
             import facsimile_post as fp
             posted = _posted(root)
-            for d in fp._package_dirs(posts):
+            for d in package_folders(posts):
                 man = fp._manifest(d)
                 page, date = man.get("page"), man.get("date")
                 if not isinstance(page, str) or fp._iso_day(date) is None:
@@ -707,7 +719,7 @@ def apply(root: Path, db: Path | None = None, posts: Path | None = None, backup:
             import facsimile_post as fp
             inp = package_inputs(root, db, updated, logged)
             posted = _posted(root)
-            for d in fp._package_dirs(posts):
+            for d in package_folders(posts):
                 man = fp._manifest(d)
                 page, date = man.get("page"), man.get("date")
                 if not isinstance(page, str) or fp._iso_day(date) is None:

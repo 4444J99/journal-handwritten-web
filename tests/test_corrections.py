@@ -490,6 +490,12 @@ class ApplyAndReport(unittest.TestCase):
             (self.root / "source/canonical.json").read_text(encoding="utf-8")), [LINE]), PAGE, "2026-12-02")
         for n in ("caption.txt", "alt.txt", "card.json"):
             self.assertEqual((open_dir / n).read_text(encoding="utf-8"), want[n])
+        broken = posts / "2026-12-03" / inp.vf(PAGE)  # an interrupted build: files but no manifest
+        broken.mkdir(parents=True)
+        (broken / "caption.txt").write_text("partial\n", encoding="utf-8")
+        self.assertEqual(quiet(cx.report, self.root, db, posts)["unreadable_packages"], [str(broken)])
+        self.assertEqual(quiet(cx.apply, self.root, db, posts)["packages"]["unreadable"], [{"dir": str(broken)}])
+        shutil.rmtree(broken)
         rows = [r for r in quiet(cx.report, self.root, db, posts)["pieces"][PIECE]["stale"] if r["surface"] == "package"]
         self.assertEqual([r["file"] for r in rows], [str(posted_dir)])
         self.assertFalse(re.search(re.escape(NEW), (open_dir / "caption.txt").read_text(encoding="utf-8")))
