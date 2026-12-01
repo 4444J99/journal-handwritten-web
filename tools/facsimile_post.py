@@ -10,7 +10,8 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 \
         [--db EXPORT] [--out-root DIR] [--json FILE]
     python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
-    python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D]
+    python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D [--caption-file FILE]]
+    python3 tools/facsimile_post.py drift [--db EXPORT] [--strict] [--json FILE]
     python3 tools/facsimile_post.py report | dashboard | check [--out-root DIR] [--per-day N]
     python3 tools/facsimile_post.py limits DIR
     python3 tools/facsimile_post.py withdraw --page P --date D [--reason TEXT]
@@ -18,12 +19,18 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py redate   --page P --was D0 --date D
     python3 tools/facsimile_post.py history  [--page P]
     python3 tools/facsimile_post.py quoted   [--db EXPORT] [--json FILE]
+    python3 tools/facsimile_post.py judgement --db EXPORT [--write]
 
 Pages held from the queue (#409): a visibility-flagged page until the author rules on it, and a
 page whose transcription holds a copied passage ([[quoted passage: SOURCE; ..]]) until the author's
 Studio decision quoted-<page> is exactly "post" (read from --db; without an export every such page
 is held). `quoted` lists the pages holding copied passages, in notebook order, with the sources
 named and the author's decision, for him to rule on in one sitting; it decides nothing.
+
+`judgement` copies the form and mode the author recorded in the Studio (decisions `form-<page>` and
+`mode-<page>`, #410) into release/facsimile/judgement.json as `by: author` entries, so the record
+can be committed. Dry run by default (prints what would change); --write writes the file. It only
+adds or replaces the author's entries; nothing in the file is removed.
 
 `queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
 in place, with its own page and date (after a change to this tool or its inputs). A posted
@@ -39,6 +46,14 @@ the schedule slips: `queue` moves the unposted packages it no longer slates to
 (tools/release_list.py, #293): a page taken down, put up again, or a posting whose day was
 recorded wrongly. Nothing already recorded is rewritten. A withdrawn page stays out of the
 queue until its re-post is recorded; `history` prints every step of the list.
+
+What went up (#412): `posted --page P --date D --caption-file FILE` keeps the as-posted caption's
+sha256 and its card field values (the `key  value` lines, as `domain.key`) under posted.json
+`packages.<page>.caption`; a sweep of POSTED markers keeps the same from each package's caption.txt.
+A caption already recorded is never replaced. `drift` builds each posted page's card again in a
+temporary folder and lists the fields whose value differs from what was posted, or says that no
+as-posted caption is recorded. It is a report: exit 0, or 1 with --strict when any field differs. It
+never rebuilds a posted package and never writes posted.json.
 
 The posting log (tools/posting_log.py): `report` prints what was posted on which day, the
 next two weeks slot by slot and the gaps; `dashboard` writes the same as a private HTML page
@@ -120,6 +135,9 @@ JUDGEMENT_FILE = ROOT / "release" / "facsimile" / "judgement.json"
 JUDGEMENT_SCHEMA = "versforms.judgement.v1"
 JUDGEMENT_FIELDS = ("form", "mode")
 JUDGES = ("author", "readers")
+# The Studio's form and mode fields (#410): decisions form-<page> and mode-<page>, {"choice": text, "by": "author"}.
+STUDIO_JUDGEMENT_KEY = re.compile(r"^(form|mode)-(.+)$")
+JUDGEMENT_PROVENANCE = "release/facsimile/judgement.json (author, readers, or null)"
 RELATED_FILE = ROOT / "release" / "facsimile" / "related.json"
 RELATED_SCHEMA = "versforms.related.v1"
 # A page holding a copied passage is held until the author's Studio decision quoted-<page> is "post" (#409).
@@ -370,9 +388,14 @@ class Inputs:
         self.spreads = spreads
         self._page_ids = None
         self.db_dir = db_dir
+        self.studio_judgement = {}
         if db_dir is not None:
             self.db = load_export(Path(db_dir))
             self.reviews = self.db.get("reviews", {})
+            # The author's form and mode from the Studio (#410) take precedence over judgement.json for that field.
+            self.studio_judgement = studio_judgement(self.db.get("decisions", {}), self.pages)
+            for pid, fields in self.studio_judgement.items():
+                self.judgement = {**self.judgement, pid: {**self.judgement.get(pid, {}), **fields}}
         else:
             self.db = {"release": {}, "decisions": {}, "reviews": {}}
             self.reviews = dict(self.canon.get("reviews", {}).get("current", {}))
@@ -398,7 +421,7 @@ class Inputs:
 
 
 def load_judgement(path: Path = JUDGEMENT_FILE) -> dict:
-    """{page: {field: {"value": text, "by": "author" | "readers"}}} from release/facsimile/judgement.json.
+    """{page: {field: {"value": text, "by": "author" | "readers"[, "count": n]}}} from release/facsimile/judgement.json.
     A missing file means every judgement field is null. Refused when malformed."""
     path = Path(path)
     if not path.is_file():
@@ -421,11 +444,86 @@ def load_judgement(path: Path = JUDGEMENT_FILE) -> dict:
                 raise Refused(f"judgement: {pid}.{name} is not a judgement field ({', '.join(JUDGEMENT_FIELDS)})")
             if e is None:
                 continue
-            if (not isinstance(e, dict) or set(e) != {"value", "by"} or not isinstance(e["value"], str)
-                    or not e["value"].strip() or e["by"] not in JUDGES):
-                raise Refused(f"judgement: {pid}.{name} must be null or {{value: text, by: author|readers}}")
-            out.setdefault(pid, {})[name] = {"value": e["value"].strip(), "by": e["by"]}
+            # readers' entries also carry how many readers assigned the value (tools/reader_judgements.py, #421)
+            keys = {"value", "by", "count"} if isinstance(e, dict) and e.get("by") == "readers" and "count" in e \
+                else {"value", "by"}
+            if (not isinstance(e, dict) or set(e) != keys or not isinstance(e["value"], str)
+                    or not e["value"].strip() or e["by"] not in JUDGES
+                    or ("count" in keys and (not isinstance(e["count"], int) or isinstance(e["count"], bool)
+                                             or e["count"] < 1))):
+                raise Refused(f"judgement: {pid}.{name} must be null or {{value: text, by: author|readers}}"
+                              f" (readers may add count: a whole number of at least 1)")
+            out.setdefault(pid, {})[name] = {"value": e["value"].strip(), "by": e["by"],
+                                             **({"count": e["count"]} if "count" in keys else {})}
     return out
+
+
+def studio_judgement(decisions: dict, pages) -> dict:
+    """{page: {field: {"value": text, "by": "author"}}} from the Studio's decisions form-<page> and
+    mode-<page> (#410). A key whose page is not in the notebook is not one of these and is skipped; an
+    empty choice means null. Refused when a document is not {"choice": text, "by": "author"}."""
+    out: dict[str, dict] = {}
+    for key in sorted(decisions or {}):
+        m = STUDIO_JUDGEMENT_KEY.match(key)
+        if not m or m.group(2) not in pages:
+            continue
+        doc = decisions[key]
+        if not isinstance(doc, dict) or not isinstance(doc.get("choice"), str) or doc.get("by") != "author":
+            raise Refused(f"export: decision {key} must be {{choice: text, by: author}}")
+        value = doc["choice"].strip()
+        if value:
+            out.setdefault(m.group(2), {})[m.group(1)] = {"value": value, "by": "author"}
+    return out
+
+
+def judgement_from_export(inp, path: Path = JUDGEMENT_FILE) -> tuple[dict, list[str]]:
+    """judgement.json with the author's Studio entries (inp.studio_judgement) written in, and one line per
+    change. Every other entry, and the file's other keys, are kept as they are."""
+    path = Path(path)
+    if path.is_file():
+        load_judgement(path)  # refuse a malformed file before touching it
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        doc = {"schema": JUDGEMENT_SCHEMA, "fields": list(JUDGEMENT_FIELDS), "pages": {}}
+    pages = doc["pages"]
+    changes = []
+    for pid in [p for p in inp.order if p in inp.studio_judgement]:
+        for name in JUDGEMENT_FIELDS:
+            new = inp.studio_judgement[pid].get(name)
+            if new is None:
+                continue
+            old = (pages.get(pid) or {}).get(name)
+            if old == new:
+                continue
+            changes.append(f"{pid}  {name}  {'set' if old is None else 'replaced (was by ' + str(old.get('by')) + ')'}  by author")
+            pages.setdefault(pid, {})[name] = dict(new)
+    order = {p: i for i, p in enumerate(inp.order)}
+    doc["pages"] = {p: {f: pages[p][f] for f in JUDGEMENT_FIELDS if f in pages[p]}
+                    for p in sorted(pages, key=lambda p: (order.get(p, len(order)), p))}
+    return doc, changes
+
+
+def judgement_command(args) -> int:
+    """judgement --db EXPORT [--write]: the author's Studio form and mode into judgement.json (#410)."""
+    try:
+        inp = Inputs(ROOT, args.db)
+        doc, changes = judgement_from_export(inp, inp.judgement_path)
+    except (Refused, ValueError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
+    for c in changes:
+        print(c)
+    if not changes:
+        print("nothing to record: judgement.json already holds every form and mode in the export")
+        return 0
+    if not args.write:
+        print(f"dry run: {len(changes)} change(s); --write to record them in release/facsimile/{JUDGEMENT_FILE.name}")
+        return 0
+    tmp = inp.judgement_path.with_name(inp.judgement_path.name + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, inp.judgement_path)
+    print(f"wrote {len(changes)} change(s) to release/facsimile/{JUDGEMENT_FILE.name}")
+    return 0
 
 
 def load_related(path: Path = RELATED_FILE) -> dict:
@@ -660,7 +758,9 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     quoted = quoted_on(inp, page_id)
     form = judged(inp, page_id, "form")
     judgement = {name: card_fields.field(judged(inp, page_id, name),
-                                         "release/facsimile/judgement.json (author, readers, or null)")
+                                         f"Studio decision {name}-{page_id} (author)"
+                                         if name in (getattr(inp, "studio_judgement", {}).get(page_id) or {})
+                                         else JUDGEMENT_PROVENANCE)
                  for name in JUDGEMENT_FIELDS}
     kinds = sorted({it.get("kind") for it in items if it.get("kind")})
     cb = sp.get("cb")
@@ -1318,7 +1418,35 @@ def retire_stale(out_root: Path, keep: set, start: str, posted=()) -> list:
     return moved
 
 
-def record_posted(root: Path, out_root: Path, page: str = None, date: str = None, order=None) -> dict:
+CARD_LINE = re.compile(r"([a-z][a-z0-9_.]*)  (.*)")
+
+
+def caption_fields(text: str) -> dict[str, str]:
+    """The card field values a caption carries: its `key  value` metadata lines, keyed `domain.key`.
+    The opening line, the tags and anything before the first `domain` line are not fields."""
+    fields, domain = {}, None
+    for line in text.splitlines():
+        m = CARD_LINE.fullmatch(line.rstrip())
+        if not m:
+            continue
+        key, value = m.group(1), m.group(2).strip()
+        if key == "domain":
+            domain = value
+        elif domain is not None:
+            fields[f"{domain}.{key}"] = value
+    return fields
+
+
+def caption_record(data: bytes, date: str) -> dict:
+    """What posted.json keeps of an as-posted caption: its sha256, the day it went up with, its fields."""
+    fields = caption_fields(data.decode("utf-8"))
+    if not fields:
+        raise ValueError("the caption holds no card field lines (`domain  ...` then `key  value`)")
+    return {"sha256": sha256_bytes(data), "date": date, "fields": fields}
+
+
+def record_posted(root: Path, out_root: Path, page: str = None, date: str = None, order=None,
+                  caption_file: Path | None = None, captioned: list | None = None) -> dict:
     """Write posts into release/facsimile/posted.json, the release list the queue reads.
 
     With page and date: the author said that page went up that day. Without: every package
@@ -1330,17 +1458,27 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     author's word the one live package for that page) also gets a fingerprint under
     `packages`: the folder relative to out_root and the sha256 of its manifest.json, so
     `check` catches a rebuild of a posted package.
+
+    The as-posted caption (#412): with caption_file (the author's word only) or, in a sweep, the
+    marked package's caption.txt, `packages.<page>.caption` keeps its sha256, the day and its card
+    field values; `drift` compares them with the card as it would be built now. A recorded caption
+    is never replaced; a page already in posted.json may get its caption recorded later. Pages whose
+    caption was recorded by this call are appended to `captioned`.
     """
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
     doc = json.loads(path.read_text()) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
-    found, dirs = {}, {}
+    found, dirs, captions = {}, {}, {}
+    if caption_file is not None and page is None:
+        raise ValueError("--caption-file goes with --page and --date")
     if page is not None:
         if order is not None and page not in order:
             raise ValueError(f"{page} is not a page in the notebook order")
         if _iso_day(date) is None:
             raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
         found[page] = date
+        if caption_file is not None:
+            captions[page] = caption_record(Path(caption_file).read_bytes(), date)
         live = [d for d in _package_dirs(out_root) if _manifest(d).get("page") == page]
         if len(live) == 1:
             dirs[page] = live[0]
@@ -1361,20 +1499,109 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
                 when = dt.datetime.fromtimestamp(marker.stat().st_mtime, ZoneInfo("America/New_York")).date().isoformat()
             found.setdefault(pid, when)
             dirs.setdefault(pid, d)
+            if (d / "caption.txt").is_file() and pid not in captions:
+                try:
+                    captions[pid] = caption_record((d / "caption.txt").read_bytes(), when)
+                except (ValueError, UnicodeDecodeError) as e:
+                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: {e}", file=sys.stderr)
     added = {k: v for k, v in sorted(found.items()) if k not in posted}
-    if added:
+    fps = dict(doc.get("packages") or {})
+    new_caps = [pid for pid in sorted(captions)
+                if not (isinstance(fps.get(pid), dict) and "caption" in fps[pid])]
+    if added or new_caps:
         posted.update(added)
         doc["posted"] = dict(sorted(posted.items()))
-        fps = dict(doc.get("packages") or {})
         for pid in added:
             if pid in dirs and pid not in fps:
                 fps[pid] = posting_log.fingerprint(Path(out_root), dirs[pid])
+        for pid in new_caps:
+            fps[pid] = {**(fps.get(pid) if isinstance(fps.get(pid), dict) else {}), "caption": captions[pid]}
+            if captioned is not None:
+                captioned.append(pid)
         doc["packages"] = dict(sorted(fps.items()))
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, path)
     return added
+
+
+def drift(inp: Inputs, root: Path = ROOT) -> list[dict]:
+    """For each page posted.json names, how its card would be built now differs from the as-posted caption.
+
+    Rows in notebook order: {page, id, posted, status, changes}. status is "no-caption" (nothing kept of
+    what went up), "withdrawn" (not live; not compared), "not-built" (the card could not be built now;
+    `reason`), "unchanged" or "changed", with changes [(field, as posted, now)] where None is a field
+    on one side only. Each card is built in a temporary folder with the day the caption went up with;
+    no package and no record is written."""
+    doc = posting_log.load_posted(root)
+    rec = release_list.recorded(doc) if isinstance(doc.get("posted"), dict) and doc.get("posted") else {}
+    fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
+    rank = {p: i for i, p in enumerate(inp.order)}
+    out = []
+    for page in sorted(rec, key=lambda p: (rank.get(p, len(rank)), p)):
+        state = rec[page]
+        try:
+            vf = inp.vf(page) if page in inp.pages else None
+        except Refused:
+            vf = None
+        row = {"page": page, "id": vf, "posted": state, "changes": []}
+        out.append(row)
+        cap = fps.get(page).get("caption") if isinstance(fps.get(page), dict) else None
+        if not (isinstance(cap, dict) and isinstance(cap.get("fields"), dict)):
+            row["status"] = "no-caption"
+            continue
+        if state.startswith("withdrawn"):
+            row["status"] = "withdrawn"
+            continue
+        day = cap.get("date") if _iso_day(cap.get("date")) else state
+        try:
+            with tempfile.TemporaryDirectory(prefix="facsimile-drift-") as t:
+                d = Path(t) / (vf or page)
+                build(inp, page, day, d)
+                now = caption_fields((d / "caption.txt").read_text(encoding="utf-8"))
+        except (Refused, ValueError) as e:
+            row.update(status="not-built", reason=str(e))
+            continue
+        was = {str(k): str(v) for k, v in cap["fields"].items()}
+        keys = list(now) + [k for k in was if k not in now]
+        row["changes"] = [(k, was.get(k), now.get(k)) for k in keys if was.get(k) != now.get(k)]
+        row["status"] = "changed" if row["changes"] else "unchanged"
+    return out
+
+
+def drift_lines(rows: list[dict]) -> list[str]:
+    show = lambda v: "(not on the caption)" if v is None else v  # noqa: E731
+    L = []
+    for r in rows:
+        head = f"{r['id'] or '-'}  {r['page']}  posted {r['posted']}"
+        if r["status"] == "no-caption":
+            L.append(f"{head}  no as-posted caption recorded")
+        elif r["status"] == "withdrawn":
+            L.append(f"{head}  not live; not compared")
+        elif r["status"] == "not-built":
+            L.append(f"{head}  the card could not be built now: {r['reason']}")
+        elif r["status"] == "unchanged":
+            L.append(f"{head}  unchanged")
+        else:
+            L.append(f"{head}  {len(r['changes'])} field(s) changed")
+            L += [f"  {k}: {show(a)} -> {show(b)}" for k, a, b in r["changes"]]
+    if not rows:
+        L.append("nothing posted")
+    return L
+
+
+def drift_command(args, root: Path = ROOT) -> int:
+    """drift: report only. Exit 0, or 1 with --strict when any posted caption's fields differ."""
+    try:
+        rows = drift(Inputs(root, args.db), root)
+    except (Refused, ValueError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
+    print("\n".join(drift_lines(rows)))
+    if args.json:
+        args.json.write_text(json.dumps(rows, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 1 if args.strict and any(r["status"] == "changed" for r in rows) else 0
 
 
 def log_command(args) -> int:
@@ -1457,6 +1684,12 @@ def main(argv=None) -> int:
     r.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
     r.add_argument("--page", help="a page the author said was posted (needs --date)")
     r.add_argument("--date", help="the day it was posted, YYYY-MM-DD")
+    r.add_argument("--caption-file", type=Path,
+                   help="the caption exactly as it went up (with --page and --date); its sha256 and card fields are kept")
+    dr = sub.add_parser("drift", help="list card fields that changed since each posted caption went up (report only)")
+    dr.add_argument("--db", type=Path, help="Studio export (COLLECTION/ID.json)")
+    dr.add_argument("--strict", action="store_true", help="exit 1 when any posted caption's fields differ")
+    dr.add_argument("--json", type=Path, help="also write the rows here")
     w = sub.add_parser("withdraw", help="record that the author withdrew a posted page")
     w.add_argument("--page", required=True)
     w.add_argument("--date", required=True, help="the day it was taken down, YYYY-MM-DD")
@@ -1475,6 +1708,9 @@ def main(argv=None) -> int:
     qu = sub.add_parser("quoted", help="the pages holding copied passages, their sources and the author's decision")
     qu.add_argument("--db", type=Path, help="Studio export, for the author's quoted-<page> decisions")
     qu.add_argument("--json", type=Path, help="also write the list here")
+    jd = sub.add_parser("judgement", help="write the author's Studio form and mode into judgement.json (dry run by default)")
+    jd.add_argument("--db", type=Path, required=True, help="Studio export (COLLECTION/ID.json)")
+    jd.add_argument("--write", action="store_true", help="write the file (default: print what would change)")
     for name, hlp in (("report", "text summary of the posting log"),
                       ("dashboard", "private HTML page of the posting log"),
                       ("check", "exit 2 when two packages share a slot or a posted package was rebuilt")):
@@ -1496,6 +1732,8 @@ def main(argv=None) -> int:
         return log_command(args)
     if args.cmd in ("withdraw", "repost", "redate", "history"):
         return list_command(args)
+    if args.cmd == "judgement":
+        return judgement_command(args)
     if args.cmd == "limits":
         if not (args.dir / "manifest.json").is_file():
             print(f"refused: {args.dir} holds no manifest.json (not a package)", file=sys.stderr)
@@ -1505,19 +1743,29 @@ def main(argv=None) -> int:
         for f in gate.limits_failures(res):
             print(f"limits FAIL  {f}", file=sys.stderr)
         return 0 if gate.limits_passed(res) else 2
+    if args.cmd == "drift":
+        return drift_command(args)
     if args.cmd == "posted":
         if (args.page is None) != (args.date is None):
             print("--page and --date go together", file=sys.stderr)
             return 64
+        if args.caption_file is not None and args.page is None:
+            print("--caption-file goes with --page and --date", file=sys.stderr)
+            return 64
+        captioned: list = []
         try:
             order = Inputs(ROOT, None).order
-            added = record_posted(ROOT, args.out_root, args.page, args.date, order)
-        except ValueError as e:
+            added = record_posted(ROOT, args.out_root, args.page, args.date, order, args.caption_file, captioned)
+        except (ValueError, OSError, UnicodeDecodeError) as e:
             print(f"refused: {e}", file=sys.stderr)
             return 64
         for pid, when in added.items():
             print(f"posted  {pid}  {when}")
-        if not added:
+        for pid in captioned:
+            print(f"caption kept  {pid}")
+        if args.caption_file is not None and args.page not in captioned:
+            print(f"caption for {args.page} already recorded; kept as it was")
+        if not added and not captioned:
             print("nothing new to record")
         return 0
     try:

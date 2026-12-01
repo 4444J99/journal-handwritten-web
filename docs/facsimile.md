@@ -164,6 +164,40 @@ the author's word the one live package for that page; none when there is no pack
 folder is relative to `--out-root`; no local path is written. Existing entries are never
 overwritten.
 
+### What went up, and drift since (issue #412)
+
+    python3 tools/facsimile_post.py posted --page P --date D --caption-file FILE   # the caption as posted
+    python3 tools/facsimile_post.py drift [--db EXPORT] [--strict] [--json FILE]
+
+A card's values change after a post as evidence arrives (`docs/corrections.md`, photo dates, the
+author's form), so `posted.json` also keeps what each caption went up with. `posted --caption-file`
+(with `--page` and `--date`, the author's word only) stores under `packages.<page>.caption`:
+
+    {"sha256": "<sha256 of the file>", "date": "D", "fields": {"object.id": "vf-0001", "time.written": "...", ...}}
+
+`fields` holds the caption's metadata lines only (`key  value` after each `domain  <name>` line,
+keyed `<domain>.<key>`): not the opening line, not the tags. A sweep (`posted --out-root DIR`)
+stores the same from each marked package's `caption.txt`, with the marker's date. A page already in
+`posted.json` can have its caption recorded later; a caption already recorded is never replaced,
+and the `dir`/`manifest` fingerprint stays as it was. A caption file without card lines is refused.
+No caption is ever filled in by a tool: a page posted before this existed, page 1 among them, has
+none until the author supplies the text that went up.
+
+`drift` reads `posted.json` and, for each page up, builds its card again in a temporary folder
+(with the day the caption went up with, so `entered` and `rev.date` match) and lists the fields whose
+value differs:
+
+    vf-0001  diary1  posted 2026-11-30  no as-posted caption recorded
+    vf-0002  diary2  posted 2026-12-01  1 field(s) changed
+      time.written: 2014/2015 est. -> 2015 est.
+    vf-0003  diary3  posted 2026-12-01  unchanged
+
+A field on one side only shows as `(not on the caption)`. A withdrawn page is listed and not
+compared. It is a report: exit 0, or 1 with `--strict` when any field differs; `--json` writes the
+rows. It never rebuilds a posted package, never writes `posted.json`, and posts or edits nothing:
+whether a live caption is edited is the author's decision. `check` validates the stored caption
+(`record: as-posted caption for P is malformed`). Tests: `tests/test_facsimile_drift.py`.
+
 A posted package is never rebuilt: `build()` refuses a folder holding `POSTED`, `page` refuses
 a page in `posted.json` or with a marked folder under `release/posts/`, and `queue` skips both
 (as before). Tests: `tests/test_posting_log.py`.
@@ -240,11 +274,63 @@ gate still fails more than five and `#versforms`; `public_audit.py` re-derives t
 ## Judgement fields and confirmed links
 
 - `release/facsimile/judgement.json` (`versforms.judgement.v1`): per page, `form` and `mode`, each
-  `{"value": text, "by": "author" | "readers"}` or absent (null). The author decided (#253) that
+  `{"value": text, "by": "author" | "readers"}` (readers' entries also carry `count`) or absent (null). The author decided (#253) that
   judgement fields are assigned by him, by readers, or stay null; entries are written only on his
   word or from a recorded reader assignment. `card.json` `record.judgement` carries both fields;
   the caption shows `form` (with `· readers` when readers set it); only an author's form sets
   `#poetry`. Today the file is empty.
+- The Studio (#410): Decisions → "Form and mode of each page" has a form field and a mode field for
+  every page, free text with the author's examples offered as suggestions (form: free verse, blank
+  verse, iambic, stress; mode: aphorism, romantic, expressionist, modernist). Nothing is prefilled.
+  Leaving a field saves decision `form-<page>` / `mode-<page>` as `{"choice": text, "by": "author"}`;
+  emptying it deletes the decision (null). The Waiting tab opens this section for "the form of each
+  page" (`tools/author_waiting.py`, card `sec-form`).
+- With `--db EXPORT`, `tools/facsimile_post.py` reads those decisions as `by: author` entries. For
+  that page and field they take precedence over `judgement.json`; every other entry (reader
+  assignments included) still comes from the file. The card's `record.judgement.<field>.provenance`
+  then reads `Studio decision form-<page> (author)`. Without `--db` the output is unchanged. A
+  decision whose document is not `{"choice": text, "by": "author"}` is refused; an empty choice is null.
+- To commit the author's entries to the repository record:
+
+  ```
+  python3 tools/facsimile_post.py judgement --db EXPORT           # dry run: one line per change
+  python3 tools/facsimile_post.py judgement --db EXPORT --write   # write release/facsimile/judgement.json
+  ```
+
+  It adds or replaces only the author's form and mode from the export, keeps every other entry and
+  the file's `_doc`, and orders pages in notebook order. Nothing is removed: a field the author
+  emptied in the Studio stays in the file until it is taken out by hand on the author's word.
+- Readers' path (`tools/reader_judgements.py`, #421): what readers assign to a page's `form` and
+  `mode` is recorded in `release/facsimile/reader-judgements.json`
+  (`versforms.reader-judgements.v1`, `schemas/reader-judgements.schema.json`). Append-only, like
+  `posted.json`: one numbered entry per assignment holding page, field, value, date and source
+  (`instagram`, `site` or `other`) only. No commenter name, handle, comment text or link is stored,
+  and the tool has no option to take one.
+
+  ```
+  python3 tools/reader_judgements.py add --page diary1 --field form --value "free verse" \
+                                         --date 2026-12-01 --source instagram
+  python3 tools/reader_judgements.py tally [--page diary1]   # per page and field, the count for each value
+  python3 tools/reader_judgements.py apply                   # see threshold below
+  python3 tools/reader_judgements.py check                   # tools/check.py runs this too
+  python3 tools/reader_judgements.py vocab add --field mode --value TERM   # only on the author's word
+  python3 tools/reader_judgements.py threshold set N                      # only on the author's word
+  ```
+
+  A value must be a term of the file's `vocabulary`, seeded with the author's #253 examples
+  (form: free verse, blank verse, iambic, stress; mode: aphorism, romantic, expressionist,
+  modernist); anything else is refused (exit 2). `threshold` is `null`: the 3 and 5 thresholds and
+  the word for readers are Left open 10 in `docs/decisions.md`. While it is `null`, `apply` writes
+  nothing and `judgement.json` and the card are unchanged. Once the author sets it, `apply` writes
+  `{"value", "by": "readers", "count"}` into `judgement.json` for a field whose most-assigned value
+  has at least `threshold` assignments and no other value as many, and only where the author has
+  not set the field: a `by: author` value is never overwritten. An author's Studio decision (above)
+  takes precedence over a readers' entry when the card is built with `--db`, and
+  `judgement --db --write` replaces it with the author's. `check` validates the file against
+  its schema, its numbering, pages, vocabulary and dates, and refuses a change that rewrote or
+  removed an entry or vocabulary term of the base record (`origin/main`, else `main`; `--base REF`
+  names another, `--no-base` skips the comparison). A shallow checkout with neither (the GitHub
+  workflows) checks the file alone and says so; `tools/ci_local.py` runs with the full history.
 - `release/facsimile/related.json` (`versforms.related.v1`): links the author confirmed. The card's
   `related` lists only those (today `diary1` and `diary62a`).
 - `quoted`: the sources of the page's copied passages as transcribed (`[[quoted passage: SOURCE;

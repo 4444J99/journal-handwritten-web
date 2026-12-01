@@ -220,6 +220,13 @@ details.ex .article{font-size:16px;padding-bottom:16px}
 .tbl td.f{font:15px var(--read)}
 pre.raw{font:12px/1.5 var(--mono);background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px;overflow-x:auto;white-space:pre}
 
+.fxpkg{border-top:1px solid var(--rule-2);padding:14px 0}
+.fxrow{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;margin-top:8px}
+@media (max-width:640px){.fxrow{grid-template-columns:minmax(0,1fr)}}
+.fxslides{grid-template-columns:minmax(0,1fr)}
+.fxtext pre.raw{max-height:320px;overflow:auto;white-space:pre-wrap}
+.fxtext p{margin:4px 0 10px;overflow-wrap:anywhere}
+
 /* search results */
 .hits{display:grid}
 .hit{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--rule-2);text-decoration:none;color:inherit}
@@ -327,7 +334,7 @@ const plain = s => s.replace(/\[\[quoted passage:/g, ' ').replace(/\[\[(struck:|
 /* state */
 const S = { core: null, docs: null, pages: new Map(), items: [], itemById: new Map(), pageItems: new Map(), accepted: new Set(), flagged: new Set(), lineIndex: null };
 const GROUPS = { 1: 'Complete', 2: 'Drafts & fragments', 3: 'Prose & notes', 4: 'Other lines' };
-const ROOMS = [['overview', 'Overview'], ['works', 'Works'], ['pages', 'Pages'], ['designs', 'Designs'], ['research', 'Research'], ['process', 'Process'], ['media', 'Media'], ['release', 'Release']];
+const ROOMS = [['overview', 'Overview'], ['works', 'Works'], ['pages', 'Pages'], ['designs', 'Designs'], ['research', 'Research'], ['process', 'Process'], ['media', 'Media'], ['release', 'Release'], ['facsimile', 'Facsimile']];
 
 async function boot() {
   try { S.core = await (await fetch('data/core.json')).json(); }
@@ -341,7 +348,7 @@ async function boot() {
 async function docs() { if (!S.docs) S.docs = await (await fetch('data/docs.json')).json(); return S.docs; }
 
 function renderRooms() {
-  const counts = { works: S.items.filter(i => i.g !== 4).length, pages: S.pages.size, designs: Object.values(S.core.designs).reduce((a, d) => a + d.boards.length, 0), media: S.core.media.reduce((a, m) => a + m.files.length, 0) };
+  const counts = { works: S.items.filter(i => i.g !== 4).length, pages: S.pages.size, designs: Object.values(S.core.designs).reduce((a, d) => a + d.boards.length, 0), media: S.core.media.reduce((a, m) => a + m.files.length, 0), facsimile: S.core.facsimile ? S.core.facsimile.pages.length : 0 };
   $('#rooms').replaceChildren(...ROOMS.map(([k, l]) => h('a', { href: '#' + k, 'data-r': k }, l, counts[k] ? h('small', null, counts[k]) : null)));
 }
 function setRoom(k) { for (const a of document.querySelectorAll('#rooms a')) a.toggleAttribute('aria-current', false), a.dataset.r === k && a.setAttribute('aria-current', 'page'); }
@@ -357,7 +364,7 @@ function route() {
   else if (room === 'piece' && S.itemById.has(rest)) { renderPiece(m, S.itemById.get(rest)); room = 'works'; }
   else if (room === 'page' && S.pages.has(rest)) { renderPage(m, S.pages.get(rest)); room = 'pages'; }
   else if (room === 'doc') { renderDoc(m, rest); room = rest.startsWith('c-') || rest.startsWith('d-') ? 'process' : 'research'; }
-  else ({ overview: renderOverview, works: renderWorks, pages: renderPages, designs: renderDesigns, research: renderResearch, process: renderProcess, media: renderMedia, release: renderRelease }[room] || (room = 'overview', renderOverview))(m);
+  else ({ overview: renderOverview, works: renderWorks, pages: renderPages, designs: renderDesigns, research: renderResearch, process: renderProcess, media: renderMedia, release: renderRelease, facsimile: renderFacsimile }[room] || (room = 'overview', renderOverview))(m);
   setRoom(room);
   window.scrollTo(0, 0);
 }
@@ -608,6 +615,56 @@ function renderRelease(m) {
       h('div', { class: 'tbl' }, h('table', null, h('tr', null, ...cols.map(c => h('th', null, c))),
         ...rows.map(r => h('tr', null, ...cols.map(c => h('td', null, typeof r[c] === 'object' ? JSON.stringify(r[c]) : String(r[c] ?? ''))))))));
   }
+}
+
+/* ---------- facsimile */
+function renderFacsimile(m) {
+  const F = S.core.facsimile;
+  m.append(h('h1', { class: 'room' }, 'Facsimile'));
+  if (!F) { m.append(h('p', { class: 'empty' }, 'No facsimile data. Rebuild with playground/build.py.')); return; }
+  const tbl = (cols, rows) => h('div', { class: 'tbl' }, h('table', null, h('tr', null, ...cols.map(c => h('th', null, c))), ...rows.map(r => h('tr', null, ...r.map(c => c instanceof Node ? h('td', null, c) : h('td', null, c == null ? '—' : String(c)))))));
+  m.append(h('div', { class: 'facts' }, h('span', { class: 'chip ' + (Object.keys(F.current).length ? 'ok' : '') }, Object.keys(F.current).length + ' up'),
+    h('span', { class: 'chip' }, Object.keys(F.withdrawn).length + ' withdrawn'), h('span', { class: 'chip' }, F.posted_file),
+    h('span', { class: 'chip' }, F.posts ? 'packages: --posts ' + F.posts : 'packages: built'), h('span', { class: 'chip' }, F.options ? 'options: --options ' + F.options : 'options: none given')));
+  /* release list */
+  m.append(h('h2', { class: 'sec' }, 'Release list · ' + Object.keys(F.first_posted).length));
+  m.append(tbl(['Page', 'Id', 'State', 'first_posted', 'current', 'withdrawn'], F.pages.filter(p => p.first_posted).map(p =>
+    [h('a', { class: 'mono', href: '#page-' + p.page }, p.page), p.id, p.state, p.first_posted, p.current, p.withdrawn])));
+  m.append(h('h2', { class: 'sec' }, 'History · ' + F.history.length));
+  m.append(tbl(['Date', 'Page', 'Step', 'Corrected from', 'Reason'], F.history.map(r => [r.date, r.page, r.kind, (r.corrected_from || []).join(', ') || null, r.kind === 'withdrawn' ? (r.reason == null ? 'none given' : r.reason) : null])));
+  if (F.problems.length) m.append(h('h2', { class: 'sec' }, 'Problems · ' + F.problems.length), h('pre', { class: 'raw' }, F.problems.join('\n')));
+  /* packages */
+  const withPkg = F.pages.filter(p => p.package);
+  m.append(h('h2', { class: 'sec' }, 'Packages · ' + withPkg.length));
+  for (const p of withPkg) {
+    const k = p.package; const stills = k.slides.map((s, i) => ({ src: s, lab: p.id + ' · slide ' + (i + 1) }));
+    m.append(h('div', { class: 'fxpkg' },
+      h('div', { class: 'eyebrow' }, [p.id, p.page, p.state, k.date, 'gate ' + (k.gate || '—'), 'limits ' + (k.limits || '—'), k.source].join(' · ')),
+      h('div', { class: 'fxrow' },
+        h('div', { class: 'mgrid fxslides' }, ...k.slides.map((s, i) => h('div', { class: 'mfile' }, h('button', { type: 'button', onclick: () => openImages(stills).go(i) }, h('img', { src: s, alt: k.alt, loading: 'lazy' })), h('span', null, s.split('/').pop())))),
+        h('div', { class: 'fxtext' },
+          h('div', { class: 'eyebrow' }, 'caption.txt'), h('pre', { class: 'raw' }, k.caption),
+          h('div', { class: 'eyebrow' }, 'tags.txt'), h('p', { class: 'mono' }, k.tags.join(' ')),
+          h('div', { class: 'eyebrow' }, 'alt.txt'), h('p', null, k.alt),
+          h('details', { class: 'notes', style: 'padding:0' }, h('summary', null, 'gate.txt · limits.txt'), h('pre', { class: 'raw' }, k.gate_txt + '\n' + k.limits_txt))))));
+  }
+  /* notebook map */
+  for (const nb of F.notebooks) {
+    m.append(h('h2', { class: 'sec' }, 'Notebook ' + nb.name + ' · ' + nb.rows.length));
+    m.append(h('div', { class: 'facts' }, ...Object.entries(nb.summary).map(([a, b]) => h('span', { class: 'chip' }, a + ': ' + b))));
+    m.append(tbl(['#', 'Page', 'Id', 'Pieces', 'Flagged', 'Gate', 'Package', 'Released'], nb.rows.map(r =>
+      [r.n, h('a', { class: 'mono', href: '#page-' + r.page }, r.page), r.id, r.pieces.join(' ') || null, r.flagged.join(' ') || null, r.gate, r.package, (r.released.concat(r.withdrawn ? ['withdrawn ' + r.withdrawn] : [])).join('; ') || null])));
+  }
+  /* waiting */
+  const W = F.waiting.items;
+  m.append(h('h2', { class: 'sec' }, 'Waiting · ' + W.length + ' · ' + F.waiting.path));
+  m.append(tbl(['Issue', 'Title', 'Ask', 'Needed', 'Where'], W.map(w => [w.issue == null ? null : h('a', { class: 'mono', href: 'https://github.com/4444J99/journal-handwritten-web/issues/' + w.issue, target: '_blank', rel: 'noopener' }, '#' + w.issue),
+    w.title, w.ask, w.needed, h('span', null, ...(w.where || []).map((x, i) => [i ? ' · ' : '', x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.path || x.kind + (x.issue ? ' #' + x.issue : '')) : (x.path || x.kind)]).flat())])));
+  /* option sheets */
+  m.append(h('h2', { class: 'sec' }, 'Option sheets · ' + F.sheets.filter(s => s.sheets.length).length + '/' + F.sheets.length));
+  m.append(tbl(['Folder', 'Tool', 'Sheets'], F.sheets.map(s => [s.name, s.tool, s.sheets.length
+    ? h('span', null, ...s.sheets.map((u, i) => [i ? ' · ' : '', h('a', { href: u, target: '_blank', rel: 'noopener' }, u.replace('facsimile/options/' + s.name + '/', '') || u)]).flat())
+    : h('code', { class: 'mono', style: 'font-size:12px;overflow-wrap:anywhere' }, s.command)])));
 }
 
 /* ---------- search */

@@ -167,10 +167,21 @@ def record_problems(doc: dict, order=None) -> list[str]:
     for page, fp in sorted(fps.items()):
         if page not in posted:
             out.append(f"record: package fingerprint for {page}, which is not recorded as posted")
-        if (not isinstance(fp, dict) or not isinstance(fp.get("dir"), str)
+        if not isinstance(fp, dict) or not ({"dir", "manifest", "caption"} & set(fp)):
+            out.append(f"record: package fingerprint for {page} is malformed")
+            continue
+        if ("dir" in fp or "manifest" in fp) and (
+                not isinstance(fp.get("dir"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", str(fp.get("manifest", "")))
                 or fp["dir"].startswith("/") or ".." in Path(fp["dir"]).parts):
             out.append(f"record: package fingerprint for {page} is malformed")
+        cap = fp.get("caption")
+        if "caption" in fp and not (
+                isinstance(cap, dict) and re.fullmatch(r"[0-9a-f]{64}", str(cap.get("sha256", "")))
+                and release_list.iso_day(cap.get("date"))
+                and isinstance(cap.get("fields"), dict) and cap["fields"]
+                and all(isinstance(k, str) and isinstance(v, str) for k, v in cap["fields"].items())):
+            out.append(f"record: as-posted caption for {page} is malformed")
     return out
 
 
@@ -246,7 +257,7 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
             continue
         if p["retired"]:
             continue
-        if fp is not None and fp.get("dir") != p["rel"]:
+        if fp is not None and isinstance(fp.get("dir"), str) and fp["dir"] != p["rel"]:
             findings.append(f"rebuilt: {p['rel']} is a new package for {page}, posted from {fp['dir']}")
         elif fp is None and page in marked_pages:
             findings.append(f"rebuilt: {p['rel']} is a new package for {page}, whose posted folder is marked POSTED")
