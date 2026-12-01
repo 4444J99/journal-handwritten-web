@@ -57,7 +57,29 @@ not this one).
   per stanza), per the frozen grammar in `variorum-coordinates.md`.
 - **Sentences.** `S` is poem-global (S01… across the whole piece, never
   restarted per stanza); the builder advances the counter after terminal
-  punctuation (`.`, `?`, `!`).
+  punctuation (`.`, `?`, `!`), at most once between two words, so
+  "a. . b" puts `b` in S02 and S stays contiguous.
+- **Words and punctuation (lossless, JHW #395).** `line_segments()` splits a
+  line into word, punctuation and whitespace runs that join back to the
+  exact line; nothing is dropped. A word starts at a letter or digit (any
+  script: Unicode categories L*/N*), an apostrophe (`'` or `’`) or a hyphen,
+  and continues over those and over combining marks, so hyphenated compounds
+  stay one word and a mark stays on its letter. Every other non-space
+  character is punctuation (including `_`, emoji and format characters): it
+  becomes `.p[n]` of the word before it, or `leading_punct` before a line's
+  first word. Punctuation written directly after a word also takes the
+  apostrophes, hyphens and marks that follow it (`x#-y` is `x` with `.p1`
+  `#` and `.p2` `-`, then `y`). Whitespace is `str.isspace()`.
+- **Characters.** `.C[nn]` units are code points, except that combining
+  marks stay with the character before them (`e` + U+0301 is one `.C`).
+  A `.C` after `.m` / `.s` counts inside that morpheme or syllable.
+- **Property tests.** `tests/test_variorum_properties.py` and
+  `tests/test_variorum_properties.mjs` generate lines from a fixed seed (odd
+  punctuation, hyphenation across lines, empty lines, mixed scripts,
+  combining marks, very long lines, repeated words) and check lossless
+  tokenization, address round-trips, validation, deterministic builds,
+  JavaScript parity, and that adding an unrelated version moves no
+  existing coordinate.
 
 ## Known limitations (not silently built)
 

@@ -22,64 +22,105 @@
 
 /* ---------- canonical tokenizer (port of tools/variorum_ast.py) ---------- */
 
-// Python's str regex \w is Unicode letters/numbers/underscore and \s is
-// Unicode whitespace (str.isspace, which includes U+001C..U+001F). The word
-// class itself is ASCII, exactly as in the Python source.
-const NOT_WORD_OR_SPACE = '[^\\p{L}\\p{N}_\\s\\x1c-\\x1f]';
-const WORD_RE = new RegExp(`([A-Za-z0-9\\u2019'\\-]+)(${NOT_WORD_OR_SPACE}*)`, 'gu');
-const GAP_PUNCT_RE = new RegExp(`${NOT_WORD_OR_SPACE}+`, 'gu');
+// Character classes, exactly as tools/variorum_ast.py's char_class():
+// whitespace is Python's str.isspace() (listed out, because JavaScript's \s
+// differs at U+0085 and U+FEFF), letters/digits are \p{L}\p{N}, combining
+// marks \p{M}, joiners are the two apostrophes and the hyphen.
+const SPACE_RE = /^[\t\n\v\f\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]$/u;
+const ALNUM_RE = /^[\p{L}\p{N}]$/u;
+const MARK_RE = /^\p{M}$/u;
+const JOINERS = "'\u2019-";
 const TERMINAL_PUNCT = ['.', '?', '!'];
 const pad2 = n => String(n).padStart(2, '0');
 const isTerminal = s => TERMINAL_PUNCT.some(t => s.includes(t));
 
-function gapRuns(text) {
+export function charClass(ch) {
+  if (SPACE_RE.test(ch)) return 'space';
+  if (JOINERS.includes(ch)) return 'joiner';
+  if (ALNUM_RE.test(ch)) return 'alnum';
+  if (MARK_RE.test(ch)) return 'mark';
+  return 'punct';
+}
+
+// Lossless segmentation of one line (port of line_segments): [{kind, text,
+// start}] with start in UTF-16 units; the texts join back to the line. A
+// word starts at a letter, digit or joiner and continues over those and
+// combining marks; punctuation directly after a word also takes following
+// joiners and marks; other punctuation runs take marks.
+export function lineSegments(text) {
+  const cps = Array.from(text);
+  const cls = cps.map(charClass);
+  const offs = [];
+  let o = 0;
+  for (const ch of cps) { offs.push(o); o += ch.length; }
+  offs.push(o);
+  const n = cps.length, segs = [];
+  const run = (i, kinds) => { let j = i; while (j < n && kinds.includes(cls[j])) j += 1; return j; };
+  const push = (kind, i, j) => segs.push({ kind, text: text.slice(offs[i], offs[j]), start: offs[i] });
+  let i = 0;
+  while (i < n) {
+    const c = cls[i];
+    let j, kind;
+    if (c === 'space') { j = run(i, ['space']); kind = 'space'; }
+    else if (c === 'alnum' || c === 'joiner') {
+      j = run(i, ['alnum', 'joiner', 'mark']);
+      push('word', i, j);
+      i = j;
+      if (i < n && cls[i] === 'punct') { j = run(i, ['punct', 'mark', 'joiner']); kind = 'punct'; }
+      else continue;
+    } else { j = run(i, ['punct', 'mark']); kind = 'punct'; }
+    push(kind, i, j);
+    i = j;
+  }
+  return segs;
+}
+
+// The .C units of a word (port of word_chars): a combining mark stays with
+// the character before it.
+export function wordChars(word) {
   const out = [];
-  for (const m of text.matchAll(GAP_PUNCT_RE)) out.push({ run: m[0], at: m.index });
+  for (const ch of Array.from(word)) {
+    if (out.length && MARK_RE.test(ch)) out[out.length - 1] += ch;
+    else out.push(ch);
+  }
   return out;
 }
 
-// One line -> word nodes. tracker is {current: int}, advanced poem-globally.
+// One line -> word nodes. tracker is {current: int}, advanced poem-globally,
+// at most once between two words (tracker.ended records it).
 // Each word: id, sentence_id, coord, text, punct[{id, g, at}], chars[{id, g}],
 // span [start, end) in UTF-16 units of the line. `at` and `span` are reader
 // extras (offsets for rendering); every other field equals the Python node.
 export function tokenizeLine(text, stanzaId, lineId, tracker) {
   const words = [];
-  let wIdx = 0, prevEnd = 0;
-  const attach = (gapText, base) => {
-    for (const { run, at } of gapRuns(gapText)) {
-      let off = base + at;
-      for (const g of Array.from(run)) {
-        const w = words[words.length - 1];
+  const leading = [];
+  for (const seg of lineSegments(text)) {
+    if (seg.kind === 'space') continue;
+    if (seg.kind === 'punct') {
+      if (!words.length) { leading.push(seg.text); continue; }
+      const w = words[words.length - 1];
+      let off = seg.start;
+      for (const g of Array.from(seg.text)) {
         w.punct.push({ id: `p${w.punct.length + 1}`, g, at: off });
         off += g.length;
       }
-      if (isTerminal(run)) tracker.current += 1;
+      if (isTerminal(seg.text) && !tracker.ended) { tracker.current += 1; tracker.ended = true; }
+      continue;
     }
-  };
-  for (const m of text.matchAll(WORD_RE)) {
-    const word = m[1], punct = m[2], start = m.index, end = start + word.length;
-    if (words.length && start > prevEnd) attach(text.slice(prevEnd, start), prevEnd);
-    wIdx += 1;
+    tracker.ended = false;
+    const wIdx = words.length + 1;
     const sId = `S${pad2(tracker.current)}`;
-    let off = end;
-    const punctNodes = Array.from(punct).map((g, i) => { const n = { id: `p${i + 1}`, g, at: off }; off += g.length; return n; });
     words.push({
       id: `W${pad2(wIdx)}`,
       sentence_id: sId,
       coord: `${stanzaId}.${sId}.${lineId}.W${pad2(wIdx)}`,
-      text: word,
-      punct: punctNodes,
-      chars: Array.from(word).map((g, i) => ({ id: `C${pad2(i + 1)}`, g })),
-      span: [start, end],
+      text: seg.text,
+      punct: [],
+      chars: wordChars(seg.text).map((g, i) => ({ id: `C${pad2(i + 1)}`, g })),
+      span: [seg.start, seg.start + seg.text.length],
     });
-    if (isTerminal(punct)) tracker.current += 1;
-    prevEnd = start + m[0].length;
   }
-  if (words.length && prevEnd < text.length) attach(text.slice(prevEnd), prevEnd);
-  WORD_RE.lastIndex = 0;
-  const first = text.search(new RegExp(WORD_RE.source, 'u'));
-  const leading = first >= 0 ? text.slice(0, first) : text;
-  return { words, leading_punct: gapRuns(leading).map(r => r.run) };
+  return { words, leading_punct: leading };
 }
 
 // Lines of one reader version, in the order tools/variorum_ast.py's
