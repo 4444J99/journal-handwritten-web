@@ -57,6 +57,24 @@ class Package(unittest.TestCase):
         self.assertEqual(card["object"]["frame.page"], "1390 x 1959 px")
         self.assertEqual(card["time"]["entered"], "2026-11-30")
 
+    def test_card_json_carries_the_computed_record_but_no_slide_or_caption_does(self):
+        import card_fields
+        card = json.loads((self.a / "card.json").read_text())
+        self.assertEqual(list(card), list(fp.DOMAINS) + ["record"])
+        self.assertEqual(card_fields.validate(card["record"]), [])
+        self.assertEqual(card["record"]["prosody"]["lines"]["value"], 22)
+        # the record is not drawn: the slides come from the four domains alone
+        shown = fp.build_card(self.inp, "diary1", "2026-11-30", self.inp.scan_path("diary1").read_bytes(),
+                              Image.open(self.inp.scan_path("diary1")).convert("RGB"))
+        bare = {d: shown[d] for d in fp.DOMAINS}
+        for x, y in zip(fp.card_slides(shown), fp.card_slides(bare)):
+            self.assertEqual(x.tobytes(), y.tobytes())
+        cap = (self.a / "caption.txt").read_text()
+        for word in ("provenance", "Schlyter", "Two-Clock", "unknown"):
+            self.assertNotIn(word, cap)
+        man = json.loads((self.a / "manifest.json").read_text())
+        self.assertIn("release/facsimile/weather-cache.json", man["inputs"])
+
     def test_numbering_is_notebook_order(self):
         self.assertEqual(self.inp.vf("diary1"), "vf-0001")
         self.assertEqual(self.inp.vf("diary62a"), "vf-0121")

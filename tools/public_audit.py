@@ -32,7 +32,8 @@ data/j.json only):
     for the author with post_poem.audit_strings, the same list a post dry run prints.
 Facsimile packages (--posts, every vf-NNNN folder below it except _superseded):
   * each file's sha256 against manifest.json (nothing edited after the build), no stray files;
-  * card.json carries exactly facsimile_post.CARD_FIELDS, in order;
+  * card.json carries exactly facsimile_post.CARD_FIELDS, in order, then the computed `record`,
+    which must match schemas/card-record.schema.json (every field with its provenance);
   * caption.txt is the card rendered from card.json plus tags.txt;
   * tags.txt is the set's tag list; alt.txt is the machine template filled from card.json;
   * gate.txt has four PASS lines.
@@ -53,6 +54,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
+import card_fields  # noqa: E402
 import post_poem  # noqa: E402
 
 EXIT_OK, EXIT_FINDINGS, EXIT_STOP, EXIT_USAGE = 0, 2, 3, 64
@@ -245,7 +247,7 @@ def audit_package(d):
     except (OSError, ValueError) as e:
         return out + [f"package files unreadable: {e}"]
 
-    schema_ok = isinstance(rec, dict) and list(rec) == list(fp.DOMAINS) and all(
+    schema_ok = isinstance(rec, dict) and list(rec) == list(fp.DOMAINS) + ["record"] and all(
         isinstance(rec[dom], dict) and tuple(rec[dom]) == fp.CARD_FIELDS[dom] for dom in fp.DOMAINS)
     if not schema_ok:
         out.append("card.json: fields are not exactly the card's fields (facsimile_post.CARD_FIELDS)")
@@ -253,6 +255,12 @@ def audit_package(d):
     if not all(isinstance(v, str) for dom in fp.DOMAINS for v in rec[dom].values()):
         out.append("card.json: a value is not text")
         return out
+    for problem in card_fields.validate(rec["record"]):
+        out.append(f"card.json: {problem} (schemas/card-record.schema.json)")
+    shown = [f"{dom}.{k}" for dom in fp.DOMAINS for k in fp.CARD_FIELDS[dom]]
+    prov = rec["record"].get("card") if isinstance(rec["record"], dict) else None
+    if not isinstance(prov, dict) or list(prov) != shown:
+        out.append("card.json: record.card does not give the provenance of every displayed field")
     rows = {dom: list(rec[dom].items()) for dom in fp.DOMAINS}
     if caption != fp.caption_text(rows, tags):
         out.append("caption.txt: not the card text plus the tags")
