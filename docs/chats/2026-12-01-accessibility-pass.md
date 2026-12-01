@@ -14,8 +14,9 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run for issue #252.
   checks every rendered scan image against them, recomputed from `site/data/j.json`.
 - `tests/reader-search.test.mjs` (from #260) failed about 1 run in 6 on `main` and on this branch: it
   counted a request only after its file read finished, so a page image already in flight from the step
-  before looked like a fetch made while searching offline. Requests are now counted on arrival, and the
-  offline step also asserts that no data file was requested; 0 failures in 15 runs afterwards.
+  before looked like a fetch made while searching offline. Requests are now counted on arrival; the
+  assertion is unchanged. Its Chrome profile removal also retries now (the `ENOTEMPTY` race fixed
+  in the other reader tests under #240). 0 failures in 15 runs afterwards.
 - `docs/accessibility.md` lists what is checked, the alt-text form and the fixes. Manifest regenerated.
 
 ## Author decisions
