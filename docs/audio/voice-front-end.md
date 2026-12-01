@@ -105,3 +105,24 @@ voice. They cover the spec's Red Room acceptance test: a Red Room line reversed 
 forward render of the reversed phone order. They also cover the determinism test and a join
 click check, plus PSOLA pitch accuracy within 5%. The coverage, lexicon, intelligibility, size,
 speed and interop acceptance tests need the real bank. Intelligibility also needs listeners.
+
+## Performed Red Room scripts (`voice_build/perf_script.py`)
+
+These are the spec's scripts for the performed backward bank (Phase 4). Both write a new directory
+holding `script.csv` and a version 1 `prompts.json` that the prompter reads. Takes are named
+`perf_<script>_<id>_t1.wav`.
+
+| Script | Command | Source | Holds |
+|---|---|---|---|
+| B: reversed carrier words for high-audibility diphones | `python3 -m voice_build.perf_script b --out NEW_DIR [--count 200]` | The reviewed reversed-diphone counts in the committed, text-free `audio_build/pronunciation/summary.json` | Nonsense words only. Ranks the vowel–vowel, vowel–sonorant and sonorant–vowel diphones by count. The current summary has 169 such diphones, fewer than the spec's 200, so all are used. |
+| A: the most frequent words, reversed | `python3 -m voice_build.perf_script a --out NEW_DIR [--count 300]` | The transcribed pages, through the pronunciation pipeline. Needs `pronouncing`. | Words from the transcription: a local file, never committed. Only resolved words are used (dictionary, compound, author). Each gets its reversed form by the reverser rules, with flags for review. 1,852 resolved words are available. |
+
+Every prompt lists D01, D03, D05 and D10 as required decisions. Script C (whole poem lines) is part
+of the author's scope choice (D05) and is not generated. The prompter's practice loop (play the
+forward take reversed, imitate, flip the take) is part of the integration work (Phase 5).
+
+### The engine's lexicon
+
+`python3 tools/pronunciation.py lexicon --stressed --out FILE` writes the lexicon with stress
+digits. `voice_build.lexicon.load(FILE)` turns it into the map `engine.Voice` takes. A lexicon
+without stress digits is refused, never given invented stress.
