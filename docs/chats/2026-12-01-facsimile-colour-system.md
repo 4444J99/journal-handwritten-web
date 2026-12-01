@@ -32,4 +32,7 @@ None stated in this session. The work applies #207 (Look, Card) as recorded in `
 
 ## Status
 
-See the pull request for #249 for the gate comparison with `main`.
+- `python3 tools/check.py` OK. `python3 tools/ci_local.py` PASS on the branch (py-tests 1068, 16 new) and on
+  `main` (1052) in the same container; no new failure.
+- Slides byte-identical to `main` with the default palette (diary1, diary2, diary4); only `manifest.json`
+  changes (the palette is a new input).
