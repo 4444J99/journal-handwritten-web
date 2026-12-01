@@ -102,7 +102,10 @@ class Loops(unittest.TestCase):
     def test_every_event_is_complete(self):
         for name, layer in pa.LAYERS.items():
             ev, length = layer[0](self.m)
-            self.assertTrue(ev, name)
+            # diary1 has no struck, inserted, illegible or uncertain passage, so its revisions layer is
+            # silent; tests/test_poem_audio_variorum.py checks the layer on a page that has them
+            if name != "revisions" or any(self.m["variorum"]["totals"].values()):
+                self.assertTrue(ev, name)
             for e in ev:
                 for k in ("start", "duration", "pitch", "velocity", "release_velocity"):
                     self.assertIsInstance(e[k], int, f"{name}.{k}")
