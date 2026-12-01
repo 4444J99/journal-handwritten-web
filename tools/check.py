@@ -429,6 +429,15 @@ def verify_uncertain_readings(root: Path) -> list[str]:
     return uncertain_readings.check(root)
 
 
+def verify_notebook_map(root: Path) -> list[str]:
+    """The notebook map (docs/notebooks/) equals a fresh build from the repository's records (JHW #285)."""
+    if not (root / "tools" / "notebook_map.py").is_file() or not (root / "docs" / "notebooks").is_dir():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import notebook_map
+    return notebook_map.check(root)
+
+
 def verify_posting_log(root: Path) -> list[str]:
     """The facsimile posting record (release/facsimile/posted.json) and, where the git-ignored
     package folder release/posts/ exists, no two packages in one slot and no posted package
@@ -550,6 +559,12 @@ def main() -> int:
         print(f"MARK    {p}")
     problems += len(mark_problems)
     print(f"uncertain readings: {len(mark_problems)} problem(s)")
+
+    map_problems = verify_notebook_map(ROOT)
+    for p in map_problems:
+        print(f"NBMAP   {p}")
+    problems += len(map_problems)
+    print(f"notebook map: {len(map_problems)} problem(s)")
 
     log_problems = verify_posting_log(ROOT)
     for p in log_problems:

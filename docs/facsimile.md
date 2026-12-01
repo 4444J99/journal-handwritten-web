@@ -8,6 +8,10 @@ card, on a **lighter gate**, in notebook order from `diary1`, one to two a day. 
 verification and copyright filing gate the later typeset **Edition** (`tools/post_poem.py`,
 `docs/posting.md`); they do not hold a facsimile. Reserve is dropped.
 
+The page-by-page state of the notebook (pieces, flags, gate, package, release) is the
+[notebook map](notebooks/README.md), built by `tools/notebook_map.py` (see
+[`docs/release-daily.md`](release-daily.md), "The notebook map").
+
 ## Commands
 
 ```
@@ -127,9 +131,14 @@ page itself, scaled to cover the square (never above true size), inverted, dimme
 blurred (radius 6) as the backdrop (v6 enlarged the handwriting 3.2x; the author asked for no
 enlargement past true size, so the backdrop is the whole page instead). Card slides: a black panel of one width for every
 card (the text grid of row number, key and a 25-character value, with 60 px on each side, so the
-margins are equal), its height fitted to the rows with the same 60 px above and below, DejaVu Sans
+margins are equal), its height fitted to the rows with the same 60 px above the first line box and
+below the last (a line box is the font's ascent plus descent; lines 46 px apart), DejaVu Sans
 Mono 29 px (vendored in `tools/fonts/` with its licence), white text, grey row numbers. A value longer than 25 characters continues on the next
-line with no row number of its own (`syllables` is one numbered row). The page itself is the
+line with no row number of its own (`syllables` is one numbered row); a stanza's group wider than
+25 characters starts its own line and is cut after a comma, so no value crosses the right margin.
+`tests/test_card_uniformity.py` (#292) renders the card for every page and for synthetic short,
+missing and long cards and measures the pixels: margins, field order and numbering, line slots,
+the value column, and the panel's box and centring on the slide. The page itself is the
 repository scan `site/img/p/<page>.jpg` and is never scaled above its true size.
 
 ## Colour system (`release/facsimile/palette.json`, #249)
@@ -222,11 +231,18 @@ package's record against it. Deterministic: no clock, no network.
 | Block | Fields | How |
 |---|---|---|
 | `prosody` | `lines`, `stanzas`, `stanza_shape` (lines per stanza; `uniform <name>` or `mixed`), `syllables_per_line`, `syllables_per_stanza`, `syllables_total`, `metre` | Read from `source/prosody/<page>.json` (`tools/prosody.py`, the single source; `docs/prosody.md`); nothing is counted in the card tools. Syllables: CMU pronouncing dictionary, first pronunciation, vowel groups for a word it lacks. `metre` comes from syllable counts only: `mode`, `share` of lines within one syllable of it, `mean`, `spread`, and `guess` = `regular` (share ≥ 0.75, at least 4 lines; `length` names the binary-foot line length of the mode), `irregular` (share < 0.5) or `undetermined`; `confidence` is share, 1 − share, or 0. Stress, rhyme and caesura candidates are in the prosody file. |
-| `scan` | `recorded`, `date`, `clock_time`, `time_zone`, `precision`, `basis`, `device`, `archive`, `spread_pixels`, `resolution`, `embedded_metadata` | `set-C.json` `time` (with the spread's override) and `scan_provenance`, the 2026-11-29 record's findings (#207, "Scan provenance"). File times carry no time zone, so `time_zone` is `unknown`. |
+| `scan` | `recorded`, `date`, `clock_time`, `time_zone`, `precision`, `basis`, `device`, `archive`, `spread_pixels`, `resolution`, `embedded_metadata` | `set-C.json` `time` (with the spread's override) and `scan_provenance`, the 2026-11-29 record's findings (#207, "Scan provenance"). File times carry no time zone, so `time_zone` is `unknown`. `archive` names the zip and its folder, never the source repository (#4, below). |
 | `planets` | one chart per event dated to the day: `scanned` always, `written` once the writing is known to the day (else `unknown`) | P. Schlyter, "How to compute planetary positions" (stjarnhimlen.se/comp/ppcomp.html): orbital elements of date, Kepler's equation, the main lunar, Jupiter, Saturn and Uranus perturbation terms; geocentric ecliptic longitude, tropical, equinox of date, with sign and degree in sign. A local time with no zone can mean any UTC instant from 14 h before to 12 h after it (a day: 10:00 the day before to 12:00 the day after), so the chart is computed at the middle of that window and each body's `uncertainty` is the most it moves across it. Checked against astropy every 97 days, 1990–2026: Moon within 5′, other bodies within 3′. |
 | `weather` | `value`, `reason`, `source` | Only when the writing is dated to the day and `written.place` is a city-level place; then from `release/facsimile/weather-cache.json` (source named in the file: Open-Meteo Historical Weather API, ERA5 reanalysis requested explicitly with `models=era5`, CC BY 4.0). Otherwise `unknown` with the reason. |
 | `date_estimate` | `earliest`, `latest`, each with `_evidence`; `span_days`, `precision` (`day`, `range`, `open`, `conflict`), `excluded` | Read from the one computed value, `site/data/dates.json` (`tools/date_range.py`, [docs/dates.md](dates.md), #284): the range of the writing on the page, from the earliest start to the latest end of the versions on it. Each version's range comes from the set's `written` value in any form the gate accepts (`2014/2015 est.` → 2014-01-01 to 2015-12-31), narrowed by any `photo_anchored` or `interpolated` window `source/chronology.json` gives the piece on that page and by confirmed witnesses (`source/witnesses.json`). An end no evidence sets is open: `unknown` in the record, `null` on the card. The scan time is never a bound (Two-Clock Rule). |
 | `card` | `domain.field` for every displayed field | The provenance of each displayed value. |
+
+**The music project's name.** This work is not the author's music project (#4). `build()` refuses a
+package, before writing anything, when the caption, alt text, tags or `card.json` would carry that
+project's name in any letter case, and again when a slide's bytes would (ASCII, UTF-16BE or UTF-16LE);
+an earlier package in the folder is left as it was. `public_audit.py --posts` reports any package file
+that carries it. The spelling is `tools/build_public.py`'s `OLD_NAME`, shared with the public build and
+`post_poem.py`.
 
 To add weather for a day (the only network use, run by hand; the coordinates of the city centre
 are used for the request and are not stored):
