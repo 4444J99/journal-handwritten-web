@@ -31,5 +31,8 @@ None stated in this session.
 
 ## Status
 
-- `python3 tools/check.py` OK; `python3 tools/ci_local.py` result in the pull request.
+- `python3 tools/check.py` OK. `python3 tools/ci_local.py`: the 13 new tests pass (8 unit, 5 browser);
+  the run as a whole FAILs in this cloud container with exactly the failures the same command gives
+  on unmodified `main` here (7 Python font/posting tests without the font venv, one CDP socket test,
+  8 studio-cf-node tests without wrangler). No new failure.
 - Not verified: a session against the deployed Studio and its live database.
