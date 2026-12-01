@@ -29,8 +29,11 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run for issue #293.
     that are up now.
   - The deposit (`tools/deposit.py`) keeps the corrected first publication day, and withdrawn
     pages stay in it.
-- Feeds: none exist on `main` yet (issue #281). The docs state that a feed reads
-  `release_list.current()`.
+- After merging `main`: the notebook map (`tools/notebook_map.py`, #285) reads the list. It shows
+  the corrected day, and a withdrawn page reads `withdrawn D`, with no thumbnail and not counted
+  as released. The feeds (#281) list pieces from `release/public.json`. They take their card rows
+  from the public `cards.json`, which already drops withdrawn pages, so they follow with no
+  change.
 - Tests: `tests/test_release_list.py`, 36 tests. They cover each operation, every refusal,
   determinism, the resulting queue order and each reader of the list.
 - Docs: `docs/facsimile.md` (new section and a table of what follows from each operation),
@@ -43,8 +46,6 @@ unchanged (still empty).
 
 ## Plan / next steps
 
-- Suggestion: the feeds of #281 should read `release_list.current()` (up now, with the
-  current posting day), so a withdrawal drops a piece from the feed and a correction re-dates it.
 - Suggestion: after any operation, run `build_edition.py --check` / `--write` and
   `check.py --write`, then commit `posted.json` with the rebuilt cards.
 

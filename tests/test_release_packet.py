@@ -89,8 +89,11 @@ class PacketDryRun(unittest.TestCase):
             self.assertEqual(first["preview"]["files"], second["preview"]["files"])
             # 10 + translations-layer.mjs (#227) + search-layer.mjs, data/search.json (#258)
             # + reader-facsimile.mjs and the released page's data/cards.json (#251)
-            self.assertEqual(len(first["preview"]["files"]), 15)
+            # + feed.xml and sitemap.xml (#281)
+            self.assertEqual(len(first["preview"]["files"]), 17)
             paths = [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]]
+            self.assertIn("feed.xml", paths)
+            self.assertIn("sitemap.xml", paths)
             self.assertIn("reader-facsimile.mjs", paths)
             self.assertIn("data/cards.json", paths)
             cards = json.loads((Path(tmp) / "one/preview/data/cards.json").read_text())
