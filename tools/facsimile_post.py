@@ -13,6 +13,10 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D]
     python3 tools/facsimile_post.py report | dashboard | check [--out-root DIR] [--per-day N]
     python3 tools/facsimile_post.py limits DIR
+    python3 tools/facsimile_post.py withdraw --page P --date D [--reason TEXT]
+    python3 tools/facsimile_post.py repost   --page P --date D
+    python3 tools/facsimile_post.py redate   --page P --was D0 --date D
+    python3 tools/facsimile_post.py history  [--page P]
 
 `queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
 in place, with its own page and date (after a change to this tool or its inputs). A posted
@@ -23,6 +27,11 @@ names it, or when its package folder holds a file named POSTED. `posted` writes 
 markers (or one page and date the author gave) into posted.json. When nothing was posted
 the schedule slips: `queue` moves the unposted packages it no longer slates to
 <out-root>/_superseded/<start>/, so each page has one dated folder.
+
+`withdraw`, `repost` and `redate` append a dated record to the `changes` list of posted.json
+(tools/release_list.py, #293): a page taken down, put up again, or a posting whose day was
+recorded wrongly. Nothing already recorded is rewritten. A withdrawn page stays out of the
+queue until its re-post is recorded; `history` prints every step of the list.
 
 The posting log (tools/posting_log.py): `report` prints what was posted on which day, the
 next two weeks slot by slot and the gaps; `dashboard` writes the same as a private HTML page
@@ -89,6 +98,7 @@ import date_range  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
 import posting_log  # noqa: E402
+import release_list  # noqa: E402
 from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # noqa: E402,F401
 import prosody  # noqa: E402
 import tag_set  # noqa: E402
@@ -923,10 +933,17 @@ def package_limits(out_dir: Path, geometry=None) -> dict:
 
 
 def posted_pages(root: Path = ROOT) -> dict:
+    """Every page the release list names, up or withdrawn: {page: its current posting day | "withdrawn D"}.
+
+    The queue, the rebuild and `page` pass over all of them: a withdrawn page is not slated again
+    until the author's re-post is recorded (tools/release_list.py)."""
     p = root / "release" / "facsimile" / POSTED_FILE.name
     if not p.exists():
         return {}
-    return dict(json.loads(p.read_text()).get("posted") or {})
+    doc = json.loads(p.read_text())
+    if not isinstance(doc, dict) or not doc.get("posted"):
+        return {}
+    return release_list.recorded(doc)
 
 
 def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> dict:
@@ -937,11 +954,13 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
     posted = posted_pages(inp.root)
     out_root = Path(out_root)
     day = dt.date.fromisoformat(start)
-    slots, skipped, n_today = [], [], 0
+    slots, skipped, withdrawn, n_today = [], [], [], 0
     for pid in inp.order:
         if len(slots) >= count:
             break
         if pid in posted:
+            if str(posted[pid]).startswith("withdrawn "):
+                withdrawn.append({"page": pid, "id": inp.vf(pid), "since": posted[pid].split(" ", 1)[1]})
             continue
         if any(out_root.glob(f"*/{inp.vf(pid)}/POSTED")) or any(
                 out_root.glob(f"_superseded/*/*/{inp.vf(pid)}*/POSTED")):
@@ -970,7 +989,7 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
     keep = {s["dir"] for s in slots} | {s["dir"] for s in skipped if "dir" in s}
     retired = retire_stale(out_root, keep, start, posted)
     return {"start": start, "per_day": per_day, "slots": slots, "skipped": skipped, "posted": sorted(posted),
-            "retired": retired}
+            "withdrawn": withdrawn, "retired": retired}
 
 
 def rebuild_queue(inp: Inputs, out_root: Path) -> dict:
@@ -1122,6 +1141,34 @@ def log_command(args) -> int:
         return 64
 
 
+def list_command(args) -> int:
+    """withdraw, repost, redate and history: the release list's dated operations (tools/release_list.py)."""
+    try:
+        inp = Inputs(ROOT, None)
+        vf = lambda page: inp.vf(page) if page in inp.order else None  # noqa: E731
+        if args.cmd == "history":
+            doc = release_list.load(ROOT)
+            rows = release_list.history(doc, args.page)
+            for line in release_list.history_lines(rows, vf):
+                print(line)
+            found = release_list.problems(doc, inp.order)
+            for f in found:
+                print(f"problem  {f}", file=sys.stderr)
+            if not rows:
+                print("nothing recorded" + (f" for {args.page}" if args.page else ""))
+            return 2 if found else 0
+        op = {"withdraw": "withdrawn", "repost": "reposted", "redate": "date-corrected"}[args.cmd]
+        entry = release_list.append(ROOT, op, args.page, args.date, was=getattr(args, "was", None),
+                                    reason=getattr(args, "reason", None), recorded_on=args.recorded,
+                                    order=inp.order)
+    except ValueError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
+    tail = f"  was {entry['was']}" if op == "date-corrected" else ""
+    print(f"{op}  {vf(entry['page']) or '-'}  {entry['page']}  {entry['date']}{tail}  recorded {entry['recorded']}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1145,6 +1192,21 @@ def main(argv=None) -> int:
     r.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
     r.add_argument("--page", help="a page the author said was posted (needs --date)")
     r.add_argument("--date", help="the day it was posted, YYYY-MM-DD")
+    w = sub.add_parser("withdraw", help="record that the author withdrew a posted page")
+    w.add_argument("--page", required=True)
+    w.add_argument("--date", required=True, help="the day it was taken down, YYYY-MM-DD")
+    w.add_argument("--reason", help="the author's stated reason, in the author's words (default: none recorded)")
+    rp = sub.add_parser("repost", help="record that the author re-posted a withdrawn page")
+    rp.add_argument("--page", required=True)
+    rp.add_argument("--date", required=True, help="the day it went up again, YYYY-MM-DD")
+    rd = sub.add_parser("redate", help="correct the day a posting was recorded with")
+    rd.add_argument("--page", required=True)
+    rd.add_argument("--was", required=True, help="the day as recorded, YYYY-MM-DD")
+    rd.add_argument("--date", required=True, help="the day it in fact went up, YYYY-MM-DD")
+    for c in (w, rp, rd):
+        c.add_argument("--recorded", help="the day this is written down (default: today, America/New_York)")
+    hi = sub.add_parser("history", help="every step of the release list")
+    hi.add_argument("--page")
     for name, hlp in (("report", "text summary of the posting log"),
                       ("dashboard", "private HTML page of the posting log"),
                       ("check", "exit 2 when two packages share a slot or a posted package was rebuilt")):
@@ -1164,6 +1226,8 @@ def main(argv=None) -> int:
         return 0 if e.code == 0 else 64
     if args.cmd in ("report", "dashboard", "check"):
         return log_command(args)
+    if args.cmd in ("withdraw", "repost", "redate", "history"):
+        return list_command(args)
     if args.cmd == "limits":
         if not (args.dir / "manifest.json").is_file():
             print(f"refused: {args.dir} holds no manifest.json (not a package)", file=sys.stderr)
@@ -1226,6 +1290,8 @@ def main(argv=None) -> int:
             print(f"{s['day']}  {s['id']}  {s['page']}  {s['dir']}")
         for s in res["skipped"]:
             print(f"skip  {s['id']}  {s['page']}  {s['reason']}")
+        for s in res["withdrawn"]:
+            print(f"withdrawn  {s['id']}  {s['page']}  since {s['since']}, out of the queue until a re-post is recorded")
         for s in res["retired"]:
             print(f"retired  {s['from']} -> {s['to']}")
         if args.json:

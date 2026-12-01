@@ -20,7 +20,7 @@ Next steps the records imply (suggestions unless marked author-directed; none is
 
 Author decisions (issue #207, 2026-11-29): release means the facsimile (scanned page as an Instagram carousel with its catalogue card), on a lighter four-check gate, in notebook order from `diary1`, one to two a day; Reserve is dropped; verification and copyright filing gate the later typeset Edition only. Tooling: `tools/facsimile_post.py` (package per page, queue in notebook order) and `tools/facsimile_gate.py` (the four checks); see `docs/facsimile.md`. Suggestions (Claude, not decided): square 1080 x 1080 slides; cover slide is the full page; flagged pages held in the queue until the author rules; location at city and device precision, never coordinates.
 
-Translations (author, #201: literal and creative self-translations, published, with room for collaborators; "this is something I want to do myself"): structure only, no translated text. Contributor files in `source/translations/` align each line to the version's variorum line coordinates and bind to its source fingerprint; `tools/translations.py` validates them and builds `site/data/translations.json`; the reader's Versions menu shows a translation beside its source only when one exists. See `docs/translations.md`. Open for the author: which poem, language and type come first, and who else translates.
+Translations (author, #201: literal and creative self-translations, published, with room for collaborators; "this is something I want to do myself"): structure only, no translated text. Contributor files in `source/translations/` align each line to the version's variorum line coordinates and bind to its source fingerprint; `tools/translations.py` validates them and builds `site/data/translations.json`; the reader's Versions menu shows a translation beside its source only when one exists. `tools/translation_audio.py` measures a translation's own text by writing system so every audio option of `tools/poem_audio.py` renders from it. See `docs/translations.md`. Open for the author: which poem, language and type come first, and who else translates.
 
 Public content audit (WANTED, "show the work alone"; author's rule: no AI-written creative or interpretive text a reader sees): `tools/public_audit.py` checks the live or built site's lines against the author's readings and the facsimile packages' card, caption, tags and alt text against the record; report only. First run 2026-12-01: all 22 public lines of p001 are the author's reading; finding: `release/public.json` is empty while p001 is live (left for the author, since a later Edition post rebuilds the site from that list).
 
@@ -28,7 +28,7 @@ Card record (#222; author, #207: card as uniform textual data that will drive au
 
 Verify tab (gate b of the typeset Edition): the Studio's **Verify** tab lists pieces by fewest lines left to verify and walks one piece line by line beside its scan region, one keypress per confirmation, writing the same review documents as the Review tab; see `docs/verify-flow.md`. Nothing is confirmed automatically or in bulk there.
 
-Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement A–E x card placement (end, between stanzas, start) x 15 and 30 s as playable silent reels (the 1/4 metadata is a share of duration, #223), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
+Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement A–E and V (versions in sequence, #38) x card placement (end, between stanzas, start) x 15 and 30 s as playable silent reels (the 1/4 metadata is a share of duration, #223), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
 
 Reel and audio pairings (#255): `tools/reel_audio_pairs.py` lays each audio option (1–4, `tools/poem_audio.py`) at two tempos (30 and 60 BPM by default) under each reel movement A–E at 30 s and each card placement, as playable MP4s with one index page listing every pairing's parameters (poem 3/4 and card 1/4 of the running time, which ticks and pulse steps sound under the card); none chosen; see `docs/media-options.md`, "Pairings". Open for the author: which pairing goes further.
 
@@ -38,11 +38,15 @@ Audio and MIDI from a page's measurements (#219; #207 "Audio": every loop comple
 
 Prosody (#256): `tools/prosody.py` writes one measurements file per transcribed page, `source/prosody/<page>.json` (syllables per line by stanza, CMU stress per syllable with stated confidence, line and stanza counts, rhyme letters, caesura candidates; measurements only, no text). The card, its record, `tools/poem_audio.py` and `tools/media_options.py` read it and count nothing themselves; `tools/check.py` fails on a missing or stale file. See `docs/prosody.md`.
 
+Pronunciation (#35 Phase 3; author: voice and ambience only from his own recorded voice): `tools/pronunciation.py` looks up every transcribed word in the CMU dictionary and never guesses; words with several pronunciations, unknown words, illegible readings and non-word tokens go to a Sound review queue that only his `audio_build/pronunciation/author.json` entries resolve. The committed `summary.json` is text-free (counts, forward and reversed diphone needs); the queue and the renderer's lexicon are local files. See `docs/audio/pronunciation.md`. Open for the author: the queued pronunciations (D03, D07, D13), and phones for "Minotaur" (respelled MIN-uh-tor in #207).
+
 Facsimile colour system (#249; author, #207: page set red with a smaller sliver for the halves; card set one shared colour plus a smaller sliver per card): the colours are data in `release/facsimile/palette.json` with a `by_position` sliver rule, read by `tools/facsimile_post.py`; slides unchanged with the defaults. `tools/palette_options.py` renders the open choices (the grey value; cyan as the card-set colour) as labelled samples beside the default, none chosen; see `docs/facsimile.md`, "Colour system". Open for the author: the grey and the card-set colour.
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
 
 Piece census (author, #10: how many complete poems): `tools/piece_census.py` counts the catalog in `studio/data/review.json` by kind and status (54 complete poems, 4 complete songs, 42 drafts and fragments, 7 prose and letters, 19 note pieces; drafts of one piece counted once), lists the ids in any group with `--list`, and never reads poem text. The counts are the catalog's calls; the borderline calls (a final version against drafts, possible pairs, lines that may echo other sources) remain the author's.
+
+Goal of 100 full poems (author, #63: edit the journal poems and write new ones, every edit kept as a version behind the newest): `tools/hundred_goal.py` counts toward the goal from `studio/data/review.json` and `source/canonical.json` (54 full poems, 46 still needed; fragments split into those with a later handwritten version over the journal page and those with the journal page only; new poems once they exist), and checks that every journal version still sits below the later versions of its piece (exit 2 if not). Ids and counts only, never poem text; the 100 is a goal, not a ceiling or a numbering (2026-11-25). Which version is final and when a fragment is a full poem remain the author's.
 
 Edition readiness (#276): `tools/edition_readiness.py` reports every piece against the Edition gates (pool, lines verified, filed batch, shared scan) from the newest Studio export, nearest to publishable first, with the one next action for each, as text and a private HTML page; read-only. See `docs/edition.md`, "Readiness of every piece".
 
@@ -165,12 +169,12 @@ No live state, private whitelist, publication, filing, merge or deployment is ch
 | Transcription | All 123 pages + recovered spread text; machine transcription, **not yet verified by the author**; 306 uncertain-reading notes | `archive/data/journal.json`, `transcripts/` |
 | Copied reading notes | Recorded by source and opening words only (Lowry, Homer, Emerson, Bryant, Frost, Robinson, Bradstreet, Aeschylus, Shelley, Bowie, Manson, Talking Heads, etc.) | same |
 | Piece catalog | 126 pieces: 54 complete poems, 4 complete songs, 42 drafts/fragments, 7 prose/letters, 19 note pieces (plus 32 non-piece items on pages); the catalog's calls, not yet confirmed by the author. Recount any time: `python3 tools/piece_census.py` (#10) | `archive/data/pieces.json`; in this repository `studio/data/review.json` (`items`) |
-| Archive bundle | Web images, plain/markdown text, manifest with SHA-256 of originals | `archive/` |
+| Archive bundle | Web images, plain/markdown text, manifest with SHA-256 of originals. Original folder lost; rebuilt from the repository by `tools/archive_bundle.py` (2026-12-01, #8), with the manifest over the preserved page images | `archive-bundle/` (git-ignored, private) |
 | Handwriting font | Etceter4 Diary (OTF/WOFF2); weak: X, digits, Q Z V K G ! ; " ( ) & | `font/` |
 | Merged piece | Canvas (12 combos, fresh layouts each visit) + book side (Journal, Study, Revisions, Hand↔Font) + version stacks (17 pieces with several drafts). **Version 4 (2026-10-28): interaction fixes, see below** | artifact `1Pcbgrvp7BqfmcYhzZLEss`; `app/`, `app_build/` |
 | Review studio | Line-by-line verification, decisions, new-version photo inbox, **Release tab (v2, 2026-10-27)**; saves to the page's database | artifact `MVognnZQrtRQ6QCMaF7341`; `review/`, `review_build/` |
 | Font fill-in sheet | 2-page template (Letter; A4 variant not in the repository) + ingest. The original `ingest_fillin.py` is lost; rebuilt 2026-12-01 as `tools/fillin_font.py` (photos → separate test font, optional base font, proof sheet; [docs/font-fillin.md](docs/font-fillin.md)) | `claude/fillin_sheet.pdf`, `tools/fillin_font.py` |
-| Business-model research | Report comparing all monetization routes (2026-10-27) | research report in the chat of that date |
+| Business-model research | Report comparing all monetization routes (2026-10-27) | [`claude/Business Models for a Numbered Handwritten-Poetry Series_ Audience, Income and Literary Credibility.md`](<../claude/Business Models for a Numbered Handwritten-Poetry Series_ Audience, Income and Literary Credibility.md>) |
 | Repository | Private `4444J99/journal-handwritten-web` (working name), seeded 2026-10-27 from both artifacts: `site/` (merged piece, deployable), `studio/`, `tools/check.py`, checksums, CI + manual Pages workflow. Source of record from here on | github.com/4444J99/journal-handwritten-web |
 | Earlier prototypes | Reader (`9hrwYckEYpMQFqkbBT4eX4`), canvas test (`1ppNwGfhEi1qMmUWhpKPXA`), research report (`EzChFp1LM3f5jp4ZitWFFF`) | superseded by the merged piece |
 
@@ -189,6 +193,7 @@ Note (2026-10-28, updated 2026-11-05): merged-piece version 4 was edited directl
 - Version strip: each thumbnail labelled with its date when the data has one, else n/N (1 = earliest).
 - Not changed: "Unfold" (third content button) showing whole pages far away and lines close in is its design, not a mode reset.
 - Tested in headless Chromium at 1280×900 and 390×844 (light and dark), no console errors. Not yet tested on a real iPhone.
+- Since then: the Controls bar above was replaced by the menu launcher the author chose on 2026-11-06 (`docs/decisions.md`). `tools/verify_site.mjs` checks the menu in its place and, since 2026-12-01, measures the zoom cap and the upright close views (`docs/verification/site-v4-zoom-upright-2026-12-01.md`).
 
 ## Standing rules (author)
 - No AI-written creative or interpretive text visible in any presentation; creative writing is his. Technical writing may be AI-generated.
@@ -203,8 +208,9 @@ Note (2026-10-28, updated 2026-11-05): merged-piece version 4 was edited directl
 - Leaning: **one poem per week** (each needs edits, response end note, footnotes, endnotes, citations, academic note, social content).
 
 ## Business model (from the 2026-10-27 research; recommendations, not decisions)
+Author decision on the whole (#27): all product types and models stay open; nothing is ruled out. Every line below is a research recommendation, not a decision.
 - Post the n/100 series free to build the audience. Keep the interactive web piece free (e-lit prizes reward open work).
-- Hold a **Reserve** of 15–30 strongest poems that never appear online in any form, for journals that count any online appearance (including paywalls, drafts, fragments, scans) as published. *Rattle* accepts self-posted work, so posted poems can still go there.
+- *Superseded 2026-11-29: the author dropped the Reserve (#207, `docs/decisions.md`); kept here as the research's original recommendation.* Hold a **Reserve** of 15–30 strongest poems that never appear online in any form, for journals that count any online appearance (including paywalls, drafts, fragments, scans) as published. *Rattle* accepts self-posted work, so posted poems can still go there.
 - Income: membership for the version and notes layers (~$5/mo) plus a live writing-circle tier; small numbered print editions per poem; Kickstarter for the collected and facsimile editions after poem 100.
 - Font: keep exclusive during the series; license later (letterforms are not copyrightable in the US, font software is).
 - Avoid: NFTs as a core model, paywalling the core work, selling the original notebook, self-publishing the full collection before trying contests with a different manuscript.
@@ -301,7 +307,9 @@ Work is in an isolated branch `t08/source-regions-pilot-2026-11-05`; nothing is 
 - **Evidence**: owner prototype reproduced headless — 0 atlas pixels outside 22 line regions, all 22
   source line ids used, no console errors (`docs/pilots/t08-p001/evidence/`).
 - **Hand-offs**: Cut and Key Sheet/page:line:word cipher contracts are prepared for author-operated
-  tools and staged through the studio integrator; no UI is built. T02's identifier/deposit contract
+  tools and staged through the studio integrator; no UI is built. The Key Sheet contract now has its private tool,
+  `tools/key_sheet.py` (validate, encipher, resolve; 2026-12-01, issue #52); it waits for the author's
+  key sheet and sentence. T02's identifier/deposit contract
   was not located, so ids stay provisional. T03's clearance contract is a draft (PR #119), not
   authority.
 - **Open artistic questions** remain as mapped in `docs/pilots/t08-p001/decision-map.md`: chance vs

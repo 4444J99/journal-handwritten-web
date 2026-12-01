@@ -76,6 +76,12 @@ def clamp(v, lo, hi):
 # ------------------------------------------------------------------ measure (reads the repo once)
 
 def measure(page_id: str, root: Path = ROOT) -> dict:
+    return measure_with_ids(page_id, root)[0]
+
+
+def measure_with_ids(page_id: str, root: Path = ROOT) -> tuple:
+    """(measurements, line ids): the ids are in the order of the measurements' lines and are kept
+    out of the file itself (tools/translation_audio.py aligns a translation's lines by them)."""
     sys.path.insert(0, str(root / "tools"))
     import facsimile_post as fp
     from PIL import Image
@@ -102,7 +108,7 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
         n = crop.width * crop.height
         return sum(crop.histogram()[:INK_THRESHOLD]) / n if n else 0.0
 
-    lines, status = [], {}
+    lines, status, ids = [], {}, []
     for s, ls in enumerate(fp.page_blocks(inp, page_id)):
         for ln in ls:
             box = (ln.get("geometry") or {}).get("studioBox")
@@ -118,6 +124,7 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
                 cx1 = x1 + (x2 - x1) * c // PROFILE_COLUMNS
                 cx2 = x1 + (x2 - x1) * (c + 1) // PROFILE_COLUMNS
                 profile.append(round(dark_share((cx1, y1, max(cx1 + 1, cx2), y2)), 4))
+            ids.append(ln["id"])
             lines.append({
                 "stanza": s,
                 "syllables": cnt["syllables"],
@@ -135,7 +142,7 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
     for ln in lines:
         ln["stanza"] = remap[ln["stanza"]]
     hist = gray.histogram()
-    return {
+    return ({
         "schema": MEASUREMENTS_SCHEMA,
         "tool": TOOL_VERSION,
         "page": page_id,
@@ -167,7 +174,7 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
         "syllables_by_stanza": [[ln["syllables"] for ln in lines if ln["stanza"] == s] for s in range(len(stanzas))],
         "scan_sha256": sha256_bytes(scan_bytes),
         "lines": lines,
-    }
+    }, ids)
 
 
 def check_measurements(m: dict) -> None:

@@ -35,7 +35,8 @@ author performance.
 |---|---|---|
 | Nine reserved spec decisions | Expanded into a finite, combined 14-choice sheet; unresolved | D01–D10 retain the original choices; D11–D14 cover the texture/reader questions, with struck/illegible and rights/privacy kept separate |
 | Phase 1: script, prompter, alignment, cutter, minimal engine, 50 prompts | Technical pilot implemented and verified only to the scope of the receipt; author recording/listening open | Reproducible fixture run, packet, explicit interval alignment/cutter and private listening workbench; no claim of a completed forced-aligner run or of an intelligible poem line |
-| Phase 2: full forward bank, 3–4 sessions | Deferred behind real pilot and listening | The historical 2.5–4-hour estimate is not a current recording request; actual coverage/work estimate follows the accepted method |
+| Phase 2: full forward bank, 3–4 sessions | Script ready; recording deferred behind real pilot and listening | [Voice front end](voice-front-end.md) generates the full diphone script (1,680 targets, 953 prompts, `prompts.json` for the existing prompter); carrier D02 and the other recording choices stay with the author |
+| Phase 2 (recording) | Deferred behind real pilot and listening | The historical 2.5–4-hour estimate is not a current recording request; actual coverage/work estimate follows the accepted method |
 | Phase 3: engine v1 | Not complete | Full-corpus pronunciation/coverage, pitch marks, TD-PSOLA/prosody, codec offsets, interop, listening and device performance remain later work |
 | Phase 4: performed Red Room supplement | Deferred, author owned | Software reversal is labeled separately; no performed material was generated or requested |
 | Phase 5: reader and studio integration | Staged owner contracts | [Integration handoff](integration-handoff.md); live reader/studio wiring waits for accepted real sound direction and the respective integrators |
@@ -58,7 +59,7 @@ current T09 request explicitly reverses that dependency: prepare and test the to
 | iPhone silent-switch choice | Open, author owned and device dependent | D14; no forced `playback` session policy or silent-media bypass; no real iPhone acceptance claimed |
 | Raw-library privacy | Private hold during this task; long-term choice open | D09 separate from voice reuse D08 and release of a rendered poem |
 | Struck/illegible treatment | Open; separate choices | D12/D13; no ghost-layer default, inferred pronunciation or silently omitted unknown word |
-| Phases 1–5: full session, `audio.js`, pronunciation/Sound review, versions, weekly workflow | Staged beyond listening gate | Acquisition/identity/lifecycle/release contracts prepared; no live `audio.js`, bank or studio collection is claimed delivered |
+| Phases 1–5: full session, `audio.js`, pronunciation/Sound review, versions, weekly workflow | Pronunciation pipeline built (2026-12-01); the rest staged beyond listening gate | Acquisition/identity/lifecycle/release contracts prepared; no live `audio.js`, bank or studio collection is claimed delivered |
 | Add the plan to both plan copies | Dated T09 addenda | `docs/plan.md` and `claude/plan.md` retain their earlier text and add this current bounded plan |
 
 ## What unblocks the next milestone

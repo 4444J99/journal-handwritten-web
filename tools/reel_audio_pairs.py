@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reel options paired with audio options, for the author to hear and see together (#255).
 
-The reel movement options (A to E, `tools/media_options.py`) and the audio and MIDI options
+The reel movement options (A to E and V, `tools/media_options.py`) and the audio and MIDI options
 (1 to 4, `tools/poem_audio.py`) are on main separately. This tool pairs them for one page:
 every reel movement at one length (30 seconds by default) x every card placement x every audio
 option x two tempos (30 and 60 BPM by default), each as a playable MP4 (the silent reel with

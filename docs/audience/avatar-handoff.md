@@ -77,6 +77,24 @@ Reuse of the documented 1080 × 1080 square, 540-pixel circle preview and 110-pi
 
 T07's eventual handoff should provide exact asset paths, formats, dimensions, hashes, source lineage, author selection/approval reference, and privately reviewed crop previews. Poem scans and kit contents must use T03's clearance contract; T06/T07 must not create independent release logic. Existing ownership stays intact, and all identity/source labels remain versforms. ETCETER4 is a separate project; historical filenames are provenance, not authority to combine projects.
 
+### Review sheet for D13 (tool)
+
+`tools/avatar_options.py` builds the proposed QA set for any number of candidate files kept outside
+git (the recovered `v3`, a recovered `v2`, a mirrored-legs alternate once one exists), side by side and
+with none chosen:
+
+```
+python3 tools/avatar_options.py v3.jpg v2.jpg --out OUTSIDE_REPO/avatar-options \
+    --label v3="supplied v3" --label v2="recovered v2"
+```
+
+For each candidate it writes the 1080 x 1080 square (never enlarged, never cropped), circle previews
+at 540 and 110 px with transparent corners, and numbers only: paper colour, ink bounding box, ink
+clipped by the circle, the smallest gap from ink to the circle's edge, the ink share at 110 px against
+1080 px (a faint line that disappears at small size shows as a drop), and whether the file carries
+metadata. `--out` must be outside the repository or under the git-ignored `release/avatar/`. It never
+edits a candidate, chooses one, posts or changes an account (#70).
+
 ## 6. Consume the T03 contract
 
 [T03 draft PR #119](https://github.com/4444J99/journal-handwritten-web/pull/119) at head `8d16284ba8b80f18398d08b8de931d8812f30429` supplies [the proposed `versforms.release-clearance.v1` contract](https://github.com/4444J99/journal-handwritten-web/blob/8d16284ba8b80f18398d08b8de931d8812f30429/docs/releases/release-clearance-contract.md). It is a proposed interface, not evidence of a cleared release. Its current packet is awaiting author/evidence; `may_publish` and `may_schedule_external_actions` are false.
