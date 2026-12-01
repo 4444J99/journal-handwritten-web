@@ -593,7 +593,11 @@ class CommandLine(unittest.TestCase):
         code, out, _ = self.run_main("page", "diary1", "--date", "2026-11-30", "--db", str(DB), "--out", str(self.d / "a"))
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines()[-1], str(self.d / "a"))
-        self.assertEqual(sum("PASS" in l for l in out.splitlines()), 4)
+        lines = out.splitlines()
+        gate_lines, limit_lines = lines[:lines.index("limits")], lines[lines.index("limits") + 1:-1]
+        self.assertEqual(sum("PASS" in l for l in gate_lines), 4)          # the four lighter-gate checks
+        self.assertTrue(limit_lines)                                       # then the platform limits (#278)
+        self.assertFalse([l for l in limit_lines if "FAIL" in l])
         code, out, _ = self.run_main("page", "diary1", "--date", "2026-11-30", "--out", str(self.d / "b"))
         self.assertEqual(code, 2)                                          # no export: exposure fails
         self.assertIn("FAIL", out)
@@ -636,7 +640,7 @@ class CommandLine(unittest.TestCase):
         unposted = out_root / "2026-12-04" / "vf-0002"
         fp.build(fp.Inputs(ROOT, DB), "diary2", "2026-12-04", unposted)
         code, out, _ = self.run_main("queue", "--rebuild-queue", "--db", str(DB), "--out-root", str(out_root))
-        self.assertIn(f"rebuilt  2026-12-04  vf-0002  diary2  gate pass  {unposted}", out)
+        self.assertIn(f"rebuilt  2026-12-04  vf-0002  diary2  gate pass  limits pass  {unposted}", out)
 
     def test_posted_paths(self):
         code, out, _ = self.run_main("posted", "--out-root", str(self.d))
