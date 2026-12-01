@@ -65,8 +65,7 @@ class Fixture:
                 shutil.copytree(ROOT / rel, base / "export" / coll)
             (base / "tools").mkdir()
             shutil.copy2(ROOT / "tools" / "corrections.py", base / "tools" / "corrections.py")  # check.py's step looks for it
-            shutil.rmtree(base / "source" / "corrections", ignore_errors=True)
-            (base / "source" / "corrections").mkdir(parents=True)
+            unlogged(base)
             cls.base = base
         return cls.base
 
@@ -75,6 +74,31 @@ class Fixture:
         root = Path(tmp) / "root"
         shutil.copytree(cls.make_base(), root)
         return root
+
+
+def unlogged(root: Path) -> None:
+    """Make `root` a consistent baseline with no corrections log: remove every review the log applied
+    (its history events, and the current review where one came from the log), rebuild the surfaces
+    that show those lines, then empty source/corrections/."""
+    canon_path = root / "source" / "canonical.json"
+    canon = json.loads(canon_path.read_text(encoding="utf-8"))
+    prefix = cx.LOG_DIR.as_posix() + "/"
+    history = canon["reviews"]["history"]
+    dropped = {ev["lineId"] for ev in history if ev["provenance"]["path"].startswith(prefix)}
+    if dropped:
+        kept = [ev for ev in history if not ev["provenance"]["path"].startswith(prefix)]
+        heads = {}
+        for ev in kept:
+            heads[ev["lineId"]] = ev["document"]
+        current = {k: (heads[k] if k in dropped else v) for k, v in canon["reviews"]["current"].items()
+                   if k not in dropped or k in heads}
+        canon["reviews"]["history"], canon["reviews"]["current"] = kept, current
+        sf.validate(canon)
+        canon_path.write_bytes(sf.encoded(canon))
+        pages = sorted({l["pageId"] for l in canon["lines"] if l["id"] in dropped})
+        quiet(cx.rebuild_surfaces, root, canon, pages, [])
+    shutil.rmtree(root / cx.LOG_DIR, ignore_errors=True)
+    (root / cx.LOG_DIR).mkdir(parents=True)
 
 
 def entry(n, line, was, now, at, prev=None, **kw):
@@ -371,6 +395,18 @@ class ApplyAndReport(unittest.TestCase):
         path.unlink()  # deleted
         self.assertTrue(any("missing" in p for p in cx.validate_all(self.root)))
         self.assertTrue(cx.check(self.root))
+
+    def test_baseline_without_the_log_is_consistent(self):
+        """The fixture's reset holds even once the repository has applied corrections of its own."""
+        clean = {n: (self.root / n).read_bytes() for n in ("source/canonical.json", "site/data/j.json",
+                                                         "site/edition/p001.html", "site/data/search.json")}
+        self.add(NEW, AT1)
+        quiet(cx.apply, self.root)
+        unlogged(self.root)
+        self.assertEqual(cx.validate_all(self.root), [])
+        self.assertEqual(cx.check(self.root), [])
+        self.assertEqual(cx.load_source(self.root).shown(LINE), self.was)
+        self.assertEqual({n: (self.root / n).read_bytes() for n in clean}, clean)
 
     def test_check_py_step(self):
         sys.path.insert(0, str(ROOT / "tools"))

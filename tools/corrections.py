@@ -613,6 +613,42 @@ def _write_if_changed(path: Path, data: bytes, changed: list[str], root: Path) -
         changed.append(path.relative_to(root).as_posix())
 
 
+def rebuild_surfaces(root: Path, canon: dict, pages: list[str], changed: list[str]) -> None:
+    """Rebuild, from `canon` (already written), every committed surface that shows the text: the reader
+    data, the card measurements of `pages`, the editions and card index, and the search index. Writes a file
+    only when its bytes change, appending its path to `changed`."""
+    root = Path(root)
+    updated = canon
+    # reader data
+    for name, body in sf.build_outputs(updated).items():
+        _write_if_changed(root / name, body, changed, root)
+    # the card's measurements
+    src = Source(updated)
+    pron = prosody.dictionary()
+    for page in pages:
+        p = prosody.path_for(root, page)
+        doc = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+        current = doc is not None and not prosody.problems(doc, prosody.page_lines(updated, src.reviews, page))
+        if not current:
+            if pron is None:
+                raise Refused("the card measurements need `pronouncing` (python3 tools/bootstrap_env.py)")
+            _write_if_changed(p, prosody.dump(prosody.measure_page(updated, src.reviews, page, pron)), changed, root)
+    # editions and the reader's card index
+    import build_edition as be
+    import search_index as si
+    files, _, cards_body = be.build_all(root)
+    out = root / EDITIONS
+    for p in sorted(out.glob("*.html")):
+        if p.name not in files:
+            p.unlink()
+            changed.append((EDITIONS / p.name).as_posix())
+    for name, text in files.items():
+        _write_if_changed(out / name, text.encode("utf-8"), changed, root)
+    _write_if_changed(root / CARDS, cards_body.encode("utf-8"), changed, root)
+    # search
+    _write_if_changed(root / SEARCH, si.text(si.site_index(root)).encode("utf-8"), changed, root)
+
+
 def apply(root: Path, db: Path | None = None, posts: Path | None = None, backup: Path | None = None) -> dict:
     """Carry every pending entry into the canonical source and rebuild what shows the text."""
     root = Path(root)
@@ -645,35 +681,9 @@ def apply(root: Path, db: Path | None = None, posts: Path | None = None, backup:
         return {"applied": events, "left": left, "changed": changed,
                 "packages": {"rebuilt": [], "posted": [], "skipped": None}}
 
-    # reader data
-    for name, body in sf.build_outputs(updated).items():
-        _write_if_changed(root / name, body, changed, root)
-    # the card's measurements
     src = Source(updated)
     pages = sorted({src.lines[lid]["pageId"] for lid in logged})
-    pron = prosody.dictionary()
-    for page in pages:
-        p = prosody.path_for(root, page)
-        doc = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
-        current = doc is not None and not prosody.problems(doc, prosody.page_lines(updated, src.reviews, page))
-        if not current:
-            if pron is None:
-                raise Refused("the card measurements need `pronouncing` (python3 tools/bootstrap_env.py)")
-            _write_if_changed(p, prosody.dump(prosody.measure_page(updated, src.reviews, page, pron)), changed, root)
-    # editions and the reader's card index
-    import build_edition as be
-    import search_index as si
-    files, _, cards_body = be.build_all(root)
-    out = root / EDITIONS
-    for p in sorted(out.glob("*.html")):
-        if p.name not in files:
-            p.unlink()
-            changed.append((EDITIONS / p.name).as_posix())
-    for name, text in files.items():
-        _write_if_changed(out / name, text.encode("utf-8"), changed, root)
-    _write_if_changed(root / CARDS, cards_body.encode("utf-8"), changed, root)
-    # search
-    _write_if_changed(root / SEARCH, si.text(si.site_index(root)).encode("utf-8"), changed, root)
+    rebuild_surfaces(root, updated, pages, changed)
     # facsimile packages
     packages = {"rebuilt": [], "posted": [], "skipped": None}
     posts = Path(posts) if posts is not None else root / POSTS
