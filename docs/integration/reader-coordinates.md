@@ -96,6 +96,10 @@ the tools tokenize `originalText`.
     unaddressable.
   - **Grammar parity** with `validate_coord.parse_coord`.
   - Address parse, format and resolve, markup hiding, and the `addressable` rules.
+- `tests/test_variorum_properties.mjs` (JHW #395): generated lines from a fixed seed segment
+  losslessly, tokenize exactly as the Python tool (including whitespace the two languages'
+  regex classes disagree on, such as U+0085 and U+FEFF), round-trip every word, `.C` and `.p`
+  address, and keep every existing version's coordinates when an unrelated version is added.
 - `tests/reader-coords-dialog.test.mjs`: headless Chrome over the real `site/`, with one fixture
   note served as `data/notes.json`. At 1280px and 390px wide it checks:
   - an address URL opens the selection;
