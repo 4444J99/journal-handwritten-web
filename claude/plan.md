@@ -8,6 +8,8 @@ Public content audit (WANTED, "show the work alone"; author's rule: no AI-writte
 
 Audio and MIDI from a page's measurements (#219; #207 "Audio": every loop completes more than once, the syllable pulse ducks and pans and makes no sound, tempo is the author's, MIDI with every parameter): `tools/poem_audio.py` writes numbers-only measurements, then a JSON score, MIDI at 20/30/40/60/100 BPM and a standard-library WAV preview for four OPTIONS, none chosen; diary1 outputs in `audio_build/options/diary1/`; see `docs/audio/poem-audio.md`. Open for the author: tempo, which option or layers go further, pulse mode.
 
+Card record (#222; author, #207: card as uniform textual data that will drive audio and visuals, wants meter, prosody, weather and planetary charting, dates estimated "like archaeologists"): `tools/card_fields.py` adds a computed `record` to each package's `card.json` (prosody, scan, planets, weather from a cache only, date estimate with evidence, provenance on every field); no slide shows it. See `docs/facsimile.md`, "The card record".
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;
