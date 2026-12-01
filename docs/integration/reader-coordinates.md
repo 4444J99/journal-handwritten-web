@@ -14,8 +14,14 @@ builder and its store are in `variorum-ast-store.md`. This page covers what the 
 - **Loupe.** Tapping a word opens a small panel for it. The panel shows the word's address
   (`P01.S02.L02.W03`), its characters (`C01`…), its punctuation (`p1`…), and buttons that select
   its sentence, line or stanza. Tapping a character or a punctuation mark narrows the address to
-  `….C02` or `….p1`. On phone width (<768px) the loupe docks to the bottom of the screen.
-- **Notes drawer.** **Notes (n)** opens a side panel (a bottom panel on phone width). It lists
+  `….C02` or `….p1`. On a phone (narrower than 768 px, or a landscape screen at most 500 px high;
+  `PHONE_QUERY` in `site/reader-coords.js`) the loupe docks to the bottom of the screen, just above the bar.
+- **Phone layout** (issue #315). On a phone the dialog fills the screen inside the safe area (notch,
+  status bar, home bar), and the bar with Close, Labels, Notes and Copy link sits at the bottom, where
+  the thumb reaches it. Every button is at least 44 px; the words of the poem are inline and keep the
+  line's own height.
+- **Notes drawer.** **Notes (n)** opens a side panel (on a phone: a bottom panel above the bar in
+  portrait, a right-hand column in landscape). It lists
   the author's notes on this version from `site/data/notes.json`: line marks with their word
   selectors (offsets in code points, as the studio stores them), and version-level critical notes. The panel has kind filters (Footnotes, Endnotes,
   Critical notes) and a **Go to** button that selects the note's word or line. Words that carry

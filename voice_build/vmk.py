@@ -26,8 +26,10 @@ else:  # pragma: no cover
 SPANS = ("rev", "mirror", "perf")
 F0_RANGE = (40.0, 500.0)
 RATE_RANGE = (0.25, 4.0)
-TRAILING_PUNCT = ".,;:!?—–…\"')]"
-LEADING_PUNCT = "\"'(["
+TRAILING_PUNCT = ".,;:!?—–…\"')]’”"
+# The edge characters tools/pronunciation.py strips from a word; word_key() strips the same set and
+# writes curly apostrophes as ASCII, so its keys match that pipeline's lexicon.
+EDGE = "\"'()[]{}.,!?;:…—–-_*‘’“”"
 _TOKEN = re.compile(r"\s+|<[^>]*>?|\{[^}]*\}?|//|/|\^|[^\s<{/^]+")
 _TAG = re.compile(r"<\s*(/?)\s*([a-z0-9]+)\s*([^>]*)>\Z")
 
@@ -50,7 +52,7 @@ def _number(text, low, high, what, offset):
 
 def word_key(text: str) -> str:
     """Lexicon key of a word token: lower case, surrounding punctuation removed."""
-    return text.strip(LEADING_PUNCT + TRAILING_PUNCT).lower()
+    return text.replace("’", "'").replace("‘", "'").strip(EDGE).casefold()
 
 
 def parse(text: str) -> list:
