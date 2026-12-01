@@ -14,7 +14,8 @@ seeded shuffles, hand moves, and (PR #364) `draw` / `remove` steps for drawn-in 
 exactly from the piece's source lines (`replay_order` in `tools/cut_up.py`). Drawing and removing
 are selection, not ordering, so they do not change the order mode. The atom-level steps
 (`select`, `keep`, `fold-in`, `stop`) and the `author-cut-private` session record below are not
-built.
+built. An erasure's dropped lines are masked on the scan in the reader and in the Cut tab's preview
+(issue #416; see "Erasure on the scan" below).
 
 ## Why this shape
 
@@ -126,6 +127,41 @@ The studio integrator owns the version record. T08 only requires that the new ve
 - keeps borrowed-line credit fields;
 - records the method (`method:cut-v1` or the studio's equivalent) with status and limits;
 - is re-checked for the target scope before it is shown outside the private preview.
+
+## Erasure on the scan (reader and Studio)
+
+**Built (issue #416, 2026-12-01).** An erasure version is shown on the page image itself: each line
+the erasure drops is masked on the scan, and each kept line is left untouched.
+
+- **Which lines.** The dropped lines are `foldInModel(...).dropped` in `site/reader-features.js`:
+  the lines of the version named by `sourceVersion` that the erasure's `P` does not keep. An
+  erasure with no `sourceVersion` drops nothing that can be shown, so it gets no masks.
+  `erasureMasks(version, {pieces, pages})` pairs each dropped line with its normalised page box
+  (the reader's line geometry); a dropped line without a usable box gets no mask.
+- **Style.** A mask is the struck-line style of the reader (`del`, `.pl .st`): the ground colour
+  over the line's box and one 1.5px ink rule through it at 46% of its height. It is presentation
+  only and adds no text.
+- **Where, in the reader.** While an erasure is the version in view, masks are drawn on every scan
+  leaf of its page (book scan view, study scan), on the facsimile dialog's scan (the overlay follows
+  the image through zoom), and on the canvas draw path (`drawItem`: the whole-page crop and each
+  line crop). An erasure keeps blocks its source version owns, so no line names it: the erasure is
+  "in view" when the reader chose it (its version control, or a `#piece/<piece>/<version>` link),
+  and the book's version control marks it current. Choosing any other version, tapping a line, or
+  turning the page clears it. Closing the book keeps it on the canvas until the book is opened
+  again; a version stack of the same piece on the canvas shows its own selected version instead.
+- **Where, in the Studio.** With the Cut tab's method set to `erasure`, a preview above the line
+  list shows each page of the cut with its struck lines masked the same way
+  (`cutUpErasureMasks` in the cut-up helper block), so the author sees what the reader will show.
+- **Data.** No erasure version exists in `site/data/j.json` yet; nothing here adds one. The tests
+  use the fixture in `tests/fixtures/erasure/` (`version.json`: an erasure of `p001` keeping
+  blocks 0, 2 and 4 of `diary1`). `node tests/fixtures/erasure/build.mjs OUT_DIR` writes a fixture
+  build of the site with it (site/ itself is not written), and
+  `node tools/verify_site.mjs --site OUT_DIR` checks that build.
+- **Tests.** `tests/reader-erasure.test.mjs` (Chromium, desktop and a phone with reduced motion):
+  every dropped line's box is covered, no kept line's box is touched, the facsimile overlay sits
+  on the scan, the canvas masks exactly the dropped lines, and choosing the original version
+  removes every mask. `tests/test_reader_cut_up.mjs` and `tests/test_cut_up.mjs` test the mask
+  models without a browser.
 
 ## Eligibility invariants (must be tested)
 

@@ -208,6 +208,10 @@ details.tn ul{margin:4px 0;padding-left:18px}
 .up-row{display:flex;gap:8px;flex-wrap:wrap}
 .cut-line{margin:10px 0;padding:8px 0;border-top:1px solid var(--rule)}
 .cut-line.struck .txslot,.cut-line.struck .crop{opacity:.45;text-decoration:line-through}
+.cut-scans{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}
+.cut-scan{position:relative;margin:0;max-width:min(100%,360px);background:var(--scan);border:1px solid var(--rule);border-radius:4px;line-height:0}
+.cut-scan img{display:block;width:100%;height:auto;user-select:none}
+.cut-scan .er-mask{position:absolute;background:var(--scan);background-image:linear-gradient(var(--ink),var(--ink));background-repeat:no-repeat;background-position:0 46%;background-size:100% 1.5px;pointer-events:none}
 .cut-line .cut-from{font-size:12px;color:var(--muted,#666);margin:2px 0 4px}
 .cut-draw select{max-width:100%;min-width:0;flex:1 1 220px}
 .staged{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--rule-2)}
@@ -1491,6 +1495,7 @@ function renderCut() {
     h('p', { class: 'note' }, 'Order: ' + cutOrderSummary() + '. The order and any shuffle seeds are saved with the version.'),
     CUT.msg ? h('p', { class: 'note' }, CUT.msg) : null,
     saved.length ? h('p', { class: 'note' }, saved.length + ' cut-up or erasure version' + (saved.length > 1 ? 's' : '') + ' saved for this piece' + (saved[0].at ? ' (newest ' + fmtDate(saved[0].at) + ')' : '') + '.') : null);
+  if (CUT.method === 'erasure') root.append(cutErasurePreview());
   const list = h('div', { class: 'cut-list' });
   CUT.order.forEach((id, n) => {
     const { l, p } = S.lines.get(id) || {};
@@ -1549,6 +1554,27 @@ function renderNotesTab() {
     frame.style.cssText = 'width:100%;min-height:78vh;border:1px solid var(--rule);border-radius:10px;background:var(--surface)';
     root.append(frame);
   }
+}
+// Erasure preview (JHW #416): each page of the cut with its struck lines
+// masked, as the reader will show the saved erasure on the scan. Masks only.
+function cutErasurePreview() {
+  const wrap = h('div', { class: 'cut-scans', role: 'group', 'aria-label': 'Erasure preview' });
+  for (const { page, masks } of cutUpErasureMasks(CUT.order, CUT.struck, id => { const e = S.lines.get(id); return e && e.p ? { page: e.p.id, box: e.l.box } : null; })) {
+    const p = S.pages.get(page); if (!p) continue;
+    const fig = h('figure', { class: 'cut-scan', role: 'button', tabindex: '0', 'aria-label': 'Scan of ' + page + ', open page' });
+    fig.dataset.page = page;
+    fig.append(h('img', { src: p.img, alt: 'Scan of ' + page, loading: 'lazy', draggable: 'false' }));
+    for (const m of masks) {
+      const [x0, y0, x1, y1] = m.box, d = h('div', { class: 'er-mask' });
+      d.dataset.erased = m.id;
+      d.style.cssText = `left:${x0 * 100}%;top:${y0 * 100}%;width:${(x1 - x0) * 100}%;height:${(y1 - y0) * 100}%`;
+      fig.append(d);
+    }
+    fig.addEventListener('click', () => openViewer(page));
+    fig.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openViewer(page); } });
+    wrap.append(fig);
+  }
+  return wrap;
 }
 // "Draw a line from another piece": pick a piece, pick one of its lines,
 // append it to the cut. Cut-up only; an erasure keeps its own lines.
@@ -1843,6 +1869,26 @@ function cutUpBadVersions(versions, poolOf, pieceId) {
     for (const b of cutUpReserveSources(v, poolOf)) bad.push(b);
   }
   return bad;
+}
+// Erasure preview (JHW #416): the masks the reader draws for an erasure, per
+// page, from the Cut tab's state. order: the line ids in the cut; struck: the
+// ids the author struck (an Array or Set); lineAt(id) -> {page, box} or null,
+// box being the line's normalised [x0, y0, x1, y1] on its page image. Returns
+// [{page, masks: [{id, box}]}] in order of first appearance, every page that
+// holds a line of the cut listed (a page with nothing struck has no masks).
+// A struck line with no usable box gets no mask. No text.
+function cutUpErasureMasks(order, struck, lineAt) {
+  const gone = struck instanceof Set ? struck : new Set(struck || []);
+  const pages = new Map();
+  for (const id of order || []) {
+    const at = lineAt(id);
+    if (!at || !at.page) continue;
+    if (!pages.has(at.page)) pages.set(at.page, []);
+    const b = at.box;
+    if (!gone.has(id) || !Array.isArray(b) || b.length !== 4 || b.some(n => !Number.isFinite(n)) || b[2] <= b[0] || b[3] <= b[1]) continue;
+    pages.get(at.page).push({ id, box: b.slice() });
+  }
+  return [...pages].map(([page, masks]) => ({ page, masks }));
 }
 /* cut-up helpers end */
 function seriesList() {

@@ -85,6 +85,11 @@ body.xfer #cv{visibility:visible}
 .leaf rect{fill:transparent;transition:fill .5s var(--ease),stroke .3s}
 .leaf rect.on{fill:var(--hl)}
 .leaf.ol rect{stroke:var(--ui-3);stroke-width:1.2;vector-effect:non-scaling-stroke}
+/* Erasure masks (JHW #416): a dropped line is covered on the scan and struck like a cancelled line (del, .pl .st). */
+svg.erm{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+svg.erm rect.er-mask{fill:var(--sheet);stroke:none;transition:none}
+svg.erm line.er-strike{stroke:var(--ink);stroke-width:1.5px;vector-effect:non-scaling-stroke}
+#fx-panel-scan{position:relative}
 .leaf rect.crop{fill:none;stroke:var(--amber);stroke-width:2;vector-effect:non-scaling-stroke}
 .leaf.tap svg{pointer-events:auto}
 .leaf.tap rect{cursor:pointer}
@@ -2126,6 +2131,21 @@ function derivedPhoto(url){
   if(!image){image=new Image();derivedPhotos.set(url,image);image.onload=()=>{tileGen++;clearTiles();setDirty();};image.src=url;}
   return image.complete && image.naturalWidth ? image : null;
 }
+// Erasure masks in view (JHW #416), by page id: [{id, key, box}], set by syncErasure().
+// CV_ERASE: the erasure that was in view when the book closed; the canvas keeps showing it.
+let ERASE = {key:"", versionId:null, pages:new Map()}, RF_MOD = null, RF_LOADING = null, CV_ERASE = null;
+// Cover the dropped lines of the erasure in view that fall in a drawn crop of page pid
+// (the struck-line style: the ground colour over the line, one ink rule through it).
+function eraseIn(g, a, w, h, crop, pid, only, bg){
+  const ms = ERASE.pages.get(pid); if (!ms || !RF_MOD) return;
+  g.globalCompositeOperation = "source-over";
+  for (const m of ms){
+    if (only && m.key !== only) continue;
+    const [x, y, bw, bh] = RF_MOD.boxInCrop(m.box, crop, w, h);
+    g.globalAlpha = a; g.fillStyle = bg || TH.sheet; g.fillRect(x, y, bw, bh);
+    g.globalAlpha = a * .85; g.fillStyle = TH.ink; const t = Math.max(bh * .05, .5); g.fillRect(x, y + bh * .46 - t / 2, bw, t);
+  }
+}
 function drawItem(g, it, am, S, ox, oy, tile, straighten, prio, ov){
   const st = ov || {x:it.dx, y:it.dy, r:it.dr, s:it.ds, a:it.da};
   const a = st.a * am; if (a < .004 || it.hide) return;
@@ -2145,6 +2165,7 @@ function drawItem(g, it, am, S, ox, oy, tile, straighten, prio, ov){
     if (!src){ g.globalAlpha = a * .18; g.globalCompositeOperation = "source-over"; g.fillStyle = TH.ink; g.fillRect(-w / 2 + w * .06, -h * .12, w * .88, h * .24); return; }
     g.globalAlpha = a; g.globalCompositeOperation = TH.blend;
     g.drawImage(src[0], src[1], src[2], src[3], src[4], -w / 2, -h / 2, w, h);
+    if (ERASE.pages.size) eraseIn(g, a, w, h, it.crop, P[it.pi].id, it.L.b + "-" + it.L.l, TH.desk); // a line crop lies on the desk
   } else if (it.kind === "g"){
     // A ghost slot (JHW #30 step 3): a dimmed outline and its number only.
     // No title, line or scan ever renders here.
@@ -2183,6 +2204,7 @@ function drawItem(g, it, am, S, ox, oy, tile, straighten, prio, ov){
     }
     const src = pageSrc(it, need, tile, prio);
     if (src){ g.globalCompositeOperation = TH.blend; g.drawImage(src[0], src[1], src[2], src[3], src[4], -w / 2, -h / 2, w, h); }
+    if (ERASE.pages.size) eraseIn(g, a, w, h, page.c, page.id);
   }
 }
 
@@ -2959,7 +2981,7 @@ function observeBgs(root){
     if (BG_IO) BG_IO.observe(el); else el.style.backgroundImage = "var(--tb)";
   }
 }
-new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) observeBgs(n); }).observe(document.documentElement, {childList:true, subtree:true});
+new MutationObserver(ms => { let leaf = false; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1){ observeBgs(n); if (!leaf && n.matches && (n.matches(".leaf,.fx-scan,.fx-dialog") || n.querySelector(".leaf,.fx-scan"))) leaf = true; } if (leaf) syncErasure(); }).observe(document.documentElement, {childList:true, subtree:true});
 function thumbStyle(p, H, single = false){
   if(p.derivedRender==='photo' && p.photo?.url)return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${esc(JSON.stringify(p.photo.url))});background-size:contain;background-position:center;background-repeat:no-repeat`;
   if(p.derivedRender){const c=document.createElement("canvas");c.width=p.iw;c.height=p.ih;const g=c.getContext("2d");g.fillStyle=TH.sheet;g.fillRect(0,0,c.width,c.height);g.fillStyle=TH.ink;g.font='34px "Etceter4 Diary"';g.textBaseline="top";p.B[0].L.forEach((t,i)=>{const b=p.box['0-'+i];g.fillText(t,b[2]*p.iw,b[3]*p.ih);});return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${c.toDataURL()});background-size:contain`;}
@@ -3666,7 +3688,7 @@ function pinchClose(){ if (side === "book" && !xfer){const source=variorumSource
 function closeBook(){
   if (xfer || side !== "book") return;
   releaseAtlases();
-  closePanels(); hideUI(true); stopPlay(); stopHF(); sourceChanged(); B.unavailableHash = null; B.pieceSource = null;
+  closePanels(); hideUI(true); stopPlay(); stopHF(); sourceChanged(); CV_ERASE = erasureInView() ? {...B.pieceSource} : null; B.unavailableHash = null; B.pieceSource = null;
   // anchor: the highlighted line, else the page in view
   let pid = B.mode === "journal" ? B.pid : B.mode === "hf" ? B.hfId : (() => { const Pp = B.pal; if (!Pp) return B.pid; const s = Pp.steps[Math.max(0, B.palStep - 1)]; return s ? Pp.W[s.k].lines[s.lines[0]].page : B.pid; })();
   if (!BYID[pid]) pid = P[0]?.id;
@@ -3746,7 +3768,7 @@ function closeBook(){
 }
 function afterCanvas(){
   bst.innerHTML = ""; // free the DOM pages
-  syncControls(); setHash(); interacted(); setDirty();
+  syncControls(); setHash(); interacted(); setDirty(); syncErasure();
   if (document.activeElement && document.activeElement !== body && document.activeElement !== menuButton && !ov.contains(document.activeElement)) document.activeElement.blur();
 }
 
@@ -3849,6 +3871,11 @@ function bookPiece(){
 }
 function bookCurVer(g){
   const p = curPage(), pc = PIECES[g];
+  // An erasure keeps blocks its source version owns, so no block names it: when the reader
+  // chose it (version control or link), it is the version in view on its own pages (JHW #416).
+  const ps = B.pieceSource;
+  if (ps && pc && ps.pieceId === pc.id){ const vi = pc.V.findIndex(v => v.id === ps.versionId);
+    if (vi >= 0 && pc.V[vi].method === "erasure" && (pc.V[vi].P || []).some(m => m[0] === p.id)) return vi; }
   if (B.focus && B.focus.pid === p.id){ const blk = p.B[+B.focus.k.split("-")[0]]; if (blk && blk.g && blk.g[0] === g && blk.v !== undefined) return blk.v; }
   const vs = p.B.filter(b => b.g && b.g[0] === g && b.v !== undefined).map(b => b.v);
   return vs.includes(pc.top) ? pc.top : vs.length ? Math.max(...vs) : pc.top;
@@ -3860,7 +3887,9 @@ function goVersion(g, vi){
   const cur = curPage();
   if (to.xv && !cur.xv) B.ret = cur.id;
   const dir = to.i > cur.i ? 1 : to.i < cur.i ? -1 : 0;
-  B.unavailableHash = null; B.pieceSource = null; B.pid = pid; B.focus = to.B[b] && to.B[b].L.length ? {pid, k:b + "-0"} : null;
+  // An erasure is named by the selection itself, not by a focused line (whose block belongs to its source version).
+  const erasure = V.method === "erasure";
+  B.unavailableHash = null; B.pieceSource = erasure ? {pieceId:pc.id, versionId:V.id} : null; B.pid = pid; B.focus = !erasure && to.B[b] && to.B[b].L.length ? {pid, k:b + "-0"} : null;
   renderBook(dir); applyFocus(document, true); setHash(); verUI();
 }
 function bookVerStep(d){ const g = bookPiece(); if (g === null) return; const vi = bookCurVer(g) + d; if (vi >= 0 && vi < PIECES[g].n) goVersion(g, vi); }
@@ -3870,7 +3899,7 @@ function verUI(){
   const g = S ? S.g : side === "book" && B.mode === "journal" ? bookPiece() : null;
   body.classList.toggle("stk", !!S); body.classList.toggle("hasver", g !== null && g !== undefined);
   syncCoordsButton(); // also for single-version pieces, which have no version controls
-  if (g === null || g === undefined){ verKey = ""; updateTranslationControl(); return; }
+  if (g === null || g === undefined){ verKey = ""; updateTranslationControl(); syncErasure(); return; }
   const pc = PIECES[g];
   const cur = S ? pc.st[S.layers[clamp(Math.round(S.pt), 0, S.layers.length - 1)].v] : bookCurVer(g);
   const curV = pc.V[cur], curMethod = curV.method === undefined ? 'original' : curV.method;
@@ -3900,6 +3929,7 @@ function verUI(){
   const isDerived = curMethod === 'cut-up' || curMethod === 'erasure';
   if (foldBtn) foldBtn.hidden = !isDerived;
   updateTranslationControl();
+  syncErasure();
   // The panel is for the focused version; a focus or version change makes
   // its content stale, so it closes here and re-opens on an explicit tap.
   if (foldHost) foldHost.hidden = true;
@@ -4243,6 +4273,63 @@ const variorumButton=document.createElement('button');variorumButton.type='butto
 const foldButton=document.createElement('button');foldButton.type='button';foldButton.className='b';foldButton.textContent='Fold to source';foldButton.id='v-fold-btn';foldButton.hidden=true;
 foldButton.onclick=async()=>{const source=variorumSource();if(!source)return;const host=document.querySelector('#vfold');if(!host)return;const pc=PIECES.find(p=>p.id===source.pieceId);if(!pc)return;const version=pc.V.find(v=>v.id===source.versionId);if(!version)return;const {renderFoldIn}=await import('./reader-features.js');renderFoldIn(host,version,{pieces:PIECES,pages:BYID},pid=>PIECES.some(p=>p.id===pid)?'series':'unknown');host.hidden=false;};
 document.querySelector('#dock-ver').append(foldButton);
+// Erasure on the scan (journal-handwritten-web #416): while an erasure version is the one
+// in view, each line it dropped is masked on the page image (book scan, study and revision
+// leaves, the facsimile dialog's scan, and the canvas page and line crops); kept lines are
+// untouched. Masks come from erasureMasks() in reader-features.js and add no text.
+function erasureInView(){
+  const ps = side === "canvas" ? CV_ERASE : B.pieceSource; if (!ps || (side === "book" && B.mode !== "journal")) return null;
+  const pc = PIECES.find(p => p.id === ps.pieceId), v = pc && pc.V.find(x => x.id === ps.versionId);
+  if (!v || v.method !== "erasure") return null;
+  const S = side === "canvas" && focus && !focus.out && focus.stk;
+  return S && S.g === pc.g ? null : v; // a version stack of this piece shows its own selected version
+}
+function syncErasure(){
+  const v = erasureInView();
+  if (v && !RF_MOD){ if (!RF_LOADING) RF_LOADING = import('./reader-features.js').then(m => { RF_MOD = m; syncErasure(); }, e => console.warn('erasure masks unavailable:', e.message)); return; }
+  let masks = [];
+  if (v){ try { masks = RF_MOD.erasureMasks(v, {pieces:PIECES, pages:BYID}); } catch (e){ masks = []; } }
+  const pages = new Map(); for (const m of masks){ if (!pages.has(m.page)) pages.set(m.page, []); pages.get(m.page).push(m); }
+  const key = v ? v.id + ":" + masks.map(m => m.id).join(",") : "";
+  const changed = key !== ERASE.key;
+  ERASE = {key, versionId:v ? v.id : null, pages};
+  body.classList.toggle("erased", masks.length > 0);
+  paintErasure();
+  if (changed && typeof clearTiles === "function"){ tileGen++; clearTiles(); setDirty(); }
+}
+function erasureSVG(pid, cls){
+  const ms = ERASE.pages.get(pid); if (!ms) return null;
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", cls); svg.setAttribute("viewBox", "0 0 1000 1000"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+  for (const m of ms){
+    const [x0, y0, x1, y1] = m.box.map(n => n * 1000), r = document.createElementNS(ns, "rect"), l = document.createElementNS(ns, "line");
+    r.setAttribute("class", "er-mask"); r.dataset.erased = m.key;
+    r.setAttribute("x", x0.toFixed(2)); r.setAttribute("y", y0.toFixed(2)); r.setAttribute("width", (x1 - x0).toFixed(2)); r.setAttribute("height", (y1 - y0).toFixed(2));
+    const ym = (y0 + (y1 - y0) * .46).toFixed(2);
+    l.setAttribute("class", "er-strike"); l.setAttribute("x1", x0.toFixed(2)); l.setAttribute("x2", x1.toFixed(2)); l.setAttribute("y1", ym); l.setAttribute("y2", ym);
+    svg.append(r, l);
+  }
+  return svg;
+}
+let facsMaskRO = null;
+function paintErasure(){
+  for (const leaf of document.querySelectorAll(".leaf[data-pid]")){
+    const old = leaf.querySelector(":scope > svg.erm"), want = ERASE.pages.has(leaf.dataset.pid) && !BYID[leaf.dataset.pid]?.derivedRender;
+    if (old && (!want || old.dataset.key !== ERASE.key)) old.remove();
+    if (want && (!old || old.dataset.key !== ERASE.key)){ const svg = erasureSVG(leaf.dataset.pid, "erm"); svg.dataset.key = ERASE.key; leaf.append(svg); }
+  }
+  // The facsimile dialog shows the open page's scan; its overlay tracks the image's box through zoom.
+  const img = document.querySelector("#fx-panel-scan img.fx-scan"), panel = img && img.parentElement;
+  const oldF = panel && panel.querySelector(":scope > svg.erm");
+  const pid = side === "book" && B.mode === "journal" ? B.pid : null;
+  if (oldF && (!pid || !ERASE.pages.has(pid) || oldF.dataset.key !== ERASE.key)){ oldF.remove(); if (facsMaskRO){ facsMaskRO.disconnect(); facsMaskRO = null; } }
+  if (img && pid && ERASE.pages.has(pid) && !panel.querySelector(":scope > svg.erm")){
+    const svg = erasureSVG(pid, "erm"); svg.dataset.key = ERASE.key; svg.style.inset = "auto"; panel.append(svg);
+    const place = () => { svg.style.left = img.offsetLeft + "px"; svg.style.top = img.offsetTop + "px"; svg.style.width = img.offsetWidth + "px"; svg.style.height = img.offsetHeight + "px"; };
+    place(); if (window.ResizeObserver){ facsMaskRO = new ResizeObserver(place); facsMaskRO.observe(img); facsMaskRO.observe(panel); }
+    img.addEventListener("load", place);
+  }
+}
 // Translation (journal-handwritten-web #227): a translation beside its source,
 // line by line, for the focused version. The control exists only when the
 // sidecar holds a current translation of that exact version.
@@ -4525,7 +4612,7 @@ function readHash(){
     const V = pc.V[vi], pid = V.s === "j" ? V.P[0]?.[0] : V.pg, b = V.s === "j" ? V.P[0]?.[1]?.[0] : 0;
     if (!BYID[pid] || !BYID[pid].B[b]) return {unavailable:true, requested:raw};
     const coord = parts.length === 4 ? {pieceId:pc.id, versionId:V.id, address:parts[3]} : null;
-    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", coord, pieceSource:{pieceId:pc.id, versionId:V.id}};
+    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:V.method === "erasure" ? null : b + "-0", coord, pieceSource:{pieceId:pc.id, versionId:V.id}};
   }
   // Deep links (JHW #30 step 2): #p<nnn> opens that poem. The number is the
   // one the piece is stamped with (pieceNum: the release number from the
@@ -4550,7 +4637,7 @@ function readHash(){
     if (!pc) return poolEntry(id) ? {unavailable:true, requested:raw} : {side:"canvas", c:"lines", a:"poem", seed:null};
     const V = pc.V[pc.top], pid = V.s === "j" ? V.P[0]?.[0] : V.pg, b = V.s === "j" ? V.P[0]?.[1]?.[0] : 0;
     if (!BYID[pid] || !BYID[pid].B[b]) return {unavailable:true, requested:raw};
-    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", it:itemForPiece(pc), pieceSource:{pieceId:pc.id, versionId:V.id}};
+    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:V.method === "erasure" ? null : b + "-0", it:itemForPiece(pc), pieceSource:{pieceId:pc.id, versionId:V.id}};
   }
   const t = (location.hash || "").slice(1).toLowerCase().replace(/[^a-z0-9-]/g, "").split("-").filter(Boolean);
   const alias = {zoom:"unfold", font:"type"};
@@ -4668,7 +4755,7 @@ $("#b-retry").addEventListener("click", () => { $("#err").hidden = true; boot();
 rmq.addEventListener && rmq.addEventListener("change", () => { MOTION = !rmq.matches; applyMotion(); if (!MOTION){ drift.on = false; vel.on = false; } });
 
 /* test hooks (no visible effect) */
-window.__jc = {openVariorum, openCoords, openFacsimile:openFacs, facsimile(){ return FACS_CTL ? FACS_CTL.state() : null; }, facsReady(){ return loadFacs().then(() => !!FACS_MOD); }, facsPages(){ return FACS_INDEX ? Object.keys(FACS_INDEX) : []; }, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; }, get booted(){ return booted; },
+window.__jc = {openVariorum, erasure(){ return {versionId:ERASE.versionId, masked:[...ERASE.pages.values()].flat().map(m => m.id)}; }, openCoords, openFacsimile:openFacs, facsimile(){ return FACS_CTL ? FACS_CTL.state() : null; }, facsReady(){ return loadFacs().then(() => !!FACS_MOD); }, facsPages(){ return FACS_INDEX ? Object.keys(FACS_INDEX) : []; }, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; }, get booted(){ return booted; },
   source: selectedSource, sourceBinding:selectedSourceBinding, sourceLink(source = selectedSource()){ return source ? "#" + sourceHash(source) : null; },
   mountFeatures:mountPrivateFeatures,
   selectVersion(vi){ peelToVersion(vi); }, setState, setMode,
