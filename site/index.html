@@ -3840,8 +3840,11 @@ function syncCoordsButton(){
 function canAddress(source){const hit=COORDS_MOD&&coordsVersion(source);return !!(hit&&COORDS_MOD.addressable(hit.version,BYID,DATA?.acceptedReadings));}
 function closeCoords(quiet){COORDS_TOK++;const c=B.coord;if(!c)return;c.quiet=!!quiet;c.ctl?.close();B.coord=null;}
 async function openCoords(source,address){
- // A navigation (closeCoords) while the module loads cancels this open.
- const tok=++COORDS_TOK,M=await loadCoords();if(tok!==COORDS_TOK)return false;
+ // A navigation while the module loads cancels this open: a hash change
+ // (closeCoords bumps the token) or a page/mode change, which goes through
+ // replaceState and never fires hashchange.
+ const where=()=>side+"|"+B.mode+"|"+B.pid;
+ const tok=++COORDS_TOK,at=where(),M=await loadCoords();if(tok!==COORDS_TOK||where()!==at)return false;
  const hit=M&&coordsVersion(source);if(!hit)return false;
  closeCoords(true);if(variorumClose)variorumClose();
  const origin=document.activeElement,state={pieceId:hit.pc.id,versionId:hit.version.id,address:null,quiet:false,ctl:null};B.coord=state;

@@ -68,8 +68,10 @@ function notesFixture(){
 
 test('reader coordinates: stable addresses, keyboard, notes drawer and phone width in the live page', {timeout: 90000}, async () => {
   assert.ok(target, 'an addressable version with a punctuated word exists in site/data/j.json');
+  let delayModule = 0; // ms; holds back reader-coords.js to test a pending open
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (delayModule && url.pathname === '/reader-coords.js') await new Promise(r => setTimeout(r, delayModule));
     if (url.pathname === '/data/notes.json') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(notesFixture())); return; }
     const file = path.normalize(path.join(siteDir, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
     if (!file.startsWith(siteDir)) { res.writeHead(403); res.end(); return; }
@@ -212,6 +214,24 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
       await ev('document.querySelector("#v-coords").click()');
       await until('window.__jc.coords()', 'dialog for single-version piece');
       await key('Escape');
+
+      // 8c. A deep-link open still waiting on the module is cancelled when
+      // the reader changes source (a page turn) before the module arrives.
+      delayModule = 1500;
+      await send('Network.enable'); await send('Network.setCacheDisabled', {cacheDisabled: true});
+      await send('Page.navigate', {url: 'about:blank'});
+      await send('Page.navigate', {url: base + versionHash + '/' + target.word.coord});
+      await until('window.__jc && window.__jc.book && window.__jc.book().pid', 'reader boot (delayed module)');
+      await ev('window.__jc.setMode && (document.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true})), 1)');
+      await new Promise(r => setTimeout(r, 2500));
+      const turned = await ev('location.hash');
+      assert.equal(await ev('window.__jc.coords()'), null, 'no stale dialog after a page turn: ' + turned);
+      // Without a source change the same delayed deep link still opens.
+      await send('Page.navigate', {url: 'about:blank'});
+      await send('Page.navigate', {url: base + versionHash + '/' + target.word.coord});
+      await until('window.__jc.coords() && window.__jc.coords().address', 'delayed deep link opens');
+      delayModule = 0;
+      await send('Network.setCacheDisabled', {cacheDisabled: false});
 
       // 9. A version the reader cannot address gets no button and no dialog.
       if (refused) {
