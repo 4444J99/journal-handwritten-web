@@ -72,7 +72,9 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import textwrap
+import unicodedata
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -81,6 +83,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import build_public  # noqa: E402
 import card_fields  # noqa: E402
 import date_range  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
@@ -90,7 +93,7 @@ from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # n
 import prosody  # noqa: E402
 import tag_set  # noqa: E402
 
-TOOL_VERSION = "facsimile-post/3"
+TOOL_VERSION = "facsimile-post/4"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
 SET_FILE = ROOT / "release" / "facsimile" / "set-C.json"
 POSTED_FILE = ROOT / "release" / "facsimile" / "posted.json"
@@ -127,6 +130,26 @@ CARD_FIELDS = {
     "state": ("domain", "rev", "rev.date", "confirmed", "open", "readers", "text"),
 }
 BODIES = ("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune")
+
+
+# The author's music project is a different work (#4): no package file may name it. The pattern
+# comes from tools/build_public.py, so the public build, post_poem.py and this tool share one spelling.
+NAME_FORMS = tuple(build_public.OLD_NAME.encode(enc) for enc in ("ascii", "utf-16-be", "utf-16-le"))
+
+
+def names_music_project(data: bytes | str) -> bool:
+    """True when data carries the music project's name in any letter case (UTF-8/ASCII, UTF-16BE, UTF-16LE).
+
+    Text is also checked after Unicode compatibility folding, so full-width or styled letters count."""
+    if isinstance(data, str):
+        text = data
+        data = data.encode("utf-8")
+    else:
+        text = bytes(data).decode("utf-8", errors="ignore")
+    if build_public.OLD_NAME_RE.search(unicodedata.normalize("NFKC", text).replace("\u200b", "")):
+        return True
+    low = bytes(data).lower()
+    return any(f in low for f in NAME_FORMS)
 
 
 class Refused(Exception):
@@ -549,15 +572,41 @@ def _font():
     return ImageFont.truetype(str(FONT), FONT_PX)
 
 
+BRACKETED = re.compile(r"(?:\[[^\[\]]*\])+")
+
+
+def _group_pieces(group: str) -> list[str]:
+    """A bracketed group cut after its commas into pieces of at most WRAP cells (only for a group
+    wider than the value column; one number wider than WRAP is cut by textwrap as a last resort)."""
+    out = [""]
+    for tok in re.findall(r"[^,]*,|[^,]+$", group):
+        if out[-1] and len(out[-1]) + len(tok) > WRAP:
+            out.append("")
+        out[-1] += tok
+    return [w for piece in out for w in (textwrap.wrap(piece, WRAP, break_on_hyphens=False) if len(piece) > WRAP else [piece])]
+
+
 def wrap_value(val: str) -> list[str]:
-    if val.startswith("[") and len(val) > WRAP:
+    """A value as the lines of the value column, none wider than WRAP cells and nothing dropped:
+    "".join of the lines gives back a bracketed value, " ".join a plain one (whitespace collapsed).
+    A bracketed value (the syllables row) is kept whole per group where a group fits; a group wider
+    than the column starts its own line and is cut after a comma (#292)."""
+    if len(val) > WRAP and BRACKETED.fullmatch(val):
         out = [""]
         for part in re.findall(r"\[[^\]]*\]", val):
-            if out[-1] and len(out[-1]) + len(part) > WRAP:
+            pieces = _group_pieces(part) if len(part) > WRAP else [part]
+            if out[-1] and (len(pieces) > 1 or len(out[-1]) + len(part) > WRAP):
                 out.append("")
-            out[-1] += part
+            out[-1] += pieces[0]
+            out.extend(pieces[1:])
         return out
     return textwrap.wrap(val, WRAP) or [""]
+
+
+def line_height(font=None) -> int:
+    """The height of one text line's box (ascent + descent): the last line's box ends PAD above the
+    panel's bottom edge, as the first line's box starts PAD below its top (#292)."""
+    return sum((font or _font()).getmetrics())
 
 
 def panel_width(font=None) -> int:
@@ -574,7 +623,7 @@ def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
     for n, (k, val) in enumerate(rows):
         for i, w in enumerate(wrap_value(val)):
             out.append(("%2d" % (n + 1) if i == 0 else "", k if i == 0 else "", w))
-    ph = 2 * PAD + STEP * (len(out) - 1) + 36
+    ph = 2 * PAD + STEP * (len(out) - 1) + line_height(font)
     if ph > H - 2 * MARGIN:
         raise Refused(f"card of {len(out)} lines does not fit the square slide")
     panel = Image.new("RGB", (panel_width(font), ph), PANEL_BG)
@@ -714,6 +763,44 @@ def piece_pools(inp: Inputs, page_id: str) -> dict[str, str]:
     return out
 
 
+def page_halves(inp: Inputs, page_id: str, height: int) -> tuple[float | None, bool, int | None]:
+    """(cut, halves, cut_after): where the page is cut into halves, whether page_slides makes the two
+    half slides, and how many blocks sit above the cut (None without halves)."""
+    blocks = page_blocks(inp, page_id)
+    cut = cut_fraction(blocks) if len(blocks) > 1 else None
+    halves = cut is not None and 0 < int(round(cut * height)) < height
+    if not halves:
+        return cut, False, None
+    mids = []
+    for ls in blocks:
+        boxes = [l["geometry"]["studioBox"] for l in ls if (l.get("geometry") or {}).get("studioBox")]
+        mids.append(min(b[1] for b in boxes) if boxes else 1.0)
+    return cut, True, sum(1 for m in mids if m < cut)
+
+
+def package_texts(card: dict, tags: list[str], halves: bool, cut_after: int | None) -> dict[str, str]:
+    """The text files of a package: caption, alt text, tags and the card record."""
+    return {
+        "caption.txt": caption_text(card, tags),
+        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
+        "tags.txt": "\n".join(tags) + "\n",
+        "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
+    }
+
+
+def page_texts(inp: Inputs, page_id: str, date: str) -> dict[str, str]:
+    """The text files build() writes for this page and date, computed without making any slide."""
+    scan = inp.scan_path(page_id)
+    if not scan.exists():
+        raise Refused(f"no page scan for {page_id}")
+    scan_bytes = scan.read_bytes()
+    with Image.open(scan) as im:
+        img = im.convert("RGB")
+    card = build_card(inp, page_id, date, scan_bytes, img)
+    _, halves, cut_after = page_halves(inp, page_id, img.height)
+    return package_texts(card, tag_set.page_tags(inp, page_id, inp.tag_vocab), halves, cut_after)
+
+
 def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     if page_id not in inp.pages:
         raise Refused(f"unknown page {page_id}")
@@ -729,38 +816,39 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         img = im.convert("RGB")
     card = build_card(inp, page_id, date, scan_bytes, img)
     tags = tag_set.page_tags(inp, page_id, inp.tag_vocab)
-    caption = caption_text(card, tags)
-    blocks = page_blocks(inp, page_id)
-    cut = cut_fraction(blocks) if len(blocks) > 1 else None
+    cut, halves, cut_after = page_halves(inp, page_id, img.height)
     geometry: list[dict] = []
     slides = page_slides(img, cut, inp.palette, geometry)
-    halves = len(slides) == 3
-    cut_after = None
-    if halves:
-        mids = []
-        for ls in blocks:
-            boxes = [l["geometry"]["studioBox"] for l in ls if (l.get("geometry") or {}).get("studioBox")]
-            mids.append(min(b[1] for b in boxes) if boxes else 1.0)
-        cut_after = sum(1 for m in mids if m < cut)
+    if halves != (len(slides) == 3):
+        raise AssertionError("page_halves disagrees with page_slides")
     slides += card_slides(card, inp.palette)
 
-    out_dir.mkdir(parents=True, exist_ok=True)
     vf = card_record(card)["object"]["id"]
-    for old in [p for p in out_dir.glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name)] + [out_dir / n for n in OUTPUT_NAMES]:
-        if old.is_file():
-            old.unlink()
-    files = []
-    for i, s in enumerate(slides):
-        p = out_dir / f"{vf}_{i + 1:02d}.jpg"
-        save_jpeg(s, p)
-        files.append(p)
+    texts = package_texts(card, tags, halves, cut_after)
+    leaks = [name for name, body in texts.items() if names_music_project(body)]
+    if leaks:   # before anything is written: an earlier package in out_dir is left as it was
+        raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4); "
+                      "remove it from the inputs (release/facsimile/set-C.json, the chronology, the weather cache)")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # Slides are encoded in a staging folder beside out_dir and checked there, so a refusal leaves an
+    # earlier package in out_dir exactly as it was; only then is the old package replaced.
+    with tempfile.TemporaryDirectory(dir=out_dir.parent, prefix=f".{out_dir.name}-staging-") as staging:
+        staged = []
+        for i, s in enumerate(slides):
+            p = Path(staging) / f"{vf}_{i + 1:02d}.jpg"
+            save_jpeg(s, p)
+            staged.append(p)
+        leaks = [p.name for p in staged if names_music_project(p.read_bytes())]
+        if leaks:
+            raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4)")
+        for old in [p for p in out_dir.glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name)] + [out_dir / n for n in OUTPUT_NAMES]:
+            if old.is_file():
+                old.unlink()
+        files = []
+        for p in staged:
+            files.append(out_dir / p.name)
+            os.replace(p, files[-1])
     geometry = [{"slide": files[i].name, **g} for i, g in enumerate(geometry)]
-    texts = {
-        "caption.txt": caption,
-        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
-        "tags.txt": "\n".join(tags) + "\n",
-        "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
-    }
     for name, body in texts.items():
         (out_dir / name).write_text(body, encoding="utf-8")
 
