@@ -36,5 +36,13 @@ production/tools/.build/
 # Private Edition readiness report (tools/edition_readiness.py): names unpublished pages
 /edition-readiness/
 
+# Private press packet (tools/press_readiness.py): holds the author's contact route
+/release/press/press-packet.json
+
 # Lock file of tools/corrections.py add (held only while an entry is written)
 /source/corrections/.add.lock
+# Copyright deposit copies (release/copyright/make_deposit.py): carry poem text, never committed
+/release/copyright/out/
+
+# Avatar option sheets (tools/avatar_options.py): previews of candidates kept outside git
+/release/avatar/

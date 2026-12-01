@@ -44,7 +44,8 @@ On 2026-12-01 one piece qualifies: `p001` (top version `p001-diary1-0`, 22 of 22
     `reader` link to the page in the reader (`../index.html#read-<page>`).
   - `card`: the catalogue card of each page, `key  value` lines domain by domain, exactly as
     `tools/facsimile_post.py` `build_card` produces it for the caption. `entered` and `rev.date` are
-    the page's date in `release/facsimile/posted.json`, or `null` while the page is unposted (the
+    the page's current posting day in `release/facsimile/posted.json` (corrected, or its re-post
+    day; `tools/release_list.py`), or `null` while the page is unposted or withdrawn (the
     edition build has no clock).
 - `<title>` is `<piece> edition`; alt text is the machine template
   `scan of a handwritten notebook page, vf-NNNN`.

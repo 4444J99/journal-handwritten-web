@@ -34,6 +34,16 @@ PUBLIC_REPO_NAME = "4444J99/versforms"
 COLLECTIONS = ("reviews", "decisions", "versions", "release", "batches", "rconfig")
 POOLS = ("series", "reserve", "archive")
 PLACEHOLDER = "[[quoted passage:]]"
+# Editorial marks that carry no reading of their own: the quotation placeholder, an illegible
+# passage, and an illegible struck or inserted passage (docs/uncertain-readings.md). A line made
+# only of these (and spacing or punctuation) holds no writing, and the same marks occur in the
+# reader's own code, so the text test of leak_check does not search for it.
+EDITORIAL_MARK_RE = re.compile(r"\[\[(?:quoted passage:|\?|(?:struck|ins):\s?\?)\]\]")
+
+
+def editorial_only(text):
+    """True when `text` holds editorial marks and nothing written: no letter or digit outside them."""
+    return bool(EDITORIAL_MARK_RE.search(text)) and not re.search(r"\w", EDITORIAL_MARK_RE.sub("", text))
 OLD_NAME_RE = build_public.OLD_NAME_RE  # the author's music; no vers.forms artifact may name it
 DEFAULT_SCRATCH = ".post-poem-work"
 WORKDIR_MARK = ".post-poem-workdir"
@@ -633,7 +643,8 @@ def leak_check(src, out, published, texts_ok):
       structure: in the output data, every block outside `published` has only empty lines, and
                  every non-empty line anywhere is a published reading or correction; no page notes;
       text:      no multi-word line of an unpublished block (or page note) appears as a substring of any
-                 output text file (single words are skipped: they occur in the page code by chance)."""
+                 output text file (single words are skipped: they occur in the page code by chance; so are
+                 lines made only of editorial marks such as [[struck: ?]], which the reader's code names)."""
     out = Path(out)
     bad = set()
     jpath = out / "data" / "j.json"
@@ -650,7 +661,7 @@ def leak_check(src, out, published, texts_ok):
             if (p["id"], bi) not in published:
                 secrets.update(b["L"])
         secrets.update(p.get("u") or [])
-    secrets = {s for s in secrets if len(s) >= 12 and re.search(r"\s", s) and s != PLACEHOLDER} - texts_ok
+    secrets = {s for s in secrets if len(s) >= 12 and re.search(r"\s", s) and not editorial_only(s)} - texts_ok
     blob = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in _text_files(out))
     # An unpublished line can be a fragment of a longer line that IS published (the same words occur in both).
     # Such a hit is not a leak: it is excused only where it lies inside an authorised published line, so the
