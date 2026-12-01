@@ -24,7 +24,8 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     caption.txt         the catalogue card as text, then the tags
     alt.txt             one line per slide, generated from the metadata alone
     tags.txt            the tags, one per line
-    card.json           the card record
+    card.json           the card record: the four displayed domains, then `record`, the
+                        computed fields (tools/card_fields.py), each with its provenance
     gate.txt            the four-line lighter-gate report
     manifest.json       sha256 of every file, the inputs' sha256, the Pillow version
 
@@ -57,6 +58,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import card_fields  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
 
@@ -112,6 +114,10 @@ class Inputs:
         self.canon = json.loads(self.canon_path.read_text())
         self.review = json.loads(self.review_path.read_text())
         self.set = json.loads((self.root / "release" / "facsimile" / SET_FILE.name).read_text())
+        self.weather_path = self.root / "release" / "facsimile" / card_fields.WEATHER_CACHE.name
+        self.weather = card_fields.load_cache(self.weather_path)
+        self.chronology_path = self.root / "source" / card_fields.CHRONOLOGY.name
+        self.chronology = card_fields.load_chronology(self.chronology_path)
         self.order = list(self.canon["order"]["pages"])
         self.pages = {p["id"]: p for p in self.canon["pages"]}
         self.blocks = {b["id"]: b for b in self.canon["blocks"]}
@@ -258,11 +264,19 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
                   ("open", open_notes), ("readers", s_state.get("readers", "0")),
                   ("text", s_state.get("text", "link in bio"))],
     }
-    return {d: [(k, v(x)) for k, x in rows] for d, rows in card.items()}
+    shown = {d: [(k, v(x)) for k, x in rows] for d, rows in card.items()}
+    shown["record"] = card_fields.build_record(
+        stanzas=[[t for t, _ in ls] for ls in texts], tval=tval, set_doc=inp.set,
+        piece_ids=sorted(it["id"] for it in items), chron=inp.chronology, cache=inp.weather,
+        card_keys=[f"{d}.{k}" for d in DOMAINS for k, _ in shown[d]], page_id=page_id)
+    return shown
 
 
 def card_record(card: dict) -> dict:
-    return {d: dict(rows) for d, rows in card.items()}
+    """card.json: the four displayed domains, then the computed record (tools/card_fields.py), which no slide shows."""
+    rec = {d: dict(card[d]) for d in DOMAINS}
+    rec["record"] = card["record"]
+    return rec
 
 
 def caption_from_files(out_dir: Path) -> str:
@@ -468,7 +482,9 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
-                   "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes())},
+                   "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path)
+                      if p.is_file()}},
         "studio_export_reviews": len(inp.reviews) if inp.db_dir is not None else None,
         "files": {p.name: sha256_bytes(p.read_bytes()) for p in sorted(out_dir.iterdir())
                   if p.is_file() and p.name != "manifest.json"},

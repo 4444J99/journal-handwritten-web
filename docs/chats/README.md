@@ -9,6 +9,8 @@ Conventions
 - "Author decisions" holds only what Anthony stated. Claude's suggestions go under "Plan" and are labelled.
 - Each record now has an Exchanges table: one document per exchange in `docs/chats/<record>/` and one GitHub issue each (#3–#72; this chat and the Versforms dashboard chat are numbered after PR #73), made from the full transcripts on 2026-11-05.
   Correct a record by editing it in a new commit; history keeps the earlier wording.
+- Records of the chat-record issues #198 to #207 keep the date in their issue slug (the chat date); their last-activity date is in each header table.
+- The author's stated decisions across all records are consolidated in [`../decisions.md`](../decisions.md); update it whenever a record adds or changes one.
 - New chats: add a record before the session ends (see `CLAUDE.md` at the repo root).
 - Per-exchange breakdown: each chat runs its prompt from `PROMPTS.md`, which follows `PROCESS.md` and writes `docs/chats/<record>/NN-*.md` plus one GitHub issue per exchange.
 
@@ -16,6 +18,15 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-11-29 | [Archive model, facsimile gate, catalogue card, reel options, metadata audio and MIDI for vf-0001](2026-11-29-archive-facsimile-card-reel-audio.md) | Record of issue #207; its decisions were built as the 2026-11-30 facsimile tooling; reel, tempo and MIDI choices open; nothing posted. |
+| 2026-11-29 | [Repository ecosystem interaction map](2026-11-29-repo-ecosystem-interaction-map.md) | Record of issue #206; research map, no author decision beyond the scope he listed. |
+| 2026-11-29 | [Metadata-driven generative audio research](2026-11-28-variorum-generative-audio-research.md) | Record of issue #204; direction and research request only; tool and licence choices open. |
+| 2026-11-29 | [Thesis committee, prosody dossier protocol and prompts](2026-11-28-thesis-committee-prosody-prompts.md) | Record of issue #203; first dossier not chosen. |
+| 2026-11-29 | [Literary lineage and precedents](2026-11-28-literary-lineage-and-precedents.md) | Record of issue #202; research only; no cluster chosen. |
+| 2026-11-29 | [Self-translation, multi-script music and collaborator network](2026-11-28-self-translation-multiscript-network.md) | Record of issue #201; pilot script and first collaborator open. |
+| 2026-11-29 | [Variorum 7-layer coordinate system](2026-11-28-variorum-coordinate-system.md) | Record of issue #200; validator later built (2026-11-30); loupe UI and AST store note open. |
+| 2026-11-29 | [Archival civilization and witness triangulation](2026-11-28-archival-civilization-witnesses.md) | Record of issue #199; harvest author-gated; siglum for original-era Notes open. |
+| 2026-11-30 | [Variorum architecture review](2026-11-28-variorum-architecture-review.md) | Record of issue #198; C/S standardized; build steps follow the plan comment. |
 | 2026-11-30 | [Edition dry-run tooling and restored p001 reviews](2026-11-30-edition-dry-run-restore.md) | `restore_missing_reviews.py` + `edition_queue_report.py`; five lost p001-related author reviews restored to Studio from the 2026-11-05 export; p001 Edition dry-run green. |
 | 2026-11-30 | [Facsimile post tooling and the release board](2026-11-30-facsimile-post-tooling.md) | `tools/facsimile_post.py` + `tools/facsimile_gate.py` (four-check lighter gate, #207) with tests; packages for the first 16 pages built outside the repository; nothing posted. |
 | 2026-11-30 | [Finish PR #192 variorum chat-record externalization](2026-11-30-finish-pr-192-variorum-chat-record.md) | Merged draft PR #192 (`docs/notebook-chat-01-variorum-coordinates`): notebook chat 01 — variorum 7-layer coordinates, C/S delineation, schema — externalized into `docs/chats/`; rebased onto main, `tools/check.py` green, merged to `main`. |
@@ -23,6 +34,10 @@ Conventions
 | 2026-11-30 | [Reel, audio and MIDI option sheets](2026-11-30-reel-audio-option-sheets.md) | `tools/media_options.py` renders every reel, loop, stack and MIDI option from #207 for a page with none chosen; the vf-0001 sheet was rendered outside the repository. |
 | 2026-12-01 | [Facsimile queue: record posts, retire slipped packages](2026-12-01-facsimile-posted-and-slip.md) | `facsimile_post.py posted` records POSTED markers or the author's word in `posted.json`; `queue` moves packages a slipped schedule no longer slates to `_superseded/`. |
 | 2026-12-01 | [Public content audit](2026-12-01-public-content-audit.md) | `tools/public_audit.py` checks the live site's lines against the author's readings and every facsimile package's files against its manifest, its card fields and scan fixity, and its caption, tags and alt text against its card (other card values are not re-derived); report only, no poem text. |
+| 2026-12-01 | [Flagged pages: one-pass review sheet](2026-12-01-flagged-pages-review-sheet.md) | `tools/flagged_review.py` reports, for each of the 32 visibility-flagged pages, what shares the page and its spread, the four lighter-gate checks and file metadata, and writes a private HTML sheet (git-ignored) with post / withhold / remove choices for the author; decides nothing (#225). |
+| 2026-12-01 | [Chat records for #198 to #207 and the author-decisions digest](2026-12-01-chat-records-and-decisions.md) | Issue #218: nine records, `docs/decisions.md`, plan updated; no issue closed. |
+| 2026-12-01 | [Catalogue card: computed record](2026-12-01-card-computed-fields.md) | `card.json` gains `record`: prosody, scan, planets (offline), weather (cache only, else unknown), date estimate with evidence and per-field provenance; schema, audit check, tests; slides unchanged. |
+| 2026-12-01 | [Sharded content manifest](2026-12-01-manifest-shards.md) | `MANIFEST.sha256` replaced by one `manifest/<path>.sha256` shard per content file so independent pull requests no longer conflict; `tools/check.py` as strict as before plus malformed/misfiled/stray/legacy checks; `docs/manifest.md`. |
 | 2026-12-01 | [Permanent identifiers and the redirect map](2026-12-01-permanent-ids.md) | `tools/permanent_ids.py`: `vf-` identifiers for every page, piece, version and card in `site/data/ids.json`; append-only `site/data/redirects.json`; `/id/<ID>` resolver and reader forwarding; tests. |
 | 2026-11-28 | [First-post runbook for p001](2026-11-28-first-post-runbook.md) | Runbook for issue #113 under `docs/`: gates, Studio posting steps, rollback. Nothing posted. |
 | 2026-11-26 | [Per-poem record and scheduler: update onto main](2026-11-26-release-gate-pr-update.md) | Merged main, regenerated poem records and manifest; scheduler ledger tracked and dated by actual run; note release needs clearance evidence; tests added. |
