@@ -9,7 +9,7 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run, issue #220.
   stanza breaks follow the manuscript; struck and inserted words follow the reader's markup.
   Facsimile (scan + reader link) and the catalogue card (`facsimile_post.build_card`) sit beneath,
   hidden until tapped. Print stylesheet prints the text alone. `--write`, `--check`, `--verbose`.
-- `site/edition/p001.html`, recorded in `MANIFEST.sha256`.
+- `site/edition/p001.html`, recorded in its manifest shard `manifest/site/edition/p001.html.sha256`.
 - `tests/test_build_edition.py` (20 tests, in the `py-tests` suite of `tools/ci_local.py`).
 - `docs/edition.md`: the rules, the page, the checks.
 

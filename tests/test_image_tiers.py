@@ -132,7 +132,9 @@ class ManifestVerifyTest(unittest.TestCase):
                 },
             },
         }
-        (self.root / "MANIFEST.sha256").write_text(
+        shard = self.root / "manifest" / "site/img/p/diaryX.jpg.sha256"
+        shard.parent.mkdir(parents=True, exist_ok=True)
+        shard.write_text(
             f"{hashlib.sha256(self.master.read_bytes()).hexdigest()}  site/img/p/diaryX.jpg\n"
         )
 

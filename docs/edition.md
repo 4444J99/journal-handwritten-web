@@ -9,7 +9,7 @@ python3 tools/build_edition.py               # dry run: which pieces get an edit
 python3 tools/build_edition.py --verbose     # ... and, for every other piece, the first reason it gets none
 python3 tools/build_edition.py --write       # write site/edition/, remove pages that no longer qualify
 python3 tools/build_edition.py --check       # exit 1 when site/edition/ differs from a fresh build
-python3 tools/check.py --write               # then refresh MANIFEST.sha256 (site/ is checksummed)
+python3 tools/check.py --write               # then refresh the manifest shards (site/ is checksummed)
 ```
 
 ## Which pieces get an edition
@@ -57,7 +57,7 @@ On 2026-12-01 one piece qualifies: `p001` (top version `p001-diary1-0`, 22 of 22
 ## Determinism and checks
 
 The same inputs give the same bytes: no clock, no environment, no absolute paths. The pages are
-content under `site/`, so `MANIFEST.sha256` covers them. `tests/test_build_edition.py` (run by the
+content under `site/`, so the manifest shard `manifest/site/edition/<piece>.html.sha256` covers each. `tests/test_build_edition.py` (run by the
 `py-tests` suite of `tools/ci_local.py`) holds:
 
 - the committed `site/edition/` equals a fresh build (`--check`), and two builds are identical;
