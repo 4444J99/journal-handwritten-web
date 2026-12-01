@@ -242,6 +242,13 @@ state explicitly. The older artifact publishing command is retained for referenc
 Export the database collections (`reviews`, `decisions`, `versions`, `release`, `batches`,
 `rconfig`) into the repo before any change to the studio that alters their keys.
 
+## Switching speed
+
+`node tools/measure_switches.mjs` measures every content and arrangement switch on the canvas
+(frame gaps, main-thread layouts, worker fallbacks). The same probe, `tools/switch_probe.js`, runs
+on a real iPhone from Safari's Web Inspector. Commands, the latest lab numbers and the phone steps
+are in [`docs/switch-stutter.md`](docs/switch-stutter.md) (issue #13).
+
 ## Load time
 
 The repository by itself does not change load time; where and how the files are served does.
