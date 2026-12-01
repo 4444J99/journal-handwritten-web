@@ -99,6 +99,51 @@ class ExternalFontTests(unittest.TestCase):
         self.assertIn("data:font/woff2;base64," + base64.b64encode(RENAMED_FONT_BYTES).decode("ascii"), published)
         self.assertNotIn("fonts/handwriting.woff2", published)
 
+    def test_preload_of_a_reembedded_font_is_removed(self):
+        """site/index.html preloads its font file; the build re-embeds the font and does not copy the
+        file, so a kept preload would be a failed request on every first load (#391)."""
+        self.prepare()
+        site_html = self.root / "site" / "index.html"
+        html = site_html.read_text()
+        keep = '<link rel="preload" href="data/j.json" as="fetch" crossorigin>'
+        html = html.replace("</head>", '<link rel="preload" href="fonts/handwriting.woff2" as="font" type="font/woff2" crossorigin>\n'
+                            + keep + "\n</head>", 1)
+        site_html.write_text(html)
+        with mock.patch.object(build_public, "run_font_tool", side_effect=_fake_font_tool):
+            res = self.build()
+        self.assertIsNone(res["font_error"])
+        published = (self.out / "index.html").read_text()
+        self.assertNotIn("fonts/handwriting.woff2", published)
+        self.assertNotIn('as="font"', published)
+        self.assertIn(keep, published)  # other preloads stay
+        self.assertFalse((self.out / "fonts" / "handwriting.woff2").exists())
+
+    def test_drop_font_preloads_matches_attributes_in_any_order(self):
+        html = ("<head>\n  <link crossorigin as='font' href='fonts/a.woff2' rel='preload' type='font/woff2'>\n"
+                '<link rel="preload" href="fonts/b.woff2" as="font">\n<link rel="stylesheet" href="fonts/a.woff2">\n</head>')
+        out = build_public.drop_font_preloads(html, {"fonts/a.woff2"})
+        self.assertNotIn("fonts/a.woff2' rel='preload'", out)
+        self.assertIn('href="fonts/b.woff2" as="font"', out)  # not re-embedded: kept
+        self.assertIn('rel="stylesheet" href="fonts/a.woff2"', out)  # not a preload: kept
+        self.assertEqual(build_public.drop_font_preloads(html, set()), html)
+
+    def test_embedded_font_face_comes_after_the_styles_and_before_any_script(self):
+        """The 40 KB base64 face no longer sits in the first <style>, where it held up the first paint,
+        but still precedes every script, so the reader's font load at boot finds it (#391)."""
+        self.prepare()
+        with mock.patch.object(build_public, "run_font_tool", side_effect=_fake_font_tool):
+            res = self.build()
+        self.assertIsNone(res["font_error"])
+        published = (self.out / "index.html").read_text()
+        face = published.find("data:font/woff2;base64,")
+        self.assertGreater(face, 0)
+        first_script = published.find("<script")
+        if first_script >= 0:
+            self.assertLess(face, first_script)
+        first_style_end = published.find("</style>")
+        self.assertGreater(face, first_style_end)  # not in the page's first stylesheet
+        self.assertEqual(published.count("data:font/woff2;base64,"), 1)
+
     def test_external_font_already_clean_is_reembedded_unchanged(self):
         self.prepare()
 
@@ -265,6 +310,47 @@ class PoolGateTests(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertRegex(r.stdout + r.stderr, r"pool database cannot be loaded")
         self.assertFalse(out.exists())
+
+
+class DeferEmbeddedFontFaceTests(unittest.TestCase):
+    """build_public.defer_embedded_font_faces (#391)."""
+    FACE = '@font-face{font-family:"ajp-scribbles";src:url(data:font/woff2;base64,AAAA) format("woff2");font-display:swap}'
+
+    def page(self, face=None, scripts=True):
+        face = self.FACE if face is None else face
+        return ("<!doctype html><html><head><style>.a{color:red}</style></head><body>\n<style>\n" + face + "\n:root{--x:1}\n</style>\n"
+                "<main>text</main>\n" + ('<script type="text/plain" id="wk">w</script>\n<script>boot()</script>\n' if scripts else "") + "</body></html>\n")
+
+    def test_moves_the_face_before_the_first_script_unchanged(self):
+        out, n = build_public.defer_embedded_font_faces(self.page())
+        self.assertEqual(n, 1)
+        self.assertEqual(out.count(self.FACE), 1)
+        self.assertLess(out.index(self.FACE), out.index("<script"))
+        self.assertGreater(out.index(self.FACE), out.index("<main>"))
+        self.assertIn(":root{--x:1}", out)  # the rest of the stylesheet stays where it was
+        self.assertLess(out.index(":root{--x:1}"), out.index("<main>"))
+
+    def test_without_a_script_the_face_goes_before_the_end_of_body(self):
+        out, n = build_public.defer_embedded_font_faces(self.page(scripts=False))
+        self.assertEqual(n, 1)
+        self.assertLess(out.index("<main>"), out.index(self.FACE))
+        self.assertLess(out.index(self.FACE), out.index("</body>"))
+
+    def test_a_face_referencing_a_file_is_left_alone(self):
+        face = '@font-face{font-family:"x";src:url("fonts/x.woff2") format("woff2")}'
+        html = self.page(face=face)
+        self.assertEqual(build_public.defer_embedded_font_faces(html), (html, 0))
+
+    def test_running_it_again_changes_nothing(self):
+        once, _ = build_public.defer_embedded_font_faces(self.page())
+        twice, n = build_public.defer_embedded_font_faces(once)
+        self.assertEqual(twice, once)
+        self.assertEqual(n, 0)
+
+    def test_same_input_same_output(self):
+        a, _ = build_public.defer_embedded_font_faces(self.page())
+        b, _ = build_public.defer_embedded_font_faces(self.page())
+        self.assertEqual(a, b)
 
 
 if __name__ == "__main__":

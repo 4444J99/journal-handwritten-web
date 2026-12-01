@@ -308,9 +308,15 @@ FONT_EXT_MIME = {".woff2": "font/woff2", ".woff": "font/woff", ".otf": "font/otf
 
 def rename_referenced_fonts(html, site, scrub):
     """Resolve @font-face file references under site/, rename each font the
-    same way embedded fonts are renamed, and re-embed it as a data URI."""
+    same way embedded fonts are renamed, and re-embed it as a data URI.
+    A <link rel="preload"> of a re-embedded file is removed: the file is not
+    copied into the build, so the preload would be a failed request on the
+    page's critical path (journal-handwritten-web #391)."""
+    embedded = set()
+
     def one(m):
         prefix, path = m.group(1), m.group(3)
+        embedded.add(path)
         font_path = Path(site) / path
         if not font_path.is_file():
             raise FileNotFoundError("Referenced font file is missing: " + path)
@@ -319,7 +325,58 @@ def rename_referenced_fonts(html, site, scrub):
         new, _changed = scrub(mime, raw, source=path)
         return prefix + f"url(data:{mime};base64,{base64.b64encode(new).decode('ascii')})"
 
-    return EXTERNAL_FONT_RE.sub(one, html)
+    html = EXTERNAL_FONT_RE.sub(one, html)
+    return drop_font_preloads(html, embedded)
+
+
+# An @font-face rule whose src is a data: URI (the handwriting font after rename_embedded_fonts).
+EMBEDDED_FONT_FACE_RE = re.compile(r"@font-face\s*\{[^{}]*?url\(\s*[\"']?data:[^{}]*\}\n?", re.I | re.S)
+
+
+def defer_embedded_font_faces(html):
+    """Move every @font-face rule that carries its font as a data: URI into its own <style>
+    just before the first <script> (or before </body> when there is none); -> (html, rules moved).
+
+    The embedded font is about 40 KB of base64. Inside the page's first <style> it has to arrive and
+    be parsed before anything can be painted; placed after the styles and the markup, the page paints
+    first (measured: 0.46 s to 0.30 s first paint on the slow-phone profile, journal-handwritten-web #391).
+    It still comes before every script, so the reader's document.fonts.load() at boot finds the face,
+    and the page stays one standalone file with the font inside it. The rule text is unchanged;
+    running this on its own output changes nothing."""
+    rules = [m.group(0) for m in EMBEDDED_FONT_FACE_RE.finditer(html)]
+    if not rules:
+        return html, 0
+    block = "<style>" + "\n".join(r.strip() for r in rules) + "</style>\n"
+    first_script = html.find("<script")
+    if first_script >= 0 and html.rfind(block, 0, first_script) == first_script - len(block):
+        return html, 0  # already in place
+    html = EMBEDDED_FONT_FACE_RE.sub("", html)
+    html = re.sub(r"<style>\s*</style>\n?", "", html)  # a <style> that only held the font
+    at = html.find("<script")
+    if at < 0:
+        at = html.rfind("</body>")
+    if at < 0:
+        at = len(html)
+    return html[:at] + block + html[at:], len(rules)
+
+
+PRELOAD_LINK_RE = re.compile(r"[ \t]*<link\b[^>]*>\n?", re.I)
+
+
+def drop_font_preloads(html, paths):
+    """Remove each <link rel="preload" as="font"> whose href is one of paths."""
+    if not paths:
+        return html
+
+    def one(m):
+        tag = m.group(0)
+        attrs = {k.lower(): v for k, _q, v in re.findall(r"""\b([\w-]+)\s*=\s*(["']?)([^"'\s>]*)\2""", tag)}
+        rel = set(attrs.get("rel", "").lower().split())
+        if "preload" in rel and attrs.get("as", "").lower() == "font" and attrs.get("href") in paths:
+            return ""
+        return tag
+
+    return PRELOAD_LINK_RE.sub(one, html)
 
 
 def remove_public_transcription_status(html):
@@ -775,6 +832,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
                 html, fonts = rename_embedded_fonts(html, site=site)
             except FontToolError as e:
                 font_error = str(e)
+        html, _moved = defer_embedded_font_faces(html)
         # Installable app (JHW #40): manifest, icons from the author's mark, service worker.
         import web_app
         app = web_app.write(out, site=site)

@@ -1,0 +1,882 @@
+{
+  "profile": {
+    "name": "slow phone",
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 3,
+    "mobile": true,
+    "cpuSlowdown": 4,
+    "latencyMs": 150,
+    "downKbps": 1600,
+    "upKbps": 750
+  },
+  "page": "diary1",
+  "summary": {
+    "constellation": {
+      "runs": 3,
+      "firstPaintMs": 316,
+      "readableMs": 2155,
+      "bytesToReadable": 178501,
+      "bytesTotal": 237384,
+      "requests": 14,
+      "largestImage": {
+        "path": "/img/w/1e53b24e6fdc8d54.webp",
+        "bytes": 58883
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 492,
+      "byKind": {
+        "document": 136436,
+        "data": 5324,
+        "other": 429,
+        "script": 12791,
+        "image": 82404
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    "page-scan": {
+      "runs": 3,
+      "firstPaintMs": 312,
+      "readableMs": 2556,
+      "bytesToReadable": 303091,
+      "bytesTotal": 326612,
+      "requests": 16,
+      "largestImage": {
+        "path": "/img/w/01e7ce26ec637c7b.webp",
+        "bytes": 139154
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 499,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 162675
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    "page-words": {
+      "runs": 3,
+      "firstPaintMs": 308,
+      "readableMs": 1681,
+      "bytesToReadable": 154980,
+      "bytesTotal": 187458,
+      "requests": 15,
+      "largestImage": {
+        "path": "/img/w/d076d67589ea4e02.webp",
+        "bytes": 23521
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 489,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 23521
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    "page-study": {
+      "runs": 3,
+      "firstPaintMs": 304,
+      "readableMs": 2431,
+      "bytesToReadable": 280263,
+      "bytesTotal": 303784,
+      "requests": 17,
+      "largestImage": {
+        "path": "/img/w/629b26415cdb18e3.webp",
+        "bytes": 84327
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 482,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 139847
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "scenario": "constellation",
+      "hash": "",
+      "readableMs": 2133,
+      "bytesToReadable": 178644,
+      "bytesTotal": 237527,
+      "requests": 15,
+      "byKind": {
+        "document": 136436,
+        "data": 5324,
+        "other": 572,
+        "script": 12791,
+        "image": 82404
+      },
+      "largestImage": {
+        "path": "/img/w/1e53b24e6fdc8d54.webp",
+        "bytes": 58883
+      },
+      "images": [
+        {
+          "path": "/img/w/1e53b24e6fdc8d54.webp",
+          "bytes": 58883
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 348,
+      "cls": 0,
+      "lcpMs": 348,
+      "fontLoadedMs": 503,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-scan",
+      "hash": "#read-diary1",
+      "readableMs": 2557,
+      "bytesToReadable": 303091,
+      "bytesTotal": 326612,
+      "requests": 16,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 162675
+      },
+      "largestImage": {
+        "path": "/img/w/01e7ce26ec637c7b.webp",
+        "bytes": 139154
+      },
+      "images": [
+        {
+          "path": "/img/w/01e7ce26ec637c7b.webp",
+          "bytes": 139154
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 288,
+      "cls": 0,
+      "lcpMs": 2572,
+      "fontLoadedMs": 479,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-words",
+      "hash": "#words-diary1",
+      "readableMs": 1690,
+      "bytesToReadable": 154980,
+      "bytesTotal": 187458,
+      "requests": 15,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 23521
+      },
+      "largestImage": {
+        "path": "/img/w/d076d67589ea4e02.webp",
+        "bytes": 23521
+      },
+      "images": [
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 300,
+      "cls": 0,
+      "lcpMs": 1700,
+      "fontLoadedMs": 489,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-study",
+      "hash": "#study-diary1",
+      "readableMs": 2478,
+      "bytesToReadable": 280263,
+      "bytesTotal": 303784,
+      "requests": 17,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 139847
+      },
+      "largestImage": {
+        "path": "/img/w/629b26415cdb18e3.webp",
+        "bytes": 84327
+      },
+      "images": [
+        {
+          "path": "/img/w/629b26415cdb18e3.webp",
+          "bytes": 84327
+        },
+        {
+          "path": "/img/w/23f48628d15db5b5.webp",
+          "bytes": 31999
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 304,
+      "cls": 0,
+      "lcpMs": 2492,
+      "fontLoadedMs": 482,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "constellation",
+      "hash": "",
+      "readableMs": 2155,
+      "bytesToReadable": 178501,
+      "bytesTotal": 237384,
+      "requests": 14,
+      "byKind": {
+        "document": 136436,
+        "data": 5324,
+        "other": 429,
+        "script": 12791,
+        "image": 82404
+      },
+      "largestImage": {
+        "path": "/img/w/1e53b24e6fdc8d54.webp",
+        "bytes": 58883
+      },
+      "images": [
+        {
+          "path": "/img/w/1e53b24e6fdc8d54.webp",
+          "bytes": 58883
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 296,
+      "cls": 0,
+      "lcpMs": 296,
+      "fontLoadedMs": 492,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-scan",
+      "hash": "#read-diary1",
+      "readableMs": 2531,
+      "bytesToReadable": 303091,
+      "bytesTotal": 326612,
+      "requests": 16,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 162675
+      },
+      "largestImage": {
+        "path": "/img/w/01e7ce26ec637c7b.webp",
+        "bytes": 139154
+      },
+      "images": [
+        {
+          "path": "/img/w/01e7ce26ec637c7b.webp",
+          "bytes": 139154
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 312,
+      "cls": 0,
+      "lcpMs": 2572,
+      "fontLoadedMs": 501,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-words",
+      "hash": "#words-diary1",
+      "readableMs": 1620,
+      "bytesToReadable": 154980,
+      "bytesTotal": 187458,
+      "requests": 15,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 23521
+      },
+      "largestImage": {
+        "path": "/img/w/d076d67589ea4e02.webp",
+        "bytes": 23521
+      },
+      "images": [
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 308,
+      "cls": 0,
+      "lcpMs": 1652,
+      "fontLoadedMs": 496,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-study",
+      "hash": "#study-diary1",
+      "readableMs": 2431,
+      "bytesToReadable": 280263,
+      "bytesTotal": 303784,
+      "requests": 17,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 139847
+      },
+      "largestImage": {
+        "path": "/img/w/629b26415cdb18e3.webp",
+        "bytes": 84327
+      },
+      "images": [
+        {
+          "path": "/img/w/629b26415cdb18e3.webp",
+          "bytes": 84327
+        },
+        {
+          "path": "/img/w/23f48628d15db5b5.webp",
+          "bytes": 31999
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 296,
+      "cls": 0,
+      "lcpMs": 2440,
+      "fontLoadedMs": 481,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "constellation",
+      "hash": "",
+      "readableMs": 2167,
+      "bytesToReadable": 178501,
+      "bytesTotal": 237384,
+      "requests": 14,
+      "byKind": {
+        "document": 136436,
+        "data": 5324,
+        "other": 429,
+        "script": 12791,
+        "image": 82404
+      },
+      "largestImage": {
+        "path": "/img/w/1e53b24e6fdc8d54.webp",
+        "bytes": 58883
+      },
+      "images": [
+        {
+          "path": "/img/w/1e53b24e6fdc8d54.webp",
+          "bytes": 58883
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 316,
+      "cls": 0,
+      "lcpMs": 316,
+      "fontLoadedMs": 492,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-scan",
+      "hash": "#read-diary1",
+      "readableMs": 2556,
+      "bytesToReadable": 303091,
+      "bytesTotal": 326612,
+      "requests": 16,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 162675
+      },
+      "largestImage": {
+        "path": "/img/w/01e7ce26ec637c7b.webp",
+        "bytes": 139154
+      },
+      "images": [
+        {
+          "path": "/img/w/01e7ce26ec637c7b.webp",
+          "bytes": 139154
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 328,
+      "cls": 0,
+      "lcpMs": 2572,
+      "fontLoadedMs": 499,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-words",
+      "hash": "#words-diary1",
+      "readableMs": 1681,
+      "bytesToReadable": 154980,
+      "bytesTotal": 187458,
+      "requests": 15,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 23521
+      },
+      "largestImage": {
+        "path": "/img/w/d076d67589ea4e02.webp",
+        "bytes": 23521
+      },
+      "images": [
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 324,
+      "cls": 0,
+      "lcpMs": 1700,
+      "fontLoadedMs": 482,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    {
+      "scenario": "page-study",
+      "hash": "#study-diary1",
+      "readableMs": 2420,
+      "bytesToReadable": 280263,
+      "bytesTotal": 303784,
+      "requests": 17,
+      "byKind": {
+        "document": 136436,
+        "data": 7044,
+        "other": 429,
+        "script": 20028,
+        "image": 139847
+      },
+      "largestImage": {
+        "path": "/img/w/629b26415cdb18e3.webp",
+        "bytes": 84327
+      },
+      "images": [
+        {
+          "path": "/img/w/629b26415cdb18e3.webp",
+          "bytes": 84327
+        },
+        {
+          "path": "/img/w/23f48628d15db5b5.webp",
+          "bytes": 31999
+        },
+        {
+          "path": "/img/w/d076d67589ea4e02.webp",
+          "bytes": 23521
+        }
+      ],
+      "firstPaintMs": 320,
+      "cls": 0,
+      "lcpMs": 2432,
+      "fontLoadedMs": 488,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": [
+        {
+          "path": "/notes-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/witnesses-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/dates-layer.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/read-progress.mjs",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/reader-coords.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    }
+  ]
+}

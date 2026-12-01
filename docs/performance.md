@@ -135,3 +135,142 @@ exception or had a failed request.
   repository's tier.
 - `tools/check.py` verifies `images-sizes.json` and lists every copy as a
   site reference.
+
+## Speed budget (JHW #391)
+
+The reader and the public site are held to a budget, checked by the local gate.
+
+```
+node tools/speed_budget.mjs [--budget FILE] [--json-out FILE] [--chrome PATH] [--python PATH] [--keep-build DIR]
+python3 tools/ci_local.py --only speed-budget      # the same check, as the gate runs it
+```
+
+`tools/speed_budget.mjs` measures two targets with `tools/perf_reader.mjs` on
+the slow-phone profile above, one cold run per scenario:
+
+- **reader**: `site/` as it is in the repository;
+- **public**: a public build made only for the measurement:
+  `tools/build_public.py` into a temporary directory with a temporary
+  release list naming the budget's pieces (`p001`). Nothing is written to the
+  repository and `release/public.json` is neither read nor changed.
+
+Every scenario (constellation, page-scan, page-words, page-study, on
+`diary1`) is compared with its limits in `tools/speed-budget.json`:
+
+| Metric | What it is |
+|---|---|
+| `firstPaintMs` | first contentful paint |
+| `readableMs` | time until the scenario's page is readable (see "How it is measured") |
+| `bytesToReadable`, `bytesTotal` | bytes over the wire until readable, and until the network is quiet |
+| `requests` | completed requests |
+| `largestImageBytes` | the largest image fetched |
+| `cls` | cumulative layout shift |
+| `failedRequests` | requests that failed (for example a 404) |
+| `upscaledImages` | images drawn above their true size |
+
+A value over its limit, or a scenario that never becomes readable, fails.
+The tool exits 1 and prints the table with the offending rows marked `OVER`.
+A malformed budget exits 2. In `tools/ci_local.py` this is the
+`speed-budget` suite (`tests/speed-budget.test.mjs`, about 80 s). It is
+skipped, with that reason in the receipt, when Chrome is not installed.
+`tests/speed-budget-unit.test.mjs` (in `node-tests`) covers the budget
+format, the comparison and the table without a browser.
+
+**Setting the limits.** They are set by hand from a measured run and never
+rewritten by the tool. The current ones come from 3 runs per target on
+2026-12-01, on `main` at `662a768` (which added the cite layer of #394, two
+more requests than the measurements below). They have headroom for a busy
+machine:
+- median times × 1.5;
+- median bytes and largest image × 1.05;
+- the most requests in any run + 2 (the constellation's count varies by one
+  between runs);
+- layout shift 0.01;
+- failed requests at the most measured (0 for the reader, 4 or 5 for the
+  public build, see below);
+- no image above true size.
+
+Reports:
+[`performance/2026-12-01-391-budget-reader.json`](performance/2026-12-01-391-budget-reader.json),
+[`performance/2026-12-01-391-budget-public.json`](performance/2026-12-01-391-budget-public.json). After an intended change, measure with
+`node tools/perf_reader.mjs --runs 3` (add `--site DIR` for a public build)
+and set the limits the same way. A limit raised to let a change through
+needs saying so in its pull request.
+
+### Changes and measurements
+
+Median of 3 runs each, `diary1`, device scale 3. Reports:
+[`performance/2026-12-01-391-public-before.json`](performance/2026-12-01-391-public-before.json),
+[`performance/2026-12-01-391-public-after.json`](performance/2026-12-01-391-public-after.json),
+[`performance/2026-12-01-391-reader.json`](performance/2026-12-01-391-reader.json).
+
+| Public build | First paint | Readable | Bytes to readable | Bytes total | Requests | Failed requests |
+|---|---|---|---|---|---|---|
+| constellation, before | 0.48 s | 1.94 s | 169 KB | 226 KB | 12 | 5 |
+| constellation, after | **0.31 s** | 1.94 s | 168 KB | 226 KB | 12 | **4** |
+| page-scan, before | 0.48 s | 2.46 s | 290 KB | 313 KB | 14 | 6 |
+| page-scan, after | **0.29 s** | 2.52 s | 290 KB | 313 KB | 14 | **5** |
+| page-words, before | 0.46 s | 1.56 s | 146 KB | 177 KB | 13 | 6 |
+| page-words, after | **0.31 s** | 1.62 s | 145 KB | 177 KB | 13 | **5** |
+| page-study, before | 0.48 s | 2.35 s | 268 KB | 291 KB | 15 | 6 |
+| page-study, after | **0.32 s** | 2.33 s | 268 KB | 291 KB | 15 | **5** |
+
+The readable times are the same before and after, within run-to-run
+variation (about ±0.06 s). The reader (`site/`) is unchanged by this
+work:
+
+| Reader | First paint | Readable | Bytes to readable | Bytes total | Requests | Largest image |
+|---|---|---|---|---|---|---|
+| constellation | 0.30 s | 11.07 s | 1,789 KB | 1,789 KB | 20 | `img/a/k0.jpg` 798 KB |
+| page-scan | 0.30 s | 3.58 s | 474 KB | 2,019 KB | 24 | `img/a/k0.jpg` 798 KB |
+| page-words | 0.30 s | 2.36 s | 245 KB | 1,823 KB | 23 | `img/a/k0.jpg` 798 KB |
+| page-study | 0.31 s | 3.43 s | 437 KB | 1,982 KB | 25 | `img/a/k0.jpg` 798 KB |
+
+What changed:
+
+1. **The public page paints before its font arrives.** A public build
+   renames the handwriting font and embeds it in `index.html` as about 40 KB
+   of base64, so the page stays one standalone file (see `build_public.py`).
+   That `@font-face` rule sat at the top of the page's first stylesheet,
+   which has to be received and parsed before anything is painted.
+   `build_public.defer_embedded_font_faces` moves the rule, unchanged, into
+   its own `<style>` after the styles and markup and before the first
+   `<script>`. The page paints first, and the reader's
+   `document.fonts.load()` at boot still finds the face. First paint went
+   from 0.46–0.48 s to 0.29–0.32 s, the same as `site/`.
+2. **No preload of a font file the build does not ship.** `site/index.html`
+   preloads `fonts/handwriting.woff2`. The public build embeds the font and
+   does not copy that file, so the kept preload was a failed request on
+   every first load. `build_public.drop_font_preloads` removes the preload
+   of each font it re-embeds.
+3. **The measuring tool.** `perf_reader.mjs` waited for every request to
+   finish, but the reader's worker scripts are `blob:` URLs that never report
+   finished. Each scenario therefore ran to its 90 s timeout (6 minutes for
+   the four). `blob:` and `data:` URLs are now ignored (they never touch the
+   network), and the four scenarios take about 55 s. The tool also
+   - reports first paint;
+   - finds a page's scan by its box (`.leaf[data-pid]`) rather than by file
+     name, because a public build serves `img/w/<hash>.webp`;
+   - recognizes the public font's name, `ajp-scribbles`;
+   - finds the Chromium the browser tests use;
+   - exports `measureSite()` for the budget.
+
+Not changed, and why:
+
+- **The constellation's line atlases** (`site/img/a/k0.jpg`, `k1.jpg`,
+  1.6 MB): unchanged, as recorded above. A smaller first atlas changes what
+  the first frame shows, which is the author's call.
+- **The public font as a separate file.** Serving the renamed font as a
+  hashed `fonts/<hash>.woff2` file would take about 32 KB (compressed) off
+  the public `index.html`, which is 135 KB against `site/`'s 103 KB. It would
+  undo the standalone-page decision recorded in `build_public.py`, and it
+  touches the publish path (`post_poem.py` and its font checks). Left for a
+  decision; with change 1 the embedded font no longer delays the first
+  paint.
+- **Reader modules missing from a public build.** `notes-layer.mjs`,
+  `witnesses-layer.mjs`, `dates-layer.mjs`, `read-progress.mjs` and
+  `reader-coords.js` are requested by the reader and not copied into a
+  public build. They are the remaining 4–5 failed requests per scenario. The
+  reader runs without them. Whether the public site should carry those
+  layers is a content decision, not a speed one, so the budget holds their
+  count where it is: a new failed request fails the gate.

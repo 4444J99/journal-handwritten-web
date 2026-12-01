@@ -1,0 +1,108 @@
+{
+  "format": "jhw-speed-budget",
+  "version": 1,
+  "about": "Limits for tools/speed_budget.mjs (JHW #391), set from 3 runs per target on the slow-phone profile of tools/perf_reader.mjs on 2026-12-01 (main at 662a768, with the cite layer of #394): median times x1.5, median bytes and largest image x1.05, the most requests in any run +2, layout shift 0.01, failed requests at the most measured, no image above true size. Reports: docs/performance/2026-12-01-391-budget-*.json. See docs/performance.md.",
+  "targets": {
+    "reader": {
+      "page": "diary1",
+      "scenarios": {
+        "constellation": {
+          "firstPaintMs": 500,
+          "readableMs": 17000,
+          "bytesToReadable": 1930240,
+          "bytesTotal": 1930240,
+          "requests": 25,
+          "largestImageBytes": 858112,
+          "cls": 0.01,
+          "failedRequests": 0,
+          "upscaledImages": 0
+        },
+        "page-scan": {
+          "firstPaintMs": 500,
+          "readableMs": 6000,
+          "bytesToReadable": 517120,
+          "bytesTotal": 2178048,
+          "requests": 28,
+          "largestImageBytes": 858112,
+          "cls": 0.01,
+          "failedRequests": 0,
+          "upscaledImages": 0
+        },
+        "page-words": {
+          "firstPaintMs": 450,
+          "readableMs": 4200,
+          "bytesToReadable": 270336,
+          "bytesTotal": 1967104,
+          "requests": 27,
+          "largestImageBytes": 858112,
+          "cls": 0.01,
+          "failedRequests": 0,
+          "upscaledImages": 0
+        },
+        "page-study": {
+          "firstPaintMs": 500,
+          "readableMs": 5900,
+          "bytesToReadable": 477184,
+          "bytesTotal": 2138112,
+          "requests": 29,
+          "largestImageBytes": 858112,
+          "cls": 0.01,
+          "failedRequests": 0,
+          "upscaledImages": 0
+        }
+      }
+    },
+    "public": {
+      "pieces": [
+        "p001"
+      ],
+      "page": "diary1",
+      "scenarios": {
+        "constellation": {
+          "firstPaintMs": 500,
+          "readableMs": 3300,
+          "bytesToReadable": 188416,
+          "bytesTotal": 249856,
+          "requests": 17,
+          "largestImageBytes": 62464,
+          "cls": 0.01,
+          "failedRequests": 4,
+          "upscaledImages": 0
+        },
+        "page-scan": {
+          "firstPaintMs": 500,
+          "readableMs": 3900,
+          "bytesToReadable": 318464,
+          "bytesTotal": 343040,
+          "requests": 18,
+          "largestImageBytes": 146432,
+          "cls": 0.01,
+          "failedRequests": 5,
+          "upscaledImages": 0
+        },
+        "page-words": {
+          "firstPaintMs": 500,
+          "readableMs": 2600,
+          "bytesToReadable": 162816,
+          "bytesTotal": 197632,
+          "requests": 17,
+          "largestImageBytes": 25600,
+          "cls": 0.01,
+          "failedRequests": 5,
+          "upscaledImages": 0
+        },
+        "page-study": {
+          "firstPaintMs": 500,
+          "readableMs": 3700,
+          "bytesToReadable": 294912,
+          "bytesTotal": 319488,
+          "requests": 19,
+          "largestImageBytes": 89088,
+          "cls": 0.01,
+          "failedRequests": 5,
+          "upscaledImages": 0
+        }
+      }
+    }
+  }
+}

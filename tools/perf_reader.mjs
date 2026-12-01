@@ -31,6 +31,7 @@
 // Node >= 22, no npm packages. It only observes; it never edits site/.
 
 import http from "node:http";
+import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -74,19 +75,30 @@ export function makeServer(root) {
   });
 }
 
-function chromeBin(flag) {
+export function chromeBin(flag) {
   if (flag) return flag;
   if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
+  // The headless shell the browser tests use (Playwright's download), as tests/reader-phone-viewports.test.mjs finds it.
+  for (const base of [path.join(os.homedir(), ".cache", "ms-playwright"), "/opt/pw-browsers"]) {
+    try {
+      const hits = fs.readdirSync(base).filter(d => d.startsWith("chromium_headless_shell-")).sort();
+      if (hits.length) return path.join(base, hits[hits.length - 1], "chrome-headless-shell-linux64", "chrome-headless-shell");
+    } catch {}
+  }
   return "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 }
+
+// The handwriting font: "Etceter4 Diary" in site/, renamed "ajp-scribbles" by a public build.
+const FONT_RE = "/Etceter4|ajp-scribbles/";
 
 // Installed before any page script: layout shifts, LCP, and the moment the
 // handwriting font finished loading (relative to navigation start).
 const OBSERVE = `(() => {
-  const P = window.__perf = {cls: 0, shifts: [], lcp: 0, fontAt: null};
+  const P = window.__perf = {cls: 0, shifts: [], lcp: 0, fcp: null, fontAt: null};
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.name === "first-contentful-paint") P.fcp = e.startTime; }).observe({type: "paint", buffered: true}); } catch {}
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) { P.cls += e.value; P.shifts.push(+e.value.toFixed(4)); } }).observe({type: "layout-shift", buffered: true}); } catch {}
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) P.lcp = e.startTime; }).observe({type: "largest-contentful-paint", buffered: true}); } catch {}
-  try { document.fonts.addEventListener("loadingdone", () => { for (const f of document.fonts) if (f.family.includes("Etceter4") && f.status === "loaded" && P.fontAt === null) P.fontAt = performance.now(); }); } catch {}
+  try { document.fonts.addEventListener("loadingdone", () => { for (const f of document.fonts) if (${FONT_RE}.test(f.family) && f.status === "loaded" && P.fontAt === null) P.fontAt = performance.now(); }); } catch {}
 })();`;
 
 // Every <img> drawn bigger (in device pixels) than its file: a scan shown
@@ -100,9 +112,10 @@ const UPSCALED = `(async () => { const d = devicePixelRatio, out = [];
   return out; })()`;
 
 export function scenarios(pageId) {
-  const img = `[...document.querySelectorAll('#bstage .view img')].find(i => (i.currentSrc || i.src).includes('/${pageId}'))`;
+  // By the page's own box, not its file name: a public build serves scans as img/w/<hash>.webp (#29).
+  const img = `document.querySelector('#bstage .view .leaf[data-pid="${pageId}"] img')`;
   const onScreen = `(im => !!im && im.complete && im.naturalWidth > 0 && (r => r.width > 0 && r.bottom > 0 && r.top < innerHeight)(im.getBoundingClientRect()))(${img})`;
-  const font = `document.fonts.check('34px "Etceter4 Diary"')`;
+  const font = `[...document.fonts].some(f => ${FONT_RE}.test(f.family) && f.status === "loaded")`;
   const words = `!!document.querySelector('#bstage .view .sheet[data-pid="${pageId}"] .wl')`;
   return [
     { name: "constellation", hash: "", readable: `document.body.classList.contains('ready')` },
@@ -138,6 +151,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     if (!sessions.has(m.sessionId)) return;
     const p = m.params || {}, key = m.sessionId + ":" + p.requestId;
     if (m.method === "Target.attachedToTarget") { attachWorker(p); return; }
+    if (m.method === "Network.requestWillBeSent" && /^(blob|data):/.test(p.request.url)) return; // made in the page, never on the network, and never reported finished
     if (m.method === "Network.requestWillBeSent" && !reqs.has(key)) { reqs.set(key, { url: p.request.url, type: p.type, bytes: 0, done: false }); inflight++; lastNet = Date.now(); }
     else if (m.method === "Network.responseReceived") { const r = reqs.get(key); if (r) { r.type = p.type || r.type; r.status = p.response.status; r.mime = p.response.mimeType; } }
     else if (m.method === "Network.loadingFinished") { const r = reqs.get(key); if (r && !r.done) { r.bytes = p.encodedDataLength; r.done = true; r.at = Date.now(); inflight--; lastNet = Date.now(); } }
@@ -171,7 +185,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     const perf = await ev("window.__perf") || {};
     const done = [...reqs.values()].filter(r => r.done && !r.failed); // before UPSCALED, whose fresh Images fetch again
     const upscaled = await ev(UPSCALED) || [];
-    const fontDisplay = await ev(`(() => { for (const f of document.fonts) if (f.family.includes("Etceter4")) return f.display; return null; })()`);
+    const fontDisplay = await ev(`(() => { for (const f of document.fonts) if (${FONT_RE}.test(f.family)) return f.display; return null; })()`);
     const images = done.filter(r => r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)(\?|$)/.test(r.url));
     const largest = images.reduce((a, r) => (!a || r.bytes > a.bytes ? r : a), null);
     const byKind = {};
@@ -182,7 +196,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
       bytesToReadable: readableBytes, bytesTotal: done.reduce((n, r) => n + r.bytes, 0), requests: done.length, byKind,
       largestImage: largest ? { path: new URL(largest.url).pathname, bytes: largest.bytes } : null,
       images: images.map(r => ({ path: new URL(r.url).pathname, bytes: r.bytes })).sort((a, b) => b.bytes - a.bytes),
-      cls: +(perf.cls || 0).toFixed(4), lcpMs: Math.round(perf.lcp || 0), fontLoadedMs: perf.fontAt === null || perf.fontAt === undefined ? null : Math.round(perf.fontAt), fontDisplay,
+      firstPaintMs: perf.fcp === null || perf.fcp === undefined ? null : Math.round(perf.fcp), cls: +(perf.cls || 0).toFixed(4), lcpMs: Math.round(perf.lcp || 0), fontLoadedMs: perf.fontAt === null || perf.fontAt === undefined ? null : Math.round(perf.fontAt), fontDisplay,
       upscaled, errors, failed: [...reqs.values()].filter(r => r.failed).map(r => ({ path: new URL(r.url).pathname, error: r.failed })),
     };
   } finally {
@@ -198,7 +212,7 @@ export function summarize(runs) {
   const out = {};
   for (const name of [...new Set(runs.map(r => r.scenario))]) {
     const R = runs.filter(r => r.scenario === name), last = R[R.length - 1];
-    out[name] = { runs: R.length, readableMs: median(R.map(r => r.readableMs)), bytesToReadable: median(R.map(r => r.bytesToReadable)), bytesTotal: median(R.map(r => r.bytesTotal)),
+    out[name] = { runs: R.length, firstPaintMs: median(R.map(r => r.firstPaintMs)), readableMs: median(R.map(r => r.readableMs)), bytesToReadable: median(R.map(r => r.bytesToReadable)), bytesTotal: median(R.map(r => r.bytesTotal)),
       requests: last.requests, largestImage: last.largestImage, cls: Math.max(...R.map(r => r.cls)), fontDisplay: last.fontDisplay, fontLoadedMs: median(R.map(r => r.fontLoadedMs)),
       byKind: last.byKind, upscaled: last.upscaled, errors: [...new Set(R.flatMap(r => r.errors))], failed: last.failed };
   }
@@ -208,43 +222,50 @@ export function summarize(runs) {
 const kb = n => n === null || n === undefined ? "—" : (n / 1024).toFixed(0) + " KB";
 export function markdown(summary) {
   const L = [`Profile: ${PROFILE.width}x${PROFILE.height} @${PROFILE.deviceScaleFactor}x touch, CPU ${PROFILE.cpuSlowdown}x slower, ${PROFILE.latencyMs} ms RTT, ${PROFILE.downKbps} kbit/s down, ${PROFILE.upKbps} kbit/s up, cache disabled.`, "",
-    "| Scenario | Readable | Bytes to readable | Bytes total | Requests | Largest image | CLS | Font display | Upscaled imgs |", "|---|---|---|---|---|---|---|---|---|"];
+    "| Scenario | First paint | Readable | Bytes to readable | Bytes total | Requests | Largest image | CLS | Font display | Upscaled imgs |", "|---|---|---|---|---|---|---|---|---|---|"];
   for (const [name, s] of Object.entries(summary))
-    L.push(`| ${name} | ${s.readableMs === null ? "never" : (s.readableMs / 1000).toFixed(2) + " s"} | ${kb(s.bytesToReadable)} | ${kb(s.bytesTotal)} | ${s.requests} | ${s.largestImage ? `${s.largestImage.path} (${kb(s.largestImage.bytes)})` : "—"} | ${s.cls} | ${s.fontDisplay || "—"} | ${s.upscaled.length} |`);
+    L.push(`| ${name} | ${s.firstPaintMs === null || s.firstPaintMs === undefined ? "never" : (s.firstPaintMs / 1000).toFixed(2) + " s"} | ${s.readableMs === null ? "never" : (s.readableMs / 1000).toFixed(2) + " s"} | ${kb(s.bytesToReadable)} | ${kb(s.bytesTotal)} | ${s.requests} | ${s.largestImage ? `${s.largestImage.path} (${kb(s.largestImage.bytes)})` : "—"} | ${s.cls} | ${s.fontDisplay || "—"} | ${s.upscaled.length} |`);
   return L.join("\n") + "\n";
 }
 
-async function main() {
-  const argv = process.argv.slice(2);
-  const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
-  const many = n => argv.flatMap((a, i) => a === n && argv[i + 1] ? [argv[i + 1]] : []);
-  const site = path.resolve(opt("--site", path.join(REPO, "site")));
-  const runsN = Math.max(1, Number(opt("--runs", "1")));
-  if (opt("--dpr")) PROFILE.deviceScaleFactor = Number(opt("--dpr"));
+/** Measure one site directory: every scenario, `runs` times, cold, in one headless Chrome.
+ *  -> {page, summary, runs}. `scenarioNames` limits the scenarios (default: all). */
+export async function measureSite({ site, pageId, scenarioNames = [], runs = 1, chrome, log = () => {} }) {
+  site = path.resolve(site);
   const data = JSON.parse(await fsp.readFile(path.join(site, "data", "j.json"), "utf8"));
-  const pageId = opt("--page", data.pages.find(p => !p.derivedRender && p.id.startsWith("diary"))?.id || data.pages[0].id);
-  const only = many("--scenario");
-  const list = scenarios(pageId).filter(s => !only.length || only.includes(s.name));
+  pageId = pageId || data.pages.find(p => !p.derivedRender && p.id.startsWith("diary"))?.id || data.pages[0].id;
+  const list = scenarios(pageId).filter(s => !scenarioNames.length || scenarioNames.includes(s.name));
   const server = makeServer(site);
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}/`;
   const profileDir = await fsp.mkdtemp(path.join(os.tmpdir(), "perf-reader-"));
-  const runs = [];
+  const out = [];
   try {
     await withBrowser({ connect: CDP.connect, launch: async () => {
       const port = 9300 + Math.floor(Math.random() * 600);
-      const proc = spawn(chromeBin(opt("--chrome")), silentChromeArgs(["--headless=new", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, "--no-first-run", "--disable-gpu", "about:blank"]), { stdio: "ignore" });
+      const proc = spawn(chromeBin(chrome), silentChromeArgs(["--headless=new", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, "--no-first-run", "--disable-gpu", "about:blank"]), { stdio: "ignore" });
       for (let i = 0; i < 100; i++) {
         try { const j = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); return { proc, wsUrl: j.webSocketDebuggerUrl }; }
         catch { await sleep(100); }
       }
       proc.kill(); throw new Error("Chrome did not start");
     } }, async cdp => {
-      for (let i = 0; i < runsN; i++) for (const sc of list) { const r = await runScenario(cdp, base, sc); runs.push(r); process.stderr.write(`${sc.name} run ${i + 1}: ${r.readableMs} ms, ${kb(r.bytesTotal)}\n`); }
+      for (let i = 0; i < runs; i++) for (const sc of list) { const r = await runScenario(cdp, base, sc); out.push(r); log(`${sc.name} run ${i + 1}: ${r.readableMs} ms, ${kb(r.bytesTotal)}`); }
     });
   } finally { server.close(); await fsp.rm(profileDir, { recursive: true, force: true }); }
-  const summary = summarize(runs);
-  const report = { profile: PROFILE, page: pageId, summary, runs };
+  return { page: pageId, summary: summarize(out), runs: out };
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
+  const many = n => argv.flatMap((a, i) => a === n && argv[i + 1] ? [argv[i + 1]] : []);
+  if (opt("--dpr")) PROFILE.deviceScaleFactor = Number(opt("--dpr"));
+  const { page, summary, runs } = await measureSite({
+    site: opt("--site", path.join(REPO, "site")), pageId: opt("--page"), scenarioNames: many("--scenario"),
+    runs: Math.max(1, Number(opt("--runs", "1"))), chrome: opt("--chrome"), log: m => process.stderr.write(m + "\n"),
+  });
+  const report = { profile: PROFILE, page, summary, runs };
   if (opt("--json-out")) await fsp.writeFile(opt("--json-out"), JSON.stringify(report, null, 2) + "\n");
   if (opt("--md-out")) await fsp.writeFile(opt("--md-out"), markdown(summary));
   process.stdout.write(markdown(summary));
