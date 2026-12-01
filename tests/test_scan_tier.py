@@ -142,7 +142,7 @@ class ScanTierUnavailableTests(unittest.TestCase):
 
     def test_build_public_disabled_tier_writes_the_empty_map(self):
         res = build_public.build_scan_tier(self.out, False)
-        self.assertEqual(res, {"mapped": 0, "skipped_reason": "disabled"})
+        self.assertEqual(res, {"mapped": 0, "files": {}, "skipped_reason": "disabled"})
         self.assertEqual(json.loads((self.out / "data" / "scans.json").read_text())["files"], {})
 
 
