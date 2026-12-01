@@ -31,4 +31,9 @@ None stated in this session. The work follows issue #250.
 
 ## Status
 
-See the pull request for issue #250 for the gate results.
+- `python3 tools/check.py` OK (`posting log: 0 problem(s)`). `tests/test_posting_log.py` 32 pass;
+  `tests/test_facsimile_post.py` 32 pass.
+- `python3 tools/ci_local.py` in the cloud container, branch and unmodified `main` side by side: check,
+  studio-cf-py, release-gate PASS on both; py-tests (2 failures, 5 errors: the same seven tests by name,
+  font venv on the archive volume and git-config environment), node-tests (1) and studio-cf-node (8)
+  fail identically on both. No new failure.
