@@ -30,6 +30,10 @@ or an Instagram Round 1 schedule — are downstream projections of that chronolo
 baked into the corpus. `digitized_at` is scan provenance only and never a composition-date
 bound. Candidate links stay `pending_review` until the author confirms them.
 
+The witness register (`source/witnesses.json`, [docs/witnesses.md](docs/witnesses.md)) records each
+scan, photo, note or notebook that dates a piece, and `tools/witnesses.py chronology` states each
+piece's earliest and latest possible date with the witnesses that set them.
+
 ## Current engineering state — November 6, 2026
 
 The integration adds a reconstructed canonical source and deterministic data rebuild,

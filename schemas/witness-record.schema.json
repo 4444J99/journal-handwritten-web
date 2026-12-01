@@ -1,0 +1,57 @@
+{
+ "$id": "versforms.witness-record.v1",
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Witness record (journal-handwritten-web #268)",
+ "description": "One dated witness that a piece or a version existed: a notebook scan, a photo, an iOS note or a later notebook. Records live in source/witnesses.json ({format: 'versforms-witnesses', formatVersion: 1, witnesses: [...]}); tools/witnesses.py validates them, orders them and bounds each piece's date. Public-safe shape: no text, titles, folders, file names, paths, coordinates or street addresses. Status and decision are set by the author by hand; no tool sets them. See docs/witnesses.md.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["id", "kind", "captured", "device", "place", "link", "status"],
+ "properties": {
+  "id": {"type": "string", "pattern": "^wit-[a-z0-9]+(?:-[a-z0-9]+)*$"},
+  "kind": {"enum": ["scan", "photo", "note", "notebook"], "description": "Where the witness comes from. A scan's date is when the page was digitized and never bounds when it was written (Two-Clock Rule)."},
+  "captured": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["value", "precision", "source"],
+   "description": "When the witness was made, at the precision it is known. value forms: year YYYY, month YYYY-MM, day YYYY-MM-DD, time YYYY-MM-DDTHH:MM[:SS][Z|+HH:MM]; null when unknown. Times compare as recorded wall-clock time.",
+   "properties": {
+    "value": {"type": ["string", "null"]},
+    "precision": {"enum": ["year", "month", "day", "time", "unknown"]},
+    "source": {"enum": ["metadata", "inscription", "author", null], "description": "metadata: the file's or app's own timestamp; inscription: a date written on the surface; author: stated by the author. null when the date is unknown."}
+   }
+  },
+  "device": {"type": ["string", "null"], "maxLength": 80, "description": "Device model where known (e.g. a phone model). No paths, addresses or URLs."},
+  "place": {
+   "type": ["object", "null"],
+   "additionalProperties": false,
+   "minProperties": 1,
+   "description": "City level at most; no digits (no street numbers or coordinates).",
+   "properties": {
+    "city": {"type": "string", "maxLength": 80},
+    "region": {"type": "string", "maxLength": 80},
+    "country": {"type": "string", "maxLength": 80}
+   }
+  },
+  "link": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["pieceId", "versionId", "relation"],
+   "properties": {
+    "pieceId": {"type": "string", "description": "A piece id in site/data/j.json."},
+    "versionId": {"type": ["string", "null"], "description": "A version of that piece, or null for the piece as a whole."},
+    "relation": {"enum": ["shows", "predates"], "description": "shows: the witness shows the text, so it existed by the end of the captured interval. predates: the witness shows the surface before the text was on it, so the text is no earlier than the start of the captured interval."}
+   }
+  },
+  "status": {"enum": ["pending_review", "confirmed", "rejected"], "description": "Only confirmed records count. New records are pending_review."},
+  "decision": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["by", "on"],
+   "description": "Present exactly when status is confirmed or rejected.",
+   "properties": {
+    "by": {"const": "author"},
+    "on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+   }
+  }
+ }
+}
