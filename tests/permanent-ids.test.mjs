@@ -24,9 +24,12 @@ test('the resolver sends every registered identifier to its current address', ()
     assert.equal(target(registry, '/id/' + id, '', ''), e.href, id);
     assert.equal(target(registry, '/id/', '?' + id.toUpperCase(), ''), e.href, id);
   }
-  assert.equal(target(registry, '/id/vf-0001', '', ''), '/#read-diary1');
+  // Where vf-0001 leads now comes from the registry, so a forwarded page does not break this test.
+  const page1 = registry.ids['vf-0001'].href;
+  assert.match(page1, /^\/#read-[A-Za-z0-9]+$/);
+  assert.equal(target(registry, '/id/vf-0001', '', ''), page1);
   assert.equal(readerBase('/reader/id/vf-0001'), '/reader/');
-  assert.equal(target(registry, '/reader/id/vf-0001', '', ''), '/reader/#read-diary1');
+  assert.equal(target(registry, '/reader/id/vf-0001', '', ''), '/reader/' + page1.slice(1));
 });
 
 test('an unknown or malformed identifier, or a missing registry, opens the reader root', () => {

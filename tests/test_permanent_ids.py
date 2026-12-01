@@ -96,12 +96,14 @@ class Committed(unittest.TestCase):
         a = self.redirects["addresses"]
         self.assertEqual(a["/"], {"to": "/"})
         self.assertEqual(a["/#p001"]["id"], "vf-p001")
-        self.assertEqual(a["/id/vf-0001"], {"id": "vf-0001", "to": "/#read-diary1"})
-        self.assertEqual(a["/#study-diary1"]["id"], "vf-0001")
+        # Owners are fixed history; where they lead now follows the registry (a page may be forwarded).
+        ids = self.registry["ids"]
+        now = pid.terminal(ids, "vf-0001")["native"]
+        self.assertEqual(a["/id/vf-0001"], {"id": "vf-0001", "to": ids["vf-0001"]["href"]})
+        self.assertEqual(ids["vf-0001"]["href"], f"/#read-{now}")
         # A page address keeps its view: words and study links do not fall back to the scan.
-        self.assertEqual(a["/#study-diary1"]["to"], "/#study-diary1")
-        self.assertEqual(a["/#words-diary1"]["to"], "/#words-diary1")
-        self.assertEqual(a["/#read-diary1"]["to"], "/#read-diary1")
+        for view in ("read", "words", "study"):
+            self.assertEqual(a[f"/#{view}-diary1"], {"id": "vf-0001", "to": f"/#{view}-{now}"})
 
     def test_check_mode_passes_on_the_committed_tree(self):
         self.assertEqual(pid.main(["--root", str(ROOT)]), 0)
