@@ -910,14 +910,18 @@ function forwardHash(){
   // Archive, unclassified refuse). They are never rewritten, so that gate always runs.
   if (/^\/#p\d{1,3}$/i.test(here)) return;
   const own = a => Object.prototype.hasOwnProperty.call(REDIRECTS.addresses, a) ? REDIRECTS.addresses[a] : null;
+  // Page addresses are case-insensitive in readHash() (#WORDS-DIARY1 opens), so they are
+  // looked up in lowercase; piece/version addresses are looked up exactly as given.
+  const key = /^\/#(?:read|words|study)-[A-Za-z0-9]+(?:-\d+-\d+)?$/i.test(here) ? here.toLowerCase() : here;
   // A page address with a block/line focus (#study-<page>-<b>-<l>, as setHash() writes it)
   // follows its bare page address and keeps the focus; readHash() drops a focus that no
   // longer fits the page.
-  const focus = /^(\/#(?:read|words|study)-[A-Za-z0-9]+)(-\d+-\d+)$/.exec(here);
-  const r = own(here) || (focus && own(focus[1]));
+  const focus = /^(\/#(?:read|words|study)-[a-z0-9]+)(-\d+-\d+)$/.exec(key);
+  const exact = own(key);
+  const r = exact || (focus && own(focus[1]));
   if (!r || typeof r.to !== "string" || !r.to.startsWith("/#")) return;
-  const to = own(here) ? r.to : r.to + focus[2];
-  if (to === here) return;
+  const to = exact ? r.to : r.to + focus[2];
+  if (to === key) return;
   try { history.replaceState(null, "", location.pathname + location.search + to.slice(1)); } catch(e){}
 }
 

@@ -105,6 +105,20 @@ test('numbered links are never rewritten, so the reader\'s pool gate still runs 
   assert.deepEqual(h.calls, []);
 });
 
+test('version addresses are looked up exactly, never lowercased', async () => {
+  const code = await forwardHarness();
+  const map = {addresses: {'/#piece/p001/p001-a1-0': {id: 'vf-p001.1', to: '/#piece/p001/p001-b1-0'}}};
+  let h = run(code, '#WORDS-A1', {addresses: {'/#words-a1': {id: 'vf-0001', to: '/#words-b1'}}});
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, ['/?x=1#words-b1']);
+  h = run(code, '#piece/P001/P001-A1-0', map);
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, []);
+  h = run(code, '#piece/p001/p001-a1-0', map);
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, ['/?x=1#piece/p001/p001-b1-0']);
+});
+
 test('a focused page address follows its page and keeps the focus', async () => {
   const code = await forwardHarness();
   const map = {addresses: {'/#study-a1': {id: 'vf-0001', to: '/#study-b1'}, '/#read-b1': {id: 'vf-0002', to: '/#read-b1'}}};
@@ -112,6 +126,12 @@ test('a focused page address follows its page and keeps the focus', async () => 
   await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
   assert.deepEqual(h.calls, ['/?x=1#study-b1-2-5']);
   h = run(code, '#read-b1-0-0', map);   // page did not move: nothing to do
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, []);
+  h = run(code, '#STUDY-A1-2-5', map);  // page hashes are case-insensitive, as in readHash()
+  await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
+  assert.deepEqual(h.calls, ['/?x=1#study-b1-2-5']);
+  h = run(code, '#Read-B1', map);       // same page, other case: nothing to forward
   await h.ctx.__f.loadRedirects(); h.ctx.__f.forwardHash();
   assert.deepEqual(h.calls, []);
   h = run(code, '#study-zz-0-0', map);  // unknown page: read as given
