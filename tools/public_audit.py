@@ -64,7 +64,11 @@ STATUSES = ("author", "superseded", "unreviewed", "differs", "withheld")
 PACKAGE_RE = re.compile(r"^vf-\d{4}$")
 GATE_RE = re.compile(r"^([1-4]) (\w+)\s+(PASS|FAIL)\b")
 # the reader's image alt templates: "Page <label>", "Spread, page <label>", "Photograph, version <n>"
-ALT_RE = re.compile(r"^(Page|Spread, page|Photograph, version) \$\{[^\n]*\}$")
+# each template is one fixed word part and exactly one interpolation of a known form (no literal text after it)
+ALT_RE = re.compile(r"^(?:(?:Page|Spread, page) \$\{esc\(label\([\w.]+\)\)\}"
+                    r"|Photograph, version \$\{\([\w.\[\]]+ \?\? 0\) \+ 1\})$")
+# alt set from script (image.alt = ...): the same fixed wording, then one parenthesised number
+ALT_JS_RE = re.compile(r"""^'(?:Page|Spread, page|Photograph, version) '\s*\+\s*\([\w.()\[\]]+\s*\+\s*1\)$""")
 
 
 class Stop(Exception):
@@ -192,6 +196,9 @@ def audit_site(site_dir, src, db, strings=True):
     # alt text is one machine template per kind of image, filled from the record (#207: uniform, from metadata)
     for alt in sorted(set(re.findall(r'\balt="([^"]*)"', plain))):
         if not ALT_RE.match(alt):
+            findings.append(f"alt text outside the uniform template: {alt[:80]!r}")
+    for alt in sorted(set(m.strip() for m in re.findall(r"\.alt\s*=\s*([^;]+);", plain))):
+        if not ALT_JS_RE.match(alt):
             findings.append(f"alt text outside the uniform template: {alt[:80]!r}")
     if not ({"repo", "commit", "path"} & set(prov)) and post_poem.scans_line_unguarded(plain):
         findings.append("info panel prints the scans' source line with an empty link, commit and path "

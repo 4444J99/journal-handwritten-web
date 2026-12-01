@@ -554,12 +554,18 @@ def name_scan(out):
     return dict(hits=sorted(set(hits)), fonts_checked=checked, unchecked=unchecked, undecodable=undecodable, reason=reason)
 
 
-SCANS_GUARDED = "(src.length ? `Scans: "
+# a 'Scans:' clause is guarded when its template literal is the branch of a condition: `cond ? `Scans: ...` or `cond && `Scans: ...`
+SCANS_GUARD_RE = re.compile(r"(?:\?|&&)\s*\(?\s*$")
 
 
 def scans_line_unguarded(plain):
-    """True when the reader template prints its 'Scans:' source line even with prov.repo/commit/path absent."""
-    return "Scans: " in plain and SCANS_GUARDED not in plain
+    """True when the reader template prints its 'Scans:' source line even with prov.repo/commit/path absent:
+    any occurrence that is not a template literal opened directly as the branch of a condition."""
+    for m in re.finditer(r"Scans: ", plain):
+        before = plain[max(0, m.start() - 80):m.start()]
+        if not before.endswith("`") or not SCANS_GUARD_RE.search(before[:-1]):
+            return True
+    return False
 
 
 def audit_strings(out_dir):

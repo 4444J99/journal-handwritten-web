@@ -127,6 +127,14 @@ class Site(unittest.TestCase):
         text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
         self.assertIn("alt text outside the uniform template: 'Spread'", text)
         self.assertIn("'Composite photograph'", text)
+        # literal text after the interpolation, and a script-set alt outside the template
+        bad = good + '<img alt="Page ${esc(label(p.id))} extra ${1}"><script>image.alt=v.photo?.label||\'Composite photograph\';</script>'
+        write_site(self.d, [], [], {}, bad)
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("extra ${1}", text)
+        self.assertIn("v.photo?.label", text)
+        write_site(self.d, [], [], {}, good + "<script>image.alt='Photograph, version '+(pc.V.indexOf(v)+1);</script>")
+        self.assertEqual(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"], [])
 
     def test_empty_source_line_in_the_info_panel(self):
         old = "<script>x = `Scans: ${repoLink}, commit`</script>"
@@ -135,6 +143,11 @@ class Site(unittest.TestCase):
         self.assertIn("empty link, commit and path", text)
         write_site(self.d, [], [], {"repo": "r"}, old)
         self.assertEqual(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"], [])
+        # guarded however the condition is spelled; an unconditional clause elsewhere still counts
+        for guarded in ("x = (src.length ? `Scans: ${a}. ` : '')", "x = (src.length > 0 ? `Scans: ${a}. ` : '')",
+                        "x = src.length && `Scans: ${a}`"):
+            self.assertFalse(pa.post_poem.scans_line_unguarded(guarded), guarded)
+        self.assertTrue(pa.post_poem.scans_line_unguarded("a = (src.length ? `Scans: x` : ''); b = `Scans: ${repoLink}`"))
 
     def test_report_has_no_line_text(self):
         write_site(self.d, [self.pub_page(["a note"])], [{"id": "p9"}], {})
