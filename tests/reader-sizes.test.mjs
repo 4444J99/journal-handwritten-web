@@ -127,6 +127,7 @@ test('reader on a phone: scan sizes, still layout, held atlases, lazy thumbnails
 
       // 3. Controls open: the strip's thumbnails near the screen paint.
       const u = await open('#read-' + grouped, 2);
+      await u.until('window.__jc.side === "book" && document.querySelector("#bstage .view .leaf img")', 'book open'); // boot hides the controls as it opens the book
       await u.ev('window.__jc.ui(true)');
       await u.until('[...document.querySelectorAll("#strip i")].some(i => i.style.backgroundImage === "var(--tb)")', 'strip thumbnails painted');
       await u.close();
