@@ -201,6 +201,10 @@ details.tn ul{margin:4px 0;padding-left:18px}
 /* versions */
 .up{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:14px}
 .up-row{display:flex;gap:8px;flex-wrap:wrap}
+.cut-line{margin:10px 0;padding:8px 0;border-top:1px solid var(--rule)}
+.cut-line.struck .txslot,.cut-line.struck .crop{opacity:.45;text-decoration:line-through}
+.cut-line .cut-from{font-size:12px;color:var(--muted,#666);margin:2px 0 4px}
+.cut-draw select{max-width:100%;min-width:0;flex:1 1 220px}
 .staged{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--rule-2)}
 .staged img{width:96px;border-radius:4px;border:1px solid var(--rule)}
 .field{display:grid;gap:4px;margin-bottom:8px;position:relative}
@@ -1308,9 +1312,16 @@ function renderVersionsList() {
 // random reorder (Fisher-Yates); no language model anywhere in this path.
 // Saving writes a new version with method 'cut-up' and per-line src
 // provenance through the same versions collection the New-versions view
-// uses (write('versions', ...)). Own lines carry src null; a line drawn
-// from another piece would carry {piece, line} instead (see tools/cut_up.py).
-const CUT = { pieceId: null, order: [], source: [], steps: [], struck: new Set(), msg: '', method: 'cut-up' };
+// uses (write('versions', ...)). Own lines carry src null; a line drawn in
+// from another piece carries {piece, line} (see tools/cut_up.py).
+const CUT = { pieceId: null, order: [], struck: new Set(), msg: '', method: 'cut-up', source: [], steps: [], drawFrom: null, drawLine: null };
+// Line id -> the piece it belongs to, over every piece the Cut tab lists.
+// Built per render (the item list is small) so a reload never sees a stale map.
+function cutLineOwners(items) {
+  const m = new Map();
+  for (const it of items) for (const id of itemLineIds(it)) if (!m.has(id)) m.set(id, it.id);
+  return m;
+}
 // Top version id per piece, from the derived notes-versions.json (same order
 // as j.json; the piece's `top` index into V, which is NOT always the last
 // record). Cached; a failed
@@ -1350,21 +1361,23 @@ function renderCut() {
     CUT.order = []; CUT.steps = []; CUT.struck = new Set();
   }
   const it = items.find(x => x.id === CUT.pieceId);
+  const owners = cutLineOwners(items);
   if (!CUT.order.length) { CUT.source = itemLineIds(it); CUT.order = [...CUT.source]; CUT.steps = []; }
   const pick = h('select', { 'aria-label': 'Piece to cut' });
   for (const x of items) pick.append(h('option', { value: x.id }, x.id + ' — ' + x.first));
   pick.value = it.id;
-  pick.onchange = () => { CUT.pieceId = pick.value; CUT.order = []; CUT.steps = []; CUT.struck = new Set(); CUT.msg = ''; renderCut(); };
+  pick.onchange = () => { CUT.pieceId = pick.value; CUT.order = []; CUT.steps = []; CUT.struck = new Set(); CUT.msg = ''; CUT.drawFrom = null; CUT.drawLine = null; renderCut(); };
   const saved = versionsList().filter(v => v.pieceId === it.id && (v.method === 'cut-up' || v.method === 'erasure'));
   const methodPick = h('select', { 'aria-label': 'Version method' });
   for (const m of ['cut-up', 'erasure']) methodPick.append(h('option', { value: m }, m));
   methodPick.value = CUT.method;
   methodPick.onchange = () => { CUT.method = methodPick.value; CUT.msg = ''; renderCut(); };
   root.append(h('h2', { class: 'sub' }, 'Cut up'),
-    h('p', { class: 'note' }, 'Shuffle, strike, and keep this piece\u2019s own lines into a new ' + CUT.method + ' version. Shuffling reorders; striking drops a line from the version. No language model anywhere in this path.'),
+    h('p', { class: 'note' }, 'Shuffle, strike, and keep this piece\u2019s own lines into a new ' + CUT.method + ' version. Shuffling reorders; striking drops a line from the version. A cut-up can also draw lines in from another piece; each one records the line it came from. No language model anywhere in this path.'),
     h('div', { class: 'up-row' }, pick, methodPick,
       h('button', { class: 'btn', type: 'button', onclick: () => { const seed = crypto.getRandomValues(new Uint32Array(1))[0]; CUT.order = cutUpShuffle(CUT.order, seed); CUT.steps.push({ op: 'shuffle', seed }); renderCut(); } }, 'Shuffle'),
       h('button', { class: 'btn primary', type: 'button', disabled: !canWrite(), onclick: saveCut }, 'Save ' + CUT.method + ' version')),
+    cutDrawRow(items, it),
     h('p', { class: 'note' }, 'Order: ' + cutOrderSummary() + '. The order and any shuffle seeds are saved with the version.'),
     CUT.msg ? h('p', { class: 'note' }, CUT.msg) : null,
     saved.length ? h('p', { class: 'note' }, saved.length + ' cut-up or erasure version' + (saved.length > 1 ? 's' : '') + ' saved for this piece' + (saved[0].at ? ' (newest ' + fmtDate(saved[0].at) + ')' : '') + '.') : null);
@@ -1373,7 +1386,14 @@ function renderCut() {
     const { l, p } = S.lines.get(id) || {};
     if (!l) return;
     const struck = CUT.struck.has(id);
+    const owner = owners.get(id);
     const row = h('div', { class: 'cut-line' + (struck ? ' struck' : '') });
+    if (owner && owner !== it.id) {
+      const pool = cutUpPool(owner);
+      row.append(h('div', { class: 'cut-from' }, 'From ' + owner + ' \u00b7 line ' + id + ' \u00b7 pool ' + pool));
+      if (CUT_UP_WITHHELD_POOLS.includes(pool) && !struck)
+        row.append(h('p', { class: 'err' }, 'Drawn from a ' + pool + ' piece: saving is allowed, but the Release tab refuses Mark posted for ' + it.id + ' while this line stands.'));
+    }
     if (l.box) {
       const c = h('div', { class: 'crop', role: 'button', tabindex: '0', 'aria-label': 'Scan of line, open page' });
       c.dataset.box = l.box.join(','); c.dataset.page = p.id;
@@ -1384,6 +1404,7 @@ function renderCut() {
     row.append(h('div', { class: 'tx-row' }, h('span', { class: 'ln' }, String(n + 1)), h('div', { class: 'txslot' }, h('span', null, l.tx || ''))));
     row.append(h('div', { class: 'up-row' },
       h('button', { class: 'btn small', type: 'button', onclick: () => { struck ? CUT.struck.delete(id) : CUT.struck.add(id); renderCut(); } }, struck ? 'Keep' : 'Strike'),
+      owner && owner !== it.id ? h('button', { class: 'btn small', type: 'button', onclick: () => { CUT.order.splice(n, 1); CUT.steps.push({ op: 'remove', at: n }); CUT.struck.delete(id); CUT.msg = ''; renderCut(); } }, 'Remove') : null,
       h('button', { class: 'btn small', type: 'button', disabled: n === 0, 'aria-label': 'Move earlier', onclick: () => { [CUT.order[n - 1], CUT.order[n]] = [CUT.order[n], CUT.order[n - 1]]; CUT.steps.push({ op: 'move', from: n, to: n - 1 }); renderCut(); } }, '↑'),
       h('button', { class: 'btn small', type: 'button', disabled: n === CUT.order.length - 1, 'aria-label': 'Move later', onclick: () => { [CUT.order[n], CUT.order[n + 1]] = [CUT.order[n + 1], CUT.order[n]]; CUT.steps.push({ op: 'move', from: n, to: n + 1 }); renderCut(); } }, '↓')));
     list.append(row);
@@ -1419,18 +1440,49 @@ function renderNotesTab() {
     root.append(frame);
   }
 }
+// "Draw a line from another piece": pick a piece, pick one of its lines,
+// append it to the cut. Cut-up only; an erasure keeps its own lines.
+function cutDrawRow(items, it) {
+  if (CUT.method !== 'cut-up') return null;
+  const others = items.filter(x => x.id !== it.id);
+  if (!others.length) return null;
+  if (!CUT.drawFrom || !others.some(x => x.id === CUT.drawFrom)) { CUT.drawFrom = others[0].id; CUT.drawLine = null; }
+  const from = others.find(x => x.id === CUT.drawFrom);
+  const fromPick = h('select', { 'aria-label': 'Piece to draw a line from' });
+  for (const x of others) fromPick.append(h('option', { value: x.id }, x.id + ' \u2014 ' + x.first));
+  fromPick.value = from.id;
+  fromPick.onchange = () => { CUT.drawFrom = fromPick.value; CUT.drawLine = null; renderCut(); };
+  const ids = itemLineIds(from).filter(id => !CUT.order.includes(id));
+  const linePick = h('select', { 'aria-label': 'Line to draw in' });
+  ids.forEach(id => { const { l } = S.lines.get(id) || {}; const tx = (l && l.tx) || ''; linePick.append(h('option', { value: id }, id + ' \u2014 ' + (tx.length > 60 ? tx.slice(0, 60) + '\u2026' : tx))); });
+  if (!CUT.drawLine || !ids.includes(CUT.drawLine)) CUT.drawLine = ids[0] || null;
+  if (CUT.drawLine) linePick.value = CUT.drawLine;
+  linePick.onchange = () => { CUT.drawLine = linePick.value; };
+  const add = h('button', { class: 'btn', type: 'button', disabled: !ids.length, onclick: () => {
+    const id = linePick.value;
+    if (!id || CUT.order.includes(id)) return;
+    CUT.order.push(id); CUT.steps.push({ op: 'draw', line: id }); CUT.drawLine = null; CUT.msg = ''; renderCut();
+  } }, ids.length ? 'Draw line in' : 'Every line drawn');
+  return h('div', { class: 'up-row cut-draw' }, fromPick, linePick, add);
+}
 async function saveCut() {
   const it = S.items.find(x => x.id === CUT.pieceId);
   if (!it || !canWrite()) return;
   const kept = CUT.order.filter(id => !CUT.struck.has(id));
   if (!kept.length) { CUT.msg = 'Strike everything and there is nothing to save.'; renderCut(); return; }
+  const owners = cutLineOwners(S.items.filter(x => x.g !== 4));
+  let src;
+  try { src = cutUpSources(kept, it.id, id => owners.get(id), CUT.method); }
+  catch (e) { CUT.msg = 'Not saved: ' + e.message + '.'; renderCut(); return; }
   const id = 'cut-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  // Own lines carry src null: the provenance list parallels the kept lines.
+  // The provenance list parallels the kept lines: null for an own line,
+  // {piece, line} for a line drawn in from another piece (cutUpSources).
   // sourceVersion names the top version this cut was made from, so the
   // reader can list an erasure's dropped lines; null when unknowable.
   const sourceVersion = await cutTopVersionId(it.id);
-  write('versions', id, cutUpRecord(it.id, kept, kept.map(() => null), nowISO(), { method: CUT.method, sourceVersion, order: { source: CUT.source, steps: CUT.steps } }));
-  CUT.msg = 'Saved ' + CUT.method + ' version with ' + kept.length + ' line' + (kept.length > 1 ? 's' : '') + ' (' + (CUT.order.length - kept.length) + ' struck; order ' + cutUpOrderMode(CUT.steps) + ').';
+  write('versions', id, cutUpRecord(it.id, kept, src, nowISO(), { method: CUT.method, sourceVersion, order: { source: CUT.source, steps: CUT.steps } }));
+  const drawn = src.filter(e => e !== null).length;
+  CUT.msg = 'Saved ' + CUT.method + ' version with ' + kept.length + ' line' + (kept.length > 1 ? 's' : '') + ' (' + (CUT.order.length - kept.length) + ' struck' + (drawn ? ', ' + drawn + ' drawn from other pieces' : '') + '; order ' + cutUpOrderMode(CUT.steps) + ').';
   renderCut();
 }
 
@@ -1596,6 +1648,10 @@ function cutUpReplayOrder(sourceLines, steps) {
     else if (s && s.op === 'move' && Object.keys(s).length === 3 && Number.isInteger(s.from) && Number.isInteger(s.to)
       && s.from >= 0 && s.to >= 0 && s.from < order.length && s.to < order.length) {
       const [x] = order.splice(s.from, 1); order.splice(s.to, 0, x);
+    } else if (s && s.op === 'draw' && Object.keys(s).length === 2 && typeof s.line === 'string' && s.line && !order.includes(s.line)) {
+      order.push(s.line); // a line drawn in from another piece (#55) joins at the end
+    } else if (s && s.op === 'remove' && Object.keys(s).length === 2 && Number.isInteger(s.at) && s.at >= 0 && s.at < order.length) {
+      order.splice(s.at, 1);
     } else throw new Error('bad order step ' + JSON.stringify(s));
   }
   return order;
@@ -1620,6 +1676,22 @@ function cutUpRecord(pieceId, lines, src, at, opts = {}) {
   if (opts.sourceVersion) rec.sourceVersion = opts.sourceVersion;
   if (opts.order) rec.order = cutUpOrder(opts.order.source, opts.order.steps, lines);
   return rec;
+}
+// Provenance for a Cut-tab save, pure. kept is the kept line ids in
+// order; ownerOf maps a line id to the piece it belongs to (undefined when
+// the line is unknown). An own line carries null; a line drawn in from
+// another piece carries {piece, line}. An erasure only removes lines from
+// its own piece, so a drawn-in line refuses an erasure save.
+function cutUpSources(kept, pieceId, ownerOf, method) {
+  const src = [];
+  for (const id of kept) {
+    const owner = ownerOf(id);
+    if (typeof owner !== 'string' || !owner) throw new Error('line ' + JSON.stringify(id) + ' belongs to no known piece');
+    src.push(owner === pieceId ? null : { piece: owner, line: id });
+  }
+  if (method === 'erasure' && src.some(e => e !== null))
+    throw new Error('an erasure keeps only its own piece\u2019s lines; strike or remove the lines drawn from other pieces, or save as cut-up');
+  return src;
 }
 function cutUpWarningText(pieceId, bad) {
   const detail = bad.map(b => b.src.piece + ' line ' + b.src.line + ' (pool is ' + b.pool + ')').join('; ');
