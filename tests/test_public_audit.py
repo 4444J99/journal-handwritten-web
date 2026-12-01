@@ -221,7 +221,7 @@ class Packages(unittest.TestCase):
         d = self.copy()
         rec = json.loads((d / "card.json").read_text())
         del rec["record"]["prosody"]["metre"]["provenance"]
-        del rec["record"]["card"]["text.meter"]
+        del rec["record"]["card"]["prosody.metre"]
         (d / "card.json").write_text(json.dumps(rec))
         out = pa.audit_package(d)
         self.assertIn("card.json: record.prosody.metre: missing provenance (schemas/card-record.schema.json)", out)

@@ -32,7 +32,7 @@ The author's "3/4 poem and 1/4 metadata" is a ratio of duration, not of frame sp
 every reel is full-frame and the card takes a quarter of the running time:
 
 - poem frames = round half up of 3/4 x (seconds x fps); card frames = the rest
-  (15 s at 24 fps: 270 + 90; 30 s: 540 + 180). The card's four domains split its frames evenly.
+  (15 s at 24 fps: 270 + 90; 30 s: 540 + 180). The card's domains (`facsimile_post.DOMAINS`) split its frames evenly.
 - `end`: the card starts at the first frame after the poem. `start`: at frame 0.
 - `between`: at the stanza gap nearest the middle of the page (the same gap the halves of
   movement A are cut at). A, C and E place the card between shots (C adds a shot that ends on
