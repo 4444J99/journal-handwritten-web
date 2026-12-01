@@ -1,0 +1,9 @@
+{
+ "_doc": "Deposit settings for tools/deposit.py (issue #270). creator, license, license_url and site_url are the author's to state and stay null until he does; the deposit metadata carries null (Zenodo) or an empty cell (Internet Archive) until then, and `python3 tools/deposit.py missing` lists them. license is a Zenodo licence id (for example cc-by-4.0); license_url is the same licence's URL, which the Internet Archive asks for.",
+ "creator": null,
+ "license": null,
+ "license_url": null,
+ "site_url": null,
+ "zenodo": {"upload_type": "image", "image_type": "other"},
+ "internet_archive": {"identifier_prefix": "versforms", "mediatype": "image", "collection": null}
+}
