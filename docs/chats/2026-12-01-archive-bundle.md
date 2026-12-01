@@ -25,8 +25,8 @@ None stated in this session. Issue #8 records none (the author asked what comes 
 ## Plan / next steps
 
 - Author: fill in and photograph the font fill-in sheet (`claude/fillin_sheet.pdf`) for the weak
-  characters. The original `ingest_fillin.py` was not recovered; `tools/glyph_workflow.py
-  import-capture` takes labelled crops.
+  characters. Its ingest was rebuilt the same day as `tools/fillin_font.py` (#15): photographs
+  in, a separate test font out.
 - Author: rule on the 32 flagged pages (`python3 tools/flagged_review.py sheet`, #225).
 - Suggestion: if the 2015 originals are supplied, add their sha256 to the bundle manifest.
 

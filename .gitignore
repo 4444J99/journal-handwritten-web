@@ -36,5 +36,10 @@ production/tools/.build/
 # Private Edition readiness report (tools/edition_readiness.py): names unpublished pages
 /edition-readiness/
 
+# Lock file of tools/corrections.py add (held only while an entry is written)
+/source/corrections/.add.lock
+# Copyright deposit copies (release/copyright/make_deposit.py): carry poem text, never committed
+/release/copyright/out/
+
 # Private archive bundle (tools/archive_bundle.py): carries unpublished line text, never committed
 /archive-bundle/
