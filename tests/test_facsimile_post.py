@@ -193,6 +193,125 @@ class Queue(unittest.TestCase):
             res2 = fp.queue(inp, "2026-12-02", 2, 2, Path(d))
             self.assertNotIn("diary1", [s["page"] for s in res2["slots"]])
 
+    def test_slip_retires_stale_packages_but_never_a_posted_one(self):
+        inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            first = fp.queue(inp, "2026-11-30", 2, 2, out)
+            (Path(first["slots"][0]["dir"]) / "POSTED").write_text("2026-11-30\n")
+            # an unrelated folder the tool did not build is left alone
+            (out / "2026-11-30" / "vf-9999").mkdir()
+            res = fp.queue(inp, "2026-12-01", 2, 2, out)
+            self.assertEqual(len(res["retired"]), 1)
+            old = out / "2026-11-30" / first["slots"][1]["id"]
+            self.assertFalse(old.exists())
+            moved = out / "_superseded" / "2026-12-01" / "2026-11-30" / first["slots"][1]["id"]
+            self.assertTrue((moved / "manifest.json").exists())
+            self.assertTrue((Path(first["slots"][0]["dir"]) / "POSTED").exists())
+            self.assertTrue((out / "2026-11-30" / "vf-9999").is_dir())
+            dirs = sorted(str(p) for p in fp._package_dirs(out))
+            self.assertEqual(len(dirs), 3)  # the posted one and the two slated now
+            # each page has one dated folder outside _superseded
+            ids = [Path(p).name for p in dirs]
+            self.assertEqual(len(ids), len(set(ids)))
+
+
+    def test_retire_keeps_archives_posted_pages_and_rejects_empty_count(self):
+        inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            with self.assertRaises(ValueError):
+                fp.queue(inp, "2026-12-01", 2, 0, out)
+            fp.queue(inp, "2026-12-01", 2, 2, out)
+            fp.queue(inp, "2026-12-01", 2, 1, out)   # retires vf-0002
+            fp.queue(inp, "2026-12-01", 2, 2, out)   # rebuilds it
+            res = fp.queue(inp, "2026-12-01", 2, 1, out)   # retires it again
+            sup = out / "_superseded" / "2026-12-01" / "2026-12-01"
+            self.assertEqual(sorted(p.name for p in sup.iterdir()), ["vf-0002", "vf-0002-2"])
+            self.assertEqual(len(res["retired"]), 1)
+            # a page in posted.json is never retired, marker or not
+            fp.queue(inp, "2026-12-01", 2, 2, out)
+            moved = fp.retire_stale(out, set(), "2026-12-02", posted={"diary1", "diary2"})
+            self.assertEqual(moved, [])
+
+    def test_marker_on_a_retired_package_still_counts(self):
+        inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            fp.queue(inp, "2026-11-30", 2, 2, out)
+            res = fp.queue(inp, "2026-12-01", 2, 2, out)
+            old = Path(res["retired"][0]["to"])
+            (old / "POSTED").write_text("2026-11-30")
+            page = json.loads((old / "manifest.json").read_text())["page"]
+            res2 = fp.queue(inp, "2026-12-01", 2, 2, out)
+            self.assertNotIn(page, [s["page"] for s in res2["slots"]])
+
+
+class Posted(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "release" / "facsimile").mkdir(parents=True)
+        (self.root / "release" / "facsimile" / "posted.json").write_text(
+            json.dumps({"_doc": "kept", "posted": {}}))
+        self.out = self.root / "posts"
+        self.inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def doc(self):
+        return json.loads((self.root / "release" / "facsimile" / "posted.json").read_text())
+
+    def test_marker_with_date_is_recorded_once(self):
+        res = fp.queue(self.inp, "2026-12-01", 2, 2, self.out)
+        (Path(res["slots"][0]["dir"]) / "POSTED").write_text("2026-12-01\n")
+        self.assertEqual(fp.record_posted(self.root, self.out), {"diary1": "2026-12-01"})
+        self.assertEqual(self.doc()["posted"], {"diary1": "2026-12-01"})
+        self.assertEqual(self.doc()["_doc"], "kept")
+        self.assertEqual(fp.record_posted(self.root, self.out), {})
+        self.assertEqual(fp.posted_pages(self.root), {"diary1": "2026-12-01"})
+
+    def test_empty_marker_uses_its_own_day(self):
+        res = fp.queue(self.inp, "2026-12-01", 2, 1, self.out)
+        (Path(res["slots"][0]["dir"]) / "POSTED").write_text("")
+        added = fp.record_posted(self.root, self.out)
+        self.assertEqual(list(added), ["diary1"])
+        self.assertRegex(added["diary1"], r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_author_word_by_page_and_never_overwrites(self):
+        self.assertEqual(fp.record_posted(self.root, self.out, "diary2", "2026-12-02", self.inp.order),
+                         {"diary2": "2026-12-02"})
+        self.assertEqual(fp.record_posted(self.root, self.out, "diary2", "2026-12-09", self.inp.order), {})
+        self.assertEqual(self.doc()["posted"]["diary2"], "2026-12-02")
+        with self.assertRaises(ValueError):
+            fp.record_posted(self.root, self.out, "nopage", "2026-12-02", self.inp.order)
+        with self.assertRaises(ValueError):
+            fp.record_posted(self.root, self.out, "diary3", "12/02", self.inp.order)
+        for bad in ("20261202", "2026-13-45", None):
+            with self.assertRaises(ValueError):
+                fp.record_posted(self.root, self.out, "diary3", bad, self.inp.order)
+
+    def test_impossible_marker_date_falls_back_and_missing_root_is_empty(self):
+        self.assertEqual(fp.record_posted(self.root, self.root / "nope"), {})
+        res = fp.queue(self.inp, "2026-12-01", 2, 1, self.out)
+        (Path(res["slots"][0]["dir"]) / "POSTED").write_text("2026-13-45")
+        added = fp.record_posted(self.root, self.out)
+        self.assertNotEqual(added["diary1"], "2026-13-45")
+        self.assertIsNotNone(fp._iso_day(added["diary1"]))
+
+    def test_marker_on_retired_package_is_recorded(self):
+        fp.queue(self.inp, "2026-11-30", 2, 1, self.out)
+        res = fp.queue(self.inp, "2026-12-01", 2, 1, self.out)
+        self.assertEqual(len(res["retired"]), 1)  # the 2026-11-30 folder for the same page
+        old = self.out / "_superseded" / "2026-12-01" / "2026-11-30" / "vf-0001"
+        self.assertTrue(old.is_dir())
+        (old / "POSTED").write_text("2026-11-30")
+        self.assertEqual(fp.record_posted(self.root, self.out, order=self.inp.order), {"diary1": "2026-11-30"})
+
+    def test_cli_needs_page_and_date_together(self):
+        self.assertEqual(fp.main(["posted", "--page", "diary1"]), 64)
+
 
 if __name__ == "__main__":
     unittest.main()
