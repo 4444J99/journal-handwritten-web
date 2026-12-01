@@ -101,37 +101,76 @@ class Planets(unittest.TestCase):
         self.assertEqual(c, cf.chart("2015-09-17T21:50"))
 
 
+import date_range as dr  # noqa: E402
+
+
+def page_dates(pieces, written="2014/2015 est.", chron=None, scanned=None, pages=None):
+    """The card's date block for diary1, through the one computed value (tools/date_range.py).
+    pieces: {piece: [[page, ...] per version]}."""
+    pages = pages or sorted({pg for vs in pieces.values() for v in vs for pg in v})
+    corpus = {"pages": [{"id": pg, "sp": {"k": pg + ".jpg"}} for pg in pages],
+              "pieces": [{"id": pid, "V": [{"id": f"{pid}-{i}", "s": "j", "P": [[pg, [0]] for pg in v]}
+                                           for i, v in enumerate(vs)]} for pid, vs in pieces.items()]}
+    time = {"written": written, "written.basis": None}
+    if scanned:
+        time["scanned"] = scanned
+    doc = dr.compute({"corpus": corpus, "set": {"time": time}, "chronology": chron, "witnesses": []})
+    return doc
+
+
+def entry(piece, surface, basis, start, end, photos=(), prev=None, nxt=None):
+    return {"piece_id": piece,
+            "witnesses": {"codex_scan": {"surface_id": surface},
+                          "photo_witnesses": [{"photo_id": i, "witnessed_at": t} for i, t in photos]},
+            "chronology": {"date_basis": basis, "est_start": start, "est_end": end,
+                           "anchor_prev": prev, "anchor_next": nxt}}
+
+
 class DateEstimate(unittest.TestCase):
-    TVAL = {"written": "2014/2015 est.", "written.basis": None, "scanned": "2015-09-17T21:50"}
+    """The record's date block reads the page's range from tools/date_range.py (#284)."""
+
+    def card(self, doc, page="diary1"):
+        return cf.date_estimate(dr.page_range(doc, page))
 
     def test_set_estimate_bounds_with_evidence(self):
-        d = cf.date_estimate(self.TVAL, ["p1"], None)
+        d = self.card(page_dates({"p1": [["diary1"]]}))
         self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-01-01", "2015-12-31"))
-        self.assertTrue(d["earliest_evidence"]["value"] and d["latest_evidence"]["value"])
+        self.assertTrue(d["earliest_evidence"]["value"][0].startswith("set estimate written '2014/2015 est.'"))
+        self.assertEqual(fp.evidence_label(d["latest_evidence"]["value"]), "set estimate")
         self.assertEqual(d["precision"]["value"], "range")
         self.assertEqual(d["span_days"]["value"], 730)
         self.assertIn("Two-Clock", d["excluded"]["value"][0])
+        self.assertIn("tools/date_range.py", d["earliest"]["provenance"])
 
     def test_scan_time_never_bounds_the_writing(self):
-        later = dict(self.TVAL, scanned="2014-02-01")
-        self.assertEqual(cf.date_estimate(later, [], None), cf.date_estimate(self.TVAL, [], None))
+        self.assertEqual(page_dates({"p1": [["diary1"]]}, scanned="2014-02-01"), page_dates({"p1": [["diary1"]]}))
 
-    def test_chronology_narrows_and_names_its_anchors(self):
+    def test_chronology_narrows_a_piece_and_names_its_anchors(self):
         chron = {"physical_codex_order": [
-            {"piece_id": "p1", "chronology": {"date_basis": "interpolated", "est_start": "2014-05-01",
-                                              "est_end": "2014-06-10", "anchor_prev": "ph-a", "anchor_next": "ph-b"}},
-            {"piece_id": "p2", "chronology": {"date_basis": "photo_anchored", "est_start": "2014-05-20",
-                                              "est_end": "2014-05-24", "anchor_prev": None, "anchor_next": None}},
-            {"piece_id": "p3", "chronology": {"date_basis": "extrapolated_head", "est_start": "2014-01-02",
-                                              "est_end": "2014-01-02"}}]}
-        d = cf.date_estimate(self.TVAL, ["p1", "p2", "p3"], chron)
-        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-05-20", "2014-05-24"))
-        self.assertIn("p2 photo_anchored", d["earliest_evidence"]["value"][0])
-        one = cf.date_estimate(self.TVAL, ["p1"], chron)
+            entry("p1", "diary1", "interpolated", "2014-05-01", "2014-06-10", prev="ph-a", nxt="ph-b"),
+            entry("p2", "diary2", "photo_anchored", "2014-05-20", "2014-05-24",
+                  photos=[("ph-p2", "2014-05-24T10:00:00Z")]),
+            entry("p3", "diary3", "extrapolated_head", "2014-01-02", "2014-01-02")]}
+        doc = page_dates({"p1": [["diary1"]], "p2": [["diary2"]], "p3": [["diary3"]]}, chron=chron)
+        one = self.card(doc, "diary1")
+        self.assertEqual((one["earliest"]["value"], one["latest"]["value"]), ("2014-05-01", "2014-06-10"))
+        self.assertIn("interpolated", one["latest_evidence"]["value"][0])
         self.assertIn("anchors ph-a ph-b", one["latest_evidence"]["value"][0])
-        day = cf.date_estimate({"written": None}, ["p2"], {"physical_codex_order": [
-            {"piece_id": "p2", "chronology": {"date_basis": "photo_anchored", "est_start": "2014-05-24",
-                                              "est_end": "2014-05-24"}}]})
+        self.assertEqual(fp.evidence_label(one["earliest_evidence"]["value"]), "chronology p1 interpolated")
+        two = self.card(doc, "diary2")
+        self.assertIn("p2 photo_anchored", two["earliest_evidence"]["value"][0])
+        self.assertIn("anchors ph-p2", two["earliest_evidence"]["value"][0])
+        three = self.card(doc, "diary3")  # an extrapolated window is not evidence: the set estimate stands
+        self.assertEqual((three["earliest"]["value"], three["latest"]["value"]), ("2014-01-01", "2015-12-31"))
+
+    def test_a_page_spans_every_piece_on_it(self):
+        chron = {"physical_codex_order": [entry("p1", "diary1", "interpolated", "2014-05-01", "2014-06-10"),
+                                          entry("p2", "diary1", "photo_anchored", "2014-05-20", "2014-05-24")]}
+        d = self.card(page_dates({"p1": [["diary1"]], "p2": [["diary1"]]}, chron=chron))
+        # never narrower than the evidence: from the earliest start to the latest end of the pieces on the page
+        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-05-01", "2014-06-10"))
+        day = self.card(page_dates({"p2": [["diary1"]]}, written=None, chron={"physical_codex_order": [
+            entry("p2", "diary1", "photo_anchored", "2014-05-24", "2014-05-24")]}))
         self.assertEqual(day["precision"]["value"], "day")
 
     def test_every_written_form_the_gate_accepts(self):
@@ -145,22 +184,16 @@ class DateEstimate(unittest.TestCase):
             self.assertEqual(cf.parse_estimate(text), want, text)
         for bad in ("2014-02-30/2014-03-01", "2015/2014", "sometime", None):
             self.assertIsNone(cf.parse_estimate(bad), bad)
-        d = cf.date_estimate({"written": "2014-05-24/2014-05-24"}, [], None)
-        self.assertEqual(d["precision"]["value"], "day")
+        doc = page_dates({"p1": [["diary1"]]}, written="2014-05-24/2014-05-24")
+        self.assertEqual(self.card(doc)["precision"]["value"], "day")
         rec = cf.build_record(prosody_doc=EMPTY_PROSODY, tval={"written": "2014-05-24/2014-05-24", "written.place": "Springfield",
-                                                "scanned": None}, set_doc={}, piece_ids=[], chron=None,
+                                                "scanned": None}, set_doc={}, page_range=dr.page_range(doc, "diary1"),
                               cache={"source": {"name": "s", "url": "u"}, "entries": {"2014-05-24|Springfield": {"t": 1}}},
                               card_keys=[])
         self.assertEqual(rec["planets"]["written"]["value"]["stamp"], "2014-05-24")
         self.assertEqual(rec["weather"]["value"], {"t": 1})
 
     def test_photo_anchored_cites_its_own_photo_not_the_neighbours(self):
-        def entry(piece, surface, basis, start, end, photos=(), prev=None, nxt=None):
-            return {"piece_id": piece,
-                    "witnesses": {"codex_scan": {"surface_id": surface},
-                                  "photo_witnesses": [{"photo_id": i, "witnessed_at": t} for i, t in photos]},
-                    "chronology": {"date_basis": basis, "est_start": start, "est_end": end,
-                                   "anchor_prev": prev, "anchor_next": nxt}}
         chron = {"physical_codex_order": [
             entry("p1", "diary1", "photo_anchored", "2013-12-29", "2014-01-02",
                   photos=[("ph-jan", "2014-01-02T10:00:00Z"), ("ph-later", "2014-02-01T10:00:00Z")], nxt="ph-mar"),
@@ -172,25 +205,31 @@ class DateEstimate(unittest.TestCase):
             self.assertEqual(w[0]["anchors"], ["ph-jan"], piece)
 
     def test_windows_only_from_the_cards_own_page(self):
-        def entry(piece, surface, start, end):
-            return {"piece_id": piece, "witnesses": {"codex_scan": {"surface_id": surface}},
-                    "chronology": {"date_basis": "interpolated", "est_start": start, "est_end": end}}
-        chron = {"physical_codex_order": [entry("p001", "diary1", "2014-01-01", "2014-01-20"),
-                                          entry("p126", "diary62a", "2014-12-01", "2014-12-20")]}
-        # diary62a carries a version of p001 and of p126: only p126's window is on this page
-        d = cf.date_estimate(self.TVAL, ["p001", "p126"], chron, "diary62a")
-        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-12-01", "2014-12-20"))
-        self.assertEqual(d["precision"]["value"], "range")
-        self.assertEqual(cf.date_estimate(self.TVAL, ["p001", "p126"], chron)["precision"]["value"], "conflict")
+        chron = {"physical_codex_order": [entry("p001", "diary1", "interpolated", "2014-01-01", "2014-01-20"),
+                                          entry("p126", "diary62a", "interpolated", "2014-12-01", "2014-12-20")]}
+        # diary62a carries a version of p001 and of p126: p001's window on diary1 dates only that page
+        doc = page_dates({"p001": [["diary1"], ["diary62a"]], "p126": [["diary62a"]]}, chron=chron)
+        ranges = {v["versionId"]: (v["earliest"]["date"], v["latest"]["date"]) for p in doc["pieces"] for v in p["versions"]}
+        self.assertEqual(ranges["p126-0"], ("2014-12-01", "2014-12-20"))
+        self.assertEqual(ranges["p001-1"], ("2014-01-01", "2015-12-31"))
+        self.assertEqual(ranges["p001-0"], ("2014-01-01", "2014-01-20"))
+        d = self.card(doc, "diary62a")
+        self.assertEqual((d["earliest"]["value"], d["latest"]["value"]), ("2014-01-01", "2015-12-31"))
 
-    def test_unknown_and_conflict(self):
-        d = cf.date_estimate({"written": None}, [], None)
-        self.assertEqual((d["earliest"]["value"], d["precision"]["value"]), ("unknown", "unknown"))
+    def test_open_and_conflict(self):
+        d = self.card(page_dates({"p": [["diary1"]]}, written=None))
+        self.assertEqual((d["earliest"]["value"], d["latest"]["value"], d["precision"]["value"]),
+                         ("unknown", "unknown", "open"))
+        self.assertEqual((d["earliest_evidence"]["value"], d["span_days"]["value"]), ([], None))
         self.assertEqual(cf.parse_estimate("sometime"), None)
-        self.assertEqual(cf.parse_estimate("2014 est."), ("2014-01-01", "2014-12-31"))
-        chron = {"physical_codex_order": [{"piece_id": "p", "chronology": {
-            "date_basis": "photo_anchored", "est_start": "2016-03-01", "est_end": "2016-03-05"}}]}
-        self.assertEqual(cf.date_estimate(self.TVAL, ["p"], chron)["precision"]["value"], "conflict")
+        chron = {"physical_codex_order": [entry("p", "diary1", "photo_anchored", "2016-03-01", "2016-03-05")]}
+        self.assertEqual(self.card(page_dates({"p": [["diary1"]]}, chron=chron))["precision"]["value"], "conflict")
+
+    def test_witness_evidence_reads_as_one_line(self):
+        item = {"source": "witness", "ref": "wit-photo-0001", "value": "2015-03-14", "basis": "photo shows"}
+        line = cf.evidence_text(item)
+        self.assertEqual(line, "witness wit-photo-0001 2015-03-14 (photo shows)")
+        self.assertEqual(fp.evidence_label([line, line]), "witness wit-photo-0001 2015-03-14 +1")
 
 
 class Weather(unittest.TestCase):
