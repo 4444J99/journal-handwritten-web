@@ -254,6 +254,8 @@ def expected_files(src, result):
         names.add("data/search.json")  # the search index of the released data (tools/search_index.py, #258)
     if result.get("feed") is not None:
         names.update({"feed.xml", "sitemap.xml"})  # the released pieces' Atom feed and sitemap (tools/feeds.py, #281)
+    if result.get("share") is not None:
+        names.update(result["share"]["files"])  # share pages and card images (tools/share_cards.py, #342)
     if result.get("cards"):
         names.add("data/cards.json")  # the released pages' facsimile cards (JHW #251)
     names.update(result.get("app") or [])  # installable app: manifest, icons, service worker (tools/web_app.py, #40)

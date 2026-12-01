@@ -14,6 +14,8 @@ Nothing else leaves this repository. For the released pieces the build copies:
     edition links (edition pages are not copied),
   - feed.xml (Atom) and sitemap.xml of the released pieces, made from the two files above by
     tools/feeds.py (#281).
+  - share/<vf>/index.html and share/<vf>.png per released piece: Open Graph and Twitter tags and a
+    1200 x 630 image of its catalogue card, from the same two files (tools/share_cards.py, #342).
   - img/w/<sha16>.webp and data/scans.json: a WebP copy of every copied scan that is smaller
     than its JPEG, named by the hash of its bytes (tools/scan_tier.py, #29). Built when Pillow
     has WebP support (--webp requires it, --no-webp skips it); the JPEGs stay as the fallback,
@@ -730,6 +732,13 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         registry = (json.loads(reg_path.read_text(encoding="utf-8")).get("ids") or {}) if reg_path.is_file() else {}
         feed = feeds.write(out, root=site.parent, base=feed_base, registry=registry)
 
+    # Share pages and images (JHW #342): link-preview tags and a 1200 x 630 catalogue-card image per
+    # released piece, from the same two files, so nothing unreleased gets a page, an image or a tag.
+    share = None
+    if want:
+        import share_cards
+        share = share_cards.write(out, root=site.parent, base=feed_base, registry=registry)
+
     fonts, font_error = [], None
     if want:
         html = rebrand((site / "index.html").read_text(encoding="utf-8"))
@@ -762,7 +771,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
             "pools": pools, "translations": translations_written, "search": search_entries,
-            "cards": cards_written, "feed": feed, "app": app if want else [], "scans": scans}
+            "cards": cards_written, "feed": feed, "share": share, "app": app if want else [], "scans": scans}
 
 
 def main():
@@ -798,6 +807,9 @@ def main():
         for pid in res["feed"]["undated"]:
             print(f"  note: {pid} has no recorded release date (release/schedule-log.json or a production exposure "
                   "in studio/data/poem-records.json); it is in sitemap.xml and not in feed.xml")
+    if res.get("share"):
+        for pid in res["share"]["imageless"]:
+            print(f"  note: {pid} has no catalogue card in the build; its share page carries no image")
     if res["font_error"]:
         print(f"  WARNING: the embedded font was not renamed: {res['font_error']}")
         print("  The output still carries the old font name inside the embedded font; do not publish it. Install the font venv (VERSFORMS_FONT_PYTHON) and run again.")
