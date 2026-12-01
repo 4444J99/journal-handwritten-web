@@ -89,7 +89,8 @@ def scan(s: str, inside_uncertain: bool = False):
                 marks += sub_marks
                 problems += sub_problems
             else:
-                problems.append(f"malformed mark {('[[' + inner + ']]')[:12]!r}...: use [[?]] or [[? reading]]")
+                # never echo the text: a problem names the kind of fault only (location comes from the caller)
+                problems.append("malformed uncertainty mark: use [[?]] or [[? reading]]")
         else:
             m = re.match(r"^(struck|ins):\s?", inner)
             if m:
@@ -99,7 +100,7 @@ def scan(s: str, inside_uncertain: bool = False):
         i = j + 2
     if not inside_uncertain:
         for m in FOREIGN.finditer(s):
-            problems.append(f"foreign uncertainty form {m.group(0)!r}: use [[?]] or [[? reading]]")
+            problems.append("foreign uncertainty form: use [[?]] or [[? reading]]")
     return marks, problems
 
 

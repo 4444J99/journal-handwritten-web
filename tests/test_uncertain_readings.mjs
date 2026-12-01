@@ -16,6 +16,12 @@ test('the shared cases give the same marks and problem counts as the Python tool
   }
 });
 
+test('problems never echo the text', () => {
+  for (const t of ['[[?secret]]', '[[? secret ]]', '[[?  secret]]', '[[? a [[? secret]]]]', 'open [[? secret']) {
+    for (const p of markProblems(t)) assert.ok(!p.includes('secret'), t);
+  }
+});
+
 test('counts', () => {
   assert.deepEqual(countMarks(['[[?]] [[? a]]', '[[? b]]', 'none']), { illegible: 1, uncertain: 2, total: 3 });
   assert.deepEqual(uncertainMarks(''), []);

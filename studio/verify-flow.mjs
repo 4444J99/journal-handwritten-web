@@ -235,14 +235,14 @@ export function scanMarks(s, insideUncertain = false) {
         marks.push({ kind: 'uncertain', reading });
         const sub = scanMarks(reading, true);
         marks.push(...sub.marks); problems.push(...sub.problems);
-      } else problems.push(`malformed mark ${JSON.stringify(('[[' + inner + ']]').slice(0, 12))}...: use [[?]] or [[? reading]]`);
+      } else problems.push('malformed uncertainty mark: use [[?]] or [[? reading]]'); // never echo the text
     } else {
       const m = /^(struck|ins):\s?/.exec(inner);
       if (m) { const sub = scanMarks(inner.slice(m[0].length), insideUncertain); marks.push(...sub.marks); problems.push(...sub.problems); }
     }
     i = j + 2;
   }
-  if (!insideUncertain) for (const m of s.matchAll(FOREIGN)) problems.push(`foreign uncertainty form ${JSON.stringify(m[0])}: use [[?]] or [[? reading]]`);
+  if (!insideUncertain) for (const _ of s.matchAll(FOREIGN)) problems.push('foreign uncertainty form: use [[?]] or [[? reading]]');
   return { marks, problems };
 }
 

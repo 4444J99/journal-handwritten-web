@@ -40,6 +40,11 @@ class Grammar(unittest.TestCase):
             self.assertEqual([[m["kind"], m["reading"]] for m in marks], c["marks"], c["text"])
             self.assertEqual(len(problems), c["problems"], (c["text"], problems))
 
+    def test_problems_never_echo_the_text(self):
+        for text in ("[[?secret]]", "[[? secret ]]", "[[?  secret]]", "[[? a [[? secret]]]]", "open [[? secret"):
+            for p in U.problems(text):
+                self.assertNotIn("secret", p, text)
+
     def test_counts(self):
         self.assertEqual(U.counts(["[[?]] [[? a]]", "[[? b]]", "none"]),
                          {"illegible": 1, "uncertain": 2, "total": 3})
@@ -91,8 +96,8 @@ class Check(unittest.TestCase):
         self.assertEqual(U.check(self.tmp), [])
 
     def test_every_source_is_checked_and_text_is_not_printed(self):
-        self.write({"l1": "secret [[?x]]", "l2": "a", "l3": "b", "l4": "c"}, review_tx="secret [?]",
-                   reader_tx="secret [[? y ]]",
+        self.write({"l1": "secret [[?secret]]", "l2": "a", "l3": "b", "l4": "c"}, review_tx="secret [?]",
+                   reader_tx="secret [[? secret ]]",
                    reviews={"l2": {"status": "corrected", "text": "secret [illegible]", "original": "a"}})
         found = U.check(self.tmp)
         self.assertEqual(len(found), 4, found)
