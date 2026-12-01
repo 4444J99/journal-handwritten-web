@@ -3942,7 +3942,7 @@ async function boot(){
   body.classList.add("side-canvas", "m-journal");
   let d;
   try {
-    [d] = await Promise.all([loadData(), loadPools(), loadRedirects(), loadNotes(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
+    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadRedirects(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
   } catch(e){ $("#err").hidden = false; return; }
   $("#err").hidden = true;
   prepData(d);

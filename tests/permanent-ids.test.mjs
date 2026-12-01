@@ -94,7 +94,7 @@ test('without a map (the public build ships none) every hash is read as given', 
 test('the reader wires forwarding into boot and hashchange', async () => {
   const source = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
   assert.match(source, /addEventListener\("hashchange", \(\) => \{ forwardHash\(\); applyHash\(readHash\(\), true\); \}\);/);
-  assert.match(source, /loadPools\(\), loadRedirects\(\),/);
+  assert.match(source, /loadNotes\(\), loadRedirects\(\),/);
   assert.match(source, /forwardHash\(\);\n  const h = readHash\(\);/);
 });
 
