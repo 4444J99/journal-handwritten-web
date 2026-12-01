@@ -25,8 +25,9 @@ Blocks:
   weather        only when the writing is dated to the day and its place is known at city level,
                  and then only from release/facsimile/weather-cache.json, whose source is named
                  there; otherwise the value is "unknown" with the reason.
-  date_estimate  earliest and latest dates of writing, each with its evidence. The scan time is
-                 never a bound (the Two-Clock Rule, tools/build_chronology.py).
+  date_estimate  earliest and latest dates of writing, each with its evidence, read from the one
+                 computed value, site/data/dates.json (tools/date_range.py, #284): the range of the
+                 writing on the page. The scan time is never a bound (the Two-Clock Rule).
   card           the provenance of every displayed card field.
 
     python3 tools/card_fields.py planets 2015-09-17T21:50     # print a chart (UTC window, see below)
@@ -61,7 +62,7 @@ METRE_PROV = PROSODY_PROV + "; metre from syllables per line only (the file's st
 PLANET_PROV = "computed: tools/card_fields.py planets/1, P. Schlyter, 'How to compute planetary positions' (stjarnhimlen.se/comp/ppcomp.html), offline"
 SET_PROV = "set value: release/facsimile/set-C.json"
 SCAN_PROV = "scan provenance: release/facsimile/set-C.json scan_provenance (the 2026-11-29 record, #207 'Scan provenance')"
-DATE_PROV = "computed: tools/card_fields.py date-estimate/1"
+DATE_PROV = "computed: tools/date_range.py date-range/1, site/data/dates.json, the range of the writing on the page"
 
 def field(value, provenance: str) -> dict:
     return {"value": value, "provenance": provenance}
@@ -337,46 +338,31 @@ def chronology_windows(piece_ids: list[str], chron: dict | None, page_id: str | 
     return sorted(out, key=lambda w: (w["piece"], w["start"], w["end"]))
 
 
-def date_estimate(tval: dict, piece_ids: list[str], chron: dict | None, page_id: str | None = None) -> dict:
-    """Earliest and latest dates of writing, each with the evidence that sets it.
+def evidence_text(item: dict) -> str:
+    """One item of tools/date_range.py evidence as the record's evidence line."""
+    src, ref, value, basis = item["source"], item["ref"], item["value"], item.get("basis")
+    if src == "set":
+        return f"set estimate written '{value}' ({ref}), basis {basis or 'null'}"
+    if src == "chronology":
+        piece = ref.split(" ")[0]
+        kind, _, rest = (basis or "").partition("; ")
+        return f"source/chronology.json {piece} {kind} {value}" + (f" {rest}" if rest else "")
+    return f"{src} {ref} {value}" + (f" ({basis})" if basis else "")
 
-    Bounds start from the set's 'written' estimate and are narrowed by any dated window the
-    chronology gives a piece on the page. The scan time is never used (Two-Clock Rule).
-    """
-    earliest = latest = None
-    ev_lo, ev_hi = [], []
-    est = parse_estimate(tval.get("written"))
-    if est:
-        earliest, latest = est
-        src = f"set estimate written '{tval.get('written')}' ({SET_PROV}), basis {tval.get('written.basis') or 'null'}"
-        ev_lo.append(src)
-        ev_hi.append(src)
-    for w in chronology_windows(piece_ids, chron, page_id):
-        src = f"source/chronology.json {w['piece']} {w['basis']} {w['start']}..{w['end']}" + (
-            " anchors " + " ".join(w["anchors"]) if w["anchors"] else "")
-        if earliest is None or w["start"] > earliest:
-            earliest = w["start"]
-            ev_lo = [src]
-        elif w["start"] == earliest:
-            ev_lo.append(src)
-        if latest is None or w["end"] < latest:
-            latest = w["end"]
-            ev_hi = [src]
-        elif w["end"] == latest:
-            ev_hi.append(src)
-    conflict = earliest is not None and latest is not None and earliest > latest
-    if earliest and latest and not conflict:
-        precision = "day" if earliest == latest else "range"
-        span = (dt.date.fromisoformat(latest) - dt.date.fromisoformat(earliest)).days + 1
-    else:
-        precision, span = UNKNOWN, None
+
+def date_estimate(page_range: dict) -> dict:
+    """The record's date block, read from the one computed value: the page's range in
+    site/data/dates.json (tools/date_range.py page_range), each bound with the evidence that sets it.
+    The scan time is never a bound (Two-Clock Rule); an open bound stays unknown."""
+    lo, hi = page_range["earliest"], page_range["latest"]
+    state = page_range["state"]
     return {
-        "earliest": field(earliest or UNKNOWN, DATE_PROV + " (see earliest_evidence)"),
-        "earliest_evidence": field(ev_lo, DATE_PROV),
-        "latest": field(latest or UNKNOWN, DATE_PROV + " (see latest_evidence)"),
-        "latest_evidence": field(ev_hi, DATE_PROV),
-        "span_days": field(span, DATE_PROV),
-        "precision": field("conflict" if conflict else precision, DATE_PROV),
+        "earliest": field(lo["date"] or UNKNOWN, DATE_PROV + " (see earliest_evidence)"),
+        "earliest_evidence": field([evidence_text(e) for e in lo["evidence"]], DATE_PROV),
+        "latest": field(hi["date"] or UNKNOWN, DATE_PROV + " (see latest_evidence)"),
+        "latest_evidence": field([evidence_text(e) for e in hi["evidence"]], DATE_PROV),
+        "span_days": field(page_range["span_days"], DATE_PROV),
+        "precision": field(state, DATE_PROV),
         "excluded": field(["scan time: scan provenance is never a composition bound (Two-Clock Rule)"], DATE_PROV),
     }
 
@@ -449,13 +435,14 @@ CARD_PROVENANCE = {
 }
 
 
-def build_record(*, prosody_doc: dict, tval: dict, set_doc: dict, piece_ids: list[str],
-                 chron: dict | None, cache: dict, card_keys: list[str], page_id: str | None = None,
-                 provenance: dict | None = None) -> dict:
-    """The computed record for one page. card_keys: 'domain.field' for every displayed card field;
-    provenance overrides CARD_PROVENANCE for a key whose source depends on the repository."""
+def build_record(*, prosody_doc: dict, tval: dict, set_doc: dict, page_range: dict, cache: dict,
+                 card_keys: list[str], provenance: dict | None = None) -> dict:
+    """The computed record for one page. page_range: the page's range of writing from the one computed
+    value (tools/date_range.py page_range over site/data/dates.json). card_keys: 'domain.field' for every
+    displayed card field; provenance overrides CARD_PROVENANCE for a key whose source depends on the
+    repository."""
     prov = dict(CARD_PROVENANCE, **(provenance or {}))
-    dates = date_estimate(tval, piece_ids, chron, page_id)
+    dates = date_estimate(page_range)
     written_day = dates["earliest"]["value"] if dates["precision"]["value"] == "day" else None
     scan = scan_block(tval, set_doc)
     events = []

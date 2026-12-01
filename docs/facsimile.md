@@ -8,6 +8,10 @@ card, on a **lighter gate**, in notebook order from `diary1`, one to two a day. 
 verification and copyright filing gate the later typeset **Edition** (`tools/post_poem.py`,
 `docs/posting.md`); they do not hold a facsimile. Reserve is dropped.
 
+The page-by-page state of the notebook (pieces, flags, gate, package, release) is the
+[notebook map](notebooks/README.md), built by `tools/notebook_map.py` (see
+[`docs/release-daily.md`](release-daily.md), "The notebook map").
+
 ## Commands
 
 ```
@@ -50,6 +54,10 @@ same `--db`). A posted package (a `POSTED` file in its folder, or its page in `p
 never touched: not rebuilt, cleaned or moved. The archive under `_superseded/` is not the queue
 and is left alone; a folder whose manifest names no known page and date is reported and left.
 Rebuilding with unchanged inputs gives identical bytes.
+
+After the author corrects a line, `python3 tools/corrections.py apply --db EXPORT` rebuilds the
+unposted packages on that page whose caption, alt text or card changed, and `corrections.py report`
+names any posted one that now differs ([corrections.md](corrections.md)).
 
 ## The posting log (`tools/posting_log.py`)
 
@@ -108,7 +116,7 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 | `vf-NNNN_01.jpg` … | 1080 x 1080 slides. 01 is the full page; 02 and 03 are the halves cut at the block gap nearest the middle (a one-block page has none); then one card per domain: object, time, scan, text, prosody, planets, state |
 | `caption.txt` | The catalogue card as `key  value` lines, domain by domain, then the tags |
 | `alt.txt` | One line per slide, generated from the metadata alone, the same wording for every page |
-| `tags.txt` | `#manuscript #handwriting #poetry #archive` (the record's proposal without `#versforms`) |
+| `tags.txt` | The page's tag set from its metadata (`tools/tag_set.py`, below), one per line; for `diary1` `#poetry #handwriting #manuscript` |
 | `card.json` | The card record: the displayed domains, then the computed `record` (below) |
 | `gate.txt` | The four-line gate report |
 | `limits.txt` | The platform-limits report, one line per limit (below) |
@@ -123,16 +131,22 @@ page itself, scaled to cover the square (never above true size), inverted, dimme
 blurred (radius 6) as the backdrop (v6 enlarged the handwriting 3.2x; the author asked for no
 enlargement past true size, so the backdrop is the whole page instead). Card slides: a black panel of one width for every
 card (the text grid of row number, key and a 25-character value, with 60 px on each side, so the
-margins are equal), its height fitted to the rows with the same 60 px above and below, DejaVu Sans
+margins are equal), its height fitted to the rows with the same 60 px above the first line box and
+below the last (a line box is the font's ascent plus descent; lines 46 px apart), DejaVu Sans
 Mono 29 px (vendored in `tools/fonts/` with its licence), white text, grey row numbers. A value longer than 25 characters continues on the next
-line with no row number of its own (`syllables` is one numbered row). The page itself is the
+line with no row number of its own (`syllables` is one numbered row); a stanza's group wider than
+25 characters starts its own line and is cut after a comma, so no value crosses the right margin.
+`tests/test_card_uniformity.py` (#292) renders the card for every page and for synthetic short,
+missing and long cards and measures the pixels: margins, field order and numbering, line slots,
+the value column, and the panel's box and centring on the slide. The page itself is the
 repository scan `site/img/p/<page>.jpg` and is never scaled above its true size.
 
 ## Colour system (`release/facsimile/palette.json`, #249)
 
 The colours are data, not code. `facsimile_post.load_palette()` reads and checks the file (every
 colour `[r, g, b]` in 0..255, offsets 1..64 px, the sliver inside the shared colour, one card sliver
-per domain, the defaults among the listed options) and refuses a malformed one; the package's
+per domain, `card_set.options` an object whose `background` and `frame` lists are non-empty and include
+the defaults) and refuses a malformed one; the package's
 `manifest.json` records the file's sha256 among the inputs. The author's rules (decisions.md, Look
 and Card, 2026-11-29) become two sets, each with one shared colour (`frame`) drawn as a hard offset
 shadow, and a smaller `sliver` for each slide that is a subset of its set:
@@ -217,11 +231,18 @@ package's record against it. Deterministic: no clock, no network.
 | Block | Fields | How |
 |---|---|---|
 | `prosody` | `lines`, `stanzas`, `stanza_shape` (lines per stanza; `uniform <name>` or `mixed`), `syllables_per_line`, `syllables_per_stanza`, `syllables_total`, `metre` | Read from `source/prosody/<page>.json` (`tools/prosody.py`, the single source; `docs/prosody.md`); nothing is counted in the card tools. Syllables: CMU pronouncing dictionary, first pronunciation, vowel groups for a word it lacks. `metre` comes from syllable counts only: `mode`, `share` of lines within one syllable of it, `mean`, `spread`, and `guess` = `regular` (share ≥ 0.75, at least 4 lines; `length` names the binary-foot line length of the mode), `irregular` (share < 0.5) or `undetermined`; `confidence` is share, 1 − share, or 0. Stress, rhyme and caesura candidates are in the prosody file. |
-| `scan` | `recorded`, `date`, `clock_time`, `time_zone`, `precision`, `basis`, `device`, `archive`, `spread_pixels`, `resolution`, `embedded_metadata` | `set-C.json` `time` (with the spread's override) and `scan_provenance`, the 2026-11-29 record's findings (#207, "Scan provenance"). File times carry no time zone, so `time_zone` is `unknown`. |
+| `scan` | `recorded`, `date`, `clock_time`, `time_zone`, `precision`, `basis`, `device`, `archive`, `spread_pixels`, `resolution`, `embedded_metadata` | `set-C.json` `time` (with the spread's override) and `scan_provenance`, the 2026-11-29 record's findings (#207, "Scan provenance"). File times carry no time zone, so `time_zone` is `unknown`. `archive` names the zip and its folder, never the source repository (#4, below). |
 | `planets` | one chart per event dated to the day: `scanned` always, `written` once the writing is known to the day (else `unknown`) | P. Schlyter, "How to compute planetary positions" (stjarnhimlen.se/comp/ppcomp.html): orbital elements of date, Kepler's equation, the main lunar, Jupiter, Saturn and Uranus perturbation terms; geocentric ecliptic longitude, tropical, equinox of date, with sign and degree in sign. A local time with no zone can mean any UTC instant from 14 h before to 12 h after it (a day: 10:00 the day before to 12:00 the day after), so the chart is computed at the middle of that window and each body's `uncertainty` is the most it moves across it. Checked against astropy every 97 days, 1990–2026: Moon within 5′, other bodies within 3′. |
 | `weather` | `value`, `reason`, `source` | Only when the writing is dated to the day and `written.place` is a city-level place; then from `release/facsimile/weather-cache.json` (source named in the file: Open-Meteo Historical Weather API, ERA5 reanalysis requested explicitly with `models=era5`, CC BY 4.0). Otherwise `unknown` with the reason. |
-| `date_estimate` | `earliest`, `latest`, each with `_evidence`; `span_days`, `precision` (`day`, `range`, `conflict`, `unknown`), `excluded` | Starts from the set's `written` value in any form the gate accepts (`2014/2015 est.` → 2014-01-01 to 2015-12-31; year, month or day ranges such as `2014-05/2014-06` keep their precision), then narrows with any `photo_anchored` or `interpolated` window `source/chronology.json` gives a piece on the page, counting only entries whose surface is this page (a piece dated on its primary page is not evidence for another page carrying a version of it). A `photo_anchored` window names the photo that dates the page (its earliest confirmed photo); an `interpolated` one names the photos either side. The scan time is never a bound (Two-Clock Rule, `tools/build_chronology.py`). |
+| `date_estimate` | `earliest`, `latest`, each with `_evidence`; `span_days`, `precision` (`day`, `range`, `open`, `conflict`), `excluded` | Read from the one computed value, `site/data/dates.json` (`tools/date_range.py`, [docs/dates.md](dates.md), #284): the range of the writing on the page, from the earliest start to the latest end of the versions on it. Each version's range comes from the set's `written` value in any form the gate accepts (`2014/2015 est.` → 2014-01-01 to 2015-12-31), narrowed by any `photo_anchored` or `interpolated` window `source/chronology.json` gives the piece on that page and by confirmed witnesses (`source/witnesses.json`). An end no evidence sets is open: `unknown` in the record, `null` on the card. The scan time is never a bound (Two-Clock Rule). |
 | `card` | `domain.field` for every displayed field | The provenance of each displayed value. |
+
+**The music project's name.** This work is not the author's music project (#4). `build()` refuses a
+package, before writing anything, when the caption, alt text, tags or `card.json` would carry that
+project's name in any letter case, and again when a slide's bytes would (ASCII, UTF-16BE or UTF-16LE);
+an earlier package in the folder is left as it was. `public_audit.py --posts` reports any package file
+that carries it. The spelling is `tools/build_public.py`'s `OLD_NAME`, shared with the public build and
+`post_poem.py`.
 
 To add weather for a day (the only network use, run by hand; the coordinates of the city centre
 are used for the request and are not stored):
@@ -229,6 +250,35 @@ are used for the request and are not stored):
     python3 tools/card_fields.py weather-add --date 2014-05-24 --place "City, Region, Country" --lat X --lon Y
 
 To print a chart: `python3 tools/card_fields.py planets 2015-09-17T21:50`. Tests: `tests/test_card_fields.py`.
+
+## Tags (`tools/tag_set.py`)
+
+Each piece's tags come from its metadata only (issue #287, following the record's proposal in #207),
+through the vocabulary `release/facsimile/tags.json`. Facets are read in a fixed order:
+
+| Facet | Value read | Source |
+| --- | --- | --- |
+| `form` | stanza shape, e.g. `uniform quatrain` | `source/prosody/<page>.json` `lines_per_stanza.kind` |
+| `meter` | metre guess and length, e.g. `regular trimeter` | `source/prosody/<page>.json` `metre` |
+| `discipline` | the piece's kind, e.g. `poem` | `studio/data/review.json` |
+| `genre` | the piece's kind (a second map), e.g. `song lyric` | `studio/data/review.json` |
+| `medium` | `ink on ruled paper` | `release/facsimile/set-C.json` `object.medium` |
+| `notebook` | `C · notebook` | `release/facsimile/set-C.json` `object.source` |
+
+A value with an entry in its facet's map gives that tag; a value with none gives no tag. The result is
+de-duplicated, in facet order, never contains `#versforms` (or anything else in `forbidden`), and is cut
+at `max` (5, Instagram's limit and the gate's). A package carries the tags of every piece on its page
+(`page_tags()`, used by `facsimile_post.py` and `deposit.py`; `public_audit.py` checks `tags.txt` against
+it). The words are the record's proposal (`#manuscript #handwriting #poetry`); `#archive` has no
+metadata facet and is not derived. Which tags to use is still open decision 5 (`docs/decisions.md`):
+change the vocabulary file, not the code. Changing the vocabulary changes the packages built after it.
+
+    python3 tools/tag_set.py piece p001          # one piece's tags
+    python3 tools/tag_set.py page diary1         # what the page's package carries
+    python3 tools/tag_set.py report [--json F]   # pieces with fewer than `min` (3) tags, and the facets that gave none
+    python3 tools/tag_set.py check               # the vocabulary is valid (exit 2 when not)
+
+Tests: `tests/test_tag_set.py`.
 
 ## The lighter gate (`tools/facsimile_gate.py`)
 
@@ -332,7 +382,7 @@ text (lines are named `page-block-line` and counted).
   `post_poem.audit_strings` for the author to judge.
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
   `facsimile_post.CARD_FIELDS` then a `record` that matches `schemas/card-record.schema.json` and
-  gives the provenance of every displayed field, caption = card + tags, tags = the set's list, alt text = the
+  gives the provenance of every displayed field, caption = card + tags, tags = the page's tag set (`tools/tag_set.py`), alt text = the
   machine template filled from the card, four PASS lines in `gate.txt`, every limit PASS in
   `limits.txt` and the limits re-checked from the files. `_superseded/` is skipped.
   The card's `fixity` must be this repository's scan of the manifest's page. Other card values are
@@ -340,3 +390,32 @@ text (lines are named `page-block-line` and counted).
   in doubt is rebuilt with `facsimile_post.py page` and compared byte for byte.
 
 Exit codes: 0 no findings, 2 findings, 3 inputs unreadable, 64 usage. Tests: `tests/test_public_audit.py`.
+
+## The public-content guard (`tools/public_guard.py`)
+
+The audit above reads what a reader sees; the guard (issue #299) reads what a change adds to this
+public repository, and `tools/ci_local.py` runs it as the `public-guard` suite, so a change that fails
+it fails the gate.
+
+    python3 tools/public_guard.py                 # merge-base with origin/main .. the working tree
+    python3 tools/public_guard.py --base REF      # REF .. the working tree, and the commits REF..HEAD
+
+It checks the files added or changed since the base (committed, staged, unstaged and untracked files
+that are not ignored), the lines each one adds, and the commit messages since the base. A line that
+already sits unchanged in the base version of the same file is not new and is not checked. Rules:
+
+| rule | fails |
+|---|---|
+| `image-metadata` | an added or changed JPEG, PNG, WebP or GIF carrying metadata (JPEG segments as `facsimile_gate.jpeg_metadata_segments` names them; PNG eXIf, iCCP, tEXt, zTXt, iTXt, tIME; WebP EXIF, XMP, ICCP; GIF comment or application extensions), or one that cannot be parsed |
+| `raw-photo` | a camera original: a raw, HEIC or TIFF file, or an image still named as a camera names it (IMG_1234, DSC_1234, PXL_...) |
+| `private-export` | a raw intake file (`match_witnesses.INTAKE_FILES`), an hOCR or Evernote export, a notes backup envelope, or a JSON line adding a key from `match_witnesses.FORBIDDEN_PUBLIC_KEYS` (less `title`, `text`, `lines`, `keywords`, which the corpus uses as ordinary field names) |
+| `local-path` | a local filesystem path (a macOS volume or home folder, a Linux home folder, a scratch workspace, a Windows user folder, a file URL); a path already present in the base tree passes |
+| `unreleased-text` | a line of an unreleased piece, or of a piece on a flagged page, outside the corpus data folders (`public_guard.TEXT_HOMES`: `source/`, `site/`, `studio/`, `studio-cf/`, `exports/`, `playground/`, `proto/`, `release/packets/`, `release/posts/`) or in a commit message. Released means listed in `release/public.json` or its page in `release/facsimile/posted.json`; flagged means listed in `studio/data/review.json`. Lines come from `source/canonical.json` (machine and reader text, and the author's corrections) and are compared case- and punctuation-blind; lines under four words or twenty characters are not compared |
+| `personal-name` | an e-mail address (no-reply and example.com addresses pass), the surname of the author's recorded credit (the Studio's credit field in `studio/notes.html`) outside the full credit, or an author, credit, creator, artist, copyright or owner field, or a © line, naming anyone but that credit |
+
+Each failure is one line, `<file>:<line>: <rule>: <what>`; line 0 means the whole file and commit
+messages are named `commit:<sha12>:<line>`. The guard never quotes what it found (it may be poem
+text, a path or a name), and its output is sorted, so the same change gives the same bytes. A test
+fixture that needs a path, an address or a name assembles it at run time (see
+`tests/test_public_guard.py`) rather than writing it out. Exit codes: 0 clean, 1 findings, 3 inputs
+unreadable, 64 usage. Tests: `tests/test_public_guard.py`.
