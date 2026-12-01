@@ -34,4 +34,11 @@ with its own look; reference: typeset as the Woolfs would have.
 
 ## Status
 
-- `python3 tools/check.py` and `python3 tools/ci_local.py` run before merge (see the pull request).
+- `python3 tools/check.py` OK; `python3 tools/ci_local.py` RESULT: PASS on the uncommitted tree
+  (2180 Python tests, 381 node tests; listed skips only), where public-guard saw no committed change.
+- On the commit, `python3 tools/public_guard.py` reports 3 personal-name findings: line 1 of each new
+  OFL licence file (the font's copyright notice, naming its designers; one has an e-mail address).
+  The OFL requires that notice to travel with the font. An exemption in the guard was not made here
+  (a change to a privacy guard is the author's call), so the pull request is left open, not merged.
+- Open for the author: how third-party font licence notices pass the guard (an exemption for
+  `tools/fonts/*-OFL.txt`, or keeping the fonts outside the repository).
