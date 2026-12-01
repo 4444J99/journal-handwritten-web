@@ -236,12 +236,14 @@ the sliver rule, where each colour lands, the option samples and their determini
 ## Profile grid preview (`tools/grid_preview.py`, #47)
 
 The author asked to see cover tiles side by side as a grid, to judge whether the account reads as one
-recognizable look (#47). The tool mocks up the profile grid of the posted pages and the next ones in
-notebook order (flagged pages held, as the queue holds them), once per frame option, and chooses none
-(`"chosen": null` in the manifest):
+recognizable look (#47). The tool mocks up the profile grid once per frame option, and chooses none
+(`"chosen": null` in the manifest). The grid holds the newest posts still up (by posting day; a
+withdrawn page is neither shown nor slated), up to one row of them by default, then the next pages in
+notebook order, passing over recorded pages and holding flagged ones as the queue does; `--next N`
+sets how many upcoming pages, and recent posts fill in when fewer are left:
 
 ```
-python3 tools/grid_preview.py --out OUTSIDE_REPO/grid [--count 9] [--start PAGE] [--pages P1,P2,...]
+python3 tools/grid_preview.py --out OUTSIDE_REPO/grid [--count 9] [--next N] [--start PAGE] [--pages P1,P2,...]
 ```
 
 | Option | Post | Look |
@@ -255,7 +257,7 @@ shown since early 2025 (a web-sourced fact, not Instagram's documentation). The 
 90 px margin and is never drawn above its true size. The output is `index.html` (the grids, a key of
 grid position, id and page, and how many pixels of each page fall outside its tile on each side),
 `sheet.jpg`, `<option>/grid.jpg`, `<option>/vf-NNNN.jpg` (the full post each tile is cut from) and
-`manifest.json`. `--out` must be outside the repository. Text output carries option values, ids and
+`manifest.json` (its inputs include `release/facsimile/palette.json`, which colours treatment 9). `--out` must be outside the repository. Text output carries option values, ids and
 page ids only; a file that would carry a line of a poem is refused (exit 64). The lighter gate is not
 run here, so a page the queue would skip for a failed check can appear in the grid.
 
@@ -289,7 +291,7 @@ the first 16 hex digits of the sha256 of `site/img/p/<page>.jpg`; the scan `date
 the record gives one (`diary1`, `diary11` spreads) and otherwise the set's file date; words,
 characters, lines and syllables are read from the page's prosody file `source/prosody/<page>.json`
 (`tools/prosody.py`, see `docs/prosody.md`), which uses the author's corrections where a review
-holds one; syllables are CMU pronouncing dictionary counts, vowel groups for a word the dictionary
+holds one and counts his own text only (marks stripped, copied passages left out, #253); syllables are CMU pronouncing dictionary counts, vowel groups for a word the dictionary
 lacks (the card says so: `CMU, else vowel groups`); `ink.cover` is the share of pixels darker than 120/255 in
 the repository scan; `open` is the number of uncertain-reading notes. `entered` and `rev.date`
 are the slated day given with `--date`, never the clock, so the same inputs give the same bytes.

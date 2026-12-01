@@ -15,6 +15,19 @@ python3 tools/prosody.py show diary1
 Only measurements, never interpretation. No text of a line is written: the files carry numbers,
 line ids, punctuation marks and rhyme letters. `tests/test_prosody.py` holds every file to that.
 
+## Own text only (#253)
+
+The author decided (2026-12-01, #253) that the counts are of his own text. Before anything is
+measured each line is reduced to its own text, with the same rules as the reader's search text:
+
+- `[[struck: ..]]` and `[[ins: ..]]` keep their words, the marks are dropped;
+- `[[? guess]]` keeps the guess; `[[?]]` and an illegible struck or inserted passage count as nothing;
+- a copied passage, `[[quoted passage: ..]]`, is left out.
+
+A line with no own words left (a copied passage, a line of marks only) stays in the file with
+`own: false`, no stanza and zero counts, and is left out of every page-level value. A stanza is a
+block holding at least one own line, renumbered from 0. Schema `prosody/2`.
+
 ## When to rewrite
 
 The text measured is the author's correction where a review holds one, else the machine reading
@@ -36,8 +49,9 @@ without it (structure and currency); with it, `check` also re-measures every pag
 | `stress` | page shares: `dictionary_share`, `confidence` (syllable-weighted, as per line below) |
 | `rhyme` | `rhymed_lines`, `repeated_end_lines`, `end_words_not_in_dictionary` |
 | `metre` | from syllables per line only: `mode`, `share` of lines within one syllable of it, `mean`, `spread`, `lines`; `guess` `regular` (share ≥ 0.75, 4+ lines), `irregular` (share < 0.5, 4+ lines) or `undetermined`; `confidence` share, 1 − share or 0; `length` names the binary-foot line length of the mode (regular only) |
-| `lines[].id`, `stanza` | line id in `source/canonical.json`; stanza = block, 0-based, page order |
-| `lines[].words`, `characters` | whitespace tokens; characters excluding whitespace |
+| `lines[].id`, `stanza` | line id in `source/canonical.json`; stanza = block holding an own line, 0-based, page order; `null` for a line that is not own |
+| `lines[].own` | `true` when the line's own text holds a word; `false` lines have zero counts and are left out of the page-level values |
+| `lines[].words`, `characters` | whitespace tokens of the own text; characters excluding whitespace |
 | `lines[].syllables` | CMU pronouncing dictionary, first pronunciation; vowel groups (a e i o u y) for a word it lacks |
 | `lines[].stress` | one value per syllable from that pronunciation: 1 primary, 2 secondary, 0 none, `null` where the word is not in the dictionary |
 | `lines[].dictionary_share` | share of the line's syllables whose stress came from the dictionary |

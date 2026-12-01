@@ -16,6 +16,8 @@ Nothing else leaves this repository. For the released pieces the build copies:
     tools/feeds.py (#281),
   - a short link per released piece (<short>/index.html, e.g. /p001/, opening the piece in the
     reader) and the link-in-bio index links/index.html, made by tools/short_links.py (#316),
+  - share/<vf>/index.html and share/<vf>.png per released piece: Open Graph and Twitter tags and a
+    1200 x 630 image of its catalogue card, from the same two files (tools/share_cards.py, #342),
   - img/w/<sha16>.webp and data/scans.json: a WebP copy of every copied scan that is smaller
     than its JPEG, named by the hash of its bytes (tools/scan_tier.py, #29). Built when Pillow
     has WebP support (--webp requires it, --no-webp skips it); the JPEGs stay as the fallback,
@@ -746,6 +748,13 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         import short_links
         links = short_links.write(out, root=site.parent, base=feed_base, registry=registry)
 
+    # Share pages and images (JHW #342): link-preview tags and a 1200 x 630 catalogue-card image per
+    # released piece, from the same two files, so nothing unreleased gets a page, an image or a tag.
+    share = None
+    if want:
+        import share_cards
+        share = share_cards.write(out, root=site.parent, base=feed_base, registry=registry)
+
     fonts, font_error = [], None
     if want:
         html = rebrand((site / "index.html").read_text(encoding="utf-8"))
@@ -778,7 +787,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
             "pools": pools, "translations": translations_written, "search": search_entries,
-            "cards": cards_written, "feed": feed, "app": app if want else [], "scans": scans, "links": links}
+            "cards": cards_written, "feed": feed, "share": share, "app": app if want else [], "scans": scans, "links": links}
 
 
 def main():
@@ -814,6 +823,9 @@ def main():
         for pid in res["feed"]["undated"]:
             print(f"  note: {pid} has no recorded release date (release/schedule-log.json or a production exposure "
                   "in studio/data/poem-records.json); it is in sitemap.xml and not in feed.xml")
+    if res.get("share"):
+        for pid in res["share"]["imageless"]:
+            print(f"  note: {pid} has no catalogue card in the build; its share page carries no image")
     if res.get("links"):
         print(f"  short links: {len(res['links']['links'])}; index: {res['links']['index']}")
     if res["font_error"]:
