@@ -1,6 +1,6 @@
 # Follow-on contract: Key Sheet and page:line:word book cipher (T08 hand-off)
 
-Status: **contract prepared, tool not built**. 2026-11-05. This is a hand-off to the studio
+Status: **contract prepared 2026-11-05; tool built 2026-12-01** (`tools/book_cipher.py`, `site/puzzle-lock.mjs`, [docs/puzzles.md](../puzzles.md)). This is a hand-off to the studio
 integrator (issue #52 / #53). It defines the key, the enciphering operation and the eligibility
 rules. It contains no plaintext, no key sheet, no clue and no solution, because none has been
 supplied by the author.
@@ -114,8 +114,9 @@ because the pilot piece is `unassigned` and not cleared.
 6. A key entry whose atom is missing or whose lineage does not close is invalid.
 7. No plaintext, clue or solution field is present in any committed manifest.
 
-The engine-level controls for 1–6 are in `tests/test_source_regions.py`; the key-entry checks are
-part of this hand-off and must be added with the studio implementation.
+The engine-level controls for 1–6 are in `tests/test_source_regions.py`; the key-entry checks
+(entries on settled, shown, unvetoed lines; no plaintext, clue or solution field) are
+`check_key()` in `tools/book_cipher.py`, tested in `tests/test_book_cipher.py`.
 
 ## Integration
 
