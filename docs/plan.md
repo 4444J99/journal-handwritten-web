@@ -30,6 +30,8 @@ Reel and audio options (author, #207: "i need to see them all"; options before d
 
 Sharpness options (author, #207 open decision 10; "High quality, no pixelation"): `tools/sharpness_options.py` renders never above true size, ink traced to vector outlines, and enlarged only as the blurred backdrop, for a page at 1080 x 1080 and 1135 x 1600 with pixel dimensions, none chosen; see `docs/sharpness-options.md`. Open for the author: which approach.
 
+Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;
