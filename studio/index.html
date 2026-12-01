@@ -344,6 +344,29 @@ details.tn ul{margin:4px 0;padding-left:18px}
 .vf-srow b{font-variant-numeric:tabular-nums}
 #vf-s-next{text-align:left;white-space:normal;max-width:100%}
 #v-verify .editor{padding-left:0}
+.wl-head{padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.wl-sum{font:12px/1.5 var(--mono);color:var(--muted);margin:2px 0 8px}
+.wl-sum b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.wl-filter{display:flex;flex-wrap:wrap;gap:6px}
+.wl-filter button{border:1px solid var(--rule);background:var(--surface);border-radius:999px;min-height:36px;padding:0 12px;font-size:13px;color:var(--ink)}
+.wl-filter button[aria-pressed="true"]{border-color:var(--margin);background:var(--margin-soft)}
+.wl-rec{margin:18px 0 0}
+.wl-rec h2{font:600 15px/1.35 var(--serif);margin:0 0 8px;overflow-wrap:anywhere}
+.wl-rec h2 small{display:block;font:12px/1.5 var(--mono);color:var(--muted);font-weight:400}
+.wl-item{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;margin:0 0 10px}
+.wl-ask{font-size:13px;color:var(--muted);margin:0 0 4px;overflow-wrap:anywhere}
+.wl-need{font-size:15px;line-height:1.45;margin:0;overflow-wrap:anywhere}
+.wl-item code{font:12.5px/1.4 var(--mono);background:var(--rule-2);border-radius:3px;padding:0 3px;overflow-wrap:anywhere}
+.wl-go{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.wl-go .btn{display:inline-flex;align-items:center;text-decoration:none;min-height:44px;font-size:13.5px}
+.wl-go a.btn:not(.primary){color:var(--ink)}
+
+.wl-src{font:12px/1.5 var(--mono);color:var(--muted);margin:8px 0 0}
+.wl-src a{color:inherit}
+.wl-cmd{display:block;margin:8px 0 0;padding:6px 8px;font:12.5px/1.45 var(--mono);background:var(--rule-2);border-radius:6px;overflow-wrap:anywhere;user-select:all}
+.wl-flash{outline:3px solid transparent;outline-offset:3px;animation:wl-flash 2.4s ease-out 1}
+@keyframes wl-flash{0%,40%{outline-color:var(--margin)}100%{outline-color:transparent}}
+@media (prefers-reduced-motion:reduce){.wl-flash{animation:none;outline-color:var(--margin)}}
 .vf-mark{position:absolute;border:2px solid var(--margin);border-radius:3px;pointer-events:none}
 #vf-list .qi:focus{outline:2px solid var(--margin);outline-offset:-2px;background:var(--margin-soft)}
 </style>
@@ -361,6 +384,7 @@ details.tn ul{margin:4px 0;padding-left:18px}
     <button role="tab" data-view="cut" aria-selected="false">Cut</button>
     <button role="tab" data-view="notes" aria-selected="false">Notes</button>
     <button role="tab" data-view="release" aria-selected="false">Release</button>
+    <button role="tab" data-view="waiting" aria-selected="false">Waiting</button>
     <button role="tab" data-view="search" aria-selected="false">Search</button>
   </nav>
 <p class="notes-entry"><a href="notes.html">Notes &amp; contributions</a> · <a href="artifact-preview.html">Private artifact previews</a></p>
@@ -377,6 +401,7 @@ details.tn ul{margin:4px 0;padding-left:18px}
   <section id="v-cut" class="view" hidden></section>
   <section id="v-notes" class="view" hidden></section>
   <section id="v-release" class="view" hidden></section>
+  <section id="v-waiting" class="view" hidden></section>
   <section id="v-search" class="view" hidden>
     <div class="search-bar">
       <input id="q" type="search" placeholder="Search all lines" autocomplete="off" spellcheck="false" aria-label="Search all lines">
@@ -1102,13 +1127,13 @@ function renderDecisions() {
   root.append(dcard('same-song-diary61a-diary62', '“why DO” (diary61a) and “In JUST” (diary62)', ['diary61a', 'diary62'], [['same', 'Same song'], ['separate', 'Separate']]));
   root.append(dcard('one-piece-diary56a-diary57', '“I can only stand myself in” (diary56a) and “Different day. Different mirror.” (diary57)', ['diary56a', 'diary57'], [['one', 'One piece'], ['separate', 'Separate']]));
 
-  root.append(h('div', { class: 'dsec' }, 'Lines that may echo other sources'));
+  root.append(h('div', { class: 'dsec', 'data-card': 'sec-echo' }, 'Lines that may echo other sources'));
   for (const e of ECHO) root.append(dcard(e.key, null, [e.page], ECHO_CHOICES, { page: e.page, blocks: e.blocks }));
   const c46 = h('div', { class: 'dcard' }, h('h3', null, 'diary46 lines'), h('div', { class: 'dctx' }, h('button', { type: 'button', onclick: () => goPage('diary46') }, 'diary46'), h('button', { type: 'button', onclick: () => openViewer('diary46') }, 'scan')));
   for (const b of d46) c46.append(h('div', { class: 'subd' }, dbody(`echo-diary46-${b}`, ECHO_CHOICES, { page: 'diary46', blocks: [b] })));
   root.append(c46);
 
-  root.append(h('div', { class: 'dsec' }, 'Visibility of flagged pages'));
+  root.append(h('div', { class: 'dsec', 'data-card': 'sec-visibility' }, 'Visibility of flagged pages'));
   const vc = h('div', { class: 'dcard' }, h('h3', null, 'Public / private / decide later'));
   for (const f of S.data.flagged) {
     const p = S.pages.get(f.page);
@@ -1133,7 +1158,7 @@ function renderDecisions() {
 }
 
 function dcard(key, title, pages, choices, lines) {
-  const c = h('div', { class: 'dcard' });
+  const c = h('div', { class: 'dcard', 'data-card': key });
   if (title) c.append(h('h3', null, title));
   else if (lines) c.append(h('h3', null, `${lines.page} · b${lines.blocks.join(', ')}`));
   if (pages.length || lines) {
@@ -2559,6 +2584,87 @@ function updateVerify() {
   if (keep) { const b = $(`#vf-list .qi[data-item="${CSS.escape(keep)}"]`); if (b) b.focus({ preventScroll: true }); }
 }
 
+/* ------------------------------------------------------------ waiting (#396) */
+// What waits on the author, from data/waiting.json (tools/author_waiting.py,
+// docs/waiting.md). Read-only: no control here marks anything done; each one
+// only takes the author to the place where the thing is done.
+let WL = null, WL_DATA = null, WL_ERR = '';
+const WF = { filter: LS.get('wfilter', 'all') };
+async function loadWaiting() {
+  if (WL && (WL_DATA || WL_ERR)) return;
+  try { WL = await import('./waiting-list.mjs'); } catch (e) { WL_ERR = 'Could not load waiting-list.mjs'; return; }
+  try {
+    const r = await fetch('data/waiting.json');
+    if (!r.ok) throw new Error(String(r.status));
+    const d = await r.json(); const errs = WL.validate(d);
+    if (errs.length) WL_ERR = 'data/waiting.json: ' + errs[0]; else WL_DATA = d;
+  } catch (e) { WL_ERR = 'Could not load data/waiting.json'; }
+}
+function wlText(text) { return WL.segments(text).map(s => s.code ? h('code', null, s.text) : s.text); }
+function wlVerifyLeft() { return VF && vfReady() ? VF.queueTotals(vfNextUp()).lines : null; }
+function wlGo(w) {
+  if (w.view === 'verify') {
+    showView('verify');
+    const nu = VF && vfReady() ? vfNextUp() : [];
+    if (nu.length) vfOpen(nu[0].index);
+    return;
+  }
+  if (w.view === 'release') { if (w.sub) { RF.sub = w.sub; LS.set('rsub', w.sub); } showView('release'); return; }
+  if (w.view === 'decisions') {
+    showView('decisions');
+    if (!w.card) return;
+    const el = document.querySelector(`#v-decisions [data-card="${CSS.escape(w.card)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0) - 8);
+    for (const o of document.querySelectorAll('#v-decisions .wl-flash')) o.classList.remove('wl-flash');
+    el.classList.add('wl-flash'); // marks the card the author came for; the outline fades by CSS
+  }
+}
+function wlControl(w, first) {
+  const label = WL.controlLabel(w, { verifyLeft: w.view === 'verify' ? wlVerifyLeft() : undefined });
+  const cls = 'btn' + (first ? ' primary' : '');
+  if (w.kind === 'studio') return h('button', { type: 'button', class: cls, 'data-go': w.view + (w.card ? ':' + w.card : w.sub ? ':' + w.sub : ''), onclick: () => wlGo(w) }, label);
+  if (w.kind === 'command') {
+    const b = h('button', { type: 'button', class: cls, 'data-copy': '' }, label);
+    b.addEventListener('click', async () => {
+      let ok = false; try { await navigator.clipboard.writeText(w.command); ok = true; } catch (e) { ok = false; }
+      b.textContent = ok ? 'Copied' : 'Select the command below'; setTimeout(() => { b.textContent = label; }, 1600);
+    });
+    return b;
+  }
+  return h('a', { class: cls, href: w.url, target: '_blank', rel: 'noopener', 'data-link': w.kind }, label);
+}
+function renderWaiting() {
+  const root = $('#v-waiting'); if (!root) return;
+  if (!WL_DATA && !WL_ERR) { root.textContent = ''; root.append(h('p', { class: 'empty-note' }, 'Loading…')); loadWaiting().then(() => { if (S.view === 'waiting') renderWaiting(); }); return; }
+  root.textContent = '';
+  if (WL_ERR) { root.append(h('p', { class: 'err' }, WL_ERR)); return; }
+  const c = WL.counts(WL_DATA);
+  const head = h('div', { class: 'wl-head' },
+    h('p', { class: 'wl-sum', id: 'wl-sum' }, h('b', null, String(c.items)), ' waiting in ', h('b', null, String(c.records)), ' records · ', h('b', null, String(c.inStudio)), ' in the Studio'));
+  const fr = h('div', { class: 'wl-filter', role: 'group', 'aria-label': 'Show' });
+  for (const [k, l] of WL.FILTERS) fr.append(h('button', { type: 'button', 'data-filter': k, 'aria-pressed': String(WF.filter === k), onclick: () => { WF.filter = k; LS.set('wfilter', k); renderWaiting(); } }, l));
+  head.append(fr); root.append(head);
+  const shown = WL.filterItems(WL_DATA.items, WF.filter);
+  if (!shown.length) { root.append(h('p', { class: 'empty-note' }, 'Nothing here.')); return; }
+  for (const g of WL.groups(shown)) {
+    const sec = h('section', { class: 'wl-rec', 'data-issue': g.issue == null ? '' : String(g.issue) },
+      h('h2', null, g.issue == null ? 'Not tied to one record' : '#' + g.issue + (g.title ? ' · ' + g.title : ''), g.record ? h('small', null, g.record) : null));
+    for (const it of g.items) {
+      const box = h('div', { class: 'wl-item', 'data-id': it.id });
+      if (it.ask) box.append(h('p', { class: 'wl-ask' }, wlText(it.ask)));
+      box.append(h('p', { class: 'wl-need' }, wlText(it.needed)));
+      const go = h('div', { class: 'wl-go' });
+      it.where.forEach((w, i) => go.append(wlControl(w, i === 0)));
+      box.append(go);
+      for (const w of it.where) if (w.kind === 'command') box.append(h('code', { class: 'wl-cmd' }, w.command));
+      if (it.source && it.source.url) box.append(h('p', { class: 'wl-src' }, h('a', { href: it.source.url, target: '_blank', rel: 'noopener' }, it.source.kind === 'asks' ? 'docs/asks.md' : 'Ledger' + (it.source.date ? ', ' + it.source.date : ''))));
+      sec.append(box);
+    }
+    root.append(sec);
+  }
+}
+
 /* ------------------------------------------------------------ views + wiring */
 function showView(v) {
   if (S.editing && v !== 'review') cancelEdit();
@@ -2570,6 +2676,7 @@ function showView(v) {
   if (v === 'cut') renderCut();
   if (v === 'notes') renderNotesTab();
   if (v === 'release') renderRelease();
+  if (v === 'waiting') renderWaiting();
   if (v === 'verify') renderVerify();
   if (v === 'search') { renderPageGrid(); doSearch(); }
   if (v === 'review') requestAnimationFrame(layoutCrops);
