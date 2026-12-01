@@ -133,9 +133,9 @@ class Timing(unittest.TestCase):
 
     def test_options_cover_every_movement_placement_and_length(self):
         opts = mo.reel_options()
-        self.assertEqual(len(opts), 5 * 3 * 2)
+        self.assertEqual(len(opts), 6 * 3 * 2)
         self.assertEqual({(m, pl, s) for _, m, pl, s in opts},
-                         {(m, pl, s) for m in "ABCDE" for pl in ("end", "between", "start") for s in (15, 30)})
+                         {(m, pl, s) for m in "ABCDEV" for pl in ("end", "between", "start") for s in (15, 30)})
         self.assertEqual(len({stem for stem, *_ in opts}), len(opts))
         self.assertIn(("C-between-30s", "C", "between", 30), opts)
 
@@ -151,6 +151,16 @@ class Timing(unittest.TestCase):
         self.assertEqual(seen, [(i, 10) for i in range(10)])
         self.assertEqual(mo.cut_segment(seg, 0), [seg])
         self.assertEqual(mo.cut_segment(seg, 10), [seg])
+
+    def test_version_shots(self):
+        holds, d = mo.version_shots(270, 2)
+        self.assertEqual((holds, d), ([119, 118], 33))     # 270 // 8 = 33; 237 split in two
+        holds, d = mo.version_shots(540, 3)
+        self.assertEqual(d, 45)
+        self.assertEqual(sum(holds) + 2 * d, 540)
+        self.assertEqual(mo.version_shots(5, 2), ([3, 2], 0))
+        with self.assertRaises(mo.Refused):
+            mo.version_shots(270, 1)
 
     def test_schedule_and_card_span(self):
         segs = [mo.Segment(6, None, True, "full page"), mo.Segment(2, None, True, "card object"),
@@ -228,6 +238,39 @@ class Reels(unittest.TestCase):
                 mo.Reel(page, move, "between", 96).segments()
             for place in ("end", "start"):
                 self.assertEqual(sum(s.frames for s in mo.Reel(page, move, place, 96).segments()), 96)
+
+    def test_versions_in_piece_order(self):
+        self.assertEqual([v[0] for v in self.page.versions], ["diary1", "diary62a"])
+        inp = fp.Inputs(ROOT, DB)
+        self.assertEqual(mo.version_pages(inp, "diary62a"), ["diary1", "diary62a"])
+        self.assertEqual(self.page.versions[1][1], inp.vf("diary62a"))
+
+    def test_versions_reel(self):
+        n = 15 * 24
+        poem_n, _ = mo.quarter(n)
+        end = mo.Reel(self.page, "V", "end", n).segments()
+        labels = [s.label for s in end]
+        a, b = (v[1] for v in self.page.versions)
+        self.assertEqual(labels[:3], [f"version {a}", f"dissolve {a} to {b}", f"version {b}"])
+        self.assertEqual(end[1].frames, poem_n // 8)
+        between = mo.Reel(self.page, "V", "between", n).segments()
+        self.assertEqual([s.label for s in between][:2], [f"version {a}", "card object"])
+        self.assertEqual(between[len(fp.DOMAINS) + 1].label, f"dissolve {a} to {b}")
+        # the dissolve starts near the first version and ends near the second, never at either
+        dis = end[1]
+        first, last = dis.render(0, dis.frames), dis.render(dis.frames - 1, dis.frames)
+        va, vb = np.asarray(end[0].render(0, 1), float), np.asarray(end[2].render(0, 1), float)
+        self.assertLess(np.abs(np.asarray(first, float) - va).mean(), np.abs(np.asarray(first, float) - vb).mean())
+        self.assertLess(np.abs(np.asarray(last, float) - vb).mean(), np.abs(np.asarray(last, float) - va).mean())
+        self.assertEqual(first.size, (mo.FW, mo.FH))
+
+    def test_single_version_page_has_no_versions_reel(self):
+        import copy
+        page = copy.copy(self.page)
+        page.versions = page.versions[:1]
+        for place in mo.PLACES:
+            with self.assertRaises(mo.Refused):
+                mo.Reel(page, "V", place, 96).segments()
 
     def test_unknown_option_refused(self):
         with self.assertRaises(mo.Refused):

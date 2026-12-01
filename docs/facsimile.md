@@ -55,6 +55,54 @@ never touched: not rebuilt, cleaned or moved. The archive under `_superseded/` i
 and is left alone; a folder whose manifest names no known page and date is reported and left.
 Rebuilding with unchanged inputs gives identical bytes.
 
+After the author corrects a line, `python3 tools/corrections.py apply --db EXPORT` rebuilds the
+unposted packages on that page whose caption, alt text or card changed, and `corrections.py report`
+names any posted one that now differs ([corrections.md](corrections.md)).
+
+## Withdrawing, re-posting and correcting a date (`tools/release_list.py`, issue #293)
+
+    python3 tools/facsimile_post.py withdraw --page diary1 --date 2026-12-04 [--reason TEXT]
+    python3 tools/facsimile_post.py repost   --page diary1 --date 2026-12-09
+    python3 tools/facsimile_post.py redate   --page diary1 --was 2026-12-09 --date 2026-12-08
+    python3 tools/facsimile_post.py history  [--page diary1]
+
+Each acts on the author's word only and appends one dated record to the `changes` list of
+`posted.json`; the `posted` map and every earlier change stay exactly as they were. `--recorded D`
+sets the day the record is written (default today, America/New_York).
+
+| Record | Fields | Meaning |
+|---|---|---|
+| `withdrawn` | `page`, `date`, `reason`, `recorded` | the page was taken down on `date`. `reason` is the author's stated reason in the author's words (`--reason`), or `null` until the author gives one; no tool fills it in. |
+| `reposted` | `page`, `date`, `recorded` | a withdrawn page went up again on `date`. |
+| `date-corrected` | `page`, `was`, `date`, `recorded` | the posting recorded as `was` (the first posting or a re-post) went up on `date`. A correction can itself be corrected. |
+
+Every view of the list replays `posted` and then `changes` in order. A page's steps, after
+corrections, must alternate (posted, withdrawn, re-posted, withdrawn, ...) and no step may fall
+before the one above it; `changes` must be in the order they were recorded. An operation that
+would break any of this is refused and nothing is written (exit 64); a list that already breaks
+it takes no new operation until a reviewed commit fixes it. `history` prints each step
+(`date  vf-NNNN  page  posted|withdrawn|reposted`, with `(corrected from D0)` and the reason) and
+exits 2 when the list has problems.
+
+What follows from each record:
+
+| Reader of the list | Reads | A withdrawal | A re-post | A date correction |
+|---|---|---|---|---|
+| `queue`, `--rebuild-queue`, `page` | every page the list names | the page stays passed over (printed as `withdrawn ... out of the queue until a re-post is recorded`, `--json` `withdrawn`); it is never slated again on its own | passed over as posted | no change to the order |
+| posting log (`report`, `dashboard`, `check`) | every step | listed on its day, takes no place; listed under Withdrawn | takes a place on its day | the place moves to the corrected day |
+| edition cards and the reader's facsimile index (`build_edition.py`) | pages up now, with their current posting day | the page leaves the reader's facsimile index; its card's `entered` / `rev.date` become `null` | the card carries the re-post day | the card carries the corrected day |
+| search index (`search_index.py`, `build_public.py`) | pages up now | its card fields are not indexed | indexed with the re-post day | the corrected day |
+| deposit (`deposit.py`) | first publication day, corrected | stays: it was published | first day unchanged | the corrected first day |
+| notebook map (`notebook_map.py`) | pages up now, and pages withdrawn | `released` reads `withdrawn D`; no thumbnail, not counted as released | `posted D` with the re-post day | `posted D` with the corrected day |
+| feeds (`feeds.py`) | card rows from the public build's `data/cards.json` | the page's card rows leave the feed (the reader index drops it) | rows return | rows carry the corrected day |
+
+The feeds list pieces from `release/public.json`, the poem release lane, not this list; only their
+card rows come from it, through the reader's facsimile index. The public-content guard and
+`corrections.py` treat every page the list names, withdrawn or not, as once published and never
+rebuilt. After any of these
+operations, rebuild what reads the list (`build_edition.py --check` / `--write`, then
+`check.py --write`) and commit `posted.json` with it. Tests: `tests/test_release_list.py`.
+
 ## The posting log (`tools/posting_log.py`)
 
     python3 tools/facsimile_post.py report    [--out-root DIR] [--today D] [--per-day N] [--days 14] [--json FILE]
@@ -68,7 +116,7 @@ day has.
 
 - `report` prints what was posted on which day (a marker not yet swept into `posted.json` is
   named), the days without a post since the first post, packages slated for a past day and not
-  posted, the next `--days` days place by place (`posted`, `slated` or `gap`, and `OVER` when a
+  posted, the next `--days` days place by place (`posted`, `reposted`, `slated` or `gap`, and `OVER` when a
   day holds more than its places), the packages slated beyond the window, packages held because
   the gate failed, the count of retired packages and the check result. `--json` writes the same
   without local folder paths.
@@ -93,7 +141,9 @@ Findings:
   does not list); a new package for a page already posted (a fingerprinted page in another
   folder, a page whose posted folder is marked, or a package dated after the recorded post).
 - `record:` a `posted.json` entry that is not a page in the notebook order, has no
-  `YYYY-MM-DD` date, or a fingerprint that is malformed or names a page not recorded as posted.
+  `YYYY-MM-DD` date, or a fingerprint that is malformed or names a page not recorded as posted;
+  `change N (...)`: a withdrawal, re-post or date correction that is malformed or out of
+  sequence (see above).
 
 `posted` keeps the fingerprint: for each page it newly records, `posted.json` `packages` gets
 `{"dir": "<date>/vf-NNNN", "manifest": "<sha256 of manifest.json>"}` (the marked folder, or for
@@ -386,3 +436,32 @@ text (lines are named `page-block-line` and counted).
   in doubt is rebuilt with `facsimile_post.py page` and compared byte for byte.
 
 Exit codes: 0 no findings, 2 findings, 3 inputs unreadable, 64 usage. Tests: `tests/test_public_audit.py`.
+
+## The public-content guard (`tools/public_guard.py`)
+
+The audit above reads what a reader sees; the guard (issue #299) reads what a change adds to this
+public repository, and `tools/ci_local.py` runs it as the `public-guard` suite, so a change that fails
+it fails the gate.
+
+    python3 tools/public_guard.py                 # merge-base with origin/main .. the working tree
+    python3 tools/public_guard.py --base REF      # REF .. the working tree, and the commits REF..HEAD
+
+It checks the files added or changed since the base (committed, staged, unstaged and untracked files
+that are not ignored), the lines each one adds, and the commit messages since the base. A line that
+already sits unchanged in the base version of the same file is not new and is not checked. Rules:
+
+| rule | fails |
+|---|---|
+| `image-metadata` | an added or changed JPEG, PNG, WebP or GIF carrying metadata (JPEG segments as `facsimile_gate.jpeg_metadata_segments` names them; PNG eXIf, iCCP, tEXt, zTXt, iTXt, tIME; WebP EXIF, XMP, ICCP; GIF comment or application extensions), or one that cannot be parsed |
+| `raw-photo` | a camera original: a raw, HEIC or TIFF file, or an image still named as a camera names it (IMG_1234, DSC_1234, PXL_...) |
+| `private-export` | a raw intake file (`match_witnesses.INTAKE_FILES`), an hOCR or Evernote export, a notes backup envelope, or a JSON line adding a key from `match_witnesses.FORBIDDEN_PUBLIC_KEYS` (less `title`, `text`, `lines`, `keywords`, which the corpus uses as ordinary field names) |
+| `local-path` | a local filesystem path (a macOS volume or home folder, a Linux home folder, a scratch workspace, a Windows user folder, a file URL); a path already present in the base tree passes |
+| `unreleased-text` | a line of an unreleased piece, or of a piece on a flagged page, outside the corpus data folders (`public_guard.TEXT_HOMES`: `source/`, `site/`, `studio/`, `studio-cf/`, `exports/`, `playground/`, `proto/`, `release/packets/`, `release/posts/`) or in a commit message. Released means listed in `release/public.json` or its page in `release/facsimile/posted.json`; flagged means listed in `studio/data/review.json`. Lines come from `source/canonical.json` (machine and reader text, and the author's corrections) and are compared case- and punctuation-blind; lines under four words or twenty characters are not compared |
+| `personal-name` | an e-mail address (no-reply and example.com addresses pass), the surname of the author's recorded credit (the Studio's credit field in `studio/notes.html`) outside the full credit, or an author, credit, creator, artist, copyright or owner field, or a © line, naming anyone but that credit |
+
+Each failure is one line, `<file>:<line>: <rule>: <what>`; line 0 means the whole file and commit
+messages are named `commit:<sha12>:<line>`. The guard never quotes what it found (it may be poem
+text, a path or a name), and its output is sorted, so the same change gives the same bytes. A test
+fixture that needs a path, an address or a name assembles it at run time (see
+`tests/test_public_guard.py`) rather than writing it out. Exit codes: 0 clean, 1 findings, 3 inputs
+unreadable, 64 usage. Tests: `tests/test_public_guard.py`.

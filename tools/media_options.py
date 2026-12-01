@@ -14,7 +14,7 @@ audio track never holds a daily facsimile post.
 
 The folder it writes (outside the repository; nothing it renders is committed):
     index.html              the option sheet: every reel, storyboard, loop, stack and MIDI file
-    reel/<M>-<place>-<N>s.mp4   1080 x 1920 reels, silent, H.264: every movement A-E x card placement
+    reel/<M>-<place>-<N>s.mp4   1080 x 1920 reels, silent, H.264: every movement A-E and V x card placement
                             (end, between, start) x length (default 15 and 30 s), see reel_options()
     reel/<M>-<place>-<N>s.jpg   six-frame storyboard of the same reel
     reel/reels.json         every reel's parameters: frames, poem and card frames, card start, shots
@@ -56,7 +56,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_post as fp  # noqa: E402
 
-TOOL_VERSION = "media-options/2"
+TOOL_VERSION = "media-options/3"
 FW, FH = 1080, 1920                     # reel frame (Instagram reels and stories)
 REEL_MARGIN = 60
 SR = 44100
@@ -74,13 +74,16 @@ MOVES = {
     "C": "Line by line: page grows downward, four lines at a time",
     "D": "Score view: red playhead crosses the page; passed part lit, rest dimmed",
     "E": "Stanza by stanza: one stanza alone on screen at a time",
+    # From the 2026-10-31 Reel record (#38): one version of the piece dissolving into the next. Built
+    # from the scans alone, so no transcribed line is drawn; a piece with one version has no V reel.
+    "V": "Versions in sequence: each version's page scan held in the piece's order, dissolving into the next",
 }
 # Where the card's quarter of the running time sits. The author's "3/4 poem and 1/4 metadata" is a
 # ratio of duration, not of frame space (#223): the poem has three quarters of the reel's frames
 # and the card the remaining quarter, placed at the end, at the stanza break, or at the start.
 PLACES = {
     "end": "card after the poem",
-    "between": "card at the stanza break nearest the middle of the page",
+    "between": "card at the stanza break nearest the middle of the page (movement V: between the versions)",
     "start": "card before the poem",
 }
 LENGTHS = (15, 30)                      # seconds; the record's "about 15 or 30 seconds"
@@ -144,6 +147,18 @@ class Page:
     texts: list           # every line's text, only for the no-poem-text guard
     card: dict
     cut: float | None
+    versions: list = None  # [(page id, permanent id, scan image, scan bytes)] in the piece's order
+
+
+def version_pages(inp: fp.Inputs, page_id: str) -> list:
+    """Every page that carries a version of a piece on this page, in the order the pieces list their
+    versions (studio/data/review.json), each page once. The page itself is always included."""
+    out = []
+    for it in inp.items_on(page_id):
+        for v in it["versions"]:
+            if v["page"] not in out and v["page"] in inp.pages:
+                out.append(v["page"])
+    return out or [page_id]
 
 
 def measure(inp: fp.Inputs, page_id: str, date: str) -> Page:
@@ -175,7 +190,17 @@ def measure(inp: fp.Inputs, page_id: str, date: str) -> Page:
         raise Refused(f"{page_id} has no measured lines")
     card = fp.build_card(inp, page_id, date, scan_bytes, img)
     cut = fp.cut_fraction(blocks) if len(blocks) > 1 else None
-    return Page(page_id, inp.vf(page_id), img, scan_bytes, lines, texts, card, cut)
+    versions = []
+    for pid in version_pages(inp, page_id):
+        if pid == page_id:
+            versions.append((pid, inp.vf(pid), img, scan_bytes))
+            continue
+        path = inp.scan_path(pid)
+        if not path.exists():
+            raise Refused(f"no page scan for {pid}, which carries a version of a piece on {page_id}")
+        with Image.open(path) as im:
+            versions.append((pid, inp.vf(pid), im.convert("RGB"), path.read_bytes()))
+    return Page(page_id, inp.vf(page_id), img, scan_bytes, lines, texts, card, cut, versions)
 
 
 def px_box(box, size):
@@ -211,6 +236,15 @@ def quarter(frames: int) -> tuple:
 def proportional(n: int, num: int, den: int) -> int:
     """round(n * num / den), half up, in integers."""
     return (2 * n * num + den) // (2 * den)
+
+
+def version_shots(n: int, k: int) -> tuple:
+    """(hold frames per version, dissolve frames between neighbours) for k versions over n frames.
+    Each dissolve is a quarter of one version's share (n // (4k)); the holds share the rest."""
+    if k < 2:
+        raise Refused("only one version of the piece has a page scan")
+    d = n // (4 * k)
+    return split(n - d * (k - 1), k), d
 
 
 def lines_before_break(page) -> int | None:
@@ -357,7 +391,24 @@ class Reel:
                         out[j - 1].brk = True
                         break
             return out
+        if self.move == "V":
+            vs = p.versions or []
+            holds, d = version_shots(n, len(vs))
+            frames = [self.version_frame(v[2]) for v in vs]
+            mid = (len(vs) - 1) // 2          # the card goes after this version's hold
+            out = []
+            for j, (v, k) in enumerate(zip(vs, holds)):
+                out.append(Segment(k, lambda i, m, f=frames[j]: f.copy(), True, f"version {v[1]}", brk=(j == mid)))
+                if j + 1 < len(vs) and d > 0:
+                    out.append(Segment(d, lambda i, m, a=frames[j], b=frames[j + 1]: Image.blend(a, b, (i + 1) / (m + 1)),
+                                       False, f"dissolve {v[1]} to {vs[j + 1][1]}"))
+            return out
         raise Refused(f"unknown movement {self.move}")
+
+    def version_frame(self, img: Image.Image) -> Image.Image:
+        """One version's scan on its own blurred backdrop, framed like every other reel shot."""
+        frame = fp.backdrop(img, (FW, FH))
+        return frame_at(frame, fp.contain_no_enlarge(img, self.box), fp.RED)
 
     def segments(self) -> list:
         poem_n, card_n = quarter(self.frames)
@@ -861,8 +912,9 @@ def sheet_html(page: Page, reels: list, loop_rows: list, stacks: list, midis: li
         f"<p>1080 x 1920, {fps} frames a second, silent. Every reel shows only the page scan and the "
         "catalogue card. The poem takes three quarters of the running time and the card the remaining "
         "quarter, placed at the end, at the stanza break, or at the start. Movements B and D pause at the "
-        "share of their frames equal to the share of lines above the stanza break. Nothing is shown above "
-        "its true size.</p>",
+        "share of their frames equal to the share of lines above the stanza break. Movement V holds the scan "
+        "of each version of the piece in turn and dissolves into the next; its between card sits after the "
+        "middle version. Nothing is shown above its true size.</p>",
         "<table><tr><th>movement</th><th>what moves</th></tr>",
     ]
     out += [f"<tr><td>{k}</td><td>{e(v)}</td></tr>" for k, v in MOVES.items()]
@@ -978,7 +1030,8 @@ def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, lengths=LENGTH
         "tool": TOOL_VERSION, "pillow": PIL.__version__, "numpy": np.__version__,
         "ffmpeg": ffmpeg_version() if video else None, "page": page_id, "id": page.vf, "date": date,
         "seconds": list(lengths), "fps": fps, "bpm": list(bpms), "chosen": None,
-        "inputs": {rel(scan): sha256_bytes(page.scan_bytes),
+        "inputs": {**{rel(inp.scan_path(v[0])): sha256_bytes(v[3]) for v in page.versions},
+                   rel(scan): sha256_bytes(page.scan_bytes),
                    rel(inp.canon_path): sha256_bytes(inp.canon_path.read_bytes()),
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + fp.SET_FILE.name:
