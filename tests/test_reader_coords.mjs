@@ -140,6 +140,11 @@ test('reader addresses: parse, format and resolve against a built version', () =
   assert.equal(C.withinGrammar(C.buildAst(many(99))), true);
   assert.equal(C.withinGrammar(C.buildAst(many(100))), false, '100 lines');
   assert.equal(C.withinGrammar(C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: 'w '.repeat(100), sourceLineId: 'x'}])), false, '100 words on a line');
+  // Nested markup keeps the outer deletion: an insertion inside a struck
+  // passage is both struck and inserted, as the reader's transcript shows it.
+  const nested = C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: 'a [[struck: b [[ins: c]] d]] e', sourceLineId: 'n'}]).lines[0];
+  assert.deepEqual(C.lineParts(nested).filter(p => p.t === 'word').map(p => [p.w.text, p.style]),
+    [['a', null], ['b', 'struck'], ['c', 'struck ins'], ['d', 'struck'], ['e', null]]);
   // An illegible passage shows as a gap; a guessed reading keeps its style.
   const unsure = C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: 'a [[?]] b [[? c]] d', sourceLineId: 'u'}]).lines[0];
   assert.deepEqual(C.lineParts(unsure).map(p => p.t === 'word' ? [p.w.text, p.style] : p.t === 'gap' ? 'gap' : p.s),

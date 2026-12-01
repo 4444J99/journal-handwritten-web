@@ -265,6 +265,9 @@ export function wordAddress(word, sub) {
 export function markup(text) {
   const n = text.length, hide = new Array(n).fill(false), style = new Array(n).fill(null), gaps = [];
   const fill = (a, b, v, arr) => { for (let k = a; k < b; k++) arr[k] = v; };
+  // Styles nest as in the reader's transcript (<del> keeps its <ins>):
+  // a space-separated set, outer first, e.g. 'struck ins'.
+  const add = (st, k) => (st ? (st.split(' ').includes(k) ? st : st + ' ' + k) : k);
   function scan(from, to, st) {
     let i = from;
     while (i < to) {
@@ -279,10 +282,10 @@ export function markup(text) {
         fill(i, i + 2, true, hide); fill(j, j + 2, true, hide);
         const inner = text.slice(i + 2, j);
         let m;
-        if ((m = /^struck:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, 'struck'); }
-        else if ((m = /^ins:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, 'ins'); }
+        if ((m = /^struck:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'struck')); }
+        else if ((m = /^ins:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'ins')); }
         else if (inner.trim() === '?') { fill(i + 2, j, true, hide); gaps.push(i); }
-        else if ((m = /^\?\s+/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, 'guess'); }
+        else if ((m = /^\?\s+/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'guess')); }
         else if (/^quoted passage:/.test(inner)) fill(i + 2, j, true, hide);
         else scan(i + 2, j, st);
         i = j + 2;
@@ -453,7 +456,7 @@ export function openCoordinates(opts) {
     for (const part of lineParts(line)) {
       if (part.t === 'text') { text.append(doc.createTextNode(part.s)); continue; }
       if (part.t === 'gap') { const g = make('span', 'vc-ill'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', 'illegible'); text.append(g); continue; }
-      const w = part.w, b = button(w.text, 'vc-w' + (part.style ? ' vc-' + part.style : '') + (notedWords.has(w) || notedLines.has(line.id) ? ' vc-noted' : ''));
+      const w = part.w, b = button(w.text, 'vc-w' + (part.style ? part.style.split(' ').map(k => ' vc-' + k).join('') : '') + (notedWords.has(w) || notedLines.has(line.id) ? ' vc-noted' : ''));
       b.tabIndex = -1; b.dataset.coord = w.coord;
       b.setAttribute('aria-label', w.text + ', ' + w.coord);
       b.setAttribute('aria-haspopup', 'dialog');
