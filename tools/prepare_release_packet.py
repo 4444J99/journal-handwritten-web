@@ -249,6 +249,8 @@ def expected_files(src, result):
     names.update(asset for asset in build_public.READER_ASSETS if (src.site / asset).is_file())
     if result.get("translations"):
         names.add("data/translations.json")  # written only when public translations of this release exist
+    if result.get("search") is not None:
+        names.add("data/search.json")  # the search index of the released data (tools/search_index.py, #258)
     for pid in result["pages"]:
         names.update(f"img/{s}/{pid}.jpg" for s in ("p", "i", "m"))
         page = src.jpages[pid]
