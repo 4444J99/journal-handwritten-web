@@ -19,8 +19,8 @@ assert.ok(i >= 0 && j > i, 'helper block markers not found in studio/index.html'
 assert.equal(html.indexOf(begin, i + 1), -1, 'helper block appears more than once');
 
 const ctx = vm.createContext({ URL });
-vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions;', ctx);
-const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions } = ctx;
+vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions; this.cutUpSources = cutUpSources;', ctx);
+const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions, cutUpSources } = ctx;
 
 // Pages for the length check: one block of three lines each.
 const PAGES = { pg2: { B: [{ L: ['a', 'b', 'c'] }] }, pg3: { B: [{ L: ['a', 'b', 'c'] }] } };
@@ -121,4 +121,25 @@ test('cutTopVersionId names V[top], not the last V entry', async () => {
   assert.equal(await f('p004'), null, 'no top field: name nothing rather than guess');
   assert.equal(await f('p005'), null, 'top out of range');
   assert.equal(await f('p999'), null);
+});
+
+test('cross-piece sources: own lines null, drawn lines named, erasure refuses drawn lines', () => {
+  const owners = { 'pg2-0-0': 'p001', 'pg2-0-1': 'p001', 'pg3-0-0': 'p003' };
+  const ownerOf = id => owners[id];
+  const src = cutUpSources(['pg2-0-0', 'pg3-0-0', 'pg2-0-1'], 'p001', ownerOf, 'cut-up');
+  assert.equal(JSON.stringify(src), JSON.stringify([null, { piece: 'p003', line: 'pg3-0-0' }, null]));
+  assert.throws(() => cutUpSources(['zz-0-0'], 'p001', ownerOf, 'cut-up'), /no known piece/);
+  assert.throws(() => cutUpSources(['pg2-0-0', 'pg3-0-0'], 'p001', ownerOf, 'erasure'), /erasure keeps only/);
+  assert.equal(JSON.stringify(cutUpSources(['pg2-0-1'], 'p001', ownerOf, 'erasure')), '[null]');
+});
+
+test('a drawn-in line from a reserve piece fires the release warning trigger', () => {
+  const owners = { 'pg2-0-0': 'p001', 'diary54-0-0': 'p006' };
+  const lines = ['pg2-0-0', 'diary54-0-0'];
+  const rec = cutUpRecord('p001', lines, cutUpSources(lines, 'p001', id => owners[id], 'cut-up'), '2026-12-01T00:00:00Z');
+  const poolOf = pid => (pid === 'p006' ? 'reserve' : 'series');
+  const bad = cutUpBadVersions([{ id: 'cut-x', ...rec }], poolOf, 'p001');
+  assert.equal(bad.length, 1);
+  assert.equal(bad[0].src.piece, 'p006');
+  assert.equal(cutUpBadVersions([{ id: 'cut-x', ...rec }], () => 'series', 'p001').length, 0);
 });

@@ -125,6 +125,28 @@ def reserve_sources(version, pool_of, pages=None):
     return bad
 
 
+def sources_for(lines, piece_id, owner_of, method="cut-up"):
+    """Provenance for a Cut-tab save (mirrors cutUpSources in the studio).
+
+    ``lines`` is the kept line ids in order; ``owner_of`` maps a line id to
+    the piece it belongs to (None when unknown). An own line gets None; a
+    line drawn in from another piece gets ``{"piece", "line"}``. An erasure
+    only removes lines from its own piece, so a drawn-in line refuses an
+    erasure.
+    """
+    src = []
+    for line in lines:
+        owner = owner_of(line)
+        if not isinstance(owner, str) or not owner:
+            raise ValueError(f"line {line!r} belongs to no known piece")
+        src.append(None if owner == piece_id else {"piece": owner, "line": line})
+    if method == "erasure" and any(e is not None for e in src):
+        raise ValueError(
+            "an erasure keeps only its own piece's lines; strike or remove the "
+            "lines drawn from other pieces, or save as cut-up")
+    return src
+
+
 def cut_up_record(piece_id, lines, src, *, at=None, method="cut-up", source_version=None):
     """The versions-collection document a Cut-tab save writes.
 

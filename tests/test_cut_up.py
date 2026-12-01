@@ -105,6 +105,35 @@ class CutUpModelTests(unittest.TestCase):
                          cut_up.cut_up_record("p001", ["pg2-0-0"], [None]))
 
 
+class CrossPieceSourceTests(unittest.TestCase):
+    """A Cut-tab save that draws lines in from another piece."""
+
+    OWNERS = {"pg2-0-0": "p001", "pg2-0-1": "p001", "pg3-0-0": "p003"}
+
+    def test_own_lines_get_none_and_drawn_lines_name_their_source(self):
+        src = cut_up.sources_for(["pg2-0-0", "pg3-0-0", "pg2-0-1"], "p001", self.OWNERS.get)
+        self.assertEqual(src, [None, {"piece": "p003", "line": "pg3-0-0"}, None])
+
+    def test_unknown_line_refuses(self):
+        with self.assertRaisesRegex(ValueError, "no known piece"):
+            cut_up.sources_for(["zz-0-0"], "p001", self.OWNERS.get)
+
+    def test_erasure_refuses_drawn_lines_but_accepts_own(self):
+        with self.assertRaisesRegex(ValueError, "erasure keeps only"):
+            cut_up.sources_for(["pg2-0-0", "pg3-0-0"], "p001", self.OWNERS.get, "erasure")
+        self.assertEqual(cut_up.sources_for(["pg2-0-1"], "p001", self.OWNERS.get, "erasure"), [None])
+
+    def test_drawn_record_validates_and_feeds_the_reserve_check(self):
+        lines = ["pg2-0-0", "pg3-0-0"]
+        src = cut_up.sources_for(lines, "p001", self.OWNERS.get)
+        rec = cut_up.cut_up_record("p001", lines, src)
+        self.assertEqual(rec["src"][1], {"piece": "p003", "line": "pg3-0-0"})
+        version = {"id": "v", "method": "cut-up", "src": rec["src"]}
+        self.assertEqual(cut_up.reserve_sources(version, lambda pid: "series"), [])
+        self.assertEqual([b["pool"] for b in cut_up.reserve_sources(version, lambda pid: "reserve")],
+                         ["reserve"])
+
+
 class NotesVersionMapTopTests(unittest.TestCase):
     """F13: the derived map carries each piece's `top` index (not always the last V entry)."""
 
