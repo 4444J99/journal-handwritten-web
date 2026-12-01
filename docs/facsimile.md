@@ -49,6 +49,56 @@ never touched: not rebuilt, cleaned or moved. The archive under `_superseded/` i
 and is left alone; a folder whose manifest names no known page and date is reported and left.
 Rebuilding with unchanged inputs gives identical bytes.
 
+## The posting log (`tools/posting_log.py`)
+
+    python3 tools/facsimile_post.py report    [--out-root DIR] [--today D] [--per-day N] [--days 14] [--json FILE]
+    python3 tools/facsimile_post.py dashboard [--out-root DIR] [--today D] [--per-day N] [--days 14] [--out FILE]
+    python3 tools/facsimile_post.py check     [--out-root DIR] [--per-day N]
+
+One record, three views. The record is `posted.json` plus the `POSTED` markers and the dated
+package folders under `--out-root` (default `release/posts/`). `--today` defaults to today in
+America/New_York; `--per-day` is the author's pace (1 or 2, default 2), the number of places a
+day has.
+
+- `report` prints what was posted on which day (a marker not yet swept into `posted.json` is
+  named), the days without a post since the first post, packages slated for a past day and not
+  posted, the next `--days` days place by place (`posted`, `slated` or `gap`, and `OVER` when a
+  day holds more than its places), the packages slated beyond the window, packages held because
+  the gate failed, the count of retired packages and the check result. `--json` writes the same
+  without local folder paths.
+- `dashboard` writes the same as a private HTML page with a thumbnail of each package's first
+  slide (embedded, so the page is one file): default `<out-root>/dashboard.html`, git-ignored,
+  `noindex`, linked from nowhere. It refuses to write under `site/`, `studio/` or `studio-cf/`.
+- `check` prints findings and exits 2 when there are any, 0 when there are none.
+  `tools/check.py` runs the same check (`posting log:` line), so a bad `posted.json` fails the
+  repository check everywhere and a slot collision or a rebuild fails it where `release/posts/`
+  exists.
+
+Findings:
+
+- `slot:` a page live in two dated folders; or a day holding more packages than `--per-day`
+  places with at least one unposted package among them. A day's places are taken by the
+  packages in its folder that passed the gate, and by the posts recorded for that day. A day
+  in the past where the author posted more than the pace is history, not a collision. Retired
+  packages and packages that failed the gate take no place.
+- `rebuilt:` a posted package whose `manifest.json` no longer matches the fingerprint
+  `posted.json` keeps; a posted folder that is gone while another package for the page exists;
+  a folder marked `POSTED` whose files differ from its manifest (changed, missing, or a slide it
+  does not list); a new package for a page already posted (a fingerprinted page in another
+  folder, a page whose posted folder is marked, or a package dated after the recorded post).
+- `record:` a `posted.json` entry that is not a page in the notebook order, has no
+  `YYYY-MM-DD` date, or a fingerprint that is malformed or names a page not recorded as posted.
+
+`posted` keeps the fingerprint: for each page it newly records, `posted.json` `packages` gets
+`{"dir": "<date>/vf-NNNN", "manifest": "<sha256 of manifest.json>"}` (the marked folder, or for
+the author's word the one live package for that page; none when there is no package). The
+folder is relative to `--out-root`; no local path is written. Existing entries are never
+overwritten.
+
+A posted package is never rebuilt: `build()` refuses a folder holding `POSTED`, `page` refuses
+a page in `posted.json` or with a marked folder under `release/posts/`, and `queue` skips both
+(as before). Tests: `tests/test_posting_log.py`.
+
 ## The package
 
 | File | What |
