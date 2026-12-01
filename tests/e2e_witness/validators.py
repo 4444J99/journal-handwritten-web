@@ -638,13 +638,13 @@ def assert_two_repo_boundary_clean(jhw_root: Path) -> None:
 
 
 def snapshot_protected_hashes(jhw_root: Path) -> dict[str, str]:
-    """Hash site/, studio/, MANIFEST.sha256, source/canonical.json, release/public.json."""
+    """Hash site/, studio/, the manifest shards, source/canonical.json, release/public.json."""
     snaps: dict[str, str] = {}
     for rel_file in ("MANIFEST.sha256", "source/canonical.json", "release/public.json"):
-        p = jhw_root / rel_file
+        p = jhw_root / rel_file  # MANIFEST.sha256 is legacy (JHW #241): its reappearance is a mutation too
         if p.is_file():
             snaps[rel_file] = _file_sha256(p)
-    for rel_dir in ("site", "studio"):
+    for rel_dir in ("site", "studio", "manifest"):
         d = jhw_root / rel_dir
         if d.is_dir():
             for p in sorted(d.rglob("*")):

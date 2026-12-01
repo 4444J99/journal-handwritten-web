@@ -9,7 +9,7 @@ options for page scans). Implemented by `tools/image_tiers.py`; verified by
 
 | Tier | Location | What it is | Rule |
 |---|---|---|---|
-| **Master** | `site/img/**` (in place; the `p/` tier holds the full page scans) | The scan as published; checksummed in `MANIFEST.sha256` | Never written by the pipeline. The tool only reads it and refuses an output path equal to the master path. |
+| **Master** | `site/img/**` (in place; the `p/` tier holds the full page scans) | The scan as published; checksummed in `manifest/` (one shard per file, see `docs/manifest.md`) | Never written by the pipeline. The tool only reads it and refuses an output path equal to the master path. |
 | **Cleaned** | `images/cleaned/<page>.jpg` | Deterministic cleanup of the master: deskew, lighting flattening (which also suppresses faint show-through), percentile contrast stretch, median denoise, unsharp mask | No AI, no invented pixels. Parameters + measurements recorded per page in `images-manifest.json`. Colour is kept (RGB) — the plan's cleanup list does not include desaturation, and least transformation is the most faithful choice. |
 | **Display** | `images/display/<page>.jpg` | Cleaned tier + AI super-resolution (Real-ESRGAN / SwinIR), **display use only** | Must record its super-resolution model + version in the manifest. A display file with no recorded model is not a display tier. **Pending:** no SR model is provisioned in this environment, so no display files exist yet and every trial entry records `display.status: pending`. |
 
@@ -62,7 +62,7 @@ recorded recipe; a changed recipe is a new `tool_version`, not a silent edit.
 
 Whether the notebook can be rescanned at 600 dpi or more is the author's
 call. The pipeline accepts a new master drop without rework: the new master
-is checksummed into `MANIFEST.sha256`, the cleanup is re-run, and the recipe
+is checksummed into its `manifest/` shard, the cleanup is re-run, and the recipe
 records the new master hash. Nothing in the cleaned or display tier assumes
 a particular master resolution.
 
