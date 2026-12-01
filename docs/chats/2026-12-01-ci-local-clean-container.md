@@ -37,6 +37,9 @@ Causes found on `main` in a clean cloud container (after `python3 tools/bootstra
   writing just after the browser exits. `reader-coords-dialog`, `reader-deeplink` and
   `reader-permalink` now delete the profile with `fs.rm` retries (`maxRetries: 10`); 15 consecutive
   clean runs afterwards.
+- `test_release_packet` (also skipped before for want of a font interpreter) expected 10 preview
+  files; #227 deliberately added `translations-layer.mjs` to the public build, so the count is now
+  11 and the test names that file.
 - `ci_local.py` runs unittest with `-v` and node with the TAP reporter, and lists every skipped test
   grouped by its reason after the receipt (`skip_reasons` in the JSON receipt).
   `tools/bootstrap_env.py` notes on stderr when node or wrangler is missing.
