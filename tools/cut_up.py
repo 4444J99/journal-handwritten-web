@@ -125,7 +125,99 @@ def reserve_sources(version, pool_of, pages=None):
     return bad
 
 
-def cut_up_record(piece_id, lines, src, *, at=None, method="cut-up", source_version=None):
+# Order provenance (#54): chance versus rule is the author's call per poem;
+# the tool records which was used and never chooses. The studio's Shuffle is
+# a seeded Fisher-Yates over mulberry32 (cutUpShuffle in studio/index.html);
+# this is the same generator, bit for bit, so a recorded seed replays here.
+ORDER_MODES = ("as-written", "chance", "hand", "mixed")
+_M32 = 0xFFFFFFFF
+
+
+def _imul(a, b):
+    return (a * b) & _M32
+
+
+def _rng(seed):
+    state = seed & _M32
+
+    def nxt():
+        nonlocal state
+        state = (state + 0x6D2B79F5) & _M32
+        t = state
+        t = _imul(t ^ (t >> 15), t | 1)
+        t = (t ^ ((t + _imul(t ^ (t >> 7), t | 61)) & _M32)) & _M32
+        return ((t ^ (t >> 14)) & _M32) / 4294967296
+
+    return nxt
+
+
+def shuffle_order(order, seed):
+    """The studio's Shuffle for one recorded seed (unsigned 32-bit)."""
+    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= _M32:
+        raise ValueError("shuffle seed must be an unsigned 32-bit integer")
+    out = list(order)
+    r = _rng(seed)
+    for i in range(len(out) - 1, 0, -1):
+        j = int(r() * (i + 1))
+        out[i], out[j] = out[j], out[i]
+    return out
+
+
+def _is_index(x, n):
+    return isinstance(x, int) and not isinstance(x, bool) and 0 <= x < n
+
+
+def replay_order(source_lines, steps):
+    """Apply recorded steps ({op: shuffle, seed} / {op: move, from, to})
+    to the source line order, in sequence, and return the result."""
+    order = list(source_lines)
+    for s in steps:
+        if isinstance(s, dict) and s.get("op") == "shuffle" and set(s) == {"op", "seed"}:
+            order = shuffle_order(order, s["seed"])
+        elif (isinstance(s, dict) and s.get("op") == "move" and set(s) == {"op", "from", "to"}
+              and _is_index(s["from"], len(order)) and _is_index(s["to"], len(order))):
+            order.insert(s["to"], order.pop(s["from"]))
+        else:
+            raise ValueError(f"bad order step {s!r}")
+    return order
+
+
+def order_mode(steps):
+    """'as-written', 'chance' (shuffles only), 'hand' (moves only) or 'mixed'."""
+    chance = any(s.get("op") == "shuffle" for s in steps)
+    hand = any(s.get("op") == "move" for s in steps)
+    return "mixed" if chance and hand else "chance" if chance else "hand" if hand else "as-written"
+
+
+def order_record(source_lines, steps, kept_lines):
+    """The record's ``order`` block, checked: replaying the steps over the
+    source lines and dropping the struck ones must give the kept lines."""
+    replayed = replay_order(source_lines, steps)
+    kept = set(kept_lines)
+    if [x for x in replayed if x in kept] != list(kept_lines):
+        raise ValueError("order steps do not replay to the kept lines")
+    return {"mode": order_mode(steps), "source": list(source_lines),
+            "steps": [dict(s) for s in steps]}
+
+
+def check_order(record):
+    """Validate a saved record's ``order`` block, if any; returns its mode
+    (None when the record predates order provenance)."""
+    order = record.get("order")
+    if order is None:
+        return None
+    if not isinstance(order, dict) or set(order) != {"mode", "source", "steps"}:
+        raise ValueError(f"bad order block {order!r}")
+    if order["mode"] not in ORDER_MODES:
+        raise ValueError(f"unknown order mode {order['mode']!r}")
+    expected = order_record(order["source"], order["steps"], record.get("lines") or [])
+    if expected["mode"] != order["mode"]:
+        raise ValueError(f"order mode {order['mode']!r} does not match its steps ({expected['mode']!r})")
+    return order["mode"]
+
+
+def cut_up_record(piece_id, lines, src, *, at=None, method="cut-up", source_version=None,
+                  order=None):
     """The versions-collection document a Cut-tab save writes.
 
     ``lines`` is the kept line ids in order; ``src`` parallels it with
@@ -134,6 +226,9 @@ def cut_up_record(piece_id, lines, src, *, at=None, method="cut-up", source_vers
     warning and the public build can find it without loading j.json.
     ``source_version`` names the top version the cut was made from, so
     the reader can list an erasure's dropped lines; None when unknowable.
+    ``order`` ({"source": line ids as written, "steps": [...]}) records
+    how the order was reached — chance (seeded shuffles), hand moves, both
+    or neither — and must replay to ``lines``.
     """
     if len(lines) != len(src):
         raise ValueError("lines and src must parallel each other")
@@ -147,4 +242,6 @@ def cut_up_record(piece_id, lines, src, *, at=None, method="cut-up", source_vers
     }
     if source_version is not None:
         record["sourceVersion"] = source_version
+    if order is not None:
+        record["order"] = order_record(order["source"], order["steps"], lines)
     return record
