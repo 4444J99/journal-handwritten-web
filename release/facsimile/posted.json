@@ -1,4 +1,7 @@
 {
   "_doc": "Facsimile posts the author has made, by page id, with the date posted. Written only on the author's word (or a package folder they marked posted); tools/facsimile_post.py queue skips these.",
-  "posted": {}
+  "posted": {
+    "diary1": "2026-11-30"
+  },
+  "packages": {}
 }
