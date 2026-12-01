@@ -457,7 +457,11 @@ class Note:
 
 
 def degree(d: int) -> int:
-    return BASE_NOTE + 12 * (d // len(SCALE)) + SCALE[d % len(SCALE)]
+    """Scale degree to a MIDI note, folded down by octaves so it never passes 127."""
+    n = BASE_NOTE + 12 * (d // len(SCALE)) + SCALE[d % len(SCALE)]
+    while n > 127:
+        n -= 12
+    return n
 
 
 def clamp(v, lo, hi):
@@ -840,6 +844,11 @@ def sheet_html(page: Page, reels: list, loop_rows: list, stacks: list, midis: li
         "<th>reel</th><th>storyboard (six frames)</th></tr>",
     ]
     for r in reels:
+        if r.get("skipped"):
+            out.append(f"<tr><td>{e(r['stem'])}</td><td>{e(r['move'])} · {e(MOVES[r['move']])}</td>"
+                       f"<td>{e(r['layout'])}</td><td>{e(r['place'])}</td><td></td>"
+                       f"<td colspan=\"2\">not rendered for this page: {e(r['skipped'])}</td></tr>")
+            continue
         vid = (f'<video controls preload="metadata" src="reel/{e(r["stem"])}.mp4"></video>'
                if r.get("mp4") else "not rendered (--no-video)")
         out.append(f"<tr><td>{e(r['stem'])}</td><td>{e(r['move'])} · {e(MOVES[r['move']])}</td>"
@@ -889,8 +898,15 @@ def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, seconds: int =
 
     reels = []
     for stem, move, layout, place in REELS:
+        reel = Reel(page, move, layout, place, frames)
+        try:
+            reel.segments()
+        except Refused as e:          # e.g. no stanza gap to put the card between: listed, not rendered
+            reels.append({"stem": stem, "move": move, "layout": layout, "place": place, "mp4": False,
+                          "skipped": str(e), "seconds": None})
+            continue
         mp4 = out_dir / "reel" / f"{stem}.mp4" if video else None
-        info = render_reel(Reel(page, move, layout, place, frames), fps, mp4, out_dir / "reel" / f"{stem}.jpg")
+        info = render_reel(reel, fps, mp4, out_dir / "reel" / f"{stem}.jpg")
         reels.append({"stem": stem, "move": move, "layout": layout, "place": place, "mp4": video, **info})
 
     lp = loops(page)

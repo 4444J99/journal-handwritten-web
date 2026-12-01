@@ -121,6 +121,17 @@ class Reels(unittest.TestCase):
         self.assertFalse(between[0].label.startswith("card "))
         self.assertFalse(between[-1].label.startswith("card "))
 
+    def test_one_shot_page_skips_between_only(self):
+        import copy
+        page = copy.copy(self.page)
+        page.cut = None
+        with self.assertRaises(mo.Refused):
+            mo.Reel(page, "A", "time", "between", 96).segments()
+        self.assertEqual(sum(s.frames for s in mo.Reel(page, "A", "time", "end", 96).segments()), 96)
+
+    def test_degree_stays_in_midi_range(self):
+        self.assertTrue(all(0 <= mo.degree(d) <= 127 for d in range(200)))
+
     def test_never_enlarged(self):
         reel = mo.Reel(self.page, "E", "time", "end", 8)
         self.assertLessEqual(reel.full.width, self.page.img.width)
