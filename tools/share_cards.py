@@ -154,9 +154,6 @@ def write(out: Path, root: Path = ROOT, base: str = feeds.BASE_URL, registry: di
     if registry is None:
         reg_path = root / "site" / "data" / "ids.json"
         registry = (json.loads(reg_path.read_text(encoding="utf-8")).get("ids") or {}) if reg_path.is_file() else {}
-    if pal is None:
-        pal_file = root / "release" / "facsimile" / "palette.json"
-        pal = facsimile_post.load_palette(pal_file) if pal_file.is_file() else facsimile_post.default_palette()
     items = feeds.entries(pub, cards, {}, registry)
     by_id = {pc["id"]: pc for pc in pub.get("pieces") or []}
     share = out / DIR
@@ -168,6 +165,9 @@ def write(out: Path, root: Path = ROOT, base: str = feeds.BASE_URL, registry: di
         chosen = choose_card(by_id[item["piece"]], item)
         image = None
         if chosen:
+            if pal is None:  # read only when an image is drawn: a build with no card needs no palette
+                pal_file = root / "release" / "facsimile" / "palette.json"
+                pal = facsimile_post.load_palette(pal_file) if pal_file.is_file() else facsimile_post.default_palette()
             rel = f"{DIR}/{vf}.png"
             (out / rel).parent.mkdir(parents=True, exist_ok=True)
             (out / rel).write_bytes(png_bytes(render(chosen["rows"], pal)))

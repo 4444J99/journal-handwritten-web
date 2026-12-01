@@ -176,6 +176,11 @@ class BuildTests(Base):
         self.assertNotIn("og:image", t.meta)
         self.assertNotIn("twitter:image", t.meta)
 
+    def test_a_build_without_cards_needs_no_palette(self):
+        (self.root / "release/facsimile/palette.json").unlink()
+        out, res = self.build(want=["p007"])
+        self.assertEqual(res["share"]["files"], ["share/vf-p007/index.html"])
+
     def test_base_url_is_configurable(self):
         out, _ = self.build(feed_base="https://example.test/")
         t = tags(out / "share/vf-p003/index.html")
