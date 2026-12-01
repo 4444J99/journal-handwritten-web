@@ -314,3 +314,41 @@ export function renderFoldIn(host, version, {pieces = [], pages = {}} = {}, pool
   }
   return model;
 }
+
+/**
+ * Masks for an erasure version on the scan (journal-handwritten-web #416).
+ *
+ * The lines an erasure drops (foldInModel's `dropped`: the source version's
+ * lines it did not keep) are covered on the page image; kept lines are left
+ * alone. Each mask is one dropped line with its normalised page box
+ * [x0, y0, x1, y1] (0..1 of the page image). pages is the reader's
+ * {pageId: page} map; a page's `box` maps "<block>-<line>" to the reader's
+ * geometry entry [block, line, x0, y0, x1, y1, ...]. A dropped line with no
+ * usable box gets no mask (there is nothing on the scan to cover).
+ * Presentation only: no text, and any non-erasure version gives [].
+ */
+export function erasureMasks(version, {pieces = [], pages = {}} = {}) {
+  if (!version || typeof version !== 'object') return [];
+  if ((version.method === undefined ? 'original' : version.method) !== 'erasure') return [];
+  const model = foldInModel(version, {pieces, pages});
+  const out = [];
+  for (const l of model.dropped) {
+    const e = pages[l.page]?.box?.[l.block + '-' + l.line];
+    const box = Array.isArray(e) && e.length >= 6 ? e.slice(2, 6).map(Number) : null;
+    if (!box || box.some(n => !Number.isFinite(n)) || box[2] <= box[0] || box[3] <= box[1]) continue;
+    out.push({page: l.page, block: l.block, line: l.line, id: l.id, key: l.block + '-' + l.line, box});
+  }
+  return out;
+}
+
+/**
+ * Where a normalised page box falls inside a drawn crop of that page.
+ * crop is [x0, y0, x1, y1] (0..1 of the page) drawn as a w x h rectangle
+ * centred on the origin; returns [x, y, width, height] in that space.
+ */
+export function boxInCrop(box, crop, w, h) {
+  const fw = crop[2] - crop[0], fh = crop[3] - crop[1];
+  const x0 = -w / 2 + (box[0] - crop[0]) / fw * w, x1 = -w / 2 + (box[2] - crop[0]) / fw * w;
+  const y0 = -h / 2 + (box[1] - crop[1]) / fh * h, y1 = -h / 2 + (box[3] - crop[1]) / fh * h;
+  return [x0, y0, x1 - x0, y1 - y0];
+}

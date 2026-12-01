@@ -19,8 +19,8 @@ assert.ok(i >= 0 && j > i, 'helper block markers not found in studio/index.html'
 assert.equal(html.indexOf(begin, i + 1), -1, 'helper block appears more than once');
 
 const ctx = vm.createContext({ URL });
-vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions; this.cutUpShuffle = cutUpShuffle; this.cutUpReplayOrder = cutUpReplayOrder; this.cutUpOrderMode = cutUpOrderMode; this.cutUpOrder = cutUpOrder; this.cutUpSources = cutUpSources;', ctx);
-const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions, cutUpShuffle, cutUpReplayOrder, cutUpOrderMode, cutUpOrder, cutUpSources } = ctx;
+vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions; this.cutUpShuffle = cutUpShuffle; this.cutUpReplayOrder = cutUpReplayOrder; this.cutUpOrderMode = cutUpOrderMode; this.cutUpOrder = cutUpOrder; this.cutUpSources = cutUpSources; this.cutUpErasureMasks = cutUpErasureMasks;', ctx);
+const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions, cutUpShuffle, cutUpReplayOrder, cutUpOrderMode, cutUpOrder, cutUpSources, cutUpErasureMasks } = ctx;
 // vm arrays come from another realm; compare as plain JSON.
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -195,4 +195,19 @@ test('a drawn-in line replays as a draw step and a removal as a remove step', ()
   assert.equal(rec.src[0].piece, 'p003');
   for (const bad of [{ op: 'draw', line: 'pg2-0-0' }, { op: 'draw', line: '' }, { op: 'draw' }, { op: 'remove', at: 3 }, { op: 'remove', at: -1 }])
     assert.throws(() => cutUpReplayOrder(SRC, [bad]), /order step/);
+});
+
+// Erasure preview masks (journal-handwritten-web #416): the Cut tab covers
+// exactly the struck lines on their page, as the reader does for the saved erasure.
+test('erasure preview masks only struck lines, per page, with their boxes', () => {
+  const at = { 'pg2-0-0': { page: 'pg2', box: [.1, .1, .9, .15] }, 'pg2-0-1': { page: 'pg2', box: [.1, .2, .9, .25] },
+    'pg2-0-2': { page: 'pg2', box: [.1, .3, .9, .35] }, 'pg3-0-0': { page: 'pg3', box: [.1, .1, .9, .15] }, 'pg3-0-1': { page: 'pg3', box: null } };
+  const order = ['pg2-0-2', 'pg2-0-0', 'pg2-0-1', 'pg3-0-0', 'pg3-0-1'];
+  const out = plain(cutUpErasureMasks(order, new Set(['pg2-0-0', 'pg2-0-2', 'pg3-0-1']), id => at[id] || null));
+  assert.deepEqual(out.map(p => p.page), ['pg2', 'pg3']);
+  assert.deepEqual(out[0].masks.map(m => m.id), ['pg2-0-2', 'pg2-0-0']);
+  assert.deepEqual(out[0].masks[1].box, [.1, .1, .9, .15]);
+  assert.deepEqual(out[1].masks, [], 'a struck line with no box gets no mask; kept lines never do');
+  assert.deepEqual(plain(cutUpErasureMasks(order, [], id => at[id] || null)).map(p => p.masks.length), [0, 0]);
+  assert.deepEqual(plain(cutUpErasureMasks(['missing'], ['missing'], () => null)), []);
 });

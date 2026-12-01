@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Headless-Chrome verifier for the published piece in site/ (merged piece v4).
 //
-//   node tools/verify_site.mjs [--out REPORT.md] [--json-out REPORT.json]
+//   node tools/verify_site.mjs [--out REPORT.md] [--json-out REPORT.json] [--site DIR]
 //                              [--scratch DIR] [--chrome PATH] [--ready-timeout MS] [--connect-timeout MS]
 //
 // The browser is --chrome PATH, else $CHROME_BIN, else the macOS Google Chrome.
@@ -45,11 +45,12 @@ import silentBrowser from './silent_browser.cjs'; const {silentChromeArgs} = sil
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..");
-const SITE = path.join(REPO, "site");
 
 // ---------------------------------------------------------------- arguments
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : dflt; };
+// --site DIR serves another build of the site (e.g. the #416 erasure fixture build); default site/.
+const SITE = path.resolve(opt("--site", path.join(REPO, "site")));
 const SCRATCH = path.resolve(opt("--scratch", process.env.VERIFY_SITE_SCRATCH || path.join(os.tmpdir(), "verify-site")));
 const CHROME = opt("--chrome", process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 const OUT_MD = opt("--out", null);
