@@ -255,6 +255,7 @@ def expected_files(src, result):
         names.update({"feed.xml", "sitemap.xml"})  # the released pieces' Atom feed and sitemap (tools/feeds.py, #281)
     if result.get("cards"):
         names.add("data/cards.json")  # the released pages' facsimile cards (JHW #251)
+    names.update(result.get("app") or [])  # manifest, icons and service worker of the installable app (tools/web_app.py, #40)
     for pid in result["pages"]:
         names.update(f"img/{s}/{pid}.jpg" for s in ("p", "i", "m"))
         page = src.jpages[pid]
