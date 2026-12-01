@@ -39,7 +39,8 @@ completes or ranks a reading.
 
 The file is written by `add` in a fixed layout: header keys, then one entry per line. A file in
 another layout, an entry edited or removed after the fact, a gap in `n`, a broken `prev`, an
-unknown key or value fails validation. A line is logged under one piece only. Because `add` fills
+unknown key or value fails validation, and so does a log file that no longer holds an entry the
+review history records as applied from it (a removed, emptied or deleted log). A line is logged under one piece only. Because `add` fills
 `was` from what the line shows, a line's entries normally chain: each `was` is the `now` before it.
 
 ## Commands

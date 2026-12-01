@@ -306,6 +306,21 @@ def validate_all(root: Path, src: Source | None = None, logs: dict | None = None
         raw = log_path(root, piece).read_bytes()
         if raw != dump(log):
             out.append(f"{rel_log(piece)}: not in the log's own layout (write entries with tools/corrections.py add)")
+    # An entry once applied is in the review history with its log and digest; it must still be in that log.
+    held = {rel_log(p): {entry_digest(e) for e in l["entries"]} for p, l in logs.items()
+            if isinstance(l, dict) and isinstance(l.get("entries"), list)
+            and all(isinstance(e, dict) for e in l["entries"])}
+    prefix = LOG_DIR.as_posix() + "/"
+    for ev in src.canon["reviews"]["history"]:
+        path, sha = ev["provenance"]["path"], ev["provenance"]["sha256"]
+        if not path.startswith(prefix):
+            continue
+        if path not in held:
+            out.append(f"{path}: missing, but the review history holds an entry applied from it "
+                       f"(line {ev['lineId']}); the log is append-only")
+        elif sha not in held[path]:
+            out.append(f"{path}: an applied entry (line {ev['lineId']}) is no longer in the log; "
+                       "the log is append-only")
     return out
 
 
@@ -580,7 +595,7 @@ def out_of_date(rep: dict) -> list[str]:
 def check(root: Path) -> list[str]:
     """For tools/check.py: the logs are valid and every committed surface shows the logged readings."""
     root = Path(root)
-    if not (root / LOG_DIR).is_dir():
+    if not (root / CANON).is_file():
         return []
     rep = report(root, packages=False)
     out = list(rep["problems"])

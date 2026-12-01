@@ -402,7 +402,7 @@ def verify_witnesses(root: Path) -> list[str]:
 def verify_corrections(root: Path) -> list[str]:
     """The author's corrections log (source/corrections/) is valid and append-only, and the source, reader
     data, card measurements, card index, editions and search index all show its readings (JHW #279)."""
-    if not (root / "tools" / "corrections.py").is_file() or not (root / "source" / "corrections").is_dir():
+    if not (root / "tools" / "corrections.py").is_file() or not (root / "source" / "canonical.json").is_file():
         return []
     sys.path.insert(0, str(root / "tools"))
     import corrections

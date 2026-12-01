@@ -105,8 +105,7 @@ class ShapeAndRules(unittest.TestCase):
     def problems(self, log, piece=PIECE):
         return cx.validate_log(log, piece, self.src)
 
-    def test_repository_ships_no_entry(self):
-        self.assertEqual(sorted((ROOT / "source" / "corrections").glob("*.json")), [])
+    def test_repository_log_is_valid(self):
         self.assertEqual(cx.validate_all(ROOT), [])
 
     def test_valid_log(self):
@@ -360,6 +359,18 @@ class ApplyAndReport(unittest.TestCase):
         self.assertNotIn(self.was, out)
         quiet(cx.apply, self.root)  # repairs them
         self.assertEqual(cx.out_of_date(quiet(cx.report, self.root)), [])
+
+    def test_applied_entries_cannot_be_removed(self):
+        self.add(NEW, AT1)
+        quiet(cx.apply, self.root)
+        self.assertEqual(cx.validate_all(self.root), [])
+        path = cx.log_path(self.root, PIECE)
+        path.write_bytes(cx.dump(cx.new_log(PIECE)))  # emptied
+        self.assertTrue(any("no longer in the log" in p for p in cx.validate_all(self.root)))
+        self.assertTrue(cx.check(self.root))
+        path.unlink()  # deleted
+        self.assertTrue(any("missing" in p for p in cx.validate_all(self.root)))
+        self.assertTrue(cx.check(self.root))
 
     def test_check_py_step(self):
         sys.path.insert(0, str(ROOT / "tools"))
