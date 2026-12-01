@@ -217,6 +217,26 @@ gate still fails more than five and `#versforms`; `public_audit.py` re-derives t
 - `quoted`: the sources of the page's copied passages as transcribed (`[[quoted passage: SOURCE;
   begins ..]]`, up to the first semicolon), joined with ` · `; never the copied words.
 
+## Hand-off batch (`tools/facsimile_batch.py`, #253)
+
+The author asked for the whole first set prepared in one format, checkable as a batch and ready to
+hand to a posting agent (Meta's Muse) to post on a schedule.
+
+```
+python3 tools/facsimile_batch.py write [--out-root POSTS] [--count N] [--out DIR]
+python3 tools/facsimile_batch.py check DIR
+```
+
+`write` gathers every live package that is not posted, passed the gate and the limits, and still
+matches its manifest, in slot order, into one folder (default `<out-root>/batch-<first day>`):
+`NN_vf-NNNN.jpg` (the post's image, byte for byte), `manifest.json` and `manifest.csv` (n, set of
+three, day, time, page, id, image, image sha256, caption, alt, tags, package) and `HANDOFF.md`
+(technical instructions for the agent). `time` is always null: the cadence and times are the
+author's. `check` re-reads the folder from its files and exits 2 on a changed or missing image, a
+wrong size or file metadata, a long caption or alt text, a tag count other than five, tags missing
+from the caption, a CSV that disagrees with the JSON, or a set of more than three. The folder is
+never written under `site/`, `studio/` or `studio-cf/`. Tests: `tests/test_facsimile_batch.py`.
+
 ## Treatment 9 (option tools only)
 
 No longer used for the post. From the 2026-11-29 record's v6 specification, on a square canvas: page slides have the

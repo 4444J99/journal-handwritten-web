@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Facsimile hand-off batch](2026-12-01-facsimile-handoff-batch.md) | Issue #253: `tools/facsimile_batch.py` writes and checks one folder of ready posts (images, manifest JSON/CSV, HANDOFF.md) in sets of three; times left null for the author. |
 | 2026-12-01 | [Facsimile post: grey single image](2026-12-01-facsimile-grey-single-image.md) | Issue #253: one 1080 x 1350 slide on mid grey with a soft shadow, caption-only card with an opening line, five derived tags, `related` only confirmed links, `judgement.json` (form/mode), limits at 5 tags and 100-character alt. |
 | 2026-12-01 | [Variorum property tests](2026-12-01-variorum-property-tests.md) | Issue #395: seeded property tests for the tokenizer, AST and coordinates (Python and the reader port); fixed dropped non-ASCII letters and `_`, split combining marks, a skipped sentence id, `.s`/`.m` + `.C` resolution and a whitespace mismatch in the port; corpus coordinates unchanged. |
 | 2026-12-01 | [Prosody: own text only](2026-12-01-prosody-own-text.md) | Issue #253: `prosody/2` counts the author's own text (marks stripped, copied passages left out, `own: false` lines kept with zero counts); all prosody files and diary1 audio inputs regenerated. |
