@@ -35,3 +35,6 @@ None stated in this session. The threshold and the word for readers stay Left op
 
 - `python3 tools/check.py` and `python3 tools/ci_local.py` run before the pull request; results are
   listed there.
+- Merged as #437. A follow-up pull request carries the last review fix, which landed after the
+  merge: a base record that cannot be read is a check failure, and `tools/check.py` prints which
+  base it compared with.
