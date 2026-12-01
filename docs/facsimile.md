@@ -223,19 +223,34 @@ The author asked for the whole first set prepared in one format, checkable as a 
 hand to a posting agent (Meta's Muse) to post on a schedule.
 
 ```
-python3 tools/facsimile_batch.py write [--out-root POSTS] [--count N] [--out DIR]
-python3 tools/facsimile_batch.py check DIR
+python3 tools/facsimile_batch.py write [--out-root POSTS] [--count N] [--out DIR] [--cadence FILE]
+python3 tools/facsimile_batch.py check DIR [--cadence FILE]
+python3 tools/facsimile_batch.py cadence [--cadence FILE]
 ```
 
 `write` gathers every live package that is not posted, passed the gate and the limits, and still
 matches its manifest, in slot order, into one folder (default `<out-root>/batch-<first day>`):
 `NN_vf-NNNN.jpg` (the post's image, byte for byte), `manifest.json` and `manifest.csv` (n, set of
 three, day, time, page, id, image, image sha256, caption, alt, tags, package) and `HANDOFF.md`
-(technical instructions for the agent). `time` is always null: the cadence and times are the
-author's. `check` re-reads the folder from its files and exits 2 on a changed or missing image, a
-wrong size or file metadata, a long caption or alt text, a tag count other than five, tags missing
-from the caption, a CSV that disagrees with the JSON, or a set of more than three. The folder is
-never written under `site/`, `studio/` or `studio-cf/`. Tests: `tests/test_facsimile_batch.py`.
+(technical instructions for the agent). `check` re-reads the folder from its files and exits 2 on a
+changed or missing image, a wrong size or file metadata, a long caption or alt text, a tag count
+other than five, tags missing from the caption, a CSV that disagrees with the JSON, or a set of more
+than three. The folder is never written under `site/`, `studio/` or `studio-cf/`. Tests:
+`tests/test_facsimile_batch.py`.
+
+**Posting times (#411).** The cadence and times are the author's. They live in one record,
+`release/facsimile/cadence.json` (`versforms.cadence.v1`): `start` (first posting day,
+`YYYY-MM-DD`), `times` (the day's posting times in order, `HH:MM`, America/New_York), `per_set`
+(posts in a set; the author releases in sets of three), `source` (the issue or comment where the
+author stated the cadence) and `stated` (its date). It is written only on the author's word and
+ships with every value null; a partly filled record is an error (`tools/check.py`, step
+"cadence", and `facsimile_batch.py cadence`). While it is null, `time` stays null, `day` is the
+package's slated day and HANDOFF.md says the author sets the times, exactly as before. Once it is
+complete, `write` fills the rows from it in order, set by set and day by day: row `n` (from 1) is
+set `(n-1) // per_set + 1`, on `start + (n-1) // len(times)` days, at `times[(n-1) % len(times)]`;
+the manifest carries the record under `cadence` and HANDOFF.md names its source. `check` rejects a
+time set while the record is null and a set, day or time that differs from the record's slot for
+its row. The 09:00 / 12:00 / 15:00 schedule floated in #253 is not confirmed and is not entered.
 
 ## Treatment 9 (option tools only)
 

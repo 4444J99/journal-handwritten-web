@@ -1,0 +1,9 @@
+{
+ "_doc": "The author's posting cadence for the facsimile hand-off batch (journal-handwritten-web #253, #411). Written only on the author's word: start is the first posting day (YYYY-MM-DD), times the posting times of a day in order (HH:MM, America/New_York), per_set the posts in a set (the author releases in sets of three), source the issue or comment where the author stated it, stated the date it was stated. Every value stays null until the author gives the cadence; while it is null, tools/facsimile_batch.py writes no posting times.",
+ "schema": "versforms.cadence.v1",
+ "start": null,
+ "times": null,
+ "per_set": null,
+ "source": null,
+ "stated": null
+}

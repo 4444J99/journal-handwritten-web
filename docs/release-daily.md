@@ -289,5 +289,7 @@ or `studio/`, `python3 tools/check.py --write` to refresh the manifest shards
 ## Hand-off batch
 
 To hand a set to a posting agent: `python3 tools/facsimile_batch.py write --out-root POSTS`, then
-`python3 tools/facsimile_batch.py check POSTS/batch-<day>`. The batch carries no posting times; the
-author gives them. See `docs/facsimile.md`, "Hand-off batch".
+`python3 tools/facsimile_batch.py check POSTS/batch-<day>`. The batch carries posting times only
+once the author has stated a cadence and it is recorded in `release/facsimile/cadence.json` (with
+the issue or comment where they said it); until then every value there is null and `time` stays
+null. `python3 tools/facsimile_batch.py cadence` says which. See `docs/facsimile.md`, "Hand-off batch".
