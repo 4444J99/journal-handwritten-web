@@ -189,7 +189,7 @@ Note (2026-10-28): merged-piece version 4 was edited directly in the published `
 - Version strip: each thumbnail labelled with its date when the data has one, else n/N (1 = earliest).
 - Not changed: "Unfold" (third content button) showing whole pages far away and lines close in is its design, not a mode reset.
 - Tested in headless Chromium at 1280×900 and 390×844 (light and dark), no console errors. Not yet tested on a real iPhone.
-- Since then: the Controls bar above was replaced by the menu launcher the author chose on 2026-11-06 (`docs/decisions.md`). `tools/verify_site.mjs` checks the menu in its place and, since 2026-12-01, measures the zoom cap and the upright close views (`docs/verification/site-v4-zoom-upright-2026-12-01.md`).
+- Since then: the Controls bar above was replaced by the menu launcher the author chose on 2026-11-06 (`docs/decisions.md`). `tools/verify_site.mjs` checks the menu in its place and, since 2026-12-01, measures the zoom cap and the upright close views (`docs/verification/site-v4-zoom-upright-2026-12-01.md`). The version strip labels (date, else n/N) are checked in the journal view since #21; `tests/test_verify_site_v4.mjs` runs the whole verifier in `node-tests`.
 
 ## Standing rules (author)
 - No AI-written creative or interpretive text visible in any presentation; creative writing is his. Technical writing may be AI-generated.
