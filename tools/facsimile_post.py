@@ -289,9 +289,11 @@ def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
     return panel
 
 
-def backdrop(art: Image.Image) -> Image.Image:
+def backdrop(art: Image.Image, size: tuple[int, int] = (W, H)) -> Image.Image:
     """Treatment 9's backdrop: the slide's own page, inverted, dimmed and blurred. It is scaled to cover
-    the square but never above its true size; a scan smaller than the square sits centred on black."""
+    the frame (the square by default) but never above its true size; a scan smaller than the frame sits
+    centred on black."""
+    W, H = size
     scale = min(1.0, max(W / art.width, H / art.height))
     im = art if scale >= 1.0 else art.resize((max(1, round(art.width * scale)), max(1, round(art.height * scale))), Image.LANCZOS)
     x, y = max(0, (im.width - W) // 2), max(0, (im.height - H) // 2)
@@ -310,7 +312,7 @@ def contain_no_enlarge(img: Image.Image, box: tuple[int, int]) -> Image.Image:
 
 
 def framed(bg: Image.Image, fg: Image.Image, colour, sliver=None) -> Image.Image:
-    x, y = (W - fg.width) // 2, (H - fg.height) // 2
+    x, y = (bg.width - fg.width) // 2, (bg.height - fg.height) // 2
     d = ImageDraw.Draw(bg)
     o = 22 if sliver else 14
     d.rectangle((x + o, y + o, x + fg.width + o, y + fg.height + o), fill=colour)
