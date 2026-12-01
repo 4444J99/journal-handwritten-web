@@ -9,7 +9,7 @@ python3 tools/broadside.py                     # dry run: which pieces get a bro
 python3 tools/broadside.py --write             # write site/broadside/, remove sheets no longer released
 python3 tools/broadside.py --check             # exit 1 when site/broadside/ differs from a fresh build
 python3 tools/broadside.py --piece p001        # only these pieces; each must be released (else exit 3)
-python3 tools/broadside.py --out DIR           # write elsewhere (the sheets link ../img/p/<page>.jpg)
+python3 tools/broadside.py --out DIR           # write elsewhere (image links follow DIR; see below)
 python3 tools/broadside.py --release FILE      # another release list (default release/public.json)
 python3 tools/check.py --write                 # after --write: refresh the manifest shards (site/ is checksummed)
 ```
@@ -24,7 +24,13 @@ publishes from. A piece not in it is refused (`--piece`: exit 3, `build(..., pie
 A release list that is missing, has no `pieces` field, or names a piece the reader data does not
 hold, or a released piece whose top version
 is not on a notebook page (so has no facsimile), is refused with exit 2. The list is empty on
-2026-12-01, so `--write` writes nothing and `site/broadside/` does not exist yet.
+2026-12-01, so `--write` writes nothing and `site/broadside/` does not exist yet. A release list that
+is not valid JSON is refused the same way (exit 2, `not valid JSON` with the line and column, no
+traceback).
+
+Images: a sheet in `site/broadside/` links its scans as `../img/p/<page>.jpg`. With `--out DIR` the
+link is the relative path from DIR to `<root>/site/img/p/` (`img_base()`), so the facsimiles still
+load wherever the sheets are written. The path is always relative, never absolute (#401).
 
 ## The sheet
 
@@ -89,9 +95,10 @@ touching `release/public.json` and holds:
   node and Playwright are installed, else the test skips) the six widest pieces print every line on
   one row at each paper's printable width;
 - refusals: an unreleased piece (`Refused`, exit 3), an unknown piece in the release list
-  (exit 2), a missing or malformed release list (exit 2, no sheet removed; `{"pieces": []}` is
+  (exit 2), a missing, malformed or non-JSON release list (exit 2, no traceback, no sheet removed; `{"pieces": []}` is
   valid and removes them all), a released piece with no notebook facsimile; `--write` removes sheets no longer
-  released, and the committed `site/broadside/` equals a fresh build (`--check`).
+  released, and the committed `site/broadside/` equals a fresh build (`--check`);
+- `--out` in another directory: every image resolves to the scan in `site/img/p/`, by a relative path.
 
 When the release list changes, run `--write` and then `python3 tools/check.py --write`.
 

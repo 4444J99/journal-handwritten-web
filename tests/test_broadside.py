@@ -384,6 +384,41 @@ class Refusals(unittest.TestCase):
             self.assertEqual(run("--release", rel, "--out", out)[0], 0)
             self.assertEqual(sorted(p.name for p in out.iterdir()), ["p023-a4.html", "p023-letter.html"])
 
+    def test_a_release_list_that_is_not_json_exits_2_without_a_traceback(self):
+        with tempfile.TemporaryDirectory() as td:
+            rel, out = Path(td) / "public.json", Path(td) / "out"
+            for raw in (b'{"pieces": ["p023",]}', b"", b"\xff\xfe not text"):
+                rel.write_bytes(raw)
+                code, _, err = run("--release", rel, "--out", out)
+                self.assertEqual(code, 2, raw)
+                self.assertIn("refused: public.json: not valid JSON", err)
+                self.assertNotIn("Traceback", err)
+                self.assertFalse(out.exists())
+            rel.write_text('{"pieces": [')
+            with self.assertRaisesRegex(bs.Unbuildable, r"public\.json: not valid JSON \(line 1, column 13"):
+                bs.load_release(rel)
+
+    def test_out_elsewhere_keeps_every_image_path_working(self):
+        with tempfile.TemporaryDirectory() as td:
+            rel = Path(td) / "public.json"
+            rel.write_text(json.dumps({"pieces": ["p020"]}))
+            for out in (Path(td) / "out", Path(td) / "a" / "b" / "c", ROOT / "site" / "broadside"):
+                if out == ROOT / "site" / "broadside":
+                    self.assertEqual(bs.img_base(ROOT, out), bs.IMG_BASE)  # the committed sheets keep ../img/p
+                    continue
+                self.assertEqual(run("--release", rel, "--out", out)[0], 0)
+                sheets = sorted(out.iterdir())
+                self.assertEqual([p.name for p in sheets], ["p020-a4.html", "p020-letter.html"])
+                for sheet in sheets:
+                    srcs = re.findall(r'<img src="([^"]+)"', sheet.read_text(encoding="utf-8"))
+                    self.assertEqual(len(srcs), len(PIECES["p020"]["V"][PIECES["p020"]["top"]]["P"]))
+                    for src in srcs:
+                        self.assertFalse(src.startswith("/"), src)  # relative, never an absolute local path
+                        target = (out / html.unescape(src)).resolve()
+                        self.assertTrue(target.is_file(), src)
+                        self.assertEqual(target.parent, (ROOT / "site" / "img" / "p").resolve())
+                self.assertEqual(run("--release", rel, "--out", out, "--check")[0], 0)
+
     def test_a_released_piece_without_a_notebook_facsimile_is_refused(self):
         data = be.Data(ROOT)
         piece = json.loads(json.dumps(PIECES["p016"]))
