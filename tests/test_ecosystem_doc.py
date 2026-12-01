@@ -42,11 +42,24 @@ class EcosystemDoc(unittest.TestCase):
         self.assertIn("tool-notes-docs-capture", (ROOT / "tools" / "match_witnesses.py").read_text(encoding="utf-8"))
 
     def test_none_claims_match_the_code(self):
-        # a repository marked `none` is not named by any tool
+        # A repository marked `none` is not referenced by any tool: no owner/repo, path segment or .git
+        # remote, and no bare hyphenated name. "chaucer" alone is also a poet's name (the committee seat
+        # in tools/committee.py, #203), so a one-word name counts only in a repository-shaped reference.
         tools = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (ROOT / "tools").glob("*.py"))
         for repo in ("narratological-algorithmic-lenses", "atomic-substrata", "chaucer", "hand-script",
                      "discourse-of-course"):
-            self.assertNotIn(repo, tools, repo)
+            name = re.escape(repo)
+            shapes = [rf"/{name}(?![\w-])", rf"(?<![\w-]){name}(?:/|\.git\b)"]
+            if "-" in repo:
+                shapes.append(rf"(?<![\w-]){name}(?![\w-])")
+            self.assertIsNone(re.search("|".join(shapes), tools, re.I), repo)
+
+    def test_repository_reference_shapes(self):
+        # the shapes the check above looks for, on made-up text
+        for text, found in (("see 4444J99/chaucer", True), ("clone chaucer.git", True), ("../chaucer/x", True),
+                            ('("chaucer", "Canterbury")', False), ("chaucer-canterbury", False)):
+            hit = re.search(r"/chaucer(?![\w-])|(?<![\w-])chaucer(?:/|\.git\b)", text, re.I)
+            self.assertEqual(bool(hit), found, text)
 
     def test_never_names_the_music_project(self):
         import facsimile_post
