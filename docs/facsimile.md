@@ -150,7 +150,8 @@ order, takes `slivers[(n - 1) mod len(slivers)]` (`facsimile_post.sliver_for`). 
 
 With the default palette the slides are byte-identical to those built before the palette file
 existed. `facsimile_post.RED`, `CYAN`, `CARD_BG`, `HALF_SLIVERS` and `CARD_SLIVERS` remain as the
-palette's defaults for `media_options.py` and `sharpness_options.py`.
+palette's defaults for `media_options.py` and `sharpness_options.py`; they are read from the file on
+first use, so importing the module never needs it.
 
 **Open choices.** The grey value and cyan as the card-set colour are the author's (decisions.md,
 Left open 4). `card_set.options` lists alternatives for each; none is chosen. Render them for a page:

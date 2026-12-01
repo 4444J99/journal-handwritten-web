@@ -224,14 +224,35 @@ def frame_spec(pal: dict, which: str, n: int | None = None) -> dict:
             "sliver_offset": sub["sliver_offset"]}
 
 
-PALETTE = load_palette()
-# The defaults as plain constants, for the tools that draw in treatment 9's colours
-# (media_options.py, sharpness_options.py). They follow the palette file.
-RED = PALETTE["page"]["frame"]
-HALF_SLIVERS = [sliver_for(PALETTE["page"]["subset"], n) for n in (1, 2)]   # top half, bottom half
-CYAN = PALETTE["card"]["frame"]
-CARD_SLIVERS = [sliver_for(PALETTE["card"]["subset"], n) for n in range(1, len(DOMAINS) + 1)]
-CARD_BG = PALETTE["card"]["background"]
+_DEFAULT_PALETTE: dict | None = None
+
+
+def default_palette() -> dict:
+    """The repository's palette file, read on first use (importing this module never reads it, so a
+    partial tree that carries the tools but not release/facsimile/ can still import it)."""
+    global _DEFAULT_PALETTE
+    if _DEFAULT_PALETTE is None:
+        _DEFAULT_PALETTE = load_palette(PALETTE_FILE)
+    return _DEFAULT_PALETTE
+
+
+# The defaults as module constants, for the tools that draw in treatment 9's colours
+# (media_options.py, sharpness_options.py): fp.PALETTE, fp.RED, fp.HALF_SLIVERS (top half, bottom
+# half), fp.CYAN, fp.CARD_SLIVERS (one per card, domain order), fp.CARD_BG. They follow the palette file.
+_PALETTE_CONSTANTS = {
+    "PALETTE": lambda p: p,
+    "RED": lambda p: p["page"]["frame"],
+    "HALF_SLIVERS": lambda p: [sliver_for(p["page"]["subset"], n) for n in (1, 2)],
+    "CYAN": lambda p: p["card"]["frame"],
+    "CARD_SLIVERS": lambda p: [sliver_for(p["card"]["subset"], n) for n in range(1, len(DOMAINS) + 1)],
+    "CARD_BG": lambda p: p["card"]["background"],
+}
+
+
+def __getattr__(name: str):
+    if name in _PALETTE_CONSTANTS:
+        return _PALETTE_CONSTANTS[name](default_palette())
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # ------------------------------------------------------------------ inputs
@@ -578,8 +599,9 @@ def framed(bg: Image.Image, fg: Image.Image, colour, sliver=None, offset: int | 
            sliver_offset: int | None = None) -> Image.Image:
     """fg centred on bg over a hard offset shadow in `colour`; with a sliver, a smaller offset in the
     sliver colour sits between them. Offsets default to the page set's (14, or 22 with an 8 px sliver)."""
-    sub = PALETTE["page"]["subset"]
-    o = offset if offset is not None else (sub["offset"] if sliver else PALETTE["page"]["offset"])
+    pal = default_palette()
+    sub = pal["page"]["subset"]
+    o = offset if offset is not None else (sub["offset"] if sliver else pal["page"]["offset"])
     so = sliver_offset if sliver_offset is not None else sub["sliver_offset"]
     x, y = (bg.width - fg.width) // 2, (bg.height - fg.height) // 2
     d = ImageDraw.Draw(bg)
@@ -597,7 +619,7 @@ def framed_by(bg: Image.Image, fg: Image.Image, spec: dict) -> Image.Image:
 
 def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None) -> list[Image.Image]:
     """The full page (the page set's colour), then the two halves (subset slides 1 and 2, each with its sliver)."""
-    pal = pal or PALETTE
+    pal = pal or default_palette()
     arts = [(img, None)]
     if cut is not None:
         y = int(round(cut * img.height))
@@ -611,7 +633,7 @@ def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None) ->
 def card_slide(rows: list[tuple[str, str]], n: int, pal: dict | None = None, background=None, colour=None) -> Image.Image:
     """Card n (1-based, domain order) of the card set. background and colour override the palette's
     card-set background and shared colour (palette_options.py renders the open choices this way)."""
-    pal = pal or PALETTE
+    pal = pal or default_palette()
     spec = frame_spec(pal, "card", n)
     if colour is not None:
         spec = dict(spec, colour=tuple(colour))
