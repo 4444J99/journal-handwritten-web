@@ -308,6 +308,32 @@ details.tn ul{margin:4px 0;padding-left:18px}
 .dnote textarea{flex:1 1 180px;min-width:0}
 .dnote .btn{flex:0 0 auto}
 .vis > div{min-width:0}
+
+/* verify (docs/verify-flow.md) */
+.vf-sum{font:12px/1.5 var(--mono);color:var(--muted);margin:2px 0 4px}
+.vf-sum b{color:var(--ink);font-weight:600}
+.vf-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.vf-title{font:600 18px/1.3 var(--serif);flex:1 1 220px;min-width:0;overflow-wrap:anywhere;margin:0}
+.vf-count{font:12px/1.5 var(--mono);color:var(--muted);flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 14px}
+.vf-count b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.vf-scan{margin:14px 0 10px}
+.vf-scan .crop{cursor:zoom-in}
+.vf-scan .crop.page img{max-height:min(60vh,560px)}
+.vf-read{display:flex;gap:10px;align-items:baseline;padding:8px 0}
+.vf-read .tx{font-size:24px}
+.vf-was{font-size:13.5px;color:var(--muted)}
+.vf-was .tx{font-size:15px;color:var(--muted);display:inline}
+.vf-acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.vf-acts .btn{min-width:88px}
+.vf-acts kbd,.vf-keys kbd{font:11px/1 var(--mono);border:1px solid var(--rule);border-radius:3px;padding:1px 4px;margin-left:6px;color:var(--muted);background:var(--bg)}
+.vf-acts .btn.primary kbd{color:inherit;background:transparent;border-color:currentColor;opacity:.7}
+.vf-keys{font:12px/1.8 var(--mono);color:var(--muted)}
+.vf-keys kbd{margin:0 3px 0 0}
+.vf-msg{font-size:13px;color:var(--margin);min-height:1.4em}
+.vf-done{padding:18px 0}
+#v-verify .editor{padding-left:0}
+.vf-mark{position:absolute;border:2px solid var(--margin);border-radius:3px;pointer-events:none}
+#vf-list .qi:focus{outline:2px solid var(--margin);outline-offset:-2px;background:var(--margin-soft)}
 </style>
 <header class="top">
   <div class="top-row">
@@ -317,6 +343,7 @@ details.tn ul{margin:4px 0;padding-left:18px}
   </div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-view="review" aria-selected="true">Review</button>
+    <button role="tab" data-view="verify" aria-selected="false">Verify</button>
     <button role="tab" data-view="decisions" aria-selected="false">Decisions</button>
     <button role="tab" data-view="versions" aria-selected="false">New versions</button>
     <button role="tab" data-view="cut" aria-selected="false">Cut</button>
@@ -332,6 +359,7 @@ details.tn ul{margin:4px 0;padding-left:18px}
     <div class="piece-head" id="piece-head"></div>
     <div id="piece-body"></div>
   </section>
+  <section id="v-verify" class="view" hidden></section>
   <section id="v-decisions" class="view" hidden></section>
   <section id="v-versions" class="view" hidden></section>
   <section id="v-cut" class="view" hidden></section>
@@ -472,7 +500,7 @@ const S = {
   pending: { reviews: new Map(), decisions: new Map(), versions: new Map(), release: new Map(), batches: new Map(), rconfig: new Map() },
   db: null, assets: null, user: null, readOnly: true, dbState: 'connecting',
   view: 'review', idx: 0, active: null, editing: null,
-  inflight: 0, failed: [], retrying: 0, lastSaved: 0, saveMsg: '',
+  inflight: 0, failed: [], retrying: 0, lastSaved: 0, saveMsg: '', seen: {},
 };
 const ALL_LINE_IDS = [];
 
@@ -505,6 +533,7 @@ async function boot() {
   catch (e) { $('#piece-head').append(h('p', { class: 'err' }, 'Could not load data/review.json')); return; }
   S.data = data;
   try { LANES_MOD = await import('./release-lanes.mjs'); } catch (e) { LANES_MOD = null; }
+  try { VF = await import('./verify-flow.mjs'); } catch (e) { VF = null; }
   for (const p of data.pages) {
     S.pages.set(p.id, p);
     p.blocks.forEach((b, bi) => b.lines.forEach((l, li) => { S.lines.set(l.id, { l, p, bi, li, b }); ALL_LINE_IDS.push(l.id); }));
@@ -546,7 +575,7 @@ function subscribe(name, attempt = 0) {
   ref.onSnapshot(snap => {
     const m = new Map();
     for (const d of snap.docs) { if (d.exists) { const v = d.data(); if (v && typeof v === 'object') m.set(d.id, v); } }
-    S.server[name] = m;
+    S.server[name] = m; S.seen[name] = true;
     for (const [k, p] of S.pending[name]) if (p.done) S.pending[name].delete(k);
     scheduleRefresh();
   }, err => {
@@ -569,6 +598,7 @@ function refreshAll() {
   if (S.view === 'versions') renderVersionsList();
   if (S.view === 'search') updatePageGrid();
   if (S.view === 'release') updateRelease();
+  if (S.view === 'verify') updateVerify();
 }
 
 /* ------------------------------------------------------------ writes */
@@ -815,21 +845,23 @@ function updatePieceHead() {
 }
 
 function layoutCrops() {
-  for (const c of $$('#piece-body .crop[data-box]')) {
+  for (const c of $$('#piece-body .crop[data-box], #v-verify .crop[data-box]')) {
     const p = S.pages.get(c.dataset.page);
     const [x0, y0, x1, y1] = c.dataset.box.split(',').map(Number);
     const lh = y1 - y0;
-    const px = 0.018, py = Math.max(0.01, lh * 0.32);
+    const px = 0.018, py = Math.max(0.01, lh * Number(c.dataset.pad || 0.32));
     const X0 = Math.max(0, x0 - px), X1 = Math.min(1, x1 + px), Y0 = Math.max(0, y0 - py), Y1 = Math.min(1, y1 + py);
     const W = c.clientWidth || 300;
     const bw = (X1 - X0) * p.w, bh = (Y1 - Y0) * p.h;
-    const scale = Math.min(W / bw, 1.35);
+    const scale = Math.min(W / bw, Number(c.dataset.max || 1.35));
     const H = Math.round(bh * scale);
     const img = c.firstChild;
     const off = (W - bw * scale) / 2;
     c.style.height = H + 'px';
     img.style.width = (p.w * scale) + 'px';
     img.style.transform = `translate(${(-X0 * p.w * scale + off).toFixed(1)}px, ${(-Y0 * p.h * scale).toFixed(1)}px)`;
+    const mk = c.querySelector('.vf-mark');
+    if (mk) mk.style.cssText = `left:${((x0 - X0) * p.w * scale + off).toFixed(1)}px;top:${((y0 - Y0) * p.h * scale).toFixed(1)}px;width:${((x1 - x0) * p.w * scale).toFixed(1)}px;height:${((y1 - y0) * p.h * scale).toFixed(1)}px`;
   }
 }
 
@@ -2044,6 +2076,283 @@ function updatePageGrid() {
   }
 }
 
+/* ------------------------------------------------------------ verify (docs/verify-flow.md) */
+// One piece at a time, one line at a time, only the lines that still need the
+// author. Every confirmation is one keypress or tap on one line and goes
+// through the page's one write path, with the same document the Review tab
+// writes.
+let VF = null;
+const V = { item: -1, lines: [], touched: new Set(), pos: 0, editing: false, stay: false, msg: '', sig: '' };
+
+function vfVerified(id) { const ln = S.lines.get(id); return !!ln && VF.isVerified(rv(id), ln.l.tx); }
+function vfPieces() {
+  const out = [];
+  S.items.forEach((it, i) => { if (it.g !== 4) out.push({ id: it.id, index: i, lineIds: it._ids || (it._ids = itemLineIds(it)) }); });
+  return out;
+}
+function vfNextUp() { return VF.nextUp(vfPieces(), vfVerified); }
+function vfReady() { return S.dbState === 'none' || !!S.seen.reviews; }
+// What the view shows; a refresh that changes none of it does not re-render
+// (the Cloudflare adapter polls every 15 s).
+function vfSig() {
+  if (!VF) return 'x';
+  const base = [S.dbState, canWrite(), vfReady(), V.item, V.editing, V.stay, V.msg];
+  if (V.item < 0) return JSON.stringify([base, vfNextUp().map(r => r.index + ':' + r.left)]);
+  vfSync();
+  const st = V.lines.map(id => { const ln = S.lines.get(id); const r = rv(id); return VF.lineState(r, ln.l.tx) + (r && r.status === 'corrected' ? ':' + r.text : ''); });
+  return JSON.stringify([base, V.pos, V.lines, st, VF.queueTotals(vfNextUp()).lines]);
+}
+function vfCurId() { return V.item >= 0 && V.lines.length ? V.lines[V.pos] : null; }
+
+function vfOpen(i) {
+  const it = S.items[i]; if (!it) return;
+  const ids = it._ids || (it._ids = itemLineIds(it));
+  V.item = i; V.lines = ids.filter(id => !vfVerified(id)); V.touched = new Set();
+  V.pos = 0; V.editing = false; V.stay = false; V.msg = '';
+  LS.set('verifyItem', it.id);
+  renderVerify(); window.scrollTo(0, 0);
+}
+function vfClose() { V.item = -1; V.lines = []; V.editing = false; V.stay = false; V.msg = ''; LS.set('verifyItem', null); renderVerify(); }
+
+// Lines verified elsewhere (another device, or the reviews arriving after the
+// session opened) leave the session; lines verified in it stay for Previous.
+function vfSync() {
+  if (V.item < 0) return;
+  const it = S.items[V.item]; const cur = vfCurId();
+  const keep = it._ids.filter(id => V.touched.has(id) || !vfVerified(id) || id === cur);
+  V.lines = keep;
+  const at = cur ? keep.indexOf(cur) : -1;
+  V.pos = at >= 0 ? at : Math.max(0, VF.firstOpen(keep, vfVerified));
+}
+
+function renderVerify() {
+  const root = $('#v-verify'); if (!root) return;
+  root.textContent = ''; V.sig = vfSig();
+  if (!VF) { root.append(h('p', { class: 'err' }, 'Could not load verify-flow.mjs')); return; }
+  if (!vfReady()) { root.append(h('p', { class: 'empty-note' }, 'Loading reviews…')); return; }
+  if (V.item < 0) {
+    const saved = LS.get('verifyItem', null);
+    const si = saved ? S.items.findIndex(it => it.id === saved) : -1;
+    if (si >= 0 && vfNextUp().some(r => r.index === si)) { vfOpen(si); return; }
+    return renderVerifyList(root);
+  }
+  return renderVerifySession(root);
+}
+
+function renderVerifyList(root) {
+  const list = vfNextUp(); const tot = VF.queueTotals(list);
+  const all = vfPieces().filter(p => p.lineIds.length).length;
+  root.append(h('div', { class: 'vf-sum', id: 'vf-sum' },
+    h('b', null, String(tot.lines)), ' lines left in ', h('b', null, String(tot.pieces)), ` pieces · ${all - tot.pieces}/${all} pieces verified`));
+  if (!canWrite()) root.append(h('p', { class: 'note' }, 'Read-only: confirmations are not saved in this view.'));
+  root.append(h('h2', { class: 'sub' }, 'Next up'));
+  if (!list.length) { root.append(h('p', { class: 'empty-note' }, 'Every line of every piece is verified.')); return; }
+  const box = h('div', { id: 'vf-list' });
+  for (const r of list) {
+    const it = S.items[r.index];
+    box.append(h('button', { type: 'button', class: 'qi', 'data-item': it.id, onclick: () => vfOpen(r.index) },
+      h('span', { class: 'f' }, it.first),
+      h('span', { class: 'm' }, `${it.id} · ${KIND[it.kind]} · ${itemPages(it).join(', ')}`),
+      h('span', { class: 'n' }, `${r.left} left`)));
+  }
+  root.append(box,
+    h('p', { class: 'vf-keys' }, h('kbd', null, '↑'), h('kbd', null, '↓'), 'choose · ', h('kbd', null, 'Enter'), 'open'));
+  requestAnimationFrame(() => { const b = $('#vf-list .qi'); const a = document.activeElement; if (b && S.view === 'verify' && !(a && a.closest && a.closest('#vf-list, input, textarea'))) b.focus({ preventScroll: true }); });
+}
+
+function vfCounts() {
+  const it = S.items[V.item];
+  const left = VF.leftIn(it._ids, vfVerified);
+  const q = VF.queueTotals(vfNextUp());
+  const open = VF.leftIn(V.lines, vfVerified);
+  return { left, total: it._ids.length, q, open };
+}
+
+function renderVerifySession(root) {
+  const it = S.items[V.item];
+  const id = vfCurId();
+  const c = vfCounts();
+  const done = !id || (c.open === 0 && !V.stay && !V.editing);
+  root.append(h('div', { class: 'vf-head' },
+    h('button', { class: 'btn small', type: 'button', onclick: vfClose }, 'Back to list'),
+    h('p', { class: 'vf-title' }, it.first),
+    h('div', { class: 'vf-count', id: 'vf-count' },
+      !done ? h('span', null, 'Line ', h('b', null, String(V.pos + 1)), ` of ${V.lines.length} in this session`) : null,
+      h('span', { 'data-k': 'piece' }, h('b', null, String(c.left)), ` of ${c.total} left in this piece`),
+      h('span', { 'data-k': 'queue' }, h('b', null, String(c.q.lines)), ` left in queue (${c.q.pieces} pieces)`))));
+  if (done) return renderVerifyDone(root);
+  const ln = S.lines.get(id);
+  const r = rv(id);
+  const state = VF.lineState(r, ln.l.tx);
+  const quote = VF.isQuoteLine(ln.l.tx, ln.b.t);
+  const dis = !canWrite();
+
+  const scan = h('div', { class: 'vf-scan', id: 'vf-scan' });
+  if (ln.l.box) {
+    const cr = h('div', { class: 'crop', role: 'button', tabindex: '-1', 'aria-label': 'Scan of line, open page' });
+    cr.dataset.box = ln.l.box.join(','); cr.dataset.page = ln.p.id; cr.dataset.max = '3'; cr.dataset.pad = '0.9';
+    cr.append(h('img', { src: ln.p.img, alt: 'Scan of ' + ln.p.id, draggable: 'false' }), h('div', { class: 'vf-mark' }));
+    cr.addEventListener('click', () => openViewer(ln.p.id, ln.l.box));
+    scan.append(cr);
+  } else scan.append(pageCrop(ln.p, ln.b.spread, `${ln.p.id} line`));
+  root.append(scan);
+
+  const chip = state === 'confirmed' ? h('span', { class: 'st c' }, '✓ confirmed')
+    : state === 'corrected' ? h('span', { class: 'st x' }, 'corrected')
+    : state === 'stale' ? h('span', { class: 'st x' }, 'reading changed')
+    : state === 'invalid' ? h('span', { class: 'st x' }, 'incomplete review') : null;
+  const shown = state === 'corrected' ? r.text : ln.l.tx;
+  root.append(h('div', { class: 'vf-read', id: 'vf-read', 'data-id': id, 'data-state': state }, h('span', { class: 'ln' }, `${ln.p.id} b${ln.bi}·${ln.li + 1}`), renderMarkup(shown), chip));
+  if (r && r.status === 'corrected' && typeof r.text === 'string' && state !== 'corrected') {
+    const w = h('div', { class: 'vf-was' }, 'Earlier correction: ', renderMarkup(r.text, 'tx')); root.append(w);
+  } else if (state === 'corrected') {
+    root.append(h('div', { class: 'vf-was' }, 'Machine reading: ', renderMarkup(ln.l.tx, 'tx')));
+  }
+
+  const ed = h('div', { id: 'vf-edit' }); root.append(ed);
+  const hasCorrection = !!(r && r.status === 'corrected');
+  const canConfirm = !dis && !VF.isVerified(r, ln.l.tx) && !hasCorrection;
+  const k = s => h('kbd', null, s);
+  if (!V.editing) root.append(h('div', { class: 'vf-acts', id: 'vf-acts' },
+    h('button', { class: 'btn primary', type: 'button', 'data-act': 'confirm', disabled: !canConfirm, onclick: () => vfDo('confirm') }, 'Confirm', k('C')),
+    h('button', { class: 'btn', type: 'button', 'data-act': 'correct', disabled: dis || quote, onclick: () => vfDo('correct') }, 'Correct', k('E')),
+    h('button', { class: 'btn', type: 'button', 'data-act': 'prev', disabled: V.pos === 0, onclick: () => vfDo('prev') }, 'Previous', k('←')),
+    h('button', { class: 'btn', type: 'button', 'data-act': 'next', disabled: V.pos >= V.lines.length - 1, onclick: () => vfDo('next') }, 'Next', k('→')),
+    h('button', { class: 'btn', type: 'button', 'data-act': 'skip', onclick: () => vfDo('skip') }, 'Skip', k('S')),
+    r ? h('button', { class: 'btn', type: 'button', 'data-act': 'undo', disabled: dis, onclick: () => vfDo('undo') }, 'Undo', k('U')) : null,
+    h('button', { class: 'btn', type: 'button', 'data-act': 'page', onclick: () => vfDo('page') }, 'Whole page', k('V'))));
+  root.append(h('div', { class: 'vf-msg', id: 'vf-msg', role: 'status' },
+    V.msg || (dis ? 'Read-only: confirmations are not saved in this view.' : quote ? 'Quotation placeholder: confirm only.' : hasCorrection && state !== 'corrected' ? 'This line has a correction: use Correct.' : '')));
+  root.append(h('p', { class: 'vf-keys' }, k('C'), 'confirm and next · ', k('E'), 'correct · ', k('Enter'), 'save and next · ', k('Esc'), 'cancel / list · ', k('←'), k('→'), 'previous / next · ', k('S'), 'skip'));
+  if (V.editing) vfEditor(ed, id);
+  requestAnimationFrame(layoutCrops);
+}
+
+function renderVerifyDone(root) {
+  const list = vfNextUp();
+  const nx = list.find(r => r.index !== V.item);
+  const btn = nx ? h('button', { class: 'btn primary', type: 'button', id: 'vf-next-piece', onclick: () => vfOpen(nx.index) }, 'Next piece') : null;
+  root.append(h('div', { class: 'vf-done', id: 'vf-done' },
+    h('p', null, 'Every line of this piece is verified.'),
+    h('div', { class: 'vf-acts' }, btn, h('button', { class: 'btn', type: 'button', onclick: vfClose }, 'Back to list'))));
+  root.append(h('p', { class: 'vf-keys' }, h('kbd', null, '←'), 'back to the last line · ', h('kbd', null, 'Esc'), 'list'));
+  if (btn) requestAnimationFrame(() => btn.focus({ preventScroll: true }));
+}
+
+function vfEditor(box, id) {
+  const ln = S.lines.get(id); const r = rv(id);
+  box.className = 'editor';
+  const ta = h('textarea', { 'aria-label': 'Line markup', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', rows: '2', id: 'vf-ta' });
+  ta.value = r && r.status === 'corrected' && typeof r.text === 'string' ? r.text : ln.l.tx;
+  const prev = h('div', { class: 'preview' });
+  const msg = h('div', { class: 'err', role: 'status' });
+  const upd = () => { prev.textContent = ''; prev.append(renderMarkup(ta.value)); msg.textContent = VF.balanced(ta.value) ? '' : 'Unbalanced [[ ]]'; };
+  const save = () => {
+    if (!canWrite()) { msg.textContent = 'Read-only: not saved'; return; }
+    const res = VF.correctionDoc(ln.l.tx, ta.value, nowISO());
+    if (res.error) { msg.textContent = res.error; return; }
+    write('reviews', id, res.doc);
+    V.touched.add(id); V.editing = false; V.stay = false; V.msg = '';
+    vfAdvance();
+  };
+  ta.addEventListener('input', upd);
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) save(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); V.editing = false; renderVerify(); }
+  });
+  const wrap = kind => {
+    const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e);
+    const ins = kind === 'ill' ? '[[?]]' : `[[${kind === 'unc' ? '? ' : kind + ': '}${sel}]]`;
+    ta.setRangeText(ins, s, e, 'end');
+    if (!sel && kind !== 'ill') { const pos = s + ins.length - 2; ta.setSelectionRange(pos, pos); }
+    ta.focus(); upd();
+  };
+  const tb = (label, kind) => h('button', { class: 'btn', type: 'button', onmousedown: e => e.preventDefault(), onclick: () => wrap(kind) }, label);
+  box.append(ta,
+    h('div', { class: 'tools' }, tb(h('span', { class: 'mk-s' }, 'Struck'), 'struck'), tb('Insertion', 'ins'), tb('Illegible', 'ill'), tb(h('span', { class: 'mk-u' }, 'Uncertain'), 'unc')),
+    h('div', { class: 'help' }, '[[struck: x]] · [[ins: x]] · [[?]] illegible · [[? x]] uncertain. Enter saves and moves on. Esc cancels.'),
+    prev, msg,
+    h('div', { class: 'tools' },
+      h('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { V.editing = false; renderVerify(); } }, 'Cancel'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { ta.value = ln.l.tx; upd(); ta.focus(); } }, 'Machine reading')));
+  upd();
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+
+// After a save: the next line still unverified, wrapping; done when none.
+function vfAdvance() {
+  const n = VF.nextOpen(V.lines, V.pos, vfVerified);
+  if (n >= 0) V.pos = n;
+  renderVerify();
+}
+
+function vfDo(action) {
+  if (V.item < 0) return;
+  const id = vfCurId(); if (!id) return;
+  const ln = S.lines.get(id);
+  V.msg = '';
+  if (action === 'confirm') {
+    if (!canWrite()) { V.msg = 'Read-only: not saved.'; return renderVerify(); }
+    const r = rv(id);
+    if (VF.isVerified(r, ln.l.tx)) { V.msg = 'Already verified.'; return renderVerify(); }
+    if (r && r.status === 'corrected') { V.msg = 'This line has a correction: use Correct.'; return renderVerify(); }
+    write('reviews', id, VF.confirmDoc(ln.l.tx, nowISO()));
+    V.touched.add(id); V.stay = false;
+    return vfAdvance();
+  }
+  if (action === 'correct') {
+    if (!canWrite() || VF.isQuoteLine(ln.l.tx, ln.b.t)) return;
+    V.editing = true; return renderVerify();
+  }
+  if (action === 'undo') {
+    if (!canWrite() || !rv(id)) return;
+    write('reviews', id, null); V.touched.add(id); V.stay = true; return renderVerify();
+  }
+  if (action === 'prev' || action === 'next') {
+    const fromDone = !V.stay && VF.leftIn(V.lines, vfVerified) === 0; // the done screen: show the last line again
+    V.stay = true;
+    if (!fromDone) V.pos = VF.step(V.lines, V.pos, action === 'prev' ? -1 : 1);
+    return renderVerify();
+  }
+  if (action === 'skip') { const n = VF.nextOpen(V.lines, V.pos, vfVerified); if (n >= 0) V.pos = n; else V.msg = 'No other line left in this piece.'; return renderVerify(); }
+  if (action === 'page') { if (ln.l.box) openViewer(ln.p.id, ln.l.box); else openViewer(ln.p.id, null, ln.b.spread); }
+}
+
+function verifyKey(e) {
+  if (!VF || e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'textarea' || tag === 'input') return;
+  if (V.item < 0) {
+    const items = $$('#vf-list .qi'); if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); items[Math.min(items.length - 1, i + 1)].focus(); }
+    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); items[Math.max(0, i - 1)].focus(); }
+    return;
+  }
+  if (V.editing) return;
+  const a = VF.keyAction(e.key, e.repeat);
+  if (!a) return;
+  e.preventDefault();
+  if (a === 'list') return vfClose();
+  if (!vfCurId()) return;
+  vfDo(a);
+}
+
+function updateVerify() {
+  if (V.editing) { // keep the field; refresh only the counts
+    const c = V.item >= 0 ? vfCounts() : null; const el = $('#vf-count');
+    if (c && el) { const p = el.querySelector('[data-k="piece"] b'), q = el.querySelector('[data-k="queue"] b'); if (p) p.textContent = String(c.left); if (q) q.textContent = String(c.q.lines); }
+    return;
+  }
+  if (vfSig() === V.sig) return;
+  const f = document.activeElement && document.activeElement.closest && document.activeElement.closest('#vf-list .qi');
+  const keep = f ? f.dataset.item : null;
+  renderVerify();
+  if (keep) { const b = $(`#vf-list .qi[data-item="${CSS.escape(keep)}"]`); if (b) b.focus({ preventScroll: true }); }
+}
+
 /* ------------------------------------------------------------ views + wiring */
 function showView(v) {
   if (S.editing && v !== 'review') cancelEdit();
@@ -2055,6 +2364,7 @@ function showView(v) {
   if (v === 'cut') renderCut();
   if (v === 'notes') renderNotesTab();
   if (v === 'release') renderRelease();
+  if (v === 'verify') renderVerify();
   if (v === 'search') { renderPageGrid(); doSearch(); }
   if (v === 'review') requestAnimationFrame(layoutCrops);
   updateBar();
@@ -2078,9 +2388,10 @@ function wire() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'textarea' || tag === 'input') return;
-    if (e.key === 'Escape') { if (!$('#viewer').hidden) closeViewer(); else if (!$('#queue').hidden) $('#queue').hidden = true; return; }
+    if (e.key === 'Escape') { if (!$('#viewer').hidden) closeViewer(); else if (!$('#queue').hidden) $('#queue').hidden = true; else if (S.view === 'verify') verifyKey(e); return; }
     if (!$('#viewer').hidden || !$('#queue').hidden) return;
     if (e.key === '/') { e.preventDefault(); showView('search'); $('#q').focus(); return; }
+    if (S.view === 'verify') { verifyKey(e); return; }
     if (S.view !== 'review') return;
     const k = e.key;
     if (k === 'j' || k === 'J') { e.preventDefault(); moveActive(1); }
