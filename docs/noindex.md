@@ -22,6 +22,13 @@ Cloudflare Pages itself adds no robots header (the live response headers were re
 4. Verify with a fetch of the live page and its headers: no `noindex` in the body and no `X-Robots-Tag`.
 5. Search engines then index the site when they next crawl it; there is no way to schedule that. Posted poems become findable by their text and by the page scans' file names.
 
+## Checking it
+
+`node tools/live_check.mjs --url https://versforms.pages.dev` (#413; see `docs/release-daily.md`,
+"Checking the live site after a deploy") loads the live page in a headless browser and fails (exit 1)
+when the `<meta name="robots" content="noindex">` tag is missing; it also reports the
+`X-Robots-Tag` header it received. On 2026-12-01 both were present.
+
 ## Undoing it
 
 Re-add the tag (and the header) in a pull request and merge it. That stops new indexing but does not recall what was already indexed: search results and cached copies can persist until the engines recrawl, and removing them sooner means using each engine's removal tool. Treat removal as hard to reverse.
