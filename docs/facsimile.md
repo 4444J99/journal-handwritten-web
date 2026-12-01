@@ -8,6 +8,10 @@ card, on a **lighter gate**, in notebook order from `diary1`, one to two a day. 
 verification and copyright filing gate the later typeset **Edition** (`tools/post_poem.py`,
 `docs/posting.md`); they do not hold a facsimile. Reserve is dropped.
 
+The page-by-page state of the notebook (pieces, flags, gate, package, release) is the
+[notebook map](notebooks/README.md), built by `tools/notebook_map.py` (see
+[`docs/release-daily.md`](release-daily.md), "The notebook map").
+
 ## Commands
 
 ```
