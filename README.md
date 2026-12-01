@@ -171,6 +171,7 @@ studio/                   review studio and private workbenches (Cloudflare rout
   img/thumbs/             thumbnails                              123
                           full scans and spreads are shared from site/img/p, site/img/s
 docs/plan.md              project plan, versioned copy of the Project doc
+docs/phone-acceptance.md  iPhone checks: emulated (tests/reader-phone.test.mjs) and by hand on a device
 claude/                   the claude.ai Project's text documents: plan.md (the Project doc), 12 research reports, 5 PDFs
 tools/check.py            integrity check: every referenced file present + checksums
 tools/source_foundation.py canonical source, reviews, rebuild, photo staging, backup/restore
@@ -282,7 +283,9 @@ New handwritten versions enter before step 1: `app_build/ingest_version.py PHOTO
 (or `--piece new`) straightens the photo, cleans it and finds line boxes, staged as
 needs-transcription; then a transcription; then `--text-file`; then the rebuild. The copyright
 deposit generator is `release/copyright/make_deposit.py` (up to 10 piece ids; it refuses
-unverified pieces unless overridden). Neither script is in the repository.
+unverified pieces, or gives them a scan-only copy with `--allow-unverified`), rebuilt on 2026-12-01
+([docs/copyright-deposit.md](docs/copyright-deposit.md)). `ingest_version.py` is not in the repository;
+`tools/source_foundation.py ingest-photo` covers new-version photos.
 
 Constraints any rebuild must keep:
 
@@ -307,12 +310,14 @@ working drive, Desktop, Documents, Downloads and iCloud Drive. None were found. 
 and OneDrive folders under `~/Library/CloudStorage` could not be read by the searching agent.
 When copies are supplied, add them under `archive/`, `font/` and `tools/` and update this
 section: mark each script as in the repository and record a `--dry-run` that was actually run.
+`ingest_fillin.py` has since been rebuilt as `tools/fillin_font.py` (photographs of the filled-in
+`claude/fillin_sheet.pdf` to a separate test font; [docs/font-fillin.md](docs/font-fillin.md)).
 
 ## Not in this repository yet
 
 The first build sessions' working folders — transcripts, `archive/` (journal.json, pieces.json,
 manifest of originals), `font/` (OTF/WOFF2 sources, fill-in sheet), and the build/ingest scripts
-(`app_build/`, `review_build/`, `release/copyright/make_deposit.py`) — were not preserved in
+(`app_build/`, `review_build/`, the original `release/copyright/make_deposit.py`) — were not preserved in
 retrievable form. This repository was seeded from the published outputs of the two artifacts on
 2026-10-27. If copies exist on the author's machine they belong in `archive/`, `font/`
 and `tools/`; otherwise the tooling is rebuilt here against `site/data/j.json`.
