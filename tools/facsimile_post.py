@@ -72,6 +72,7 @@ import re
 import shutil
 import sys
 import textwrap
+import unicodedata
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -80,6 +81,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import build_public  # noqa: E402
 import card_fields  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
@@ -124,6 +126,26 @@ CARD_FIELDS = {
     "state": ("domain", "rev", "rev.date", "confirmed", "open", "readers", "text"),
 }
 BODIES = ("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune")
+
+
+# The author's music project is a different work (#4): no package file may name it. The pattern
+# comes from tools/build_public.py, so the public build, post_poem.py and this tool share one spelling.
+NAME_FORMS = tuple(build_public.OLD_NAME.encode(enc) for enc in ("ascii", "utf-16-be", "utf-16-le"))
+
+
+def names_music_project(data: bytes | str) -> bool:
+    """True when data carries the music project's name in any letter case (UTF-8/ASCII, UTF-16BE, UTF-16LE).
+
+    Text is also checked after Unicode compatibility folding, so full-width or styled letters count."""
+    if isinstance(data, str):
+        text = data
+        data = data.encode("utf-8")
+    else:
+        text = bytes(data).decode("utf-8", errors="ignore")
+    if build_public.OLD_NAME_RE.search(unicodedata.normalize("NFKC", text).replace("\u200b", "")):
+        return True
+    low = bytes(data).lower()
+    return any(f in low for f in NAME_FORMS)
 
 
 class Refused(Exception):
@@ -734,8 +756,18 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         cut_after = sum(1 for m in mids if m < cut)
     slides += card_slides(card, inp.palette)
 
-    out_dir.mkdir(parents=True, exist_ok=True)
     vf = card_record(card)["object"]["id"]
+    texts = {
+        "caption.txt": caption,
+        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
+        "tags.txt": "\n".join(tags) + "\n",
+        "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
+    }
+    leaks = [name for name, body in texts.items() if names_music_project(body)]
+    if leaks:   # before anything is written: an earlier package in out_dir is left as it was
+        raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4); "
+                      "remove it from the inputs (release/facsimile/set-C.json, the chronology, the weather cache)")
+    out_dir.mkdir(parents=True, exist_ok=True)
     for old in [p for p in out_dir.glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name)] + [out_dir / n for n in OUTPUT_NAMES]:
         if old.is_file():
             old.unlink()
@@ -744,13 +776,12 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         p = out_dir / f"{vf}_{i + 1:02d}.jpg"
         save_jpeg(s, p)
         files.append(p)
+    leaks = [p.name for p in files if names_music_project(p.read_bytes())]
+    if leaks:
+        for p in files:
+            p.unlink()
+        raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4)")
     geometry = [{"slide": files[i].name, **g} for i, g in enumerate(geometry)]
-    texts = {
-        "caption.txt": caption,
-        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
-        "tags.txt": "\n".join(tags) + "\n",
-        "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
-    }
     for name, body in texts.items():
         (out_dir / name).write_text(body, encoding="utf-8")
 
