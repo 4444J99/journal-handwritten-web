@@ -192,6 +192,7 @@ tools/corrections.py      validates the log, applies it to every surface that sh
 tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
+tools/share_cards.py      share/<vf>/ link-preview pages and 1200x630 card images of released pieces (docs/share.md)
 tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
 tools/short_links.py      a short link per released piece (/p001/) and the link-in-bio index links/ (docs/short-links.md)
 release/public.json       the released pieces — the only content that leaves this repository
@@ -240,6 +241,13 @@ state explicitly. The older artifact publishing command is retained for referenc
 `python3 tools/studio_files.py` prints the `files` map (published path → repo path).
 Export the database collections (`reviews`, `decisions`, `versions`, `release`, `batches`,
 `rconfig`) into the repo before any change to the studio that alters their keys.
+
+## Switching speed
+
+`node tools/measure_switches.mjs` measures every content and arrangement switch on the canvas
+(frame gaps, main-thread layouts, worker fallbacks). The same probe, `tools/switch_probe.js`, runs
+on a real iPhone from Safari's Web Inspector. Commands, the latest lab numbers and the phone steps
+are in [`docs/switch-stutter.md`](docs/switch-stutter.md) (issue #13).
 
 ## Load time
 
@@ -379,6 +387,9 @@ The same build writes `feed.xml` (Atom) and `sitemap.xml` listing the released p
 reader addresses, release dates and catalogue cards ([docs/feeds.md](docs/feeds.md)), a short
 link per released piece (`/p001/`, opening it in the reader) and `links/`, one page listing the
 released pieces newest first for the account's profile link ([docs/short-links.md](docs/short-links.md)).
+It also writes `share/<vf>/index.html` and `share/<vf>.png` for each released piece. These are
+Open Graph and Twitter tags and a 1200 x 630 image of the piece's catalogue card, so a pasted share
+address unfurls ([docs/share.md](docs/share.md)).
 
 The build copies only the pages those pieces sit on, a fresh atlas holding only those pages,
 and data for those pieces. Other pieces' text on a shared page is withheld, but the page scan

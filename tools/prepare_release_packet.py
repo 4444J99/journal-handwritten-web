@@ -229,7 +229,7 @@ def exposure_map(src, selection):
                            "other_item_ids": other, "selected_text": (page_id, bi) in allowed,
                            "writing_visible_in_image": has_writing,
                            "withheld_writing_visible": has_writing and (page_id, bi) not in allowed})
-        files = [f"img/{s}/{page_id}.jpg" for s in ("p", "i", "m")] if page_id in direct else []
+        files = [f"img/{s}/{page_id}.jpg" for s in build_public.page_image_subdirs(src.site, page_id)] if page_id in direct else []
         if page_id in direct:
             files += ["img/a/t0.jpg", "img/a/k0.jpg"]
             if (src.site / "img" / "h" / (page_id + ".jpg")).exists():
@@ -255,13 +255,15 @@ def expected_files(src, result):
         names.add("data/search.json")  # the search index of the released data (tools/search_index.py, #258)
     if result.get("feed") is not None:
         names.update({"feed.xml", "sitemap.xml"})  # the released pieces' Atom feed and sitemap (tools/feeds.py, #281)
+    if result.get("share") is not None:
+        names.update(result["share"]["files"])  # share pages and card images (tools/share_cards.py, #342)
     if result.get("links"):
         names.update(short_links.files(result["links"]))  # short links and links/index.html (tools/short_links.py, #316)
     if result.get("cards"):
         names.add("data/cards.json")  # the released pages' facsimile cards (JHW #251)
     names.update(result.get("app") or [])  # installable app: manifest, icons, service worker (tools/web_app.py, #40)
     for pid in result["pages"]:
-        names.update(f"img/{s}/{pid}.jpg" for s in ("p", "i", "m"))
+        names.update(f"img/{s}/{pid}.jpg" for s in build_public.page_image_subdirs(src.site, pid))
         page = src.jpages[pid]
         if (page.get("sp") or {}).get("f"):
             names.add(f"img/s/{page['sp']['f']}.jpg")

@@ -209,6 +209,45 @@ The facsimile queue reads none of their outputs. Of these tools only `build_edit
 `posted.json` (for the card dates under each edition page; see step 3 of the daily run); the
 notebook map reads it too (its `released` column).
 
+## Backing up and restoring the Studio
+
+Everything the author has entered in the Studio is in one dated file: line verifications and
+corrections (`reviews`), sort decisions (`decisions`, `release`, `batches`, `rconfig`), versions,
+notes, contributions, artifacts, publish records, parts and composites. Photos kept in R2 are not
+documents and are not in the file. The tool is `studio-cf/backup.py` (issue #317); it never talks
+to Cloudflare and never overwrites a file or directory.
+
+```
+# Back up: download the Studio's documents, then write versforms-studio-backup-YYYY-MM-DD.json
+wrangler d1 execute studio-documents-prod --remote --json \
+    --command "SELECT collection, id, data FROM vf_docs ORDER BY collection, id" > D1_DUMP.json
+python3 studio-cf/backup.py export --from-json D1_DUMP.json --out-dir BACKUPS
+
+# Restore: check the file, then restore it exactly
+python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.json --check
+python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.json --out EXPORT_DIR
+python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.json --sql-out restore.sql --remote
+```
+
+- `export` also reads a per-document export (`--dir EXPORT_DIR`) or a local D1 simulation
+  (`--local PERSIST_DIR`). The date is today in America/New_York unless `--date` is given; the
+  same documents and date always give the same bytes. `BACKUPS` should be outside the repository:
+  the file holds unreleased text.
+- `restore --out` writes the per-document layout `export_db.py` writes, byte for byte, so the
+  result is also a Studio export for `--db EXPORT_DIR` in the daily run. `--sql-out` writes the
+  import SQL (`studio-cf/import_export.py`'s statements) and `--remote` prints the command for
+  the database whose identity was checked (`--env preview` names the preview database) without
+  running it; `--local PERSIST_DIR` loads a local simulation. A database restore is exact: the SQL
+  aborts as one transaction, changing nothing, when the target holds any document the backup does
+  not, so restore into an empty database or one holding only the backup's own documents.
+- A restore refuses, with a message saying which and writing nothing:
+  a file from a **different identity** (another D1 database than the `DB` binding in
+  `studio-cf/wrangler.toml`; `--env preview` selects the preview database), and a **damaged**
+  file (cut short, not JSON, edited after export so the checksum no longer matches, counts that
+  disagree, or a document the Studio would refuse).
+- Tests: `studio-cf/tests/test_backup.py` (round trip of a realistic dataset, determinism,
+  identity and damage refusals; a local D1 round trip when `wrangler` is installed).
+
 ## Gate for changes to this lane
 
 `python3 tools/check.py` and `python3 tools/ci_local.py`; after a content change under `site/`
