@@ -65,7 +65,7 @@ class Package(unittest.TestCase):
         self.assertEqual(card["record"]["prosody"]["lines"]["value"], 22)
         man = json.loads((self.a / "manifest.json").read_text())
         self.assertIn("release/facsimile/weather-cache.json", man["inputs"])
-        self.assertEqual(man["tool"], "facsimile-post/3")
+        self.assertEqual(man["tool"], "facsimile-post/4")
 
     def test_displayed_card_shows_the_computed_record(self):
         card = json.loads((self.a / "card.json").read_text())

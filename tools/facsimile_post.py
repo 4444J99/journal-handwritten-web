@@ -87,7 +87,7 @@ import posting_log  # noqa: E402
 from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # noqa: E402,F401
 import prosody  # noqa: E402
 
-TOOL_VERSION = "facsimile-post/3"
+TOOL_VERSION = "facsimile-post/4"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
 SET_FILE = ROOT / "release" / "facsimile" / "set-C.json"
 POSTED_FILE = ROOT / "release" / "facsimile" / "posted.json"
@@ -539,15 +539,41 @@ def _font():
     return ImageFont.truetype(str(FONT), FONT_PX)
 
 
+BRACKETED = re.compile(r"(?:\[[^\[\]]*\])+")
+
+
+def _group_pieces(group: str) -> list[str]:
+    """A bracketed group cut after its commas into pieces of at most WRAP cells (only for a group
+    wider than the value column; one number wider than WRAP is cut by textwrap as a last resort)."""
+    out = [""]
+    for tok in re.findall(r"[^,]*,|[^,]+$", group):
+        if out[-1] and len(out[-1]) + len(tok) > WRAP:
+            out.append("")
+        out[-1] += tok
+    return [w for piece in out for w in (textwrap.wrap(piece, WRAP, break_on_hyphens=False) if len(piece) > WRAP else [piece])]
+
+
 def wrap_value(val: str) -> list[str]:
-    if val.startswith("[") and len(val) > WRAP:
+    """A value as the lines of the value column, none wider than WRAP cells and nothing dropped:
+    "".join of the lines gives back a bracketed value, " ".join a plain one (whitespace collapsed).
+    A bracketed value (the syllables row) is kept whole per group where a group fits; a group wider
+    than the column starts its own line and is cut after a comma (#292)."""
+    if len(val) > WRAP and BRACKETED.fullmatch(val):
         out = [""]
         for part in re.findall(r"\[[^\]]*\]", val):
-            if out[-1] and len(out[-1]) + len(part) > WRAP:
+            pieces = _group_pieces(part) if len(part) > WRAP else [part]
+            if out[-1] and (len(pieces) > 1 or len(out[-1]) + len(part) > WRAP):
                 out.append("")
-            out[-1] += part
+            out[-1] += pieces[0]
+            out.extend(pieces[1:])
         return out
     return textwrap.wrap(val, WRAP) or [""]
+
+
+def line_height(font=None) -> int:
+    """The height of one text line's box (ascent + descent): the last line's box ends PAD above the
+    panel's bottom edge, as the first line's box starts PAD below its top (#292)."""
+    return sum((font or _font()).getmetrics())
 
 
 def panel_width(font=None) -> int:
@@ -564,7 +590,7 @@ def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
     for n, (k, val) in enumerate(rows):
         for i, w in enumerate(wrap_value(val)):
             out.append(("%2d" % (n + 1) if i == 0 else "", k if i == 0 else "", w))
-    ph = 2 * PAD + STEP * (len(out) - 1) + 36
+    ph = 2 * PAD + STEP * (len(out) - 1) + line_height(font)
     if ph > H - 2 * MARGIN:
         raise Refused(f"card of {len(out)} lines does not fit the square slide")
     panel = Image.new("RGB", (panel_width(font), ph), PANEL_BG)
