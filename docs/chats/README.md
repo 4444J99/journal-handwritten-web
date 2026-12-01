@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Merged piece v4: verifier](2026-12-01-merged-piece-v4-verifier.md) | Issue #21: `tools/verify_site.mjs` serves `.mjs` correctly, reports the v4 toolbar items as superseded by the 2026-11-06 menu, checks the menu, zoom cap and strip labels; `tests/test_verify_site_v4.mjs`. |
 | 2026-12-01 | [Uncertain readings: one marking](2026-12-01-uncertain-readings.md) | Issue #280: `[[?]]` / `[[? reading]]` checked in `tools/check.py`, named the same in reader, coordinates, Studio and edition; per-piece counts in readiness; `u` notes left unconverted for the author. |
 | 2026-12-01 | [Palette options refusals](2026-12-01-palette-options.md) | Issue #288: `load_palette` refuses a non-object `card_set.options` instead of crashing and refuses empty option lists; tests added. |
 | 2026-12-01 | [Verify tab: session summary](2026-12-01-verify-session-summary.md) | Issue #275: Last session panel on the Verify list (lines confirmed/corrected, pieces verified, nearest to done, Start for the next session); read-only over reviews. |

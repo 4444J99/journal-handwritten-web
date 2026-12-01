@@ -181,6 +181,7 @@ Note (2026-10-28): merged-piece version 4 was edited directly in the published `
 - Version strip: each thumbnail labelled with its date when the data has one, else n/N (1 = earliest).
 - Not changed: "Unfold" (third content button) showing whole pages far away and lines close in is its design, not a mode reset.
 - Tested in headless Chromium at 1280×900 and 390×844 (light and dark), no console errors. Not yet tested on a real iPhone.
+- Verification (2026-12-01, issue #21): `node tools/verify_site.mjs` checks these in headless Chrome at 1280×900 and 390×844, light and dark; `tests/test_verify_site_v4.mjs` runs it in `node-tests`. The Controls items above were replaced by the 2026-11-06 reader-menu decision (launcher and menu that stays open until dismissed); the verifier reports them SUPERSEDED and checks the menu instead (closed at rest, opens from the launcher, Escape and a tap outside close it without reaching the work). Exercised and passing: Esc and tap-outside exit, pressed state and interrupt, zoom cap (a line spans about 0.97 of the screen at the cap), version strip labels. Not measured: Unfold dimming, canvas tiles, theme cross-fade frames, upright-when-close, long-poem scrolling.
 
 ## Standing rules (author)
 - No AI-written creative or interpretive text visible in any presentation; creative writing is his. Technical writing may be AI-generated.

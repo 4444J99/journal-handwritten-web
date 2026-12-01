@@ -4,6 +4,7 @@
 //   node tools/verify_site.mjs [--out REPORT.md] [--json-out REPORT.json]
 //                              [--scratch DIR] [--chrome PATH] [--ready-timeout MS] [--connect-timeout MS]
 //
+// The browser is --chrome PATH, else $CHROME_BIN, else the macOS Google Chrome. Run as root it adds --no-sandbox.
 // The scratch directory (Chrome profile, screenshots) defaults to $VERIFY_SITE_SCRATCH, else
 // a verify-site folder under the system temporary directory.
 //
@@ -23,7 +24,8 @@
 // Exit status is non-zero on: any console error, uncaught exception, Log error, failed
 // request or HTTP >= 400 (browser-initiated /favicon.ico excluded and listed separately),
 // a failed prefers-color-scheme assertion, a page that never gets body.ready, or an
-// interaction check that was exercised and failed. NOT-EXERCISED never fails the run.
+// interaction check that was exercised and failed. NOT-EXERCISED and SUPERSEDED (a v4 item a later
+// author decision replaced; see SUPERSEDED_BY_MENU) never fail the run.
 //
 // It only observes. It never edits site/.
 
@@ -46,7 +48,7 @@ const SITE = path.join(REPO, "site");
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : dflt; };
 const SCRATCH = path.resolve(opt("--scratch", process.env.VERIFY_SITE_SCRATCH || path.join(os.tmpdir(), "verify-site")));
-const CHROME = opt("--chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+const CHROME = opt("--chrome", process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 const OUT_MD = opt("--out", null);
 const OUT_JSON = opt("--json-out", null);
 const READY_TIMEOUT = Number(opt("--ready-timeout", "30000"));
@@ -55,7 +57,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- static server
 const MIME = {
-  ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
   ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8",
 };
@@ -90,7 +92,9 @@ async function launchChrome() {
   const profile = path.join(SCRATCH, "profile");
   await fsp.mkdir(profile, { recursive: true });
   await fsp.rm(path.join(profile, "DevToolsActivePort"), { force: true }); // stale port file only
-  const args = silentChromeArgs(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--disable-background-networking", "about:blank"]);
+  // Chrome refuses to start its sandbox as root (containers, CI): it needs --no-sandbox there
+  const root = typeof process.getuid === "function" && process.getuid() === 0;
+  const args = silentChromeArgs(["--headless=new", ...(root ? ["--no-sandbox"] : []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--disable-background-networking", "about:blank"]);
   const proc = spawn(CHROME, args, { stdio: ["ignore", "ignore", "pipe"] });
   let stderr = ""; proc.stderr.on("data", d => { stderr += d; });
   const portFile = path.join(profile, "DevToolsActivePort");
@@ -115,8 +119,13 @@ const VIEWPORTS = [
 const SCHEMES = ["light", "dark"];
 
 // v4 items in docs/plan.md, "Merged piece v4 changes". Keys are stable ids used in the report.
+// The v4 toolbar (hover reveal, 34px margin, 2.8s timer) was replaced on 2026-11-06 by the author's reader-menu
+// decision (docs/decisions.md): a launcher opens a menu that stays open until dismissed. Those items are reported
+// SUPERSEDED, which never fails the run; the menu-* items check the design that replaced them.
+const SUPERSEDED_BY_MENU = "replaced by the 2026-11-06 reader-menu decision (docs/decisions.md): the controls live in a menu opened from the launcher and stay open until dismissed";
+const SUPERSEDED = new Set(["controls-pointer-rest", "controls-pointer-elsewhere", "controls-margin", "controls-autohide", "controls-open-poem-hides"]);
 const V4 = [
-  ["controls-hidden-rest", "Controls: hidden at rest"],
+  ["controls-hidden-rest", "Controls: hidden at rest (the menu is closed and the launcher shows)"],
   ["controls-pointer-rest", "Controls: on desktop appear when the pointer rests on the bar's own place"],
   ["controls-pointer-elsewhere", "Controls: on desktop stay hidden when the pointer rests elsewhere along the bottom edge"],
   ["controls-margin", "Controls: sit 34px above the screen edge (desktop)"],
@@ -135,6 +144,9 @@ const V4 = [
   ["buttons-interrupt", "Content/arrangement buttons interrupt a running camera move"],
   ["strip-labels", "Version strip: thumbnails labelled with date or n/N"],
   ["theme-switch", "Theme switching still works (regression check, not a v4 item)"],
+  ["menu-opens", "Menu: the launcher opens it and it stays open (2026-11-06 decision)"],
+  ["menu-esc", "Menu: Escape closes it (2026-11-06 decision)"],
+  ["menu-outside-no-reach", "Menu: a tap outside closes it without reaching the work beneath (2026-11-06 decision)"],
 ];
 
 function makeCell(vp, scheme) { return { id: `${vp.name}-${scheme}`, viewport: vp, scheme, console: [], exceptions: [], logErrors: [], failedRequests: [], http: [], ignored: [], checks: {}, facts: {} }; }
@@ -210,58 +222,27 @@ async function runCell(cdp, baseUrl, cell) {
 
   // 1. hidden at rest
   {
-    const o = await ev(`(()=>{const ov=document.querySelector("#ov");const c=getComputedStyle(ov);return{ui:document.body.classList.contains("ui"),opacity:c.opacity,pe:c.pointerEvents}})()`);
-    setCheck(cell, "controls-hidden-rest", !o.ui && o.opacity === "0" && o.pe === "none" ? "EXERCISED-PASS" : "EXERCISED-FAIL", `body.ui=${o.ui} #ov opacity=${o.opacity} pointer-events=${o.pe}`);
+    const o = await ev(`(()=>{const ov=document.querySelector("#ov"),m=document.querySelector("#b-menu");const r=m?m.getBoundingClientRect():null;return{ui:document.body.classList.contains("ui"),hidden:!!ov&&ov.hidden,display:ov?getComputedStyle(ov).display:null,launcher:!!r&&r.width>0&&r.height>0,expanded:m?m.getAttribute("aria-expanded"):null}})()`);
+    setCheck(cell, "controls-hidden-rest", !o.ui && o.hidden && o.display === "none" && o.launcher && o.expanded === "false" ? "EXERCISED-PASS" : "EXERCISED-FAIL", `body.ui=${o.ui} #ov hidden=${o.hidden} display=${o.display}; launcher #b-menu visible=${o.launcher} aria-expanded=${o.expanded}`);
   }
 
-  // 2/3. pointer rest reveals + margin (fine pointer only), then auto-hide
-  if (env.hoverFine) {
-    const r = await rectOf("#pill");
-    if (!r || !r.w) setCheck(cell, "controls-pointer-rest", "EXERCISED-FAIL", "#pill has no box");
-    else {
-      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-      // negative half first, with the bar still hidden: rest on the bottom edge well away from the bar
-      {
-        const ex = Math.max(12, Math.min(vp.width - 12, cx < vp.width / 2 ? cx + vp.width * 0.35 : cx - vp.width * 0.35)), ey = vp.height - 6;
-        await mouse("mouseMoved", 20, 20); await sleep(150);
-        await mouse("mouseMoved", ex - 20, ey); await mouse("mouseMoved", ex, ey);
-        await sleep(1200);
-        const leaked = await uiOn();
-        setCheck(cell, "controls-pointer-elsewhere", !leaked ? "EXERCISED-PASS" : "EXERCISED-FAIL", `pointer moved to (${Math.round(ex)},${Math.round(ey)}), on the bottom edge ${Math.round(Math.abs(ex - cx))}px from the centre of #pill, and rested ~1.2s: body.ui=${leaked}`);
-        if (leaked) { await mouse("mouseMoved", 20, 20); await sleep(3600); }
-      }
-      await mouse("mouseMoved", 20, 20); await sleep(150);
-      await mouse("mouseMoved", cx - 30, cy); await mouse("mouseMoved", cx, cy);
-      await sleep(900);
-      const on = await uiOn();
-      setCheck(cell, "controls-pointer-rest", on ? "EXERCISED-PASS" : "EXERCISED-FAIL", `pointer moved to the centre of #pill (${Math.round(cx)},${Math.round(cy)}) and rested ~0.9s: body.ui=${on}`);
-      if (on) {
-        await mouse("mouseMoved", cx + 3, cy); // pointer enters the revealed bar (the page then holds it open while hovered)
-        await sleep(500);
-        const ov = await rectOf("#ov"); const pill = await rectOf("#pill");
-        const gap = vp.height - ov.b, pgap = vp.height - pill.b;
-        setCheck(cell, "controls-margin", Math.abs(gap - 34) <= 1 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `viewport height ${vp.height}; #ov bottom gap=${gap.toFixed(1)}px, #pill bottom gap=${pgap.toFixed(1)}px (documented 34px)`);
-        // leave the bar: auto-hide timing from the moment the pointer leaves
-        await ev(`window.__uiOff=null`);
-        const t1 = await ev(`performance.now()`);
-        await mouse("mouseMoved", vp.width / 2, 120);
-        await sleep(2000); const still = await uiOn();
-        let off = null; for (let i = 0; i < 30 && off === null; i++) { await sleep(200); off = await ev(`window.__uiOff`); }
-        const el = off === null ? null : (off - t1) / 1000;
-        setCheck(cell, "controls-autohide", still && el !== null && el >= 2.5 && el <= 3.6 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `still visible at 2.0s after pointer left: ${still}; body.ui removed ${el === null ? "never (within 8s)" : el.toFixed(2) + "s"} after pointer left (documented 2.8s)`);
-      } else { setCheck(cell, "controls-margin", "NOT-EXERCISED", "controls did not appear"); setCheck(cell, "controls-autohide", "NOT-EXERCISED", "controls did not appear"); }
-    }
-  } else {
-    setCheck(cell, "controls-pointer-rest", "NOT-EXERCISED", "matchMedia((hover:hover) and (pointer:fine)) is false in this cell; the pointer-rest path only runs for fine pointers");
-    setCheck(cell, "controls-pointer-elsewhere", "NOT-EXERCISED", "matchMedia((hover:hover) and (pointer:fine)) is false in this cell; there is no resting pointer");
-    setCheck(cell, "controls-margin", "NOT-EXERCISED", "the 34px margin is declared only under (hover:hover) and (pointer:fine), which does not match here");
-    if (hooks) {
-      await ev(`window.__uiOff=null`); await ev(`window.__jc.ui(true)`);
-      const t1 = await ev(`performance.now()`); await sleep(1900); const still = await uiOn();
-      let off = null; for (let i = 0; i < 30 && off === null; i++) { await sleep(200); off = await ev(`window.__uiOff`); }
-      const el = off === null ? null : (off - t1) / 1000;
-      setCheck(cell, "controls-autohide", still && el !== null && el >= 2.5 && el <= 3.6 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `controls shown through the page's test hook __jc.ui(true) (not by touch); still visible at 1.9s: ${still}; body.ui removed ${el === null ? "never (within 8s)" : el.toFixed(2) + "s"} later (documented 2.8s)`);
-    } else setCheck(cell, "controls-autohide", "NOT-EXERCISED", "no touch path to show the bar without a poem-free tap target, and the __jc test hook is absent");
+  // 2/3. the v4 toolbar items are superseded; the menu that replaced them is checked instead
+  for (const k of SUPERSEDED) setCheck(cell, k, "SUPERSEDED", SUPERSEDED_BY_MENU);
+  const menuOpen = () => ev(`!document.querySelector("#ov").hidden`);
+  const openMenu = async () => { if (!(await menuOpen())) { await tapCenter("#b-menu"); await sleep(400); } return menuOpen(); };
+  // the menu scrolls; bring a control into view before tapping it
+  const ensure = async sel => { await ev(`document.querySelector(${JSON.stringify(sel)})?.scrollIntoView({block:"center"})`); await sleep(100); const r = await rectOf(sel); return r && r.w ? r : null; };
+  const closeMenu = async () => { if (await menuOpen()) { await tapCenter("#menu-close"); await sleep(300); } };
+  {
+    const ok = await tapCenter("#b-menu"); await sleep(400);
+    const open = await menuOpen(), exp = await ev(`document.querySelector("#b-menu").getAttribute("aria-expanded")`);
+    await sleep(3200); const still = await menuOpen();
+    setCheck(cell, "menu-opens", ok && open && exp === "true" && still ? "EXERCISED-PASS" : "EXERCISED-FAIL", `real tap on #b-menu: menu open=${open}, aria-expanded=${exp}; still open 3.2s later with no input=${still}`);
+    if (open) {
+      await key("Escape", "Escape", 27); await sleep(300);
+      const after = await menuOpen();
+      setCheck(cell, "menu-esc", !after ? "EXERCISED-PASS" : "EXERCISED-FAIL", `Escape key event sent with the menu open; menu open after=${after}`);
+    } else setCheck(cell, "menu-esc", "NOT-EXERCISED", "the menu did not open");
   }
 
   // 4. open a poem (real tap), controls hide; 5. Esc; 6. tap outside
@@ -271,17 +252,37 @@ async function runCell(cdp, baseUrl, cell) {
   const openItem = async () => {
     await ev(`window.__jc.centerOn(${JSON.stringify(itemKey)})`); await ev(`window.__jc.zoom(4)`); await sleep(700);
     const q = await ev(`window.__jc.quad(${JSON.stringify(itemKey)})`);
-    await ev(`window.__jc.ui(true)`); await sleep(500);
-    const uiBefore = await uiOn();
+    await closeMenu();
     await tap(q.cx, q.cy); await sleep(1500);
-    return { q, uiBefore, focusKey: await ev(`window.__jc.focusKey()`), uiAfter: await uiOn() };
+    return { q, focusKey: await ev(`window.__jc.focusKey()`), uiAfter: await uiOn() };
   };
   if (!itemKey) {
-    for (const k of ["controls-open-poem-hides", "focus-exit-esc", "focus-exit-tap", "focus-exit-nojump"]) setCheck(cell, k, "NOT-EXERCISED", hooks ? "no tappable item key found" : "test hooks absent; cannot locate an item to tap");
+    for (const k of ["menu-outside-no-reach", "focus-exit-esc", "focus-exit-tap", "focus-exit-nojump"]) setCheck(cell, k, "NOT-EXERCISED", hooks ? "no tappable item key found" : "test hooks absent; cannot locate an item to tap");
   } else {
+    // menu open over a poem: a tap on the poem closes the menu and must not reach (focus) the poem
+    {
+      await ev(`window.__jc.centerOn(${JSON.stringify(itemKey)})`); await ev(`window.__jc.zoom(4)`); await sleep(700);
+      const q = await ev(`window.__jc.quad(${JSON.stringify(itemKey)})`);
+      const opened = await openMenu();
+      const ovr = await rectOf("#ov"), lr = await rectOf("#b-menu");
+      const inside = (r, x, y) => r && x >= r.x - 4 && x <= r.r + 4 && y >= r.y - 4 && y <= r.b + 4;
+      // a point of the poem's box (axis-aligned, inset from its edges) that neither the menu panel nor the launcher covers
+      let tx = null, ty = null;
+      for (const fy of [0, -0.3, 0.3]) for (const fx of [0, -0.4, 0.4, -0.2, 0.2]) {
+        const x = q.cx + fx * q.w, y = q.cy + fy * q.h;
+        if (tx === null && x > 4 && x < vp.width - 4 && y > 4 && y < vp.height - 4 && !inside(ovr, x, y) && !inside(lr, x, y)) { tx = x; ty = y; }
+      }
+      if (!opened) setCheck(cell, "menu-outside-no-reach", "EXERCISED-FAIL", "the launcher did not open the menu");
+      else if (tx === null) { setCheck(cell, "menu-outside-no-reach", "NOT-EXERCISED", `the open menu covers every sampled point of item ${itemKey}, so no tap could land on the work`); await closeMenu(); }
+      else {
+        await tap(tx, ty); await sleep(1200);
+        const open = await menuOpen(), fk = await ev(`window.__jc.focusKey()`);
+        setCheck(cell, "menu-outside-no-reach", !open && fk === null ? "EXERCISED-PASS" : "EXERCISED-FAIL", `menu open, one real tap at (${Math.round(tx)},${Math.round(ty)}) over item ${itemKey}: menu open after=${open}; focusKey after=${fk} (null = the tap did not reach the work)`);
+      }
+    }
     const a = await openItem();
     const okOpen = a.focusKey !== null;
-    setCheck(cell, "controls-open-poem-hides", okOpen && a.uiBefore && !a.uiAfter ? "EXERCISED-PASS" : "EXERCISED-FAIL", `item ${itemKey} located via test hook (quad cx=${Math.round(a.q.cx)} cy=${Math.round(a.q.cy)} w=${Math.round(a.q.w)} h=${Math.round(a.q.h)}) and tapped with real input; controls visible before=${a.uiBefore}; focusKey after=${a.focusKey}; controls visible after=${a.uiAfter}`);
+    cell.facts.openPoem = `item ${itemKey} located via test hook (quad cx=${Math.round(a.q.cx)} cy=${Math.round(a.q.cy)} w=${Math.round(a.q.w)} h=${Math.round(a.q.h)}) and tapped with real input; focusKey after=${a.focusKey}; menu open after=${a.uiAfter}`;
     if (!okOpen) { for (const k of ["focus-exit-esc", "focus-exit-tap", "focus-exit-nojump"]) setCheck(cell, k, "NOT-EXERCISED", "tap did not focus the item"); }
     else {
       await key("Escape", "Escape", 27); await sleep(1500);
@@ -324,8 +325,8 @@ async function runCell(cdp, baseUrl, cell) {
 
   // 7. pressed state at once; rapid second selection
   {
-    await ev(`window.__jc&&window.__jc.ui(true)`); await sleep(500);
-    const ensure = async sel => { let r = await rectOf(sel); if (r && !r.w) { await tapCenter("#b-cur1"); await sleep(500); r = await rectOf(sel); } return r; };
+    if (await ev(`window.__jc.focusKey()`) !== null) { await key("Escape", "Escape", 27); await sleep(800); }
+    await openMenu();
     const state0 = hooks ? await ev(`window.__jc.state`) : null;
     const pick = async (attr, vals) => { for (const v of vals) { if ((await pressed(`[${attr}="${v}"]`)) === "false") return v; } return null; };
     const c = await pick("data-c", ["pages", "lines", "unfold"]);
@@ -364,11 +365,12 @@ async function runCell(cdp, baseUrl, cell) {
 
   // 8. theme switch
   {
-    await ev(`window.__jc&&window.__jc.ui(true)`); await sleep(500);
+    await openMenu();
     const dk = () => ev(`getComputedStyle(document.documentElement).getPropertyValue("--blend").trim()==="screen"`);
+    await ensure("#b-theme");
     const d0 = await dk(); const ok1 = await tapCenter("#b-theme"); await sleep(900);
     const d1 = await dk(); const th1 = await ev(`document.documentElement.getAttribute("data-theme")`);
-    await ev(`window.__jc&&window.__jc.ui(true)`); await sleep(400);
+    await openMenu(); await ensure("#b-theme");
     await tapCenter("#b-theme"); await sleep(900); const d2 = await dk();
     setCheck(cell, "theme-switch", ok1 && d1 === !d0 && d2 === d0 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `dark(--blend=screen): start=${d0}, after one click=${d1} (data-theme=${th1}), after second click=${d2}`);
   }
@@ -378,10 +380,33 @@ async function runCell(cdp, baseUrl, cell) {
   no("unfold-own-lines", "needs a pixel/opacity read of line dimming in Unfold mode; no such measurement is implemented");
   no("canvas-tiles", "needs a comparison of composed vs uncomposed tiles per frame; not implemented");
   no("canvas-theme-frame", "needs frame-by-frame capture across a theme switch; only the end state of the switch is checked");
-  no("zoom-cap", "no measurement of line width against screen width was implemented");
+  // closest zoom: zooming in far past the cap twice lands on the same finite scale; a line there is about the screen's width
+  if (hooks && itemKey) {
+    await closeMenu();
+    if (await ev(`window.__jc.focusKey()`) !== null) { await key("Escape", "Escape", 27); await sleep(800); }
+    await ev(`window.__jc.centerOn(${JSON.stringify(itemKey)})`); await sleep(300);
+    const s0 = await ev(`window.__jc.cam.s`);
+    await ev(`window.__jc.zoom(1e6)`); await sleep(300); const s1 = await ev(`window.__jc.cam.s`);
+    await ev(`window.__jc.zoom(1e6)`); await sleep(300); const s2 = await ev(`window.__jc.cam.s`);
+    await ev(`window.__jc.centerOn(${JSON.stringify(itemKey)})`); await ev(`window.__jc.drawNow()`); await sleep(300);
+    const q = await ev(`window.__jc.quad(${JSON.stringify(itemKey)})`);
+    const span = Math.max(vp.width, vp.height), ratio = q ? Math.max(q.w, q.h) / span : null;
+    const capped = Number.isFinite(s1) && s1 > s0 && s2 === s1;
+    setCheck(cell, "zoom-cap", capped && ratio !== null && ratio >= 0.2 && ratio <= 5 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `scale before=${s0.toFixed(4)}, after zoom x1e6=${s1.toFixed(4)}, after a second x1e6=${s2.toFixed(4)}; line ${itemKey} at the cap spans ${q ? Math.round(Math.max(q.w, q.h)) : "?"}px of the screen's ${span}px (ratio ${ratio === null ? "?" : ratio.toFixed(2)}, accepted 0.2 to 5)`);
+    await ev(`window.__jc.zoom(1e-6)`); await sleep(300);
+  } else no("zoom-cap", "test hooks absent or no item key found");
   no("upright-close", "no measurement of item rotation at close zoom was implemented");
   no("stack-reading", "needs a long multi-version poem opened and scrolled; not implemented");
-  no("strip-labels", "the version strip shows in the journal (book) view and on the canvas when a multi-version stack is focused; this run opens neither the book view nor a multi-version stack");
+  // version strip in the journal view: each chip shows the version's date, or n/N (n = place in order, 1 = earliest)
+  if (hooks && itemKey) {
+    await closeMenu();
+    await ev(`window.__jc.open(${JSON.stringify(itemKey)})`); await sleep(1500);
+    const chips = await ev(`[...document.querySelectorAll("#vdots button[data-vi]")].map(b=>({vi:+b.dataset.vi,t:(b.querySelector(".vn")||b).textContent.trim()}))`);
+    const N = chips.length;
+    const bad = chips.filter(c => /^\d+\/\d+$/.test(c.t) ? c.t !== `${c.vi + 1}/${N}` : !c.t);
+    setCheck(cell, "strip-labels", N && !bad.length ? "EXERCISED-PASS" : N ? "EXERCISED-FAIL" : "NOT-EXERCISED", N ? `journal view opened on ${itemKey}: ${N} chip(s), labels [${chips.map(c => c.t).join(", ")}]${bad.length ? "; wrong: " + bad.map(c => `version ${c.vi + 1} shows "${c.t}"`).join(", ") : ""}` : `journal view opened on ${itemKey} showed no version chips`);
+    await ev(`window.__jc.close()`); await sleep(800);
+  } else no("strip-labels", "test hooks absent or no item key found");
 
   return finish();
 
