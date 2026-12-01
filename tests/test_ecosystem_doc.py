@@ -44,9 +44,18 @@ class EcosystemDoc(unittest.TestCase):
     def test_none_claims_match_the_code(self):
         # a repository marked `none` is not named by any tool
         tools = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (ROOT / "tools").glob("*.py"))
-        for repo in ("narratological-algorithmic-lenses", "atomic-substrata", "chaucer", "hand-script",
-                     "discourse-of-course"):
+        for repo in ("narratological-algorithmic-lenses", "atomic-substrata", "hand-script", "discourse-of-course",
+                     "chaucer-canterbury"):
             self.assertNotIn(repo, tools, repo)
+        # "chaucer" alone is also a poet's seat id in tools/committee.py (#203); only a reference to the
+        # repository itself counts here
+        self.assertNotRegex(tools, r"(?i)4444J99/chaucer\b|github\.com/[^/\s]+/chaucer\b", "chaucer")
+
+    def test_none_check_catches_a_repository_reference(self):
+        pattern = r"(?i)4444J99/chaucer\b|github\.com/[^/\s]+/chaucer\b"
+        self.assertRegex('REPO = "4444J99/chaucer"', pattern)
+        self.assertRegex("https://github.com/4444J99/chaucer.git", pattern)
+        self.assertNotRegex('("chaucer", "Canterbury", "Geoffrey Chaucer")', pattern)
 
     def test_never_names_the_music_project(self):
         import facsimile_post
