@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { validateBudget, compare, table, loadBudget, BudgetError, METRICS, SCENARIOS, BUDGET_FILE } from "../tools/speed_budget.mjs";
+import os from "node:os";
+import path from "node:path";
+import { validateBudget, compare, table, loadBudget, BudgetError, METRICS, SCENARIOS, BUDGET_FILE, resolveExecutable, pythonBin } from "../tools/speed_budget.mjs";
 
 const limits = over => Object.fromEntries(Object.keys(METRICS).map(m => [m, 100, ...[]]).map(([m, v]) => [m, over?.[m] ?? v]));
 const budgetOf = (targets = { reader: { page: "diary1", scenarios: Object.fromEntries(SCENARIOS.map(s => [s, limits()])) } }) =>
@@ -81,4 +83,19 @@ test("the table marks rows over budget and is the same for the same rows", () =>
   assert.match(t, /\| reader \| constellation \| bytes total \| 2 KB \| 0 KB \| OVER \|/);
   assert.match(t, /\| reader \| constellation \| requests \| 5 \| 100 \| ok \|/);
   assert.match(table(compare(budgetOf(), measuredAll({ readableMs: null }))), /\| readable \| never \|/);
+});
+
+test("the interpreter handed to the public build is an absolute path, found on PATH", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "speed-budget-path-"));
+  try {
+    const exe = path.join(dir, "python3");
+    fs.writeFileSync(exe, "#!/bin/sh\n"); fs.chmodSync(exe, 0o755);
+    fs.writeFileSync(path.join(dir, "plain"), ""); // not executable
+    assert.equal(resolveExecutable("python3", dir), exe);
+    assert.equal(resolveExecutable("plain", dir), null);
+    assert.equal(resolveExecutable("missing", dir), null);
+    assert.equal(resolveExecutable("./rel/py", dir), path.resolve("./rel/py"));
+    assert.equal(pythonBin("python3", dir), exe);  // --python python3 resolves too
+    assert.ok(path.isAbsolute(pythonBin(undefined, dir)));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

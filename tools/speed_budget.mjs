@@ -106,11 +106,26 @@ export function table(rows) {
   return L.join("\n") + "\n";
 }
 
-/** The interpreter for the public build: --python, else this checkout's .venv, else python3 on PATH. */
-export function pythonBin(flag) {
-  if (flag) return flag;
+/** A command name looked up on PATH, as an absolute path; a name with a directory part is returned resolved.
+ *  null when nothing executable is found. */
+export function resolveExecutable(name, envPath = process.env.PATH || "") {
+  if (name.includes("/")) return path.resolve(name);
+  for (const dir of envPath.split(path.delimiter)) {
+    if (!dir) continue;
+    const cand = path.join(dir, name);
+    try { fs.accessSync(cand, fs.constants.X_OK); if (fs.statSync(cand).isFile()) return cand; } catch {}
+  }
+  return null;
+}
+
+/** The interpreter for the public build, as an absolute path (build_public.py checks the font
+ *  interpreter with os.path.isfile, so a bare name would be refused): --python, else this
+ *  checkout's .venv, else python3 on PATH. */
+export function pythonBin(flag, envPath = process.env.PATH || "") {
+  if (flag) return resolveExecutable(flag, envPath) || flag;
   const venv = path.join(REPO, ".venv", "bin", "python");
-  return fs.existsSync(venv) ? venv : "python3";
+  if (fs.existsSync(venv)) return venv;
+  return resolveExecutable("python3", envPath) || "python3";
 }
 
 /** Build the public site for `pieces` into `out` with a temporary release list. Throws with the build's output on failure. */
