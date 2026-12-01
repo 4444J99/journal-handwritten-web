@@ -109,6 +109,12 @@ Local-green, fresh clone, Python 3.15.2 venv from `tools/bootstrap_env.py`, Node
 
 The SIGTERM failure was not reproduced on rerun; treat it as host-load interference, not a code defect.
 
+## Discourse track
+
+`tools/discourse.py` builds `site/discourse/`, a separate, permanently labelled section for
+machine-generated commentary from declared methods, never on a poem's own page. It ships empty.
+See [docs/discourse.md](docs/discourse.md).
+
 ## What blocks a release
 
 `tools/release_readiness.mjs` runs the Studio's own publish gates (`studio/publish-compiler.mjs`)

@@ -379,6 +379,16 @@ def verify_translations(root: Path) -> list[str]:
     return translations.check_sidecar(root)
 
 
+def verify_discourse(root: Path) -> list[str]:
+    """The discourse section (site/discourse/) is built from exactly the declared methods and
+    valid entries in source/discourse/, and no poem page references it (JHW #269)."""
+    if not (root / "tools" / "discourse.py").is_file() or not (root / "source" / "discourse").is_dir():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import discourse
+    return discourse.check(root)
+
+
 def verify_posting_log(root: Path) -> list[str]:
     """The facsimile posting record (release/facsimile/posted.json) and, where the git-ignored
     package folder release/posts/ exists, no two packages in one slot and no posted package
@@ -470,6 +480,12 @@ def main() -> int:
         print(f"TRANSL  {p}")
     problems += len(translation_problems)
     print(f"translations: {len(translation_problems)} problem(s)")
+
+    discourse_problems = verify_discourse(ROOT)
+    for p in discourse_problems:
+        print(f"DISCOURSE {p}")
+    problems += len(discourse_problems)
+    print(f"discourse: {len(discourse_problems)} problem(s)")
 
     log_problems = verify_posting_log(ROOT)
     for p in log_problems:
