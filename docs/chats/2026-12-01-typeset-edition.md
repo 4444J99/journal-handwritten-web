@@ -24,4 +24,8 @@ None stated in this session. The work follows #207 ("we'd want a publication ver
 
 ## Status
 
-- See the pull request for the gate results.
+- `python3 tools/check.py` OK. `tools/build_edition.py --check` up to date. `tests/test_build_edition.py` 20 pass.
+- `python3 tools/ci_local.py` in the cloud container: check, studio-cf-py, release-gate PASS; py-tests,
+  node-tests and studio-cf-node FAIL with the same counts on unmodified `main` (py-tests: 2 failures,
+  5 errors, all the font-venv path on the archive volume or git-config environment; node-tests 1;
+  studio-cf-node 8). Not caused by this change; the pull request is left open for that reason.
