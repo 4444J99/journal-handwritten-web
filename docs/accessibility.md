@@ -23,7 +23,8 @@ closes it and returns focus to the button; the Help, About and Search panels; Ar
 turn journal pages; the Words, Study, Revisions and Hand-to-font views.
 
 States covered: reader first screen, menu, panels, search results, journal scan view and each journal
-view; Studio review, decisions, versions, cut, notes, release, search, and the line editor. The Studio
+view; Studio review and every other tab the page offers (read from the page, so new tabs are covered),
+and the line editor. The Studio
 runs with an in-memory storage binding (`memoryStudioBinding`) so its editable controls are present;
 nothing is stored.
 
@@ -41,7 +42,8 @@ text from the page record in `site/data/j.json`. No transcription text is used.
   panel headings, note metadata, search counts and margin marks moved from the decorative `--ui-3`
   to `--ui-2`; the search box's focus indicator is a 2 px bar in the focus colour.
 - Edition page: the muted colour (`--mute`, set in `tools/build_edition.py`) darkened to pass 4.5:1.
-- Studio: `--faint` and `--warn` darkened in light appearance and `--faint` lightened in dark; the
+- Studio: `--muted`, `--faint` and `--warn` darkened in light appearance (`--muted` for the Verify
+  tab's current-item tint) and `--faint` lightened in dark; the
   hidden photo inputs behind the visible "Take photo" and "Choose images" buttons left the Tab order.
 
 Already in place and now covered by the test: reduced motion (`MOTION` flag and CSS), labelled

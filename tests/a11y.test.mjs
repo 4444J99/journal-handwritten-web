@@ -237,7 +237,10 @@ test('studio: names, contrast, motion and focus in every view, editable, at desk
         await audit(at('review'));
         const stops = await focusWalk(at('review'));
         assert.ok(stops > 20, at('the review controls are reachable by Tab'));
-        for (const view of ['decisions', 'versions', 'cut', 'notes', 'release', 'search']) {
+        // every tab the Studio offers, read from the page, so a new view is covered without editing this test
+        const views = await ev('[...document.querySelectorAll("header .tabs button[data-view]")].map(b => b.dataset.view).filter(v => v !== "review")');
+        assert.ok(views.length >= 6, at('the Studio tabs are found'));
+        for (const view of views) {
           await click(`[data-view=${view}]`);
           await audit(at(view));
           await focusWalk(at(view));
