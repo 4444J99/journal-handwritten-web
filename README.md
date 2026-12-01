@@ -124,6 +124,14 @@ Local-green, fresh clone, Python 3.15.2 venv from `tools/bootstrap_env.py`, Node
 
 The SIGTERM failure was not reproduced on rerun; treat it as host-load interference, not a code defect.
 
+## Corrections log
+
+`source/corrections/<piece>.json` is the author's append-only record of corrections to the
+transcription; `tools/corrections.py apply` carries it into the canonical source, the reader, the
+card measurements, the editions and the search index (`apply --db EXPORT` also rebuilds unposted
+facsimile packages; plain `apply` leaves packages as they are), and `report` lists what is out of
+date with it. It ships empty. See [docs/corrections.md](docs/corrections.md).
+
 ## Discourse track
 
 `tools/discourse.py` builds `site/discourse/`, a separate, permanently labelled section for
@@ -174,6 +182,8 @@ source/witness_links.json generated candidate links (pending_review until author
 source/chronology.json    generated Grand Chronology (confirmed witnesses only)
 source/translations/      contributor translation files, one per version/language/type/translator (README inside)
 tools/translations.py     validates them and builds site/data/translations.json (docs/translations.md)
+source/corrections/       the author's corrections log, one append-only file per piece (docs/corrections.md)
+tools/corrections.py      validates the log, applies it to every surface that shows the text, reports what is stale
 tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
