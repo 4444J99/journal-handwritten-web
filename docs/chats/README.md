@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Phone acceptance for the reader](2026-12-01-phone-acceptance.md) | Issue #14: `tests/reader-phone.test.mjs` (four emulated iPhones: clean load, no sideways scroll, work alone at rest, 44 px launcher, tap open/close) and `docs/phone-acceptance.md` (hands-on iPhone checklist for the author). |
 | 2026-12-01 | [Uncertain readings: one marking](2026-12-01-uncertain-readings.md) | Issue #280: `[[?]]` / `[[? reading]]` checked in `tools/check.py`, named the same in reader, coordinates, Studio and edition; per-piece counts in readiness; `u` notes left unconverted for the author. |
 | 2026-12-01 | [Verify tab: session summary](2026-12-01-verify-session-summary.md) | Issue #275: Last session panel on the Verify list (lines confirmed/corrected, pieces verified, nearest to done, Start for the next session); read-only over reviews. |
 | 2026-12-01 | [Release packages: platform limits](2026-12-01-release-limits.md) | Issue #278: `limits.txt` per facsimile package (square 1080 slides, never above the scan's true size, caption ≤ 2,200, ≤ 30 tags, ≤ 10 slides, alt per slide, no metadata); `page` names the failing check; byte-identical rebuilds tested. |
