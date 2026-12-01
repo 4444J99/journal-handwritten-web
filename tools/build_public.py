@@ -9,7 +9,9 @@ Nothing else leaves this repository. For the released pieces the build copies:
   - the pages their versions sit on (full, mid and small scans; spreads and
     Hand<->Font plates when those pages have them),
   - a new line atlas holding only those pages (the private atlases hold every page),
-  - data/j.json with only those pages, pieces and page groups.
+  - data/j.json with only those pages, pieces and page groups,
+  - data/cards.json (the reader's facsimile view, #251) with only those pages' cards and no
+    edition links (edition pages are not copied).
 On a released page, text blocks that belong to unreleased pieces (or to versions that are
 not published) are emptied, lose their piece link, and the uncertain-reading notes are
 dropped. The scan itself is a whole page: anything else written on that page is visible in
@@ -317,7 +319,8 @@ def load_release(path):
 
 
 # Reader modules copied beside index.html when present (the page or another module loads them).
-READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs", "search-layer.mjs")
+READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs", "search-layer.mjs",
+                 "reader-facsimile.mjs")
 
 
 def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None):
@@ -677,6 +680,18 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
             (out / "data" / "translations.json").write_text(sidecar_text(public_trans), encoding="utf-8")
             translations_written = len(public_trans["translations"])
 
+    # Facsimile view (JHW #251): the cards of the released pages only. Edition pages are not
+    # copied by this build, so their links are dropped rather than left pointing at nothing.
+    cards_path, cards_written = site / "data" / "cards.json", 0
+    if want and cards_path.is_file():
+        cards_doc = json.loads(cards_path.read_text(encoding="utf-8"))
+        kept = {pid: dict(entry, editions=[]) for pid, entry in (cards_doc.get("pages") or {}).items() if pid in ids}
+        if kept:
+            (out / "data" / "cards.json").write_text(json.dumps(
+                {"_doc": cards_doc.get("_doc"), "generator": cards_doc.get("generator"), "pages": kept},
+                ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            cards_written = len(kept)
+
     fonts, font_error = [], None
     if want:
         html = rebrand((site / "index.html").read_text(encoding="utf-8"))
@@ -702,7 +717,8 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
-            "pools": pools, "translations": translations_written, "search": search_entries}
+            "pools": pools, "translations": translations_written, "search": search_entries,
+            "cards": cards_written}
 
 
 def main():

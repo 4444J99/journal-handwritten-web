@@ -402,6 +402,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   <section class="menu-group" data-side="book" data-only="journal" aria-labelledby="pages-heading">
     <h3 id="pages-heading">Pages</h3>
     <div id="strip" role="group" aria-label="Pages"></div>
+    <button class="b wide" type="button" id="b-facs" aria-haspopup="dialog" aria-label="Facsimile: scan, reading and card" hidden><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="8" height="15" rx="1"/><rect x="13.5" y="7.5" width="7" height="9" rx="1"/><path d="M15.5 10.5h3M15.5 13.5h3"/></svg><span class="control-label">Facsimile</span></button>
   </section>
   <section class="dock menu-group" id="dock-rev" aria-labelledby="revisions-heading">
     <h3 id="revisions-heading">Revision playback</h3>
@@ -3516,6 +3517,7 @@ function syncControls(){
   $("#b-outline").disabled = !!(B.spread && sp);
   verUI();
   syncReading();
+  syncFacsButton();
 }
 /* ---------- versions control (hidden with the other controls until a tap) ---------- */
 function bookPiece(){
@@ -3794,7 +3796,7 @@ function keepControlFocus(e){
   return true;
 }
 document.addEventListener("keydown", e => {
-  if(variorumClose)return;
+  if(variorumClose||FACS_CTL)return;
   const inField = e.target.closest && e.target.closest("input,textarea,select,[contenteditable='true']");
   if (e.key === "Escape"){
     if (!$("#loupe").hidden){ closeLoupe(); e.preventDefault(); return; }
@@ -4035,6 +4037,21 @@ coordsButton.onclick=()=>{const source=coordsSource();if(source)openCoords(sourc
 document.querySelector('#dock-ver').append(coordsButton);
 document.addEventListener('keydown',e=>{if(variorumClose||e.repeat)return;if(e.key?.toLowerCase()==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('input,textarea,select,[contenteditable]')){const source=variorumSource();if(source){e.preventDefault();openVariorum(source.pieceId,source.versionId);}}});
 
+// Facsimile view (JHW #251): for a page with a facsimile package
+// (site/data/cards.json, written by tools/build_edition.py), one dialog moves
+// between the scan, the typeset reading where an edition exists, and the
+// catalogue card as text. Module: site/reader-facsimile.mjs. Docs:
+// docs/integration/reader-facsimile.md.
+let FACS_MOD=null,FACS_IDX=null,FACS_LOAD=null,FACS_CTL=null;
+function loadFacs(){if(!FACS_LOAD)FACS_LOAD=import('./reader-facsimile.mjs').then(async m=>{const idx=await m.loadIndex();FACS_MOD=m;FACS_IDX=idx;return m;}).catch(e=>{console.warn('facsimile view unavailable:',e.message);FACS_IDX={};return null;});return FACS_LOAD;}
+function facsEntry(){return side==="book"&&B.mode==="journal"&&FACS_IDX&&B.pid&&Object.hasOwn(FACS_IDX,B.pid)?FACS_IDX[B.pid]:null;}
+function syncFacsButton(){const btn=$("#b-facs");if(!btn)return;if(!FACS_IDX){btn.hidden=true;if(side==="book")loadFacs().then(()=>{if(FACS_IDX)syncFacsButton();});return;}btn.hidden=!(FACS_MOD&&facsEntry());}
+function closeFacs(){const c=FACS_CTL;FACS_CTL=null;c?.close();}
+function openFacs(panel){const entry=facsEntry();if(!entry||!FACS_MOD)return null;closeFacs();closeCoords(true);hideUI(true);
+ try{FACS_CTL=FACS_MOD.openFacsimile({doc:document,entry,panel:panel||"scan",onClose(){FACS_CTL=null;}});}catch(e){console.warn('facsimile failed to open:',e.message);FACS_CTL=null;}
+ return FACS_CTL;}
+$("#b-facs").addEventListener("click",()=>openFacs("scan"));
+
 function selectedSourceBinding(){
   const source = selectedSource(); if (!source) return null;
   const binding = DATA?.sourceBindings?.[source.pieceId + "/" + source.versionId];
@@ -4119,6 +4136,7 @@ function readHash(){
 }
 function applyHash(h, animate){
   closeCoords(true); // a new address replaces an open Coordinates dialog
+  closeFacs();
   sourceChanged();
   if (h.unavailable){
     ++stTok; releaseFocus(false); stopPlay(); stopHF(); B.focus = null; B.hf = null;
@@ -4179,7 +4197,7 @@ $("#b-retry").addEventListener("click", () => { $("#err").hidden = true; boot();
 rmq.addEventListener && rmq.addEventListener("change", () => { MOTION = !rmq.matches; applyMotion(); if (!MOTION){ drift.on = false; vel.on = false; } });
 
 /* test hooks (no visible effect) */
-window.__jc = {openVariorum, openCoords, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; },
+window.__jc = {openVariorum, openCoords, openFacsimile:openFacs, facsimile(){ return FACS_CTL ? FACS_CTL.state() : null; }, facsReady(){ return loadFacs().then(() => !!FACS_MOD); }, facsPages(){ return FACS_IDX ? Object.keys(FACS_IDX) : []; }, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; },
   source: selectedSource, sourceBinding:selectedSourceBinding, sourceLink(source = selectedSource()){ return source ? "#" + sourceHash(source) : null; },
   mountFeatures:mountPrivateFeatures,
   selectVersion(vi){ peelToVersion(vi); }, setState, setMode,

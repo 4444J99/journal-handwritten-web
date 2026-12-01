@@ -5,6 +5,11 @@
     python3 tools/build_edition.py --write        # write site/edition/<piece>.html, remove stale ones
     python3 tools/build_edition.py --check        # exit 1 when site/edition/ differs from a fresh build
     python3 tools/build_edition.py --out DIR      # write the edition pages to DIR instead
+    python3 tools/build_edition.py --cards FILE   # write the reader's facsimile index to FILE instead
+
+--write and --check also cover the reader's facsimile index, site/data/cards.json (#251): every
+notebook page with a facsimile package (the lighter gate's record checks that need no Studio
+export), its scan, the editions on it and its catalogue card rows, as text.
 
 A piece gets an edition only when every line of its top version (the version the reader opens
 first, `top` in site/data/j.json) carries an author review in source/canonical.json that still
@@ -141,6 +146,7 @@ class Data:
         self.posted = (json.loads(posted_path.read_text(encoding="utf-8")).get("posted") or {}) if posted_path.exists() else {}
         self.inp = fp.Inputs(self.root)  # canonical source, review list, set values: the card's inputs
         self.reviews = self.inp.reviews
+        self.cards: dict[str, dict] = {}
 
     def pool(self, pid: str) -> str:
         e = self.pools.get(pid)
@@ -215,12 +221,20 @@ def edition_of(data: Data, piece: dict) -> tuple[dict | None, str]:
     return {"piece": pid, "version": v["id"], "pages": pages, "stanzas": stanzas}, ""
 
 
+def page_card(data: Data, page_id: str) -> dict:
+    """The displayed catalogue card of a page: {domain: [(key, value), ...]}, exactly build_card's rows."""
+    if page_id not in data.cards:
+        scan = data.root / "site" / "img" / "p" / f"{page_id}.jpg"
+        raw = scan.read_bytes()
+        with Image.open(scan) as img:
+            img.load()
+            card = fp.build_card(data.inp, page_id, data.posted.get(page_id), raw, img)
+        data.cards[page_id] = {d: card[d] for d in fp.DOMAINS}
+    return data.cards[page_id]
+
+
 def card_text(data: Data, page_id: str) -> str:
-    scan = data.root / "site" / "img" / "p" / f"{page_id}.jpg"
-    raw = scan.read_bytes()
-    with Image.open(scan) as img:
-        img.load()
-        card = fp.build_card(data.inp, page_id, data.posted.get(page_id), raw, img)
+    card = page_card(data, page_id)
     return "\n\n".join("\n".join(f"{k}  {val}" for k, val in card[d]) for d in fp.DOMAINS)
 
 
@@ -296,15 +310,85 @@ def render(data: Data, ed: dict) -> str:
 
 def build(root: Path = ROOT) -> tuple[dict[str, str], dict[str, str]]:
     """-> ({file name: html} for every piece with an edition, {piece id: reason} for every piece without)."""
+    files, skipped, _ = build_all(root)
+    return files, skipped
+
+
+def build_all(root: Path = ROOT) -> tuple[dict[str, str], dict[str, str], str]:
+    """build(), plus the reader's facsimile index (site/data/cards.json) as text."""
     data = Data(root)
-    files, skipped = {}, {}
+    files, skipped, editions = {}, {}, {}
     for piece in data.j["pieces"]:
         ed, why = edition_of(data, piece)
         if ed is None:
             skipped[piece["id"]] = why
         else:
             files[f"{piece['id']}.html"] = render(data, ed)
-    return files, skipped
+            editions[piece["id"]] = ed
+    return files, skipped, cards_text(facsimile_index(data, editions))
+
+
+# ------------------------------------------------------------------ the reader's facsimile index (#251)
+
+def facsimile_pages(data: Data) -> list[str]:
+    """Notebook pages, in notebook order, that have a facsimile package on the repository record: the
+    lighter gate's checks that need no Studio export (tools/facsimile_gate.py check_exposure and
+    check_people, with the reader's pools and no author decisions, so a flagged page stays held)."""
+    out = []
+    digests = {}
+    for page_id in data.inp.order:
+        scan = data.inp.scan_path(page_id)
+        if scan.exists():
+            digests.setdefault(fp.sha256_bytes(scan.read_bytes()), []).append(page_id)
+    for page_id in data.inp.order:
+        if page_id not in data.pages or not (data.root / "site" / "img" / "i" / f"{page_id}.jpg").exists():
+            continue
+        scan = data.inp.scan_path(page_id)
+        if not scan.exists():
+            continue
+        same = [p for p in digests[fp.sha256_bytes(scan.read_bytes())] if p != page_id]
+        pools = {it["id"]: data.pool(it["id"]) for it in data.inp.items_on(page_id)}
+        if not fp.gate.check_exposure(data.inp.pages[page_id], same, pools)[0]:
+            continue
+        if not fp.gate.check_people(page_id, data.inp.flagged, {})[0]:
+            continue
+        out.append(page_id)
+    return out
+
+
+def facsimile_index(data: Data, editions: dict[str, dict]) -> dict:
+    """{page id: entry} in notebook order. An entry holds the page's permanent id, its reader scan, the
+    machine alt text, the editions whose top version sits on the page, and the displayed card rows."""
+    on_page: dict[str, list[str]] = {}
+    for pid, ed in editions.items():
+        for page_id in ed["pages"]:
+            on_page.setdefault(page_id, []).append(pid)
+    pages = {}
+    for page_id in facsimile_pages(data):
+        with Image.open(data.root / "site" / "img" / "i" / f"{page_id}.jpg") as im:
+            w, h = im.size
+        vf = data.inp.vf(page_id)
+        card = page_card(data, page_id)
+        pages[page_id] = {
+            "id": vf,
+            "scan": {"src": f"img/i/{page_id}.jpg", "width": w, "height": h},
+            "alt": f"scan of a handwritten notebook page, {vf}",
+            "editions": [{"piece": pid, "href": f"edition/{pid}.html"} for pid in sorted(on_page.get(page_id, []))],
+            "card": [{"domain": d, "rows": [[k, v] for k, v in card[d]]} for d in fp.DOMAINS],
+        }
+    return pages
+
+
+CARDS_DOC = ("The reader's facsimile view (issue #251): for every notebook page with a facsimile package, its scan, "
+             "the typeset editions on it and its catalogue card as text. Built by tools/build_edition.py --write; "
+             "do not edit by hand.")
+
+
+def cards_text(pages: dict) -> str:
+    head = json.dumps({"_doc": CARDS_DOC, "generator": TOOL_VERSION}, ensure_ascii=False)[:-1]
+    body = ",\n".join(json.dumps(k, ensure_ascii=False) + ":" + json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+                      for k, v in pages.items())
+    return head + ',"pages":{\n' + body + "\n}}\n"
 
 
 def on_disk(out: Path) -> dict[str, str]:
@@ -320,25 +404,30 @@ def main(argv=None) -> int:
     g.add_argument("--check", action="store_true", help="exit 1 when the edition pages on disk differ from a fresh build")
     ap.add_argument("--root", type=Path, default=ROOT, help="repository root to read (default: this checkout)")
     ap.add_argument("--out", type=Path, help="edition directory (default: <root>/site/edition)")
+    ap.add_argument("--cards", type=Path, help="facsimile index for the reader (default: <root>/site/data/cards.json; "
+                                               "with --out and no --cards it is not written)")
     ap.add_argument("--verbose", action="store_true", help="list every piece without an edition and why")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return 64 if e.code else 0
     out = a.out or (a.root / "site" / "edition")
+    cards = a.cards or (None if a.out else a.root / "site" / "data" / "cards.json")
     try:
-        files, skipped = build(a.root)
+        files, skipped, cards_body = build_all(a.root)
     except Disagree as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
     print(f"editions: {len(files)} ({', '.join(sorted(n[:-5] for n in files)) or 'none'}); "
-          f"no edition: {len(skipped)} pieces")
+          f"no edition: {len(skipped)} pieces; facsimile pages: {cards_body.count(chr(10)) - 2}")
     if a.verbose:
         for pid, why in skipped.items():
             print(f"  {pid}: {why}")
     if a.check:
         have = on_disk(out)
         diff = sorted(set(have) ^ set(files)) + sorted(n for n in files if n in have and have[n] != files[n])
+        if cards is not None and (not cards.is_file() or cards.read_text(encoding="utf-8") != cards_body):
+            diff.append(str(cards.relative_to(a.root)) if cards.is_relative_to(a.root) else str(cards))
         for n in diff:
             print(f"DIFFERS  {n}")
         print("edition: up to date" if not diff else f"edition: {len(diff)} file(s) differ (run --write)")
@@ -351,6 +440,10 @@ def main(argv=None) -> int:
         for n, text in files.items():
             (out / n).write_text(text, encoding="utf-8")
             print(f"wrote    {n}")
+        if cards is not None:
+            cards.parent.mkdir(parents=True, exist_ok=True)
+            cards.write_text(cards_body, encoding="utf-8")
+            print(f"wrote    {cards.name}")
     return 0
 
 
