@@ -9,6 +9,8 @@ brotli>=1.1
 Markdown>=3.5
 numpy>=1.26
 rapidfuzz>=3.0
+# Puzzle locks (tools/book_cipher.py lock/unlock, JHW #53): AES-256-GCM + PBKDF2.
+cryptography>=41
 # Variorum AST enrichment (JHW #198 step 2): spaCy UD features, MorphSeg
 # morphemes, pronouncing + pyphen syllables. Optional at runtime --
 # tools/variorum_ast.py builds the canonical core without them -- so they

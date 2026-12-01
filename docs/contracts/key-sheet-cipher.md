@@ -154,6 +154,11 @@ python3 tools/key_sheet.py resolve --manifest M diary1:2:1 diary1:2:3:1
 - **Resolve** turns references back into atom ids and source-pixel boxes, for checking a cipher against
   the page. It prints no text.
 
+`tools/book_cipher.py` ([docs/puzzles.md](../puzzles.md), #53) is the keyless companion: a word book
+cipher with the same `page:line:word` references, drawn from every line the author has reviewed and the
+reader shows (no atom manifest needed), plus answer locks for extras (`site/puzzle-lock.mjs` opens them
+in the browser). It holds no Key Sheet logic of its own.
+
 Still the author's: the key sheet, the sentence, the page to cut glyphs from, every hint and clue, and
 each decision listed under "Solver credit and hints".
 

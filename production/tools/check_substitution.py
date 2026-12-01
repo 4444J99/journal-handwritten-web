@@ -69,12 +69,13 @@ def verify_export(root: Path, manifest: dict) -> list[str]:
             continue
         if sha256(path) != entry["sha256"] or path.stat().st_size != entry["bytes"]:
             errors.append(f"output bytes differ: {rel}")
-        if entry["role"] in ROLES and not any(s.get("kind") != "identity" for s in entry.get("sources", [])):
+        if entry["role"] in ROLES and not any(s.get("kind") not in ("identity", "author-clip")
+                                              for s in entry.get("sources", [])):
             errors.append(f"missing source selection: {rel}")
         for source in entry.get("sources", []):
             if inputs.get(source["source"]) != source["source_sha256"]:
                 errors.append(f"undeclared source bytes: {rel}")
-            if source.get("kind") == "identity":
+            if source.get("kind") in ("identity", "author-clip"):
                 continue
             if source.get("source_binding") != binding_by_version.get(source.get("version_id")):
                 errors.append(f"logical source selection differs: {rel}")

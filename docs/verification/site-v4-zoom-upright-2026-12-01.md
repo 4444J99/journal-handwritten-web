@@ -58,10 +58,23 @@ reported EXERCISED-FAIL (widest line 4.04 of the longer side; 6 of 10 upright sa
 - Chrome refuses to start as root with its sandbox; the verifier adds `--no-sandbox` only when running as root
   (containers, CI).
 
-## Still failing, and why
+## The menu in place of the v4 bar
 
-`controls-hidden-rest`, `controls-autohide` and `controls-open-poem-hides` fail in every cell, and the pointer-rest
-and 34px-margin checks are not exercised. These test the v4 auto-hiding bottom bar, which the author replaced on
-2026-11-06 with a menu launcher (`docs/decisions.md`: "a bold hamburger launcher with a small handwritten `menu`
-label"); the menu is now a dialog that opens on a tap and has no hide timer. The checks need rewriting for the
-menu; that is a separate change.
+The v4 bar's checks (hidden at rest, shown when the pointer rests on its place, 34px above the edge, hidden 2.8s after
+use, hidden when a poem opens) tested a design the author replaced on 2026-11-06 (`docs/decisions.md`: "a bold
+hamburger launcher with a small handwritten `menu` label"); against today's page three of them failed in every cell.
+They are retired and the verifier checks the menu instead, with real taps and key events:
+
+| item | desktop-light | desktop-dark | mobile-light | mobile-dark |
+|---|---|---|---|---|
+| Menu: closed at rest; only the small launcher shows (launcher under 2% of the screen) | PASS | PASS | PASS | PASS |
+| Menu: one tap on the launcher opens it | PASS | PASS | PASS | PASS |
+| Menu: Close shuts it and returns focus to the launcher | PASS | PASS | PASS | PASS |
+| Menu: Esc shuts it | PASS | PASS | PASS | PASS |
+| Menu: a tap outside shuts it without reaching the work | PASS | PASS | PASS | PASS |
+| Menu: stays closed when a poem is opened | PASS | PASS | PASS | PASS |
+
+The launcher measured 106×52px (0.48% of the desktop screen). Because a poem is now opened with the menu closed,
+"Focus exit: Esc" and "Focus exit: one tap outside" are exercised again and pass in every cell. The whole run passes
+(exit 0); the items still NOT-EXERCISED (Unfold dimming, canvas tiles, theme-switch frame, version-stack reading,
+version-strip labels, the tap-on-another-poem clause) say why in the report.
