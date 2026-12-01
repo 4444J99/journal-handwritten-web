@@ -10,7 +10,7 @@ author.json) resolves them (decisions D03, D07, D13 in docs/audio/author-decisio
     python3 tools/pronunciation.py write                 # rewrite audio_build/pronunciation/summary.json
     python3 tools/pronunciation.py check                 # summary present, well-formed, current
     python3 tools/pronunciation.py queue --out NEW.json  # the review queue, words and line ids (local file)
-    python3 tools/pronunciation.py lexicon --out NEW.json [--policy reviewed|dictionary-first]
+    python3 tools/pronunciation.py lexicon --out NEW.json [--policy reviewed|dictionary-first] [--stressed]
     python3 tools/pronunciation.py author WORD (--phones "M IH1 N ..." | --silent | --respelling TEXT) --source TEXT
 
 Committed output is text-free, like source/prosody/: summary.json holds counts per state and the
@@ -337,19 +337,39 @@ def queue(root: Path, pron) -> dict:
             "items": items}
 
 
-def lexicon(root: Path, pron, policy: str) -> dict:
+def with_stress(phones: list[str], stress: list[int]) -> list[str]:
+    """(['M','IH','N','AH'], [1, 0]) -> ['M','IH1','N','AH0']: the stress digits back on the vowels, in order."""
+    digits = iter(stress or [])
+    out = []
+    for p in phones:
+        if p[0] in "AEIOU":
+            d = next(digits, None)
+            if d is None:
+                raise Refused("fewer stress digits than vowels")
+            out.append(f"{p}{d}")
+        else:
+            out.append(p)
+    if next(digits, None) is not None:
+        raise Refused("more stress digits than vowels")
+    return out
+
+
+def lexicon(root: Path, pron, policy: str, stressed: bool = False) -> dict:
+    """The lexicon file. `stressed` writes vowels with their stress digits (the voice engine,
+    voice_build/engine.py, plans prosody from them); without it, the bare phones audio_build/render.py takes."""
     if policy not in ("reviewed", "dictionary-first"):
         raise Refused(f"unknown policy {policy}")
     lines, text_hash = corpus(root)
     entries = build(lines, load_author(root), pron)
     take = RESOLVED + (("variants",) if policy == "dictionary-first" else ())
-    lex = {e["key"]: e["phones"] for e in sorted(entries.values(), key=lambda e: e["key"])
+    lex = {e["key"]: (with_stress(e["phones"], e["stress"]) if stressed else e["phones"])
+           for e in sorted(entries.values(), key=lambda e: e["key"])
            if e["kind"] == "word" and e["state"] in take}
     label = ("reviewed: dictionary words with one pronunciation, hyphenated compounds of those, and the author's entries"
              if policy == "reviewed" else
              "dictionary-first: a technical calibration aid; words with several dictionary pronunciations take the "
              "first one, which is not the author's choice")
-    return {"schema": "pronunciation-lexicon/1", "tool": TOOL, "policy": policy, "label": label,
+    return {"schema": "pronunciation-lexicon/1", "tool": TOOL, "policy": policy, "label": label, "stressed": stressed,
             "text_sha256": text_hash, "author_sha256": author_sha256(root), "dictionary": dictionary_label(),
             "lexicon": lex}
 
@@ -455,6 +475,7 @@ def main(argv=None) -> int:
     lx = sub.add_parser("lexicon", help="write the renderer's lexicon map to a new local file")
     lx.add_argument("--out", type=Path, required=True)
     lx.add_argument("--policy", default="reviewed", choices=("reviewed", "dictionary-first"))
+    lx.add_argument("--stressed", action="store_true", help="vowels with stress digits, for voice_build/engine.py")
     a = sub.add_parser("author", help="record the author's own pronunciation of one word")
     a.add_argument("word")
     g = a.add_mutually_exclusive_group(required=True)
@@ -491,7 +512,7 @@ def main(argv=None) -> int:
             write_new(args.out, doc)
             print(f"pronunciation queue: {len(doc['items'])} item(s) -> {args.out}")
         elif args.cmd == "lexicon":
-            doc = lexicon(root, dictionary(), args.policy)
+            doc = lexicon(root, dictionary(), args.policy, stressed=args.stressed)
             write_new(args.out, doc)
             print(f"pronunciation lexicon ({args.policy}): {len(doc['lexicon'])} word(s) -> {args.out}")
         else:
