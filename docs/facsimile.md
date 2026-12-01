@@ -51,6 +51,10 @@ never touched: not rebuilt, cleaned or moved. The archive under `_superseded/` i
 and is left alone; a folder whose manifest names no known page and date is reported and left.
 Rebuilding with unchanged inputs gives identical bytes.
 
+After the author corrects a line, `python3 tools/corrections.py apply --db EXPORT` rebuilds the
+unposted packages on that page whose caption, alt text or card changed, and `corrections.py report`
+names any posted one that now differs ([corrections.md](corrections.md)).
+
 ## The posting log (`tools/posting_log.py`)
 
     python3 tools/facsimile_post.py report    [--out-root DIR] [--today D] [--per-day N] [--days 14] [--json FILE]

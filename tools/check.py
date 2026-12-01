@@ -399,6 +399,16 @@ def verify_witnesses(root: Path) -> list[str]:
     return witnesses.check(root)
 
 
+def verify_corrections(root: Path) -> list[str]:
+    """The author's corrections log (source/corrections/) is valid and append-only, and the source, reader
+    data, card measurements, card index, editions and search index all show its readings (JHW #279)."""
+    if not (root / "tools" / "corrections.py").is_file() or not (root / "source" / "corrections").is_dir():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import corrections
+    return corrections.check(root)
+
+
 def verify_posting_log(root: Path) -> list[str]:
     """The facsimile posting record (release/facsimile/posted.json) and, where the git-ignored
     package folder release/posts/ exists, no two packages in one slot and no posted package
@@ -502,6 +512,12 @@ def main() -> int:
         print(f"WITNESS {p}")
     problems += len(witness_problems)
     print(f"witnesses: {len(witness_problems)} problem(s)")
+
+    correction_problems = verify_corrections(ROOT)
+    for p in correction_problems:
+        print(f"CORRECT {p}")
+    problems += len(correction_problems)
+    print(f"corrections: {len(correction_problems)} problem(s)")
 
     log_problems = verify_posting_log(ROOT)
     for p in log_problems:

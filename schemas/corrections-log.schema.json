@@ -1,0 +1,41 @@
+{
+ "$id": "versforms.corrections-log.v1",
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Corrections log (journal-handwritten-web #279)",
+ "description": "One piece's append-only record of the author's corrections to its transcription: source/corrections/<pieceId>.json. Entries are numbered from 1 and each carries the digest of the entry before it. A line's entries chain: an entry's 'was' is the 'now' of that line's previous entry. Only the author's corrections enter it; no tool proposes one. tools/corrections.py validates it, applies it to source/canonical.json and every surface that shows the text, and reports what is out of date. See docs/corrections.md.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["format", "version", "piece", "entries"],
+ "properties": {
+  "format": {"const": "versforms-corrections"},
+  "version": {"const": 1},
+  "piece": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", "description": "The piece id; also the file's name."},
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["n", "date", "at", "line", "was", "now", "source", "by", "prev"],
+    "properties": {
+     "n": {"type": "integer", "minimum": 1, "description": "Position in the log, from 1, without gaps."},
+     "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The day the author made the correction."},
+     "at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", "description": "The UTC moment it was recorded; never earlier than the entry before it. Becomes the review's 'at'."},
+     "line": {"type": "string", "description": "A line id in source/canonical.json that belongs to a version of the piece; transcribed, not a quotation."},
+     "was": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "The reading shown before the correction (the line as transcribed, or the author's earlier reading)."},
+     "now": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "The author's reading, in the transcript markup. One line; differs from 'was'."},
+     "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+       "kind": {"enum": ["notebook", "studio", "message", "recording"], "description": "notebook: the author re-read the handwritten page; studio: entered in the review Studio; message: the author's written message; recording: the author reading aloud."},
+       "ref": {"type": ["string", "null"], "maxLength": 200, "description": "A short reference (a chat record name, an issue number); no URL, e-mail address or local path."}
+      }
+     },
+     "by": {"const": "author"},
+     "prev": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$", "description": "null for entry 1; otherwise the sha256 of the previous entry (canonical JSON: sorted keys, no spaces)."}
+    }
+   }
+  }
+ }
+}
