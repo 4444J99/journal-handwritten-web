@@ -200,6 +200,29 @@ class Packages(unittest.TestCase):
         (d2 / "alt.txt").write_text((d2 / "alt.txt").read_text().replace("Slide 1: scan", "Slide 1: a lovely scan"))
         self.assertIn("alt.txt: not the machine template filled from card.json", pa.audit_package(d2))
 
+    def test_record_must_keep_its_provenance(self):
+        d = self.copy()
+        rec = json.loads((d / "card.json").read_text())
+        del rec["record"]["prosody"]["metre"]["provenance"]
+        del rec["record"]["card"]["text.meter"]
+        (d / "card.json").write_text(json.dumps(rec))
+        out = pa.audit_package(d)
+        self.assertIn("card.json: record.prosody.metre: missing provenance (schemas/card-record.schema.json)", out)
+        self.assertIn("card.json: record.card does not give the provenance of every displayed field", out)
+        d3 = d.parent.parent / "badcard" / "vf-0001"
+        shutil.copytree(self.clean, d3)
+        rec = json.loads((d3 / "card.json").read_text())
+        rec["record"]["card"] = 1
+        (d3 / "card.json").write_text(json.dumps(rec))
+        out = pa.audit_package(d3)
+        self.assertIn("card.json: record.card does not give the provenance of every displayed field", out)
+        d2 = d.parent.parent / "norecord" / "vf-0001"
+        shutil.copytree(self.clean, d2)
+        rec = json.loads((d2 / "card.json").read_text())
+        del rec["record"]
+        (d2 / "card.json").write_text(json.dumps(rec))
+        self.assertIn("card.json: fields are not exactly the card's fields (facsimile_post.CARD_FIELDS)", pa.audit_package(d2))
+
     def test_gate_fail_stray_file_and_superseded_skipped(self):
         d = self.copy()
         g = (d / "gate.txt").read_text().replace("2 people    PASS", "2 people    FAIL")

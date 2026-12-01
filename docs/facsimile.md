@@ -49,7 +49,7 @@ build, is never moved; an existing archive is never overwritten (a repeat is `vf
 | `caption.txt` | The catalogue card as `key  value` lines, domain by domain, then the tags |
 | `alt.txt` | One line per slide, generated from the metadata alone, the same wording for every page |
 | `tags.txt` | `#manuscript #handwriting #poetry #archive` (the record's proposal without `#versforms`) |
-| `card.json` | The card record |
+| `card.json` | The card record: the four displayed domains, then the computed `record` (below) |
 | `gate.txt` | The four-line gate report |
 | `manifest.json` | sha256 of every file and input, the tool and Pillow versions; no paths outside the repository |
 
@@ -75,8 +75,33 @@ the record gives one (`diary1`, `diary11` spreads) and otherwise the set's file 
 characters and lines use the author's corrections where a review holds one; syllables are
 vowel-group counts (the card says so); `ink.cover` is the share of pixels darker than 120/255 in
 the repository scan; `open` is the number of uncertain-reading notes; `meter` and `prosody` are
-`null` until measured. `entered` and `rev.date` are the slated day given with `--date`, never the
+`null` on the displayed card (the measurement is in the record below). `entered` and `rev.date` are the slated day given with `--date`, never the
 clock, so the same inputs give the same bytes.
+
+## The card record (`card.json` `record`)
+
+`card.json` carries the four displayed domains and then `record`, the computed fields
+(`tools/card_fields.py`, called by `build_card`; issue #222). No slide, caption or alt text draws
+on it, so the slides are byte-identical with or without it. Every field is
+`{"value": ..., "provenance": "..."}`; `weather` adds `reason` and `source`. Schema:
+`schemas/card-record.schema.json` (`versforms.card-record.v1`); `public_audit.py` checks each
+package's record against it. Deterministic: no clock, no network.
+
+| Block | Fields | How |
+|---|---|---|
+| `prosody` | `lines`, `stanzas`, `stanza_shape` (lines per stanza; `uniform <name>` or `mixed`), `syllables_per_line`, `syllables_per_stanza`, `syllables_total`, `metre` | From the transcription: the author's correction where a review holds one, else the machine reading. Syllables are vowel groups, the displayed card's basis. `metre` comes from syllable counts only (no stress dictionary, so the foot is not measured): `mode`, `share` of lines within one syllable of it, `mean`, `spread`, and `guess` = `regular` (share ≥ 0.75, at least 4 lines; `length` names the binary-foot line length of the mode), `irregular` (share < 0.5) or `undetermined`; `confidence` is share, 1 − share, or 0. |
+| `scan` | `recorded`, `date`, `clock_time`, `time_zone`, `precision`, `basis`, `device`, `archive`, `spread_pixels`, `resolution`, `embedded_metadata` | `set-C.json` `time` (with the spread's override) and `scan_provenance`, the 2026-11-29 record's findings (#207, "Scan provenance"). File times carry no time zone, so `time_zone` is `unknown`. |
+| `planets` | one chart per event dated to the day: `scanned` always, `written` once the writing is known to the day (else `unknown`) | P. Schlyter, "How to compute planetary positions" (stjarnhimlen.se/comp/ppcomp.html): orbital elements of date, Kepler's equation, the main lunar, Jupiter, Saturn and Uranus perturbation terms; geocentric ecliptic longitude, tropical, equinox of date, with sign and degree in sign. A local time with no zone can mean any UTC instant from 14 h before to 12 h after it (a day: 10:00 the day before to 12:00 the day after), so the chart is computed at the middle of that window and each body's `uncertainty` is the most it moves across it. Checked against astropy every 97 days, 1990–2026: Moon within 5′, other bodies within 3′. |
+| `weather` | `value`, `reason`, `source` | Only when the writing is dated to the day and `written.place` is a city-level place; then from `release/facsimile/weather-cache.json` (source named in the file: Open-Meteo Historical Weather API, ERA5 reanalysis requested explicitly with `models=era5`, CC BY 4.0). Otherwise `unknown` with the reason. |
+| `date_estimate` | `earliest`, `latest`, each with `_evidence`; `span_days`, `precision` (`day`, `range`, `conflict`, `unknown`), `excluded` | Starts from the set's `written` value in any form the gate accepts (`2014/2015 est.` → 2014-01-01 to 2015-12-31; year, month or day ranges such as `2014-05/2014-06` keep their precision), then narrows with any `photo_anchored` or `interpolated` window `source/chronology.json` gives a piece on the page, counting only entries whose surface is this page (a piece dated on its primary page is not evidence for another page carrying a version of it). A `photo_anchored` window names the photo that dates the page (its earliest confirmed photo); an `interpolated` one names the photos either side. The scan time is never a bound (Two-Clock Rule, `tools/build_chronology.py`). |
+| `card` | `domain.field` for every displayed field | The provenance of each displayed value. |
+
+To add weather for a day (the only network use, run by hand; the coordinates of the city centre
+are used for the request and are not stored):
+
+    python3 tools/card_fields.py weather-add --date 2014-05-24 --place "City, Region, Country" --lat X --lon Y
+
+To print a chart: `python3 tools/card_fields.py planets 2015-09-17T21:50`. Tests: `tests/test_card_fields.py`.
 
 ## The lighter gate (`tools/facsimile_gate.py`)
 
@@ -108,7 +133,8 @@ text (lines are named `page-block-line` and counted).
   compared with `release/public.json`; reader-visible strings are listed with
   `post_poem.audit_strings` for the author to judge.
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
-  `facsimile_post.CARD_FIELDS`, caption = card + tags, tags = the set's list, alt text = the
+  `facsimile_post.CARD_FIELDS` then a `record` that matches `schemas/card-record.schema.json` and
+  gives the provenance of every displayed field, caption = card + tags, tags = the set's list, alt text = the
   machine template filled from the card, four PASS lines in `gate.txt`. `_superseded/` is skipped.
   The card's `fixity` must be this repository's scan of the manifest's page. Other card values are
   not re-derived from the record: the audit catches edits after the build, and a package that is
