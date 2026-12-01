@@ -23,6 +23,8 @@ data/j.json only):
       differs     the site shows text that is none of these
       withheld    a quotation block (kept withheld, not compared)
   * blocks whose line count differs from the repository are reported as layout findings;
+  * a quotation block must publish its withheld placeholder unchanged;
+  * a version that carries its own text (typeset or composite) is reported, not compared;
   * page reading notes (the 'u' lists) must be absent;
   * prov.verified against the line results (the info panel's "checked by the author" line);
   * the pieces the site carries against release/public.json;
@@ -113,8 +115,13 @@ def audit_lines(pub_pages, repo_pages, reviews, accepted):
             lines = b.get("L") or []
             if not lines:
                 continue  # not published on this page
-            if b.get("t") == 4 or r.get("t") == 4:
-                rows.extend((f"{pid}-{bi}-{li}", "withheld") for li in range(len(lines)))
+            if (b.get("t") == 4) != (r.get("t") == 4):
+                findings.append(f"block {pid}-{bi}: quotation (withheld) type differs between the site and the repository")
+                continue
+            if r.get("t") == 4:
+                # a withheld quotation block publishes its placeholder unchanged, never other text
+                same = lines == (r.get("L") or [])
+                rows.extend((f"{pid}-{bi}-{li}", "withheld" if same else "differs") for li in range(len(lines)))
                 continue
             if len(lines) != len(r.get("L") or []):
                 findings.append(f"block {pid}-{bi}: the site has {len(lines)} lines, the repository {len(r.get('L') or [])}")
@@ -165,8 +172,15 @@ def audit_site(site_dir, src, db, strings=True):
     if notes or flagged:
         findings.append(f"page reading notes on the site: {notes} note(s), {flagged} block flag(s)")
 
-    html_path = site_dir / "index.html"
-    html = html_path.read_text(encoding="utf-8") if html_path.exists() else ""
+    for pc in pub["pieces"]:
+        for v in (pc.get("V") or []) if isinstance(pc, dict) else []:
+            if isinstance(v, dict) and any(k in v for k in ("text", "lines")):
+                findings.append(f"version {v.get('id')}: carries its own text (a typeset or composite version), which this "
+                                "audit does not compare; check it with tools/post_poem.py --dry-run")
+    try:
+        html = (site_dir / "index.html").read_text(encoding="utf-8")
+    except OSError as e:
+        raise Stop(f"cannot read {site_dir}/index.html: {e}")
     prov = pub.get("prov") or {}
     compared = [st for _, st in rows if st != "withheld"]
     all_author = bool(compared) and all(st == "author" for st in compared)

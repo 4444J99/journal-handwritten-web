@@ -48,6 +48,15 @@ class Lines(unittest.TestCase):
             "pg1-2-0": "withheld",     # quotation block
         })
 
+    def test_quotation_block_must_stay_withheld(self):
+        pub = {"id": "pg1", "B": [{"t": 0, "L": []}, {"t": 0, "L": []}, {"t": 4, "L": ["exposed"]}, {"t": 0, "L": []}]}
+        rows, _ = pa.audit_lines([pub], {"pg1": repo_page()}, {}, {})
+        self.assertEqual(rows, [("pg1-2-0", "differs")])
+        pub["B"][2]["t"] = 0
+        rows, findings = pa.audit_lines([pub], {"pg1": repo_page()}, {}, {})
+        self.assertEqual(rows, [])
+        self.assertIn("quotation", findings[0])
+
     def test_layout_findings(self):
         pub = {"id": "pg1", "B": [{"t": 0, "L": ["fixed a"]}, {"t": 0, "L": []}, {"t": 4, "L": []}, {"t": 0, "L": []}]}
         rows, findings = pa.audit_lines([pub], {"pg1": repo_page()}, REVIEWS, ACCEPTED)
@@ -120,6 +129,17 @@ class Site(unittest.TestCase):
     def test_missing_data_is_a_stop(self):
         with self.assertRaises(pa.Stop):
             pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)
+        write_site(self.d, [], [], {})
+        (self.d / "index.html").unlink()
+        with self.assertRaises(pa.Stop):
+            pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)
+
+    def test_version_with_its_own_text_is_reported(self):
+        write_site(self.d, [], [{"id": "p9", "V": [{"id": "p9-typeset", "lines": [{"text": "t"}]}]}], {})
+        self.src.public = ["p9"]
+        res = pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)
+        self.assertEqual(len(res["findings"]), 1)
+        self.assertIn("version p9-typeset: carries its own text", res["findings"][0])
 
 
 class Packages(unittest.TestCase):

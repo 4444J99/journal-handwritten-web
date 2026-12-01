@@ -32,4 +32,4 @@ None stated in this session.
 
 ## Status
 
-- `python3 tools/check.py` OK; `python3 tools/ci_local.py --python <venv>` PASS (856 py tests, node, studio-cf, release-gate unchanged).
+- `python3 tools/check.py` OK; `python3 tools/ci_local.py --python <venv>` PASS (858 py tests, node, studio-cf, release-gate unchanged).
