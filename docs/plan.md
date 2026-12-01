@@ -231,7 +231,7 @@ Items 2–9 are answerable in the review studio (Decisions and Release tabs).
 
 ## Release tab (review studio, v2)
 Sections, all saved to the studio database:
-- **Sort**: assign each piece (journal items and "New poem" uploads) to Series, Reserve or Archive. Warns when a Reserve piece has a logged appearance.
+- **Sort**: assign each piece (journal items and "New poem" uploads) to Series, Reserve or Archive. Warns when a Reserve piece has a logged appearance. *Updated after #207 (Reserve dropped 2026-11-29): Sort now offers Series and Archive only; a piece already in the Reserve keeps that pool, stays withheld by every gate and is labelled until the author re-sorts it; the Reserve quota and the Reserve-count decision card are gone (`tests/test_release_pools.mjs`).*
 
 ## T07 media-production kit (2026-11-05/06)
 

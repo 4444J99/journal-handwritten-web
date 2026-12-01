@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Studio Release tab: Reserve dropped](2026-12-01-studio-reserve-dropped.md) | Issue #28: Sort offers Series and Archive only after #207; earlier Reserve pieces stay withheld and labelled until re-sorted; quota and Reserve-count card removed; `tests/test_release_pools.mjs`. |
 | 2026-12-01 | [Archive bundle rebuilt](2026-12-01-archive-bundle.md) | Issue #8: `tools/archive_bundle.py` rebuilds the lost archive bundle (per-page text and Markdown, journal.json with draft groups, flagged pages, images, spreads, SHA-256 manifest) into a git-ignored folder; font sheet and flagged-page rulings remain the author's. |
 | 2026-12-01 | [WebP scan tier](2026-12-01-webp-scan-tier.md) | Issue #29: `tools/scan_tier.py` writes content-hashed WebP copies of the scans into every public build with `data/scans.json`; the reader uses them when the browser decodes WebP, JPEGs stay as the fallback; `/img/w/*` cached immutable. |
 | 2026-12-01 | [Repository seams map](2026-12-01-ecosystem-map.md) | Issue #206: `docs/ecosystem.md` records, for each repository the author named and the others with a seam, whether this repository is wired to it, holds a contract for it, or has none; `tests/test_ecosystem_doc.py` keeps the cited paths and claims true. |
