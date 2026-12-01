@@ -132,11 +132,15 @@ def _scalar(s: str, where: str):
         inner = s[1:-1].strip()
         if not inner:
             return []
-        items, cur, q = [], "", None
+        items, cur, q, esc = [], "", None, False
         for ch in inner:
             if q:
                 cur += ch
-                if ch == q:
+                if esc:
+                    esc = False
+                elif ch == "\\" and q == '"':
+                    esc = True
+                elif ch == q:
                     q = None
             elif ch in "\"'":
                 q = ch
@@ -146,11 +150,33 @@ def _scalar(s: str, where: str):
                 cur = ""
             else:
                 cur += ch
+        if q:
+            raise ValueError(f"{where}: unterminated quoted string in list")
         items.append(cur)
         return [_scalar(x, where) for x in items]
-    if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
+    if s[:1] in ("\"", "'"):
+        q = s[0]
+        if len(s) < 2 or s[-1] != q:
+            raise ValueError(f"{where}: malformed quoted value {s!r}")
         body = s[1:-1]
-        return body.replace('\\"', '"').replace("\\\\", "\\") if s[0] == '"' else body.replace("''", "'")
+        if q == "'":
+            if re.search(r"(?<!')'(?!')", body.replace("''", "")):
+                raise ValueError(f"{where}: malformed quoted value {s!r}")
+            return body.replace("''", "'")
+        out, k = [], 0
+        while k < len(body):
+            ch = body[k]
+            if ch == "\\":
+                if k + 1 >= len(body) or body[k + 1] not in "\"\\":
+                    raise ValueError(f"{where}: unsupported escape in {s!r}")
+                out.append(body[k + 1])
+                k += 2
+            elif ch == '"':
+                raise ValueError(f"{where}: malformed quoted value {s!r}")
+            else:
+                out.append(ch)
+                k += 1
+        return "".join(out)
     if s in ("", "~", "null"):
         return None
     if s in ("true", "false"):

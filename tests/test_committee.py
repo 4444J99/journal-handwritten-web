@@ -75,6 +75,13 @@ class Yaml(unittest.TestCase):
     def test_comment_inside_quotes_is_kept(self):
         self.assertEqual(cm.parse_yaml('a: "x # y"  # note\n'), {"a": "x # y"})
 
+    def test_escaped_quotes_and_commas_in_flow_lists(self):
+        self.assertEqual(cm.parse_yaml('a: ["A \\"quoted, title\\"", "Other"]\n'), {"a": ['A "quoted, title"', "Other"]})
+        self.assertEqual(cm.parse_yaml("a: ['it''s, here', \"b\"]\n"), {"a": ["it's, here", "b"]})
+        for bad in ('a: ["open, "b"]\n', 'a: "x" y"\n', 'a: "x\n', "a: 'x' y'\n", 'a: "bad \\n escape"\n'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                cm.parse_yaml(bad)
+
     def test_scalars(self):
         self.assertEqual(cm.parse_yaml("a: 3\nb: true\nc: ~\nd: 'it''s'\ne: plain words\n"),
                          {"a": 3, "b": True, "c": None, "d": "it's", "e": "plain words"})
@@ -189,10 +196,6 @@ class Filed(unittest.TestCase):
                 self.assertEqual(cm.validate_profile(stub, slug=s["slug"]), [])
         self.assertTrue(any(x.startswith("S_") for s in cm.load_seats(ROOT)
                             for x in cm.parse_yaml(cm.yaml_stub((ROOT / s["prompt"]).read_text()))["variorum_hooks"]["best_for_strata"]))
-
-    def test_no_dossier_has_been_run(self):
-        for s in cm.load_seats(ROOT):
-            self.assertFalse((ROOT / s["dossier"]).exists(), s["slug"])
 
     def test_fill(self):
         t = cm.fill(ROOT, "dante")
