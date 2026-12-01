@@ -37,6 +37,16 @@ class Midi(unittest.TestCase):
         # note-off before note-on at the same tick; end-of-track last
         self.assertEqual(body[8:], b"\x00\x90\x40\x40" + b"\x78\x80\x40\x00" + b"\x00\x90\x3c\x40" + b"\x00\xff\x2f\x00")
 
+    def test_end_of_track_at_loop_boundary(self):
+        body = mo.track_chunk([(0, 0, b"\x90\x40\x40"), (60, 0, b"\x80\x40\x00")], end=480)
+        self.assertTrue(body.endswith(mo.vlq(420) + b"\xff\x2f\x00"))
+
+    def test_duck_reaches_stack_channels(self):
+        page = mo.measure(fp.Inputs(ROOT, DB), "diary1", "2026-11-30")
+        ev = mo.duck_events(mo.loops(page)["A"][0], [mo.CHANNEL[k] for k in mo.STACK])
+        chans = {d[0] & 0x0F for _, _, d in ev if d[0] & 0xF0 == 0xB0}
+        self.assertEqual(chans, {mo.CHANNEL[k] for k in mo.STACK})
+
     def test_file_structure_and_tempo(self):
         page = mo.measure(fp.Inputs(ROOT, DB), "diary1", "2026-11-30")
         lp = mo.loops(page)
@@ -128,6 +138,13 @@ class Reels(unittest.TestCase):
         with self.assertRaises(mo.Refused):
             mo.Reel(page, "A", "time", "between", 96).segments()
         self.assertEqual(sum(s.frames for s in mo.Reel(page, "A", "time", "end", 96).segments()), 96)
+
+    def test_long_card_domain_fits_band(self):
+        rows = [("domain", "text")] + [(f"k{i}", "v") for i in range(15)]
+        band = mo.card_band(rows, (mo.FW, mo.SPACE_META_H))
+        self.assertEqual(band.size, (mo.FW, mo.SPACE_META_H))
+        with self.assertRaises(mo.Refused):
+            mo.card_band([(f"k{i}", "v") for i in range(40)], (mo.FW, mo.SPACE_META_H))
 
     def test_degree_stays_in_midi_range(self):
         self.assertTrue(all(0 <= mo.degree(d) <= 127 for d in range(200)))

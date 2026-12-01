@@ -219,19 +219,24 @@ def card_font(px):
     return ImageFont.truetype(str(fp.FONT), px)
 
 
-def card_band(rows, size, font_px=22, step=31):
-    """One domain of the card inside the metadata quarter: black, white text, the card's layout."""
-    font = card_font(font_px)
-    ch = font.getlength("0")
+def card_band(rows, size):
+    """One domain of the card inside the metadata quarter: black, white text, the card's layout.
+    The type steps down from 22 px (never below 14) until the domain fits the band."""
     out = []
     for n, (k, val) in enumerate(rows):
         for i, w in enumerate(fp.wrap_value(val)):
             out.append(("%2d" % (n + 1) if i == 0 else "", k if i == 0 else "", w))
+    for font_px in range(22, 13, -1):
+        step = round(font_px * 1.41)
+        text_h = step * (len(out) - 1) + font_px
+        if text_h <= size[1] - 16:
+            break
+    else:
+        raise Refused(f"card of {len(out)} lines does not fit the {size[1]} px metadata quarter")
+    font = card_font(font_px)
+    ch = font.getlength("0")
     band = Image.new("RGB", size, fp.PANEL_BG)
     d = ImageDraw.Draw(band)
-    text_h = step * (len(out) - 1) + font_px
-    if text_h > size[1] - 16:
-        raise Refused(f"card of {len(out)} lines does not fit the {size[1]} px metadata quarter")
     x0 = int((size[0] - 47 * ch) // 2)
     y0 = (size[1] - text_h) // 2
     for i, (no, k, val) in enumerate(out):
@@ -720,13 +725,14 @@ def meta(kind: int, data: bytes) -> bytes:
     return bytes([0xFF, kind]) + vlq(len(data)) + data
 
 
-def track_chunk(events) -> bytes:
-    """events: (tick, order, bytes); sorted by tick then order, then delta-encoded."""
+def track_chunk(events, end: int | None = None) -> bytes:
+    """events: (tick, order, bytes); sorted by tick then order, then delta-encoded. The end-of-track
+    sits at `end` (the loop boundary, so trailing rests survive) or after the last event."""
     body, now = b"", 0
     for tick, _, data in sorted(events, key=lambda e: (e[0], e[1])):
         body += vlq(tick - now) + data
         now = tick
-    body += vlq(0) + meta(0x2F, b"")
+    body += vlq(max(0, (end if end is not None else now) - now)) + meta(0x2F, b"")
     return b"MTrk" + struct.pack(">I", len(body)) + body
 
 
@@ -754,19 +760,23 @@ def note_events(notes, ch: int, program: int | None, name: str, markers=None) ->
     return ev
 
 
-def duck_events(grid, ch: int) -> list:
+def duck_events(grid, channels) -> list:
+    """The syllable grid's duck (CC11) and pan (CC10), sent to every channel of the stack."""
     ev = [(0, 0, meta(0x03, b"1b Syllable grid: duck (CC11) and pan (CC10)"))]
     last_line = None
     for nt in grid:
         on = ticks(nt.start)
         depth = 19 if nt.accent else 64
-        ev += [(on, 2, bytes([0xB0 | ch, 11, depth])),
-               (on + SIXTEENTH // 3, 2, bytes([0xB0 | ch, 11, depth + (127 - depth) // 3])),
-               (on + 2 * SIXTEENTH // 3, 2, bytes([0xB0 | ch, 11, depth + 2 * (127 - depth) // 3])),
-               (on + SIXTEENTH - 1, 2, bytes([0xB0 | ch, 11, 127]))]
+        curve = [(on, depth), (on + SIXTEENTH // 3, depth + (127 - depth) // 3),
+                 (on + 2 * SIXTEENTH // 3, depth + 2 * (127 - depth) // 3), (on + SIXTEENTH - 1, 127)]
+        pan = None
         if nt.line != last_line:
-            ev.append((on, 1, bytes([0xB0 | ch, 10, 24 if nt.line % 2 == 0 else 104])))
+            pan = 24 if nt.line % 2 == 0 else 104
             last_line = nt.line
+        for ch in channels:
+            ev += [(t, 2, bytes([0xB0 | ch, 11, v])) for t, v in curve]
+            if pan is not None:
+                ev.append((on, 1, bytes([0xB0 | ch, 10, pan])))
     return ev
 
 
@@ -776,15 +786,16 @@ def midi_file(lp: dict, page: Page, bpm: int) -> bytes:
             (0, 1, meta(0x51, tempo.to_bytes(3, "big"))),
             (0, 2, meta(0x58, bytes([4, 2, 24, 8])))]
     tracks = [track_chunk(head)]
-    tracks.append(track_chunk(note_events(lp["A"][0], CHANNEL["A"], None, "1 Syllable grid")))
-    tracks.append(track_chunk(duck_events(lp["A"][0], 0)))
+    a_end = ticks(lp["A"][1])
+    tracks.append(track_chunk(note_events(lp["A"][0], CHANNEL["A"], None, "1 Syllable grid"), a_end))
+    tracks.append(track_chunk(duck_events(lp["A"][0], [CHANNEL[k] for k in STACK]), a_end))
     names = {"B": "2 Line melody", "C": "3 Page as score", "D": "4 Card fields", "W": "7 Words",
              "G": "8 Hand geometry", "F": "9 Fixity"}
     for k in ("B", "C", "D", "W", "G", "F"):
         markers = None
         if k == "D":
             markers = [(ticks(3.0 * i), key) for i, (key, _) in enumerate(card_fields(page.card))]
-        tracks.append(track_chunk(note_events(lp[k][0], CHANNEL[k], PROGRAM[k], names[k], markers)))
+        tracks.append(track_chunk(note_events(lp[k][0], CHANNEL[k], PROGRAM[k], names[k], markers), ticks(lp[k][1])))
     return b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), PPQ) + b"".join(tracks)
 
 
@@ -872,8 +883,8 @@ def sheet_html(page: Page, reels: list, loop_rows: list, stacks: list, midis: li
                    f'<td><audio controls preload="none" src="audio/{e(s["file"])}"></audio></td></tr>')
     out += ["</table>", "<h2>MIDI</h2>",
             f"<p>Type 1, {PPQ} PPQ, 4/4, one loop per track. Track 1 on channel 10 (36 accent, 42 other, 32nd, "
-            "velocity 118 / 64); track 1b on channel 1 carries the CC11 duck curve and CC10 pan 24 / 104 by "
-            "line; card fields carry one marker each. Tracks 5 and 6 of the record (vowels and consonants from "
+            "velocity 118 / 64); track 1b sends the CC11 duck curve and CC10 pan 24 / 104 by line to the "
+            "channels of B, C and D (2, 3, 4); every track ends at its loop boundary; card fields carry one marker each. Tracks 5 and 6 of the record (vowels and consonants from "
             "the CMU pronouncing dictionary) are not rendered: that dictionary is not installed here.</p><ul>"]
     for m in midis:
         out.append(f'<li><a href="midi/{e(m["file"])}">{e(m["file"])}</a> · {m["tracks"]} tracks</li>')
@@ -948,7 +959,12 @@ def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, seconds: int =
         "inputs": {rel(scan): sha256_bytes(page.scan_bytes),
                    rel(inp.canon_path): sha256_bytes(inp.canon_path.read_bytes()),
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
+                   "release/facsimile/" + fp.SET_FILE.name:
+                       sha256_bytes((inp.root / "release" / "facsimile" / fp.SET_FILE.name).read_bytes()),
                    "tools/fonts/" + fp.FONT.name: sha256_bytes(fp.FONT.read_bytes())},
+        "reviews": {"source": "studio export" if inp.db_dir is not None else "source/canonical.json",
+                    "count": len(inp.reviews),
+                    "sha256": sha256_bytes(json.dumps(inp.reviews, sort_keys=True).encode())},
         "files": {str(p.relative_to(out_dir)): sha256_bytes(p.read_bytes())
                   for p in sorted(out_dir.rglob("*")) if p.is_file() and p.name != "manifest.json"},
     }
