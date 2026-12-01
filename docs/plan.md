@@ -170,7 +170,7 @@ No live state, private whitelist, publication, filing, merge or deployment is ch
 | Merged piece | Canvas (12 combos, fresh layouts each visit) + book side (Journal, Study, Revisions, Hand↔Font) + version stacks (17 pieces with several drafts). **Version 4 (2026-10-28): interaction fixes, see below** | artifact `1Pcbgrvp7BqfmcYhzZLEss`; `app/`, `app_build/` |
 | Review studio | Line-by-line verification, decisions, new-version photo inbox, **Release tab (v2, 2026-10-27)**; saves to the page's database | artifact `MVognnZQrtRQ6QCMaF7341`; `review/`, `review_build/` |
 | Font fill-in sheet | 2-page template (Letter; A4 variant not in the repository) + ingest. The original `ingest_fillin.py` is lost; rebuilt 2026-12-01 as `tools/fillin_font.py` (photos → separate test font, optional base font, proof sheet; [docs/font-fillin.md](docs/font-fillin.md)) | `claude/fillin_sheet.pdf`, `tools/fillin_font.py` |
-| Business-model research | Report comparing all monetization routes (2026-10-27) | research report in the chat of that date |
+| Business-model research | Report comparing all monetization routes (2026-10-27) | [`claude/Business Models for a Numbered Handwritten-Poetry Series_ Audience, Income and Literary Credibility.md`](<../claude/Business Models for a Numbered Handwritten-Poetry Series_ Audience, Income and Literary Credibility.md>) |
 | Repository | Private `4444J99/journal-handwritten-web` (working name), seeded 2026-10-27 from both artifacts: `site/` (merged piece, deployable), `studio/`, `tools/check.py`, checksums, CI + manual Pages workflow. Source of record from here on | github.com/4444J99/journal-handwritten-web |
 | Earlier prototypes | Reader (`9hrwYckEYpMQFqkbBT4eX4`), canvas test (`1ppNwGfhEi1qMmUWhpKPXA`), research report (`EzChFp1LM3f5jp4ZitWFFF`) | superseded by the merged piece |
 
@@ -203,8 +203,9 @@ Note (2026-10-28, updated 2026-11-05): merged-piece version 4 was edited directl
 - Leaning: **one poem per week** (each needs edits, response end note, footnotes, endnotes, citations, academic note, social content).
 
 ## Business model (from the 2026-10-27 research; recommendations, not decisions)
+Author decision on the whole (#27): all product types and models stay open; nothing is ruled out. Every line below is a research recommendation, not a decision.
 - Post the n/100 series free to build the audience. Keep the interactive web piece free (e-lit prizes reward open work).
-- Hold a **Reserve** of 15–30 strongest poems that never appear online in any form, for journals that count any online appearance (including paywalls, drafts, fragments, scans) as published. *Rattle* accepts self-posted work, so posted poems can still go there.
+- *Superseded 2026-11-29: the author dropped the Reserve (#207, `docs/decisions.md`); kept here as the research's original recommendation.* Hold a **Reserve** of 15–30 strongest poems that never appear online in any form, for journals that count any online appearance (including paywalls, drafts, fragments, scans) as published. *Rattle* accepts self-posted work, so posted poems can still go there.
 - Income: membership for the version and notes layers (~$5/mo) plus a live writing-circle tier; small numbered print editions per poem; Kickstarter for the collected and facsimile editions after poem 100.
 - Font: keep exclusive during the series; license later (letterforms are not copyrightable in the US, font software is).
 - Avoid: NFTs as a core model, paywalling the core work, selling the original notebook, self-publishing the full collection before trying contests with a different manuscript.
