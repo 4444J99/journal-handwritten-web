@@ -36,4 +36,11 @@ None stated in this session.
 
 ## Status
 
-- `python3 tools/check.py` OK; `python3 tools/ci_local.py` result recorded in the pull request.
+- `python3 tools/check.py` OK.
+- `python3 tools/ci_local.py` (Python 3.13 venv from `tools/bootstrap_env.py`, Node 22, wrangler)
+  FAIL in this cloud container: py-tests 858 run, 4 failures, 5 errors; node-tests 1 fail;
+  studio-cf-node 8 fail, 27 cancelled; check, studio-cf-py and release-gate PASS. The same suites
+  on an untouched `main` worktree fail on exactly the same tests (failure lists diffed, identical):
+  the font tooling's macOS venv path, wrangler/browser handshakes and the gate-in-gate test. This
+  change touches only Markdown under `docs/` and `claude/`. Not merged; the pull request is left
+  open for a run on a machine where the gate is green.
