@@ -6,6 +6,8 @@ Author decisions (issue #207, 2026-11-29): release means the facsimile (scanned 
 
 Public content audit (WANTED, "show the work alone"; author's rule: no AI-written creative or interpretive text a reader sees): `tools/public_audit.py` checks the live or built site's lines against the author's readings and the facsimile packages' card, caption, tags and alt text against the record; report only. First run 2026-12-01: all 22 public lines of p001 are the author's reading; finding: `release/public.json` is empty while p001 is live (left for the author, since a later Edition post rebuilds the site from that list).
 
+Audio and MIDI from a page's measurements (#219; #207 "Audio": every loop completes more than once, the syllable pulse ducks and pans and makes no sound, tempo is the author's, MIDI with every parameter): `tools/poem_audio.py` writes numbers-only measurements, then a JSON score, MIDI at 20/30/40/60/100 BPM and a standard-library WAV preview for four OPTIONS, none chosen; diary1 outputs in `audio_build/options/diary1/`; see `docs/audio/poem-audio.md`. Open for the author: tempo, which option or layers go further, pulse mode.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;

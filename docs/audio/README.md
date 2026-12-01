@@ -18,6 +18,7 @@ or artistic acceptance.
 | Run or inspect the technical pilot | [CLI/manifest interface](../../audio_build/INTERFACE.md) and [verification receipt](../verification/t09-audio/README.md) |
 | Make the recording | [Acquisition contract](acquisition-contract.md), generated [prompt list](../../recording/packet/prompts.json) and [recording instructions](../../recording/README.md) |
 | Make the reserved choices | [14-choice author sheet](author-decisions.md) and [blank machine-readable record](author-decisions.template.json) |
+| Audio and MIDI options from a page's measurements (#219) | [Mappings, tool and options](poem-audio.md); outputs in `audio_build/measurements/` and `audio_build/options/` |
 | Check dependencies and licenses | [Toolchain audit](toolchain-audit.md) |
 | Coordinate reader/studio/release work | [Integration handoff](integration-handoff.md) |
 | Review remaining issue work | [Issue dispositions](issue-disposition.md) |

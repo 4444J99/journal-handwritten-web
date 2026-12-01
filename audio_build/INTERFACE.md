@@ -4,6 +4,8 @@ The Python pilot is local and private. It makes no network requests. Fixture aud
 
 ## Commands
 
+Measurement-driven MIDI, score and WAV options (issue #219) are made by `tools/poem_audio.py`, not by this pilot; see `docs/audio/poem-audio.md`. They are written to `audio_build/measurements/` and `audio_build/options/`.
+
 ```sh
 python3 audio_build/render.py packet --out /absolute/new/packet
 python3 audio_build/render.py fixture --out /absolute/new/fixture-session

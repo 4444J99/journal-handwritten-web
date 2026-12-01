@@ -8,6 +8,8 @@ Public content audit (WANTED, "show the work alone"; author's rule: no AI-writte
 
 Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement (A–E, card placement and time/space layouts), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
 
+Audio and MIDI from a page's measurements (#219; #207 "Audio": every loop completes more than once, the syllable pulse ducks and pans and makes no sound, tempo is the author's, MIDI with every parameter): `tools/poem_audio.py` writes numbers-only measurements, then a JSON score, MIDI at 20/30/40/60/100 BPM and a standard-library WAV preview for four OPTIONS, none chosen; diary1 outputs in `audio_build/options/diary1/`; see `docs/audio/poem-audio.md`. Open for the author: tempo, which option or layers go further, pulse mode.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;

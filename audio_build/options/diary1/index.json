@@ -1,0 +1,74 @@
+{
+ "tool": "poem-audio/1",
+ "page": "diary1",
+ "vf": "vf-0001",
+ "measurements_sha256": "563e6c426cbf6b14e2e3677f87bff3d72e13ced74154471e0dc85a8ac46935db",
+ "note": "options for the author; none is chosen; tones are stand-ins, not the author's voice",
+ "options": [
+  {
+   "option": "1",
+   "label": "OPTION 1: line, score, totals; pulse duck-pan",
+   "status": "option; not chosen",
+   "files": {
+    "score.json": "d68aec3d24aeee8edbb1b1ad6b56fab871f034cec6f11433bf7261c91af574f1",
+    "vf-0001_option-1_020bpm.mid": "d21b9279d4f4e5c4dd5c7ea8ee3f129db4f21f5a949ddc1f16775cc9c227c927",
+    "vf-0001_option-1_030bpm.mid": "0e53292d531b2dc803b032a9a7eb825aa578623c526daf2dba42f7fb2b25c3d0",
+    "vf-0001_option-1_040bpm.mid": "6e7427e328b74a7f03c180e581d5c5267837d8a817ea99271cee775e72ea8053",
+    "vf-0001_option-1_060bpm.mid": "819b3db3f15a533510c515951e662fbca269fec25fbb375b34c4f1d3c698f2d5",
+    "vf-0001_option-1_100bpm.mid": "b74e4621069438f55521942925a6ff2c61916641d68c8dc91a9399ffa7798389",
+    "vf-0001_option-1_030bpm.wav": "e1adf9dff4651a4913ce4cca6c98140a0d1fcd4553f39f53314bcf754ad2712b",
+    "vf-0001_option-1_060bpm.wav": "b08c59599eaf2f6e7cf620edc9a63e5e04239f54e0b48de622312f7303281a9d"
+   },
+   "timeline_ticks": 48960,
+   "seconds_by_bpm": {"20": 306.0, "30": 204.0, "40": 153.0, "60": 102.0, "100": 61.2}
+  },
+  {
+   "option": "2",
+   "label": "OPTION 2: stanza, line, chars; pulse lfo",
+   "status": "option; not chosen",
+   "files": {
+    "score.json": "e6ecd05741c29770c34760fa82300633b9bb8c7562861f42af4d540904f05c50",
+    "vf-0001_option-2_020bpm.mid": "f39a9d600b83c2c4a363deb2e969b6d5d06c93185aef4bff728d29ce43332dc1",
+    "vf-0001_option-2_030bpm.mid": "4d5cab3fdfb27f60bb797a2d3d8637f8f2a106f2d0e010e6af6098b28f4ef625",
+    "vf-0001_option-2_040bpm.mid": "8ffee3c660e2c5e7c84795c503af70a5f66210e6d90a0838eb9c05f8e9b617b6",
+    "vf-0001_option-2_060bpm.mid": "08afc4332b90b40787f5e33c5706a77ff5d3473d2d0ca49e530a9e887adbc3fa",
+    "vf-0001_option-2_100bpm.mid": "a12d7ff2d8608a0908a0fb346e0221d212ea09f58d07a52395e4b17ba2598dfd",
+    "vf-0001_option-2_060bpm.wav": "2f61b2eaf107b97a83a6983d830a70b522203d4da8e66e30251df247987d6016"
+   },
+   "timeline_ticks": 51000,
+   "seconds_by_bpm": {"20": 318.75, "30": 212.5, "40": 159.375, "60": 106.25, "100": 63.75}
+  },
+  {
+   "option": "3",
+   "label": "OPTION 3: geometry, score, fixity; pulse pan",
+   "status": "option; not chosen",
+   "files": {
+    "score.json": "9476c1820e6e9c9ed35545bada58d2faee19c0d8a2636024574d474b8cdf05fa",
+    "vf-0001_option-3_020bpm.mid": "e64986554d7fdaab9ae9c19ce16276c4b23d108dd8261124cf39f429c0282939",
+    "vf-0001_option-3_030bpm.mid": "17b937f820a2e6c4b92eb330b089c72600ddabdcacd8848655da7090b7f5f7c4",
+    "vf-0001_option-3_040bpm.mid": "e5f709b71728947d473d143b4b174c03f25d1595062be62fb8513179bf49bd0c",
+    "vf-0001_option-3_060bpm.mid": "afa431ba3050b1c28239fc325541b60c7cd674dda1aaf2f2c67946516c56f97a",
+    "vf-0001_option-3_100bpm.mid": "0739542888c57a64c9977aa3c0dde25a32de32c64c838ce2b65c61dfed9a4377",
+    "vf-0001_option-3_060bpm.wav": "09c0a89f37d25233ae5f1f08a6386e715b62caa67389f16af0da5459ace3edf4"
+   },
+   "timeline_ticks": 42240,
+   "seconds_by_bpm": {"20": 264.0, "30": 176.0, "40": 132.0, "60": 88.0, "100": 52.8}
+  },
+  {
+   "option": "4",
+   "label": "OPTION 4: stanza, line, chars, score, geometry, totals, fixity; pulse duck-pan",
+   "status": "option; not chosen",
+   "files": {
+    "score.json": "21ab5e8197bdd5fb4685d0c5013fecff7b54fb7b23ef36039843b7082fa87b63",
+    "vf-0001_option-4_020bpm.mid": "dd0fc1c70763a9d75364cd2d4edff3228316a0e248d250a9ff57e9bd23e41196",
+    "vf-0001_option-4_030bpm.mid": "4a2e466e7aad75634db4ba3ed1e3ec4fdbea74bd823009176ce392073f6a48fb",
+    "vf-0001_option-4_040bpm.mid": "786ae9cd7750de8bfbbdfa799f711634208e08875486d87f47684f4db954495b",
+    "vf-0001_option-4_060bpm.mid": "39eb3ba5598189d9f1c28a5a144ff33a49114f19184b11290e478e4f7ae72174",
+    "vf-0001_option-4_100bpm.mid": "ae17d2dff93ab3980a143e2db7f64ed8f9934bb474ca4bfdeb8b077087eb597c",
+    "vf-0001_option-4_060bpm.wav": "5fe80fd2da2b935b924f1b8fca0d29dd1fcdf0ce3faf85142e9799a87d219d23"
+   },
+   "timeline_ticks": 51000,
+   "seconds_by_bpm": {"20": 318.75, "30": 212.5, "40": 159.375, "60": 106.25, "100": 63.75}
+  }
+ ]
+}
