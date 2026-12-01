@@ -4,6 +4,7 @@
 //   node tools/verify_site.mjs [--out REPORT.md] [--json-out REPORT.json]
 //                              [--scratch DIR] [--chrome PATH] [--ready-timeout MS] [--connect-timeout MS]
 //
+// The browser is --chrome PATH, else $CHROME_BIN, else the macOS Google Chrome.
 // The scratch directory (Chrome profile, screenshots) defaults to $VERIFY_SITE_SCRATCH, else
 // a verify-site folder under the system temporary directory.
 //
@@ -50,7 +51,7 @@ const SITE = path.join(REPO, "site");
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : dflt; };
 const SCRATCH = path.resolve(opt("--scratch", process.env.VERIFY_SITE_SCRATCH || path.join(os.tmpdir(), "verify-site")));
-const CHROME = opt("--chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+const CHROME = opt("--chrome", process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 const OUT_MD = opt("--out", null);
 const OUT_JSON = opt("--json-out", null);
 const READY_TIMEOUT = Number(opt("--ready-timeout", "30000"));
@@ -388,7 +389,16 @@ async function runCell(cdp, baseUrl, cell) {
   no("canvas-tiles", "needs a comparison of composed vs uncomposed tiles per frame; not implemented");
   no("canvas-theme-frame", "needs frame-by-frame capture across a theme switch; only the end state of the switch is checked");
   no("stack-reading", "needs a long multi-version poem opened and scrolled; not implemented");
-  no("strip-labels", "the version strip shows in the journal (book) view and on the canvas when a multi-version stack is focused; this run opens neither the book view nor a multi-version stack");
+  // version strip in the journal view: each chip shows the version's date, or n/N (n = place in order, 1 = earliest)
+  if (hooks && itemKey) {
+    if (!isClosed(await menuState())) { await key("Escape", "Escape", 27); await sleep(400); }
+    await ev(`window.__jc.open(${JSON.stringify(itemKey)})`); await sleep(1500);
+    const chips = await ev(`[...document.querySelectorAll("#vdots button[data-vi]")].map(b=>({vi:+b.dataset.vi,t:(b.querySelector(".vn")||b).textContent.trim()}))`);
+    const N = chips.length;
+    const bad = chips.filter(c => /^\d+\/\d+$/.test(c.t) ? c.t !== `${c.vi + 1}/${N}` : !c.t);
+    setCheck(cell, "strip-labels", N && !bad.length ? "EXERCISED-PASS" : N ? "EXERCISED-FAIL" : "NOT-EXERCISED", N ? `journal view opened on ${itemKey}: ${N} chip(s), labels [${chips.map(c => c.t).join(", ")}]${bad.length ? "; wrong: " + bad.map(c => `version ${c.vi + 1} shows "${c.t}"`).join(", ") : ""}` : `journal view opened on ${itemKey} showed no version chips`);
+    await ev(`window.__jc.close()`); await sleep(800);
+  } else no("strip-labels", "test hooks absent or no item key found");
 
   return finish();
 

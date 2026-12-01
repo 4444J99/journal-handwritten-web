@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Merged piece v4: strip labels](2026-12-01-merged-piece-v4-verifier.md) | Issue #21: `tools/verify_site.mjs` checks the version strip labels (date, else n/N) in the journal view; `tests/test_verify_site_v4.mjs` runs the verifier in `node-tests`. |
 | 2026-12-01 | [Studio Release tab: Reserve dropped](2026-12-01-studio-reserve-dropped.md) | Issue #28: Sort offers Series and Archive only after #207; earlier Reserve pieces stay withheld and labelled until re-sorted; quota and Reserve-count card removed; `tests/test_release_pools.mjs`. |
 | 2026-12-01 | [Archive bundle rebuilt](2026-12-01-archive-bundle.md) | Issue #8: `tools/archive_bundle.py` rebuilds the lost archive bundle (per-page text and Markdown, journal.json with draft groups, flagged pages, images, spreads, SHA-256 manifest) into a git-ignored folder; font sheet and flagged-page rulings remain the author's. |
 | 2026-12-01 | [WebP scan tier](2026-12-01-webp-scan-tier.md) | Issue #29: `tools/scan_tier.py` writes content-hashed WebP copies of the scans into every public build with `data/scans.json`; the reader uses them when the browser decodes WebP, JPEGs stay as the fallback; `/img/w/*` cached immutable. |
