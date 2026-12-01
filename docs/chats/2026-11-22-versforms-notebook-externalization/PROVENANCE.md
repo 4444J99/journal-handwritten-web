@@ -8,6 +8,8 @@
 
 ## Branch-to-File Ledger
 
+State on 2026-12-01: rows 1 and 2 are on `main` (PR #229 and PR #192). The branches in rows 3 to 6 were never pushed; their files are not in the repository.
+
 | Branch | Path | Completeness | Notes |
 | :--- | :--- | :--- | :--- |
 | `docs/notebook-export-index-20261122` | `docs/chats/2026-11-22-versforms-notebook-externalization.md` + `.../PROVENANCE.md` | `complete` | Master index, locked decisions, cross-repo agent handoff |

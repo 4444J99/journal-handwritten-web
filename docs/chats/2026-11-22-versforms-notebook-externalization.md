@@ -23,6 +23,15 @@ Externalized on `2026-11-22` from the `versforms` research notebook into `4444J9
 
 Each notebook chat was committed on its own isolated branch and PR with disjoint file paths under `docs/chats/2026-11-22-versforms-notebook-externalization/`, allowing all PRs to merge cleanly into `main` with zero merge conflicts while preserving per-chat branch provenance.
 
+## Repository state (2026-12-01)
+
+Added after the export; the rest of this file is the export as written on 2026-11-22.
+
+- Only chat 01 is in the repository: `01-variorum-coordinates-and-schema.md`, merged through PR #192 (closeout record: [2026-11-30-finish-pr-192-variorum-chat-record.md](2026-11-30-finish-pr-192-variorum-chat-record.md)). The branches for chats 02 to 05 were never pushed, so those four files do not exist here; the table below names them without links.
+- This index and `PROVENANCE.md` merged through PR #229 (draft PR #193 closed in its favour; issue #228).
+- Section 2 records conclusions of the notebook session. The author's decisions of record are in issue #207 and in `docs/plan.md`; where they differ, those take precedence.
+- Track A, step 2 says "126 verified transcripts". As read on 2026-11-29 (issue #207, Findings), `site/data/j.json` holds machine transcriptions of 123 pages and only `diary1` (`p001`) has author-verified lines.
+
 ---
 
 ## 1. Exported Sessions
@@ -30,10 +39,10 @@ Each notebook chat was committed on its own isolated branch and PR with disjoint
 | # | Branch | File | Completeness | Core Scope |
 | :--- | :--- | :--- | :--- | :--- |
 | 01 | `docs/notebook-chat-01-variorum-coordinates` | [`01-variorum-coordinates-and-schema.md`](2026-11-22-versforms-notebook-externalization/01-variorum-coordinates-and-schema.md) | `partial-excerpt` | 7-layer variorum coordinate grammar (`P.S.L.W.m/s.C`), 100-poem Century slots, SQLite/D1 + JSON AST schema, live `JHW.001-C01` test |
-| 02 | `docs/notebook-chat-02-post-metadata-ast-tei` | [`02-post-metadata-captures-and-tei.md`](2026-11-22-versforms-notebook-externalization/02-post-metadata-captures-and-tei.md) | `partial-excerpt` | Post metadata derivation, `C`/`S` siglum lock, MorphSeg surface/canonical alignment, multi-witness SQLite schema (`surfaces`/`strata`/`apparatus_notes`), TEI P5 emitter |
-| 03 | `docs/notebook-chat-03-generative-audio-scores` | [`03-generative-audio-from-variorum-metadata.md`](2026-11-22-versforms-notebook-externalization/03-generative-audio-from-variorum-metadata.md) | `verbatim-retrieved` | Deterministic generative audio score projections from genesis class, strata, capture hashes, bounding boxes, enjambment, `.m`/`.s` sub-words, and bipartite diffs |
-| 04 | `docs/notebook-chat-04-repo-ecosystem-map` | [`04-cross-repo-ecosystem-map.md`](2026-11-22-versforms-notebook-externalization/04-cross-repo-ecosystem-map.md) | `verbatim-retrieved` | 4-layer map of 9 core interacting repos + 16 adjacent `4444J99` repos + structural seams & boundaries to reconcile |
-| 05 | `docs/notebook-chat-05-archival-civilization-witnesses` | [`05-archival-civilization-and-witness-pipeline.md`](2026-11-22-versforms-notebook-externalization/05-archival-civilization-and-witness-pipeline.md) | `verbatim-complete` | Three-layer "archival civilization", Composition Clock vs. Digitization Clock amalgamation (single-day scans + much-earlier phone photos + iOS Notes), canonizing an unknown, parameterized critic-operators, local macOS `osxphotos` + Notes JXA pipeline |
+| 02 | `docs/notebook-chat-02-post-metadata-ast-tei` | `02-post-metadata-captures-and-tei.md` (not in the repository) | `partial-excerpt` | Post metadata derivation, `C`/`S` siglum lock, MorphSeg surface/canonical alignment, multi-witness SQLite schema (`surfaces`/`strata`/`apparatus_notes`), TEI P5 emitter |
+| 03 | `docs/notebook-chat-03-generative-audio-scores` | `03-generative-audio-from-variorum-metadata.md` (not in the repository) | `verbatim-retrieved` | Deterministic generative audio score projections from genesis class, strata, capture hashes, bounding boxes, enjambment, `.m`/`.s` sub-words, and bipartite diffs |
+| 04 | `docs/notebook-chat-04-repo-ecosystem-map` | `04-cross-repo-ecosystem-map.md` (not in the repository) | `verbatim-retrieved` | 4-layer map of 9 core interacting repos + 16 adjacent `4444J99` repos + structural seams & boundaries to reconcile |
+| 05 | `docs/notebook-chat-05-archival-civilization-witnesses` | `05-archival-civilization-and-witness-pipeline.md` (not in the repository) | `verbatim-complete` | Three-layer "archival civilization", Composition Clock vs. Digitization Clock amalgamation (single-day scans + much-earlier phone photos + iOS Notes), canonizing an unknown, parameterized critic-operators, local macOS `osxphotos` + Notes JXA pipeline |
 
 See [`PROVENANCE.md`](2026-11-22-versforms-notebook-externalization/PROVENANCE.md) for completeness details and upgrade instructions for partial excerpts.
 

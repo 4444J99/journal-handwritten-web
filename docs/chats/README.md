@@ -16,6 +16,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Stale draft pull requests #195, #193, #192](2026-12-01-stale-draft-prs.md) | #192 already merged; #195 closed (content on `main`); #193 notebook export index finished and merged (issue #228). |
 | 2026-11-30 | [Edition dry-run tooling and restored p001 reviews](2026-11-30-edition-dry-run-restore.md) | `restore_missing_reviews.py` + `edition_queue_report.py`; five lost p001-related author reviews restored to Studio from the 2026-11-05 export; p001 Edition dry-run green. |
 | 2026-11-30 | [Facsimile post tooling and the release board](2026-11-30-facsimile-post-tooling.md) | `tools/facsimile_post.py` + `tools/facsimile_gate.py` (four-check lighter gate, #207) with tests; packages for the first 16 pages built outside the repository; nothing posted. |
 | 2026-11-30 | [Finish PR #192 variorum chat-record externalization](2026-11-30-finish-pr-192-variorum-chat-record.md) | Merged draft PR #192 (`docs/notebook-chat-01-variorum-coordinates`): notebook chat 01 — variorum 7-layer coordinates, C/S delineation, schema — externalized into `docs/chats/`; rebased onto main, `tools/check.py` green, merged to `main`. |
