@@ -237,7 +237,9 @@ const {chromium} = require('playwright'); const fs = require('fs');
     await p.setViewportSize({width: Math.floor(mm * 96 / 25.4), height: 1000});
     await p.goto('file://' + dir + '/' + f);
     out[f] = await p.evaluate(() => [...document.querySelectorAll('.line:not(.q)')]
-      .filter(el => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5).map(el => el.id));
+      .filter(el => { const h = el.getBoundingClientRect().height, lh = parseFloat(getComputedStyle(el).lineHeight);
+                      return h > lh * 1.5 || h < lh * 0.9; })   // more than one row, or an empty line collapsed
+      .map(el => el.id));
   }
   await b.close(); console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({error: String(e)})); });
@@ -279,19 +281,26 @@ class Lineation(unittest.TestCase):
         page = parsed(bs.render(self.data, sh, "a4")).page
         self.assertEqual((page["data-layout"], page["data-pt"], page["data-fits"]), ("below", "8.0", "no"))
 
+    def test_an_empty_manuscript_line_keeps_its_row(self):
+        p = parsed(bs.build(ROOT, release=["p048"])["p048-a4.html"])
+        self.assertIn("diary30-3-1", p.lines)
+        self.assertEqual(p.lines["diary30-3-1"], "")
+        self.assertRegex(p.css, r"\.line\{[^}]*min-height:1\.4em")
+
     def test_line_width_estimate(self):
         self.assertAlmostEqual(bs.line_em("abc", 0), 3 * bs.CHAR_EM)
         self.assertAlmostEqual(bs.line_em('a<del>b</del> &amp;', 2), 4 * bs.CHAR_EM + 0.6)
         self.assertAlmostEqual(bs.line_em('<span class="ill" role="img" aria-label="illegible"></span>', 0), bs.ILL_EM)
 
     def test_printed_rows_in_a_browser(self):
-        """The widest lines, set in Chromium at each paper's printable width, take one row each."""
+        """The widest lines, set in Chromium at each paper's printable width, take one row each; an empty
+        manuscript line (p048, diary30-3-1) keeps one row's height."""
         import shutil
         import subprocess
         if not shutil.which("node"):
             self.skipTest("node is not installed")
         widest = sorted(self.sheets, key=lambda pid: -max(ln["em"] for st in self.sheets[pid]["stanzas"]
-                                                           for ln in st if ln["html"] is not None))[:6]
+                                                           for ln in st if ln["html"] is not None))[:6] + ["p048"]
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "broadside"
             out.mkdir()

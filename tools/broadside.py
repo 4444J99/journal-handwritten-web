@@ -325,7 +325,7 @@ def css(paper: str, mode: str, text_columns: int, pt: float = TEXT_PT[0]) -> str
         ".below .text{width:fit-content;max-width:100%;margin:0 auto}",
         (f".below .text{{columns:{text_columns};column-gap:{TEXT_GAP}mm;width:auto}}" if text_columns > 1 else ""),
         ".stanza{margin:0 0 1.2em;break-inside:avoid}",
-        ".line{padding-left:2em;text-indent:-2em;overflow-wrap:anywhere}",
+        ".line{padding-left:2em;text-indent:-2em;overflow-wrap:anywhere;min-height:1.4em}",
         ".line.ttl{font-weight:600}",
         ".line.mg{font-size:.9em}",
         ".line.q{height:1.45em;display:flex;align-items:center;text-indent:0}",
