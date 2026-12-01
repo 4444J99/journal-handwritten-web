@@ -10,6 +10,8 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 \
         [--db EXPORT] [--out-root DIR] [--json FILE]
     python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
+    python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D]
+    python3 tools/facsimile_post.py report | dashboard | check [--out-root DIR] [--per-day N]
 
 `queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
 in place, with its own page and date (after a change to this tool or its inputs). A posted
@@ -20,6 +22,12 @@ names it, or when its package folder holds a file named POSTED. `posted` writes 
 markers (or one page and date the author gave) into posted.json. When nothing was posted
 the schedule slips: `queue` moves the unposted packages it no longer slates to
 <out-root>/_superseded/<start>/, so each page has one dated folder.
+
+The posting log (tools/posting_log.py): `report` prints what was posted on which day, the
+next two weeks slot by slot and the gaps; `dashboard` writes the same as a private HTML page
+with thumbnails (default <out-root>/dashboard.html); `check` exits 2 when two packages are
+slated for the same slot or a posted package was rebuilt. A folder marked POSTED, or a page
+in posted.json, is never rebuilt: `page` and build() refuse it.
 
 A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     vf-NNNN_01.jpg ...  carousel slides, 1080 x 1080, treatment 9: the full page
@@ -67,6 +75,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import card_fields  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
+import posting_log  # noqa: E402
+from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # noqa: E402,F401
 
 TOOL_VERSION = "facsimile-post/2"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
@@ -533,6 +543,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     if page_id not in inp.pages:
         raise Refused(f"unknown page {page_id}")
     dt.date.fromisoformat(date)
+    if (Path(out_dir) / "POSTED").exists():
+        raise Refused(f"{out_dir} is marked POSTED: a posted package is never rebuilt")
     scan = inp.scan_path(page_id)
     if not scan.exists():
         raise Refused(f"no page scan for {page_id}")
@@ -641,7 +653,7 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
             skipped.append({"page": pid, "id": res["id"], "reason": "lighter gate failed: " + "; ".join(failed),
                             "dir": res["dir"]})
             continue
-        slots.append({"day": day.isoformat(), "page": pid, "id": res["id"], "dir": res["dir"],
+        slots.append({"day": day.isoformat(), "slot": n_today + 1, "page": pid, "id": res["id"], "dir": res["dir"],
                       "slides": res["slides"], "confirmed": res["confirmed"]})
         n_today += 1
         if n_today >= per_day:
@@ -680,50 +692,7 @@ def rebuild_queue(inp: Inputs, out_root: Path) -> dict:
     return {"rebuilt": rebuilt, "posted": kept, "left": left}
 
 
-DAY_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SLIDE_NAME = re.compile(r"^vf-[0-9a-z.]+_\d{2}\.jpg$")
-VF_DIR = re.compile(r"^vf-\d{4}(-\d+)?$")
-
-
-def _iso_day(text: str):
-    """The text when it is a real calendar date written YYYY-MM-DD, else None."""
-    if not isinstance(text, str) or not DAY_DIR.match(text):
-        return None
-    try:
-        return text if dt.date.fromisoformat(text).isoformat() == text else None
-    except ValueError:
-        return None
-
-
-def _manifest(d: Path) -> dict:
-    m = d / "manifest.json"
-    try:
-        doc = json.loads(m.read_text()) if m.is_file() else {}
-    except (OSError, ValueError):
-        return {}
-    return doc if isinstance(doc, dict) else {}
-
-
-def _package_dirs(out_root: Path, retired: bool = False):
-    """Package folders this tool built, at out_root/<YYYY-MM-DD>/vf-NNNN.
-
-    With retired=True, also those moved to out_root/_superseded/<start>/<YYYY-MM-DD>/vf-NNNN.
-    Symlinked folders are never followed.
-    """
-    out_root = Path(out_root)
-    if not out_root.is_dir():
-        return
-    bases = [out_root]
-    sup = out_root / "_superseded"
-    if retired and sup.is_dir() and not sup.is_symlink():
-        bases += sorted(p for p in sup.iterdir() if p.is_dir() and not p.is_symlink())
-    for base in bases:
-        for day in sorted(p for p in base.iterdir()
-                          if p.is_dir() and not p.is_symlink() and DAY_DIR.match(p.name)):
-            for d in sorted(p for p in day.iterdir()
-                            if p.is_dir() and not p.is_symlink() and VF_DIR.match(p.name)):
-                if str(_manifest(d).get("tool", "")).startswith("facsimile-post/"):
-                    yield d
 
 
 def retire_stale(out_root: Path, keep: set, start: str, posted=()) -> list:
@@ -763,17 +732,25 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     folder under out_root holding a POSTED file is recorded; the date is the file's own text
     when that is YYYY-MM-DD, else the day the author made the file (America/New_York).
     Existing entries are never overwritten. Returns {page: date} for what was added.
+
+    Each newly recorded page whose package folder is known (the marked folder, or for the
+    author's word the one live package for that page) also gets a fingerprint under
+    `packages`: the folder relative to out_root and the sha256 of its manifest.json, so
+    `check` catches a rebuild of a posted package.
     """
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
     doc = json.loads(path.read_text()) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
-    found = {}
+    found, dirs = {}, {}
     if page is not None:
         if order is not None and page not in order:
             raise ValueError(f"{page} is not a page in the notebook order")
         if _iso_day(date) is None:
             raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
         found[page] = date
+        live = [d for d in _package_dirs(out_root) if _manifest(d).get("page") == page]
+        if len(live) == 1:
+            dirs[page] = live[0]
     else:
         for d in _package_dirs(out_root, retired=True):
             marker = d / "POSTED"
@@ -790,15 +767,50 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
             else:
                 when = dt.datetime.fromtimestamp(marker.stat().st_mtime, ZoneInfo("America/New_York")).date().isoformat()
             found.setdefault(pid, when)
+            dirs.setdefault(pid, d)
     added = {k: v for k, v in sorted(found.items()) if k not in posted}
     if added:
         posted.update(added)
         doc["posted"] = dict(sorted(posted.items()))
+        fps = dict(doc.get("packages") or {})
+        for pid in added:
+            if pid in dirs and pid not in fps:
+                fps[pid] = posting_log.fingerprint(Path(out_root), dirs[pid])
+        doc["packages"] = dict(sorted(fps.items()))
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, path)
     return added
+
+
+def log_command(args) -> int:
+    """report, dashboard and check: the posting log (tools/posting_log.py)."""
+    try:
+        inp = Inputs(ROOT, None)
+        order = inp.order
+        vf = lambda page: inp.vf(page) if page in order else None  # noqa: E731
+        if args.cmd == "check":
+            findings = posting_log.check(ROOT, args.out_root, args.per_day, order)
+            for f in findings:
+                print(f)
+            print("OK" if not findings else f"{len(findings)} finding(s)")
+            return 2 if findings else 0
+        s = posting_log.summary(ROOT, args.out_root, args.today, args.per_day, args.days, vf, order)
+        if args.cmd == "report":
+            print(posting_log.report_text(s), end="")
+            if args.json:
+                args.json.write_text(json.dumps(posting_log.summary_json(s), indent=1) + "\n")
+            return 0
+        out = args.out or Path(args.out_root) / "dashboard.html"
+        posting_log.refuse_public_path(out, ROOT)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(posting_log.dashboard_html(s), encoding="utf-8")
+        print(out)
+        return 0
+    except ValueError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
 
 
 def main(argv=None) -> int:
@@ -822,10 +834,25 @@ def main(argv=None) -> int:
     r.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
     r.add_argument("--page", help="a page the author said was posted (needs --date)")
     r.add_argument("--date", help="the day it was posted, YYYY-MM-DD")
+    for name, hlp in (("report", "text summary of the posting log"),
+                      ("dashboard", "private HTML page of the posting log"),
+                      ("check", "exit 2 when two packages share a slot or a posted package was rebuilt")):
+        c = sub.add_parser(name, help=hlp)
+        c.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
+        c.add_argument("--per-day", type=int, default=2, help="the author's pace, 1 or 2")
+        if name != "check":
+            c.add_argument("--today", help="first day of the window, YYYY-MM-DD (default: today, America/New_York)")
+            c.add_argument("--days", type=int, default=14, help="days ahead to show (default 14)")
+        if name == "report":
+            c.add_argument("--json", type=Path, help="also write the summary here")
+        if name == "dashboard":
+            c.add_argument("--out", type=Path, help="the page (default <out-root>/dashboard.html)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 0 if e.code == 0 else 64
+    if args.cmd in ("report", "dashboard", "check"):
+        return log_command(args)
     if args.cmd == "posted":
         if (args.page is None) != (args.date is None):
             print("--page and --date go together", file=sys.stderr)
@@ -845,6 +872,10 @@ def main(argv=None) -> int:
         inp = Inputs(ROOT, args.db)
         if args.cmd == "page":
             out = args.out or ROOT / "release" / "posts" / args.date / inp.vf(args.page)
+            if args.page in posted_pages(ROOT) or any(
+                    _manifest(d).get("page") == args.page and (d / "POSTED").exists()
+                    for d in _package_dirs(ROOT / "release" / "posts", retired=True)):
+                raise Refused(f"{args.page} is posted: a posted package is never rebuilt")
             res = build(inp, args.page, args.date, out)
             print((Path(res["dir"]) / "gate.txt").read_text(), end="")
             print(res["dir"])
