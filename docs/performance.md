@@ -177,11 +177,22 @@ skipped, with that reason in the receipt, when Chrome is not installed.
 format, the comparison and the table without a browser.
 
 **Setting the limits.** They are set by hand from a measured run and never
-rewritten by the tool. The current ones come from the median of 3 runs on
-2026-12-01, with headroom for a busy machine: times × 1.5, bytes and largest
-image × 1.05, requests + 2, layout shift 0.01, failed requests at the
-measured count (0 for the reader, 4 or 5 for the public build, see below),
-and no image above true size. After an intended change, measure with
+rewritten by the tool. The current ones come from 3 runs per target on
+2026-12-01, on `main` at `662a768` (which added the cite layer of #394, two
+more requests than the measurements below). They have headroom for a busy
+machine:
+- median times × 1.5;
+- median bytes and largest image × 1.05;
+- the most requests in any run + 2 (the constellation's count varies by one
+  between runs);
+- layout shift 0.01;
+- failed requests at the most measured (0 for the reader, 4 or 5 for the
+  public build, see below);
+- no image above true size.
+
+Reports:
+[`performance/2026-12-01-391-budget-reader.json`](performance/2026-12-01-391-budget-reader.json),
+[`performance/2026-12-01-391-budget-public.json`](performance/2026-12-01-391-budget-public.json). After an intended change, measure with
 `node tools/perf_reader.mjs --runs 3` (add `--site DIR` for a public build)
 and set the limits the same way. A limit raised to let a change through
 needs saying so in its pull request.
