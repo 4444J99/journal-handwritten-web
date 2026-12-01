@@ -18,12 +18,18 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py redate   --page P --was D0 --date D
     python3 tools/facsimile_post.py history  [--page P]
     python3 tools/facsimile_post.py quoted   [--db EXPORT] [--json FILE]
+    python3 tools/facsimile_post.py judgement --db EXPORT [--write]
 
 Pages held from the queue (#409): a visibility-flagged page until the author rules on it, and a
 page whose transcription holds a copied passage ([[quoted passage: SOURCE; ..]]) until the author's
 Studio decision quoted-<page> is exactly "post" (read from --db; without an export every such page
 is held). `quoted` lists the pages holding copied passages, in notebook order, with the sources
 named and the author's decision, for him to rule on in one sitting; it decides nothing.
+
+`judgement` copies the form and mode the author recorded in the Studio (decisions `form-<page>` and
+`mode-<page>`, #410) into release/facsimile/judgement.json as `by: author` entries, so the record
+can be committed. Dry run by default (prints what would change); --write writes the file. It only
+adds or replaces the author's entries; nothing in the file is removed.
 
 `queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
 in place, with its own page and date (after a change to this tool or its inputs). A posted
@@ -119,6 +125,9 @@ JUDGEMENT_FILE = ROOT / "release" / "facsimile" / "judgement.json"
 JUDGEMENT_SCHEMA = "versforms.judgement.v1"
 JUDGEMENT_FIELDS = ("form", "mode")
 JUDGES = ("author", "readers")
+# The Studio's form and mode fields (#410): decisions form-<page> and mode-<page>, {"choice": text, "by": "author"}.
+STUDIO_JUDGEMENT_KEY = re.compile(r"^(form|mode)-(.+)$")
+JUDGEMENT_PROVENANCE = "release/facsimile/judgement.json (author, readers, or null)"
 RELATED_FILE = ROOT / "release" / "facsimile" / "related.json"
 RELATED_SCHEMA = "versforms.related.v1"
 # A page holding a copied passage is held until the author's Studio decision quoted-<page> is "post" (#409).
@@ -369,9 +378,14 @@ class Inputs:
         self.spreads = spreads
         self._page_ids = None
         self.db_dir = db_dir
+        self.studio_judgement = {}
         if db_dir is not None:
             self.db = load_export(Path(db_dir))
             self.reviews = self.db.get("reviews", {})
+            # The author's form and mode from the Studio (#410) take precedence over judgement.json for that field.
+            self.studio_judgement = studio_judgement(self.db.get("decisions", {}), self.pages)
+            for pid, fields in self.studio_judgement.items():
+                self.judgement = {**self.judgement, pid: {**self.judgement.get(pid, {}), **fields}}
         else:
             self.db = {"release": {}, "decisions": {}, "reviews": {}}
             self.reviews = dict(self.canon.get("reviews", {}).get("current", {}))
@@ -425,6 +439,74 @@ def load_judgement(path: Path = JUDGEMENT_FILE) -> dict:
                 raise Refused(f"judgement: {pid}.{name} must be null or {{value: text, by: author|readers}}")
             out.setdefault(pid, {})[name] = {"value": e["value"].strip(), "by": e["by"]}
     return out
+
+
+def studio_judgement(decisions: dict, pages) -> dict:
+    """{page: {field: {"value": text, "by": "author"}}} from the Studio's decisions form-<page> and
+    mode-<page> (#410). A key whose page is not in the notebook is not one of these and is skipped; an
+    empty choice means null. Refused when a document is not {"choice": text, "by": "author"}."""
+    out: dict[str, dict] = {}
+    for key in sorted(decisions or {}):
+        m = STUDIO_JUDGEMENT_KEY.match(key)
+        if not m or m.group(2) not in pages:
+            continue
+        doc = decisions[key]
+        if not isinstance(doc, dict) or not isinstance(doc.get("choice"), str) or doc.get("by") != "author":
+            raise Refused(f"export: decision {key} must be {{choice: text, by: author}}")
+        value = doc["choice"].strip()
+        if value:
+            out.setdefault(m.group(2), {})[m.group(1)] = {"value": value, "by": "author"}
+    return out
+
+
+def judgement_from_export(inp, path: Path = JUDGEMENT_FILE) -> tuple[dict, list[str]]:
+    """judgement.json with the author's Studio entries (inp.studio_judgement) written in, and one line per
+    change. Every other entry, and the file's other keys, are kept as they are."""
+    path = Path(path)
+    if path.is_file():
+        load_judgement(path)  # refuse a malformed file before touching it
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        doc = {"schema": JUDGEMENT_SCHEMA, "fields": list(JUDGEMENT_FIELDS), "pages": {}}
+    pages = doc["pages"]
+    changes = []
+    for pid in [p for p in inp.order if p in inp.studio_judgement]:
+        for name in JUDGEMENT_FIELDS:
+            new = inp.studio_judgement[pid].get(name)
+            if new is None:
+                continue
+            old = (pages.get(pid) or {}).get(name)
+            if old == new:
+                continue
+            changes.append(f"{pid}  {name}  {'set' if old is None else 'replaced (was by ' + str(old.get('by')) + ')'}  by author")
+            pages.setdefault(pid, {})[name] = dict(new)
+    order = {p: i for i, p in enumerate(inp.order)}
+    doc["pages"] = {p: {f: pages[p][f] for f in JUDGEMENT_FIELDS if f in pages[p]}
+                    for p in sorted(pages, key=lambda p: (order.get(p, len(order)), p))}
+    return doc, changes
+
+
+def judgement_command(args) -> int:
+    """judgement --db EXPORT [--write]: the author's Studio form and mode into judgement.json (#410)."""
+    try:
+        inp = Inputs(ROOT, args.db)
+        doc, changes = judgement_from_export(inp, inp.judgement_path)
+    except (Refused, ValueError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
+    for c in changes:
+        print(c)
+    if not changes:
+        print("nothing to record: judgement.json already holds every form and mode in the export")
+        return 0
+    if not args.write:
+        print(f"dry run: {len(changes)} change(s); --write to record them in release/facsimile/{JUDGEMENT_FILE.name}")
+        return 0
+    tmp = inp.judgement_path.with_name(inp.judgement_path.name + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, inp.judgement_path)
+    print(f"wrote {len(changes)} change(s) to release/facsimile/{JUDGEMENT_FILE.name}")
+    return 0
 
 
 def load_related(path: Path = RELATED_FILE) -> dict:
@@ -659,7 +741,9 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     quoted = quoted_on(inp, page_id)
     form = judged(inp, page_id, "form")
     judgement = {name: card_fields.field(judged(inp, page_id, name),
-                                         "release/facsimile/judgement.json (author, readers, or null)")
+                                         f"Studio decision {name}-{page_id} (author)"
+                                         if name in (getattr(inp, "studio_judgement", {}).get(page_id) or {})
+                                         else JUDGEMENT_PROVENANCE)
                  for name in JUDGEMENT_FIELDS}
     kinds = sorted({it.get("kind") for it in items if it.get("kind")})
     cb = sp.get("cb")
@@ -1422,6 +1506,9 @@ def main(argv=None) -> int:
     qu = sub.add_parser("quoted", help="the pages holding copied passages, their sources and the author's decision")
     qu.add_argument("--db", type=Path, help="Studio export, for the author's quoted-<page> decisions")
     qu.add_argument("--json", type=Path, help="also write the list here")
+    jd = sub.add_parser("judgement", help="write the author's Studio form and mode into judgement.json (dry run by default)")
+    jd.add_argument("--db", type=Path, required=True, help="Studio export (COLLECTION/ID.json)")
+    jd.add_argument("--write", action="store_true", help="write the file (default: print what would change)")
     for name, hlp in (("report", "text summary of the posting log"),
                       ("dashboard", "private HTML page of the posting log"),
                       ("check", "exit 2 when two packages share a slot or a posted package was rebuilt")):
@@ -1443,6 +1530,8 @@ def main(argv=None) -> int:
         return log_command(args)
     if args.cmd in ("withdraw", "repost", "redate", "history"):
         return list_command(args)
+    if args.cmd == "judgement":
+        return judgement_command(args)
     if args.cmd == "limits":
         if not (args.dir / "manifest.json").is_file():
             print(f"refused: {args.dir} holds no manifest.json (not a package)", file=sys.stderr)

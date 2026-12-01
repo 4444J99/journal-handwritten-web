@@ -84,6 +84,8 @@ DECISIONS = re.compile(r"Decisions\s+(?:tab|card)|(?:Studio|→|->)\s*(?:→|->)
 DECISION_SECTIONS = [
     ("sec-echo", re.compile(r"echo(?:es)?\s+other\s+sources|echo\s+lines|lines\s+that\s+may\s+echo", re.I)),
     ("sec-visibility", re.compile(r"`vis-|flagged\s+pages?\b|personal\s+pages", re.I)),
+    # #410: the form (and mode) the author records for each page.
+    ("sec-form", re.compile(r"\b(?:form|mode)\s+of\s+(?:each|every)\s+page|\bform\s+and\s+mode\b|`form-<page>`", re.I)),
 ]
 D_CODE = re.compile(r"\bD\d{2}\b")
 SHEET = re.compile(r"`((?:docs|production|recording|claude|release|audio_build)/[^`\s]+\.(?:md|pdf|html|json|txt))`")

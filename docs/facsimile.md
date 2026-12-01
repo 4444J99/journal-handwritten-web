@@ -217,6 +217,27 @@ gate still fails more than five and `#versforms`; `public_audit.py` re-derives t
   word or from a recorded reader assignment. `card.json` `record.judgement` carries both fields;
   the caption shows `form` (with `· readers` when readers set it); only an author's form sets
   `#poetry`. Today the file is empty.
+- The Studio (#410): Decisions → "Form and mode of each page" has a form field and a mode field for
+  every page, free text with the author's examples offered as suggestions (form: free verse, blank
+  verse, iambic, stress; mode: aphorism, romantic, expressionist, modernist). Nothing is prefilled.
+  Leaving a field saves decision `form-<page>` / `mode-<page>` as `{"choice": text, "by": "author"}`;
+  emptying it deletes the decision (null). The Waiting tab opens this section for "the form of each
+  page" (`tools/author_waiting.py`, card `sec-form`).
+- With `--db EXPORT`, `tools/facsimile_post.py` reads those decisions as `by: author` entries. For
+  that page and field they take precedence over `judgement.json`; every other entry (reader
+  assignments included) still comes from the file. The card's `record.judgement.<field>.provenance`
+  then reads `Studio decision form-<page> (author)`. Without `--db` the output is unchanged. A
+  decision whose document is not `{"choice": text, "by": "author"}` is refused; an empty choice is null.
+- To commit the author's entries to the repository record:
+
+  ```
+  python3 tools/facsimile_post.py judgement --db EXPORT           # dry run: one line per change
+  python3 tools/facsimile_post.py judgement --db EXPORT --write   # write release/facsimile/judgement.json
+  ```
+
+  It adds or replaces only the author's form and mode from the export, keeps every other entry and
+  the file's `_doc`, and orders pages in notebook order. Nothing is removed: a field the author
+  emptied in the Studio stays in the file until it is taken out by hand on the author's word.
 - `release/facsimile/related.json` (`versforms.related.v1`): links the author confirmed. The card's
   `related` lists only those (today `diary1` and `diary62a`).
 - `quoted`: the sources of the page's copied passages as transcribed (`[[quoted passage: SOURCE;
