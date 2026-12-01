@@ -548,8 +548,9 @@ export function openCoordinates(opts) {
     const filters = make('div', 'vc-chips');
     filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Filter');
     for (const [kind, label] of KIND_FILTERS) {
-      const b = button(label); b.setAttribute('aria-pressed', String(filter === kind));
-      b.onclick = () => { filter = kind; drawNotes(); paint(); };
+      const b = button(label); b.setAttribute('aria-pressed', String(filter === kind)); b.dataset.filter = kind;
+      // Redrawing replaces this button; keep keyboard focus on its replacement.
+      b.onclick = () => { filter = kind; drawNotes(); paint(); drawer.querySelector(`[data-filter="${kind}"]`)?.focus(); };
       filters.append(b);
     }
     drawer.append(filters);

@@ -148,6 +148,12 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
         assert.equal(await ev('document.querySelector(".vc-drawer .vc-note").classList.contains("vc-target")'), true);
         assert.equal(await ev(`document.querySelector('.vc-w[data-coord="${target.word.coord}"]').classList.contains("vc-noted")`), true);
 
+        // 4a. Activating a notes filter from the keyboard keeps focus on it.
+        await ev('document.querySelector(".vc-drawer [data-filter=footnote]").focus()');
+        await key('Enter');
+        assert.equal(await ev('document.activeElement && document.activeElement.dataset.filter'), 'footnote');
+        await ev('document.querySelector(".vc-drawer [data-filter=all]").click()');
+
         // 4b. A word-specific note is not highlighted for another word on its line.
         await ev(`document.querySelector('.vc-w[data-coord="${target.next.coord}"]').click()`);
         assert.equal(await ev('document.querySelector(".vc-drawer .vc-note").classList.contains("vc-target")'), false);
