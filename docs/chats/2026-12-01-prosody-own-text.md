@@ -13,8 +13,9 @@ Cloud worker session for issue #253, row "Text counts": count the author's own t
 - `source/prosody/*.json` rewritten with `tools/prosody.py write`: 90 pages change their counts,
   186 lines are not own, 8 pages hold no own text. `diary1` is unchanged (6 stanzas, 22 lines,
   90 words, 103 syllables).
-- `audio_build/` measurements and option scores for `diary1` regenerated with
-  `tools/poem_audio.py` (only the input hashes change).
+- `audio_build/` regenerated with `tools/poem_audio.py`: `diary1` measurements and option scores
+  (only the input hashes change); `diary62a` measurements and option 5 (its counts change, so its
+  score, MIDI and WAV do). The edition cards and search index are rebuilt.
 - `audio_build/pronunciation/summary.json` rewritten with `tools/pronunciation.py write` (it reads
   the same own text through `prosody.page_lines`).
 - `tests/test_tag_set.py`: the meter check covers the metres the vocabulary maps (one page now
