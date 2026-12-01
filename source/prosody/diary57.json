@@ -1,0 +1,25 @@
+{
+ "schema": "prosody/1",
+ "tool": "tools/prosody.py prosody/1",
+ "page": "diary57",
+ "text_sha256": "40487c45b849692e572ba4cbfe60ae4c813e38408d468ba76913828fef5038d8",
+ "definitions": {"caesura": "candidates: a punctuation mark ending a word that is not the line's last word; after_word and after_syllable count from the line start", "characters": "characters of the line excluding whitespace", "confidence": "share of the line's syllables in a word of two or more syllables whose every dictionary pronunciation gives the same stress pattern; one-syllable words count as unsure", "dictionary_share": "share of the line's syllables whose stress came from the dictionary", "metre": "from syllables per line only: mode, share of lines within one syllable of it, mean, spread; guess regular (share >= 0.75, 4+ lines), irregular (share < 0.5, 4+ lines) or undetermined; confidence share, 1 - share, or 0; length names the binary-foot line length of the mode (regular only)", "repeat": "letter shared by lines that end on the same word; null otherwise", "rhyme": "letter shared by lines whose last words differ and have the same CMU rhyming part; null without a partner or when the last word is not in the dictionary", "stanza": "a block of the page in source/canonical.json, in page order, counted from 0", "stress": "per syllable from that pronunciation: 1 primary, 2 secondary, 0 none; null where the word is not in the dictionary", "syllables": "CMU pronouncing dictionary, first pronunciation; vowel groups (a e i o u y) for a word it lacks", "text": "the author's correction where a review holds one, else the machine reading", "words": "whitespace-separated tokens of the line"},
+ "counts": {"characters": 192, "lines": 10, "stanzas": 1, "syllables": 56, "words": 44},
+ "lines_per_stanza": {"kind": "uniform 10-line", "value": [10]},
+ "syllables_by_stanza": [[9, 4, 9, 3, 8, 5, 7, 2, 7, 2]],
+ "stress": {"confidence": 0.196, "dictionary_share": 1.0},
+ "rhyme": {"end_words_not_in_dictionary": 0, "repeated_end_lines": 2, "rhymed_lines": 0},
+ "metre": {"confidence": 0.7, "guess": "irregular", "length": null, "lines": 10, "mean": 5.6, "mode": 2, "share": 0.3, "spread": 2.615},
+ "lines": [
+  {"id":"diary57-0-0","stanza":0,"words":4,"characters":29,"syllables":9,"stress":[1,0,0,1,1,0,0,1,0],"dictionary_share":1.0,"confidence":0.222,"caesura":[{"after_word":2,"after_syllable":4,"mark":"."}],"rhyme":null,"repeat":null},
+  {"id":"diary57-0-1","stanza":0,"words":2,"characters":14,"syllables":4,"stress":[1,0,0,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary57-0-2","stanza":0,"words":7,"characters":42,"syllables":9,"stress":[1,1,1,1,1,1,0,1,0],"dictionary_share":1.0,"confidence":0.444,"caesura":[{"after_word":1,"after_syllable":1,"mark":":"}],"rhyme":null,"repeat":null},
+  {"id":"diary57-0-3","stanza":0,"words":3,"characters":11,"syllables":3,"stress":[1,1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary57-0-4","stanza":0,"words":7,"characters":24,"syllables":8,"stress":[1,0,0,1,1,1,1,1],"dictionary_share":1.0,"confidence":0.25,"caesura":[{"after_word":6,"after_syllable":7,"mark":","}],"rhyme":null,"repeat":null},
+  {"id":"diary57-0-5","stanza":0,"words":3,"characters":16,"syllables":5,"stress":[0,1,0,1,1],"dictionary_share":1.0,"confidence":0.6,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary57-0-6","stanza":0,"words":7,"characters":23,"syllables":7,"stress":[1,1,1,1,1,1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":"a"},
+  {"id":"diary57-0-7","stanza":0,"words":2,"characters":5,"syllables":2,"stress":[1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary57-0-8","stanza":0,"words":7,"characters":22,"syllables":7,"stress":[1,1,1,1,1,1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":"a"},
+  {"id":"diary57-0-9","stanza":0,"words":2,"characters":6,"syllables":2,"stress":[1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null}
+ ]
+}

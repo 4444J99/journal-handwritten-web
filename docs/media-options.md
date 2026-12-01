@@ -49,7 +49,7 @@ Tracks 5 and 6 of the record (vowels and consonants from the CMU pronouncing dic
 not rendered: the dictionary is not installed. The MIDI writer has no dependency.
 
 Every movement and sound is driven by the page's metadata and measurements: line boxes,
-syllable (vowel-group), word and ink counts, the catalogue card from `tools/facsimile_post.py`,
+syllable counts from `source/prosody/<page>.json` (`tools/prosody.py`), word and ink counts, the catalogue card from `tools/facsimile_post.py`,
 and the scan's checksum. The tool refuses to write a text file that would carry a line of the
 poem. Nothing is shown above its true size. WAV, MIDI, storyboards and the sheet are
 byte-identical for the same inputs; reels are encoded with bit-exact flags on two threads and

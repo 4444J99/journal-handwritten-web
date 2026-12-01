@@ -6,12 +6,13 @@
  "inputs": {
   "source/canonical.json": "f2d964b8d8bf2b518945e9821452e5383130ae941ba683f3c63982218dfd413f",
   "studio/data/review.json": "2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23",
-  "site/img/p/diary1.jpg": "78c4d85b8a2bd3aad0c68fe6f55f066d854af61485cd233c3fcc25f027ec23b5"
+  "site/img/p/diary1.jpg": "78c4d85b8a2bd3aad0c68fe6f55f066d854af61485cd233c3fcc25f027ec23b5",
+  "source/prosody/diary1.json": "b03ed39cd2a9fe304ea7d75b62aeedaeeed186e26d8d7f13f23a4261f5880c33"
  },
  "definitions": {
-  "syllables": "CMU pronouncing dictionary, first pronunciation; vowel-group count where a word is not in it",
-  "words": "whitespace-separated tokens of the line as recorded (author correction when there is one)",
-  "characters": "characters of the line excluding whitespace",
+  "syllables": "source/prosody/diary1.json (tools/prosody.py): CMU pronouncing dictionary, first pronunciation; vowel groups (a e i o u y) for a word it lacks",
+  "words": "source/prosody/diary1.json: whitespace-separated tokens of the line",
+  "characters": "source/prosody/diary1.json: characters of the line excluding whitespace",
   "ink": "share of pixels darker than 120/255 inside the line box, on site/img/p/diary1.jpg (1135 x 1600)",
   "ink_profile": "the line box cut into 64 equal columns, left to right; ink share of each",
   "box": "line box as fractions of the page: x1, y1, x2, y2",

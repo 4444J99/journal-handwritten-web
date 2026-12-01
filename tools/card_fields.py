@@ -14,10 +14,9 @@ or the chronology. Values are deterministic: the same inputs give the same recor
 here reads the clock or the network.
 
 Blocks:
-  prosody        measured from the transcription (the author's correction where a review holds
-                 one, else the machine reading): lines, stanzas, stanza shape, syllables per line,
-                 per stanza and in total (vowel-group count), and a metre guess whose confidence
-                 is a number, not prose.
+  prosody        read from the page's prosody file, source/prosody/<page>.json (tools/prosody.py,
+                 the single source; #256): lines, stanzas, stanza shape, syllables per line, per
+                 stanza and in total, and a metre guess whose confidence is a number, not prose.
   scan           the scan provenance: recorded value, date, clock time, time zone, precision,
                  basis, archive, device, pixel size, what the files embed.
   planets        geocentric ecliptic longitudes of the Sun, Moon and planets for each event dated
@@ -56,19 +55,13 @@ WEATHER_CACHE = ROOT / "release" / "facsimile" / "weather-cache.json"
 CHRONOLOGY = ROOT / "source" / "chronology.json"
 UNKNOWN = "unknown"
 
-PROSODY_PROV = "computed: tools/card_fields.py prosody/1 from the transcription (author's correction where reviewed, else the machine reading)"
-SYLLABLE_PROV = PROSODY_PROV + "; syllables are vowel groups (a e i o u y), the card's own basis"
-METRE_PROV = "computed: tools/card_fields.py metre/1 from syllables per line (no stress dictionary: the foot is not measured)"
+PROSODY_PROV = "computed: tools/prosody.py prosody/1, source/prosody/<page>.json, from the transcription (author's correction where reviewed, else the machine reading)"
+SYLLABLE_PROV = PROSODY_PROV + "; syllables from the CMU pronouncing dictionary, vowel groups (a e i o u y) for a word it lacks"
+METRE_PROV = PROSODY_PROV + "; metre from syllables per line only (the file's stress per syllable is not used here)"
 PLANET_PROV = "computed: tools/card_fields.py planets/1, P. Schlyter, 'How to compute planetary positions' (stjarnhimlen.se/comp/ppcomp.html), offline"
 SET_PROV = "set value: release/facsimile/set-C.json"
 SCAN_PROV = "scan provenance: release/facsimile/set-C.json scan_provenance (the 2026-11-29 record, #207 'Scan provenance')"
 DATE_PROV = "computed: tools/card_fields.py date-estimate/1"
-
-STANZA_NAMES = {1: "monostich", 2: "couplet", 3: "tercet", 4: "quatrain", 5: "quintain", 6: "sestet",
-                7: "septet", 8: "octave"}
-LINE_NAMES = {1: "monometer", 2: "dimeter", 3: "trimeter", 4: "tetrameter", 5: "pentameter", 6: "hexameter",
-              7: "heptameter", 8: "octameter"}
-
 
 def field(value, provenance: str) -> dict:
     return {"value": value, "provenance": provenance}
@@ -76,66 +69,18 @@ def field(value, provenance: str) -> dict:
 
 # ------------------------------------------------------------------ prosody
 
-def syllables(word: str) -> int:
-    """Vowel groups; the same count as facsimile_post.syllables (kept here so this module stands alone)."""
-    w = re.sub(r"[^a-z]", "", word.lower())
-    if not w:
-        return 0
-    return max(1, len(re.findall(r"[aeiouy]+", w)))
-
-
-def metre_guess(per_line: list[int]) -> dict:
-    """A guess at the metre from syllable counts alone.
-
-    mode       the most common syllable count (ties: the smaller)
-    share      the share of lines within one syllable of the mode
-    guess      "regular" when share >= 0.75 and at least 4 lines, "irregular" when share < 0.5,
-               "undetermined" otherwise or with fewer than 4 lines
-    confidence for "regular": share; for "irregular": 1 - share; for "undetermined": 0
-    length     the line-length name a binary foot would give the mode (mode / 2, rounded half up),
-               reported only for "regular"
-    """
-    counts = [c for c in per_line if c > 0]
-    n = len(counts)
-    if n == 0:
-        return {"guess": "undetermined", "confidence": 0.0, "mode": None, "share": None, "length": None,
-                "lines": 0, "mean": None, "spread": None}
-    freq = {}
-    for c in counts:
-        freq[c] = freq.get(c, 0) + 1
-    mode = min(freq, key=lambda c: (-freq[c], c))
-    share = round(sum(1 for c in counts if abs(c - mode) <= 1) / n, 3)
-    mean = sum(counts) / n
-    spread = round(math.sqrt(sum((c - mean) ** 2 for c in counts) / n), 3)
-    if n >= 4 and share >= 0.75:
-        guess, conf = "regular", share
-    elif n >= 4 and share < 0.5:
-        guess, conf = "irregular", round(1 - share, 3)
-    else:
-        guess, conf = "undetermined", 0.0
-    length = LINE_NAMES.get(int(mode / 2 + 0.5)) if guess == "regular" else None
-    return {"guess": guess, "confidence": conf, "mode": mode, "share": share, "length": length,
-            "lines": n, "mean": round(mean, 3), "spread": spread}
-
-
-def prosody(stanzas: list[list[str]]) -> dict:
-    """stanzas: the line texts of each block, in order."""
-    per_line = [[sum(syllables(w) for w in t.split()) for t in ls] for ls in stanzas]
-    shape = [len(ls) for ls in stanzas]
-    if not shape:
-        kind = None
-    elif len(set(shape)) == 1:
-        kind = "uniform " + STANZA_NAMES.get(shape[0], f"{shape[0]}-line")
-    else:
-        kind = "mixed"
+def prosody(doc: dict) -> dict:
+    """The record's prosody block, read from a page's prosody file (tools/prosody.py); nothing is counted here."""
+    per_line = doc["syllables_by_stanza"]
+    shape = doc["lines_per_stanza"]
     return {
-        "lines": field(sum(shape), PROSODY_PROV),
-        "stanzas": field(len(shape), PROSODY_PROV),
-        "stanza_shape": field({"lines_per_stanza": shape, "kind": kind}, PROSODY_PROV),
+        "lines": field(doc["counts"]["lines"], PROSODY_PROV),
+        "stanzas": field(doc["counts"]["stanzas"], PROSODY_PROV),
+        "stanza_shape": field({"lines_per_stanza": shape["value"], "kind": shape["kind"]}, PROSODY_PROV),
         "syllables_per_line": field(per_line, SYLLABLE_PROV),
-        "syllables_per_stanza": field([sum(s) for s in per_line], SYLLABLE_PROV),
-        "syllables_total": field(sum(sum(s) for s in per_line), SYLLABLE_PROV),
-        "metre": field(metre_guess([c for s in per_line for c in s]), METRE_PROV),
+        "syllables_per_stanza": field([sum(x) for x in per_line], SYLLABLE_PROV),
+        "syllables_total": field(doc["counts"]["syllables"], SYLLABLE_PROV),
+        "metre": field(doc["metre"], METRE_PROV),
     }
 
 
@@ -504,7 +449,7 @@ CARD_PROVENANCE = {
 }
 
 
-def build_record(*, stanzas: list[list[str]], tval: dict, set_doc: dict, piece_ids: list[str],
+def build_record(*, prosody_doc: dict, tval: dict, set_doc: dict, piece_ids: list[str],
                  chron: dict | None, cache: dict, card_keys: list[str], page_id: str | None = None,
                  provenance: dict | None = None) -> dict:
     """The computed record for one page. card_keys: 'domain.field' for every displayed card field;
@@ -523,7 +468,7 @@ def build_record(*, stanzas: list[list[str]], tval: dict, set_doc: dict, piece_i
         planets["written"] = field(UNKNOWN, DATE_PROV + ": the date of writing is not known to the day")
     return {
         "version": field(RECORD_VERSION, "fixed: tools/card_fields.py RECORD_VERSION"),
-        "prosody": prosody(stanzas),
+        "prosody": prosody(prosody_doc),
         "scan": scan,
         "planets": planets,
         "weather": weather_block(written_day, tval.get("written.place"), cache),

@@ -152,8 +152,10 @@ Every value is metadata, a measurement or a set value in `release/facsimile/set-
 2026-11-29 record's findings): `frame.page` from the page's crop box on its spread; `fixity` is
 the first 16 hex digits of the sha256 of `site/img/p/<page>.jpg`; the scan `date` and `time` are the file time where
 the record gives one (`diary1`, `diary11` spreads) and otherwise the set's file date; words,
-characters and lines use the author's corrections where a review holds one; syllables are
-vowel-group counts (the card says so); `ink.cover` is the share of pixels darker than 120/255 in
+characters, lines and syllables are read from the page's prosody file `source/prosody/<page>.json`
+(`tools/prosody.py`, see `docs/prosody.md`), which uses the author's corrections where a review
+holds one; syllables are CMU pronouncing dictionary counts, vowel groups for a word the dictionary
+lacks (the card says so: `CMU, else vowel groups`); `ink.cover` is the share of pixels darker than 120/255 in
 the repository scan; `open` is the number of uncertain-reading notes. `entered` and `rev.date`
 are the slated day given with `--date`, never the clock, so the same inputs give the same bytes.
 
@@ -168,7 +170,7 @@ package's record against it. Deterministic: no clock, no network.
 
 | Block | Fields | How |
 |---|---|---|
-| `prosody` | `lines`, `stanzas`, `stanza_shape` (lines per stanza; `uniform <name>` or `mixed`), `syllables_per_line`, `syllables_per_stanza`, `syllables_total`, `metre` | From the transcription: the author's correction where a review holds one, else the machine reading. Syllables are vowel groups, the displayed card's basis. `metre` comes from syllable counts only (no stress dictionary, so the foot is not measured): `mode`, `share` of lines within one syllable of it, `mean`, `spread`, and `guess` = `regular` (share ≥ 0.75, at least 4 lines; `length` names the binary-foot line length of the mode), `irregular` (share < 0.5) or `undetermined`; `confidence` is share, 1 − share, or 0. |
+| `prosody` | `lines`, `stanzas`, `stanza_shape` (lines per stanza; `uniform <name>` or `mixed`), `syllables_per_line`, `syllables_per_stanza`, `syllables_total`, `metre` | Read from `source/prosody/<page>.json` (`tools/prosody.py`, the single source; `docs/prosody.md`); nothing is counted in the card tools. Syllables: CMU pronouncing dictionary, first pronunciation, vowel groups for a word it lacks. `metre` comes from syllable counts only: `mode`, `share` of lines within one syllable of it, `mean`, `spread`, and `guess` = `regular` (share ≥ 0.75, at least 4 lines; `length` names the binary-foot line length of the mode), `irregular` (share < 0.5) or `undetermined`; `confidence` is share, 1 − share, or 0. Stress, rhyme and caesura candidates are in the prosody file. |
 | `scan` | `recorded`, `date`, `clock_time`, `time_zone`, `precision`, `basis`, `device`, `archive`, `spread_pixels`, `resolution`, `embedded_metadata` | `set-C.json` `time` (with the spread's override) and `scan_provenance`, the 2026-11-29 record's findings (#207, "Scan provenance"). File times carry no time zone, so `time_zone` is `unknown`. |
 | `planets` | one chart per event dated to the day: `scanned` always, `written` once the writing is known to the day (else `unknown`) | P. Schlyter, "How to compute planetary positions" (stjarnhimlen.se/comp/ppcomp.html): orbital elements of date, Kepler's equation, the main lunar, Jupiter, Saturn and Uranus perturbation terms; geocentric ecliptic longitude, tropical, equinox of date, with sign and degree in sign. A local time with no zone can mean any UTC instant from 14 h before to 12 h after it (a day: 10:00 the day before to 12:00 the day after), so the chart is computed at the middle of that window and each body's `uncertainty` is the most it moves across it. Checked against astropy every 97 days, 1990–2026: Moon within 5′, other bodies within 3′. |
 | `weather` | `value`, `reason`, `source` | Only when the writing is dated to the day and `written.place` is a city-level place; then from `release/facsimile/weather-cache.json` (source named in the file: Open-Meteo Historical Weather API, ERA5 reanalysis requested explicitly with `models=era5`, CC BY 4.0). Otherwise `unknown` with the reason. |

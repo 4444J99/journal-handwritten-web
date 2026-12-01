@@ -1,0 +1,32 @@
+{
+ "schema": "prosody/1",
+ "tool": "tools/prosody.py prosody/1",
+ "page": "diary63",
+ "text_sha256": "6cf87e328c1f2765cf4bb4039afceafc6e3792d4dcd7b85132a2ca459dacb954",
+ "definitions": {"caesura": "candidates: a punctuation mark ending a word that is not the line's last word; after_word and after_syllable count from the line start", "characters": "characters of the line excluding whitespace", "confidence": "share of the line's syllables in a word of two or more syllables whose every dictionary pronunciation gives the same stress pattern; one-syllable words count as unsure", "dictionary_share": "share of the line's syllables whose stress came from the dictionary", "metre": "from syllables per line only: mode, share of lines within one syllable of it, mean, spread; guess regular (share >= 0.75, 4+ lines), irregular (share < 0.5, 4+ lines) or undetermined; confidence share, 1 - share, or 0; length names the binary-foot line length of the mode (regular only)", "repeat": "letter shared by lines that end on the same word; null otherwise", "rhyme": "letter shared by lines whose last words differ and have the same CMU rhyming part; null without a partner or when the last word is not in the dictionary", "stanza": "a block of the page in source/canonical.json, in page order, counted from 0", "stress": "per syllable from that pronunciation: 1 primary, 2 secondary, 0 none; null where the word is not in the dictionary", "syllables": "CMU pronouncing dictionary, first pronunciation; vowel groups (a e i o u y) for a word it lacks", "text": "the author's correction where a review holds one, else the machine reading", "words": "whitespace-separated tokens of the line"},
+ "counts": {"characters": 277, "lines": 17, "stanzas": 1, "syllables": 80, "words": 60},
+ "lines_per_stanza": {"kind": "uniform 17-line", "value": [17]},
+ "syllables_by_stanza": [[4, 2, 6, 7, 6, 5, 4, 2, 4, 4, 4, 5, 7, 4, 6, 6, 4]],
+ "stress": {"confidence": 0.375, "dictionary_share": 0.975},
+ "rhyme": {"end_words_not_in_dictionary": 0, "repeated_end_lines": 0, "rhymed_lines": 0},
+ "metre": {"confidence": 0.0, "guess": "undetermined", "length": null, "lines": 17, "mean": 4.706, "mode": 4, "share": 0.529, "spread": 1.446},
+ "lines": [
+  {"id":"diary63-0-0","stanza":0,"words":3,"characters":16,"syllables":4,"stress":[1,1,1,2],"dictionary_share":1.0,"confidence":0.5,"caesura":[{"after_word":2,"after_syllable":2,"mark":","}],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-1","stanza":0,"words":2,"characters":8,"syllables":2,"stress":[1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-2","stanza":0,"words":5,"characters":21,"syllables":6,"stress":[1,0,1,1,1,1],"dictionary_share":1.0,"confidence":0.333,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-3","stanza":0,"words":7,"characters":26,"syllables":7,"stress":[1,1,1,1,1,1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-4","stanza":0,"words":3,"characters":19,"syllables":6,"stress":[0,1,0,1,2,1],"dictionary_share":1.0,"confidence":0.667,"caesura":[{"after_word":1,"after_syllable":2,"mark":","},{"after_word":2,"after_syllable":4,"mark":","}],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-5","stanza":0,"words":4,"characters":20,"syllables":5,"stress":[1,1,1,0,1],"dictionary_share":1.0,"confidence":0.4,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-6","stanza":0,"words":4,"characters":10,"syllables":4,"stress":[1,1,1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-7","stanza":0,"words":2,"characters":6,"syllables":2,"stress":[1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-8","stanza":0,"words":2,"characters":18,"syllables":4,"stress":[0,1,1,0],"dictionary_share":1.0,"confidence":1.0,"caesura":[{"after_word":1,"after_syllable":2,"mark":","}],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-9","stanza":0,"words":3,"characters":13,"syllables":4,"stress":[1,0,1,1],"dictionary_share":1.0,"confidence":0.5,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-10","stanza":0,"words":3,"characters":10,"syllables":4,"stress":[1,0,1,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-11","stanza":0,"words":3,"characters":20,"syllables":5,"stress":[1,1,0,1,2],"dictionary_share":1.0,"confidence":0.8,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-12","stanza":0,"words":5,"characters":21,"syllables":7,"stress":[0,0,1,1,1,0,1],"dictionary_share":1.0,"confidence":0.571,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-13","stanza":0,"words":3,"characters":12,"syllables":4,"stress":[1,0,0,1],"dictionary_share":1.0,"confidence":0.5,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-14","stanza":0,"words":4,"characters":20,"syllables":6,"stress":[0,1,null,null,1,0],"dictionary_share":0.667,"confidence":0.333,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-15","stanza":0,"words":4,"characters":21,"syllables":6,"stress":[1,1,1,0,0,1],"dictionary_share":1.0,"confidence":0.0,"caesura":[],"rhyme":null,"repeat":null},
+  {"id":"diary63-0-16","stanza":0,"words":3,"characters":16,"syllables":4,"stress":[1,1,1,0],"dictionary_share":1.0,"confidence":0.5,"caesura":[],"rhyme":null,"repeat":null}
+ ]
+}

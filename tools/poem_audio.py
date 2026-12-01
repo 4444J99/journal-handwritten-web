@@ -75,27 +75,6 @@ def clamp(v, lo, hi):
 
 # ------------------------------------------------------------------ measure (reads the repo once)
 
-def cmu_syllables():
-    """The CMU pronouncing dictionary when installed, else None (vowel groups are used)."""
-    try:
-        import pronouncing  # noqa: F401
-    except ImportError:
-        return None
-    return pronouncing
-
-
-def word_syllables(word: str, pron) -> int:
-    w = re.sub(r"[^a-z']", "", word.lower())
-    if not w.strip("'"):
-        return 0
-    if pron is not None:
-        ph = pron.phones_for_word(w) or pron.phones_for_word(w.replace("'", ""))
-        if ph:
-            return pron.syllable_count(ph[0])
-    w = w.replace("'", "")
-    return max(1, len(re.findall(r"[aeiouy]+", w)))
-
-
 def measure(page_id: str, root: Path = ROOT) -> dict:
     sys.path.insert(0, str(root / "tools"))
     import facsimile_post as fp
@@ -111,7 +90,12 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
     with Image.open(scan) as im:
         gray = im.convert("L")
     w, h = gray.size
-    pron = cmu_syllables()
+    try:
+        pros = fp.prosody.for_page(root, inp.canon, inp.reviews, page_id)
+    except fp.prosody.Refused as e:
+        raise Refused(str(e))
+    counted = fp.prosody.by_line(pros)
+    pros_path = fp.prosody.path_for(root, page_id)
 
     def dark_share(box):
         crop = gray.crop(box)
@@ -124,9 +108,9 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
             box = (ln.get("geometry") or {}).get("studioBox")
             if not box:
                 continue
-            text, st = fp.line_text(inp, ln)
+            cnt = counted[ln["id"]]
+            st = fp.line_text(inp, ln)[1]
             status[st] = status.get(st, 0) + 1
-            words = text.split()
             x1, y1 = max(0, int(box[0] * w)), max(0, int(box[1] * h))
             x2, y2 = min(w, int(math.ceil(box[2] * w))), min(h, int(math.ceil(box[3] * h)))
             profile = []
@@ -136,9 +120,9 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
                 profile.append(round(dark_share((cx1, y1, max(cx1 + 1, cx2), y2)), 4))
             lines.append({
                 "stanza": s,
-                "syllables": sum(word_syllables(x, pron) for x in words),
-                "words": len(words),
-                "characters": len(re.sub(r"\s", "", text)),
+                "syllables": cnt["syllables"],
+                "words": cnt["words"],
+                "characters": cnt["characters"],
                 "ink": round(dark_share((x1, y1, x2, y2)), 4),
                 "box": [round(v, 4) for v in box],
                 "ink_profile": profile,
@@ -160,12 +144,12 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
             "source/canonical.json": sha256_bytes(inp.canon_path.read_bytes()),
             "studio/data/review.json": sha256_bytes(inp.review_path.read_bytes()),
             f"site/img/p/{page_id}.jpg": sha256_bytes(scan_bytes),
+            f"source/prosody/{page_id}.json": sha256_bytes(pros_path.read_bytes()),
         },
         "definitions": {
-            "syllables": ("CMU pronouncing dictionary, first pronunciation; vowel-group count where a word "
-                          "is not in it" if pron is not None else "vowel-group count (a, e, i, o, u, y)"),
-            "words": "whitespace-separated tokens of the line as recorded (author correction when there is one)",
-            "characters": "characters of the line excluding whitespace",
+            "syllables": f"source/prosody/{page_id}.json (tools/prosody.py): " + fp.prosody.DEFINITIONS["syllables"],
+            "words": f"source/prosody/{page_id}.json: " + fp.prosody.DEFINITIONS["words"],
+            "characters": f"source/prosody/{page_id}.json: " + fp.prosody.DEFINITIONS["characters"],
             "ink": f"share of pixels darker than {INK_THRESHOLD}/255 inside the line box, on site/img/p/{page_id}.jpg ({w} x {h})",
             "ink_profile": f"the line box cut into {PROFILE_COLUMNS} equal columns, left to right; ink share of each",
             "box": "line box as fractions of the page: x1, y1, x2, y2",

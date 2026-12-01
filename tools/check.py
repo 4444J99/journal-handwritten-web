@@ -477,6 +477,17 @@ def main() -> int:
     problems += len(log_problems)
     print(f"posting log: {len(log_problems)} problem(s)")
 
+    # the single source of every page's prosody (#256): present, well-formed, current.
+    # A checkout without the canonical source (a scratch fixture) has no pages to measure.
+    prosody_problems = []
+    if (ROOT / "source" / "canonical.json").is_file() and (ROOT / "tools" / "prosody.py").is_file():
+        import prosody
+        prosody_problems = prosody.run_check(ROOT)
+    for p in prosody_problems:
+        print(f"PROSODY {p}  (python3 tools/prosody.py write)")
+    problems += len(prosody_problems)
+    print(f"prosody: {len(prosody_problems)} problem(s)")
+
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
 

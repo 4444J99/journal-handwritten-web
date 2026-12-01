@@ -36,9 +36,8 @@ class Measurements(unittest.TestCase):
     def test_measure_reproduces_the_committed_file(self):
         try:
             import PIL  # noqa: F401
-            import pronouncing  # noqa: F401
         except ImportError:
-            self.skipTest("Pillow and pronouncing are needed to re-measure")
+            self.skipTest("Pillow is needed to re-measure")
         self.assertEqual(pa.dump(pa.measure("diary1")), MEAS.read_bytes())
 
     def test_refuses_text_in_measurements(self):

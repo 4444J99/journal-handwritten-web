@@ -14,9 +14,10 @@ python3 tools/poem_audio.py render audio_build/measurements/diary1.json --option
     --bpm 18 24 --wav-bpm 24 --out NEW_DIR
 ```
 
-- `measure` reads `source/canonical.json`, `studio/data/review.json` (author corrections) and
-  `site/img/p/<page>.jpg`, with Pillow and, when installed, the CMU pronouncing dictionary
-  (`pronouncing`). It writes numbers only.
+- `measure` reads `source/canonical.json`, `studio/data/review.json` (author corrections),
+  `site/img/p/<page>.jpg` (with Pillow) and the page's prosody file `source/prosody/<page>.json`
+  (`tools/prosody.py`, `docs/prosody.md`), from which it takes syllables, words and characters
+  per line instead of counting them. It writes numbers only.
 - `options` and `render` read only the measurements file and use only the Python standard
   library (`wave`, `struct`, `math`, `array`). No numpy, no ffmpeg, no MIDI package.
 - Exit codes: 0 written, 64 usage error or refused (unknown page, malformed measurements, a
@@ -40,9 +41,9 @@ python3 tools/poem_audio.py render audio_build/measurements/diary1.json --option
 | Field | Definition |
 |---|---|
 | `lines[].stanza` | stanza number, 0-based, in page order (blocks with line geometry) |
-| `lines[].syllables` | CMU pronouncing dictionary, first pronunciation; vowel-group count for a word it lacks (or for every word when the dictionary is not installed; the file's `definitions.syllables` says which) |
-| `lines[].words` | whitespace-separated tokens of the line as recorded (the author's correction when there is one) |
-| `lines[].characters` | characters of the line excluding whitespace |
+| `lines[].syllables` | from `source/prosody/<page>.json`: CMU pronouncing dictionary, first pronunciation; vowel-group count for a word it lacks |
+| `lines[].words` | from the prosody file: whitespace-separated tokens of the line (the author's correction when there is one) |
+| `lines[].characters` | from the prosody file: characters of the line excluding whitespace |
 | `lines[].ink` | share of pixels darker than 120/255 inside the line box, on the repository page image |
 | `lines[].ink_profile` | the line box cut into 64 equal columns, left to right; ink share of each |
 | `lines[].box` | line box as fractions of the page: x1, y1, x2, y2 (`geometry.studioBox`) |
