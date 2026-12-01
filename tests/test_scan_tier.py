@@ -95,6 +95,15 @@ class ScanTierBuildTests(unittest.TestCase):
         self.assertEqual(json.loads((self.out / "data" / "scans.json").read_text())["files"], {})
         self.assertFalse((self.out / "img" / "w").exists())
 
+    def test_an_undecodable_jpeg_is_skipped_not_fatal(self):
+        (self.out / "img" / "p" / "broken.jpg").write_bytes(b"not an image")
+        res = scan_tier.build(self.out)
+        self.assertEqual(res["mapped"], 4)
+        self.assertEqual(res["skipped"], ["img/p/broken.jpg"])
+        self.assertEqual((self.out / "img" / "p" / "broken.jpg").read_bytes(), b"not an image")
+        self.assertNotIn("img/p/broken.jpg", json.loads((self.out / "data" / "scans.json").read_text())["files"])
+        self.assertEqual(scan_tier.verify(self.out), [])
+
     def test_verify_reports_tampering_orphans_and_missing_files(self):
         scan_tier.build(self.out)
         files = json.loads((self.out / "data" / "scans.json").read_text())["files"]

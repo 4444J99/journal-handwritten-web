@@ -18,7 +18,10 @@ Suites (each runs only if its files exist):
                     exports, local paths, unreleased or flagged poem text, personal names; issue #299)
     site-addresses  python3 tools/check_site_addresses.py (links and stable addresses of the built site, issue #286)
     py-tests        python3 -m unittest discover -s tests -p "test_*.py"
-    node-tests      node --test tests/*.mjs
+    node-tests      node --test tests/*.mjs   (except the phone-viewports file)
+    phone-viewports node --test tests/reader-phone-viewports.test.mjs: the reader in headless Chrome as a touch phone at
+                    360, 390 and 430 px wide, portrait and landscape, with notch and home-bar safe areas
+                    (no sideways scroll, 44 px tap targets, scan zoom capped at true size, thumb reach; #315)
     studio-cf-py    python3 -m unittest discover -s studio-cf/tests -p "test_*.py"
     studio-cf-node  node --test --test-concurrency=1 studio-cf/tests/*.test.mjs   (starts wrangler dev)
 
@@ -47,7 +50,9 @@ import sys
 import time
 from pathlib import Path
 
-SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "studio-cf-py", "studio-cf-node", "release-gate"]
+SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "studio-cf-py", "studio-cf-node", "release-gate"]
+# The headless phone-viewport tests (issue #315) run as their own suite, so the receipt names them.
+PHONE_TESTS = "reader-phone-viewports.test.mjs"
 # import name -> pip name; keep in step with requirements.txt and tools/bootstrap_env.py.
 # The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is deliberately
 # NOT preflighted here: tools/variorum_ast.py degrades gracefully without it
@@ -174,9 +179,11 @@ def plan(root, python=None):
         out.append(("site-addresses", [python, str(root / "tools" / "check_site_addresses.py")], None))
     if glob.glob(str(root / "tests" / "test_*.py")):
         out.append(("py-tests", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
-    node_files = sorted(glob.glob(str(root / "tests" / "*.mjs")))
+    node_files = sorted(f for f in glob.glob(str(root / "tests" / "*.mjs")) if Path(f).name != PHONE_TESTS)
     if node_files:
         out.append(("node-tests", ["node", "--test", "--test-reporter=tap", *node_files], "node"))
+    if (root / "tests" / PHONE_TESTS).exists():
+        out.append(("phone-viewports", ["node", "--test", "--test-reporter=tap", str(root / "tests" / PHONE_TESTS)], "node"))
     if glob.glob(str(root / "studio-cf" / "tests" / "test_*.py")):
         out.append(("studio-cf-py", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "studio-cf" / "tests"), "-p", "test_*.py"], "unittest"))
     cf_node = sorted(glob.glob(str(root / "studio-cf" / "tests" / "*.test.mjs")))

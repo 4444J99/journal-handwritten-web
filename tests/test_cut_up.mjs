@@ -19,8 +19,8 @@ assert.ok(i >= 0 && j > i, 'helper block markers not found in studio/index.html'
 assert.equal(html.indexOf(begin, i + 1), -1, 'helper block appears more than once');
 
 const ctx = vm.createContext({ URL });
-vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions; this.cutUpShuffle = cutUpShuffle; this.cutUpReplayOrder = cutUpReplayOrder; this.cutUpOrderMode = cutUpOrderMode; this.cutUpOrder = cutUpOrder;', ctx);
-const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions, cutUpShuffle, cutUpReplayOrder, cutUpOrderMode, cutUpOrder } = ctx;
+vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions; this.cutUpShuffle = cutUpShuffle; this.cutUpReplayOrder = cutUpReplayOrder; this.cutUpOrderMode = cutUpOrderMode; this.cutUpOrder = cutUpOrder; this.cutUpSources = cutUpSources;', ctx);
+const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions, cutUpShuffle, cutUpReplayOrder, cutUpOrderMode, cutUpOrder, cutUpSources } = ctx;
 // vm arrays come from another realm; compare as plain JSON.
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -125,6 +125,27 @@ test('cutTopVersionId names V[top], not the last V entry', async () => {
   assert.equal(await f('p999'), null);
 });
 
+test('cross-piece sources: own lines null, drawn lines named, erasure refuses drawn lines', () => {
+  const owners = { 'pg2-0-0': 'p001', 'pg2-0-1': 'p001', 'pg3-0-0': 'p003' };
+  const ownerOf = id => owners[id];
+  const src = cutUpSources(['pg2-0-0', 'pg3-0-0', 'pg2-0-1'], 'p001', ownerOf, 'cut-up');
+  assert.equal(JSON.stringify(src), JSON.stringify([null, { piece: 'p003', line: 'pg3-0-0' }, null]));
+  assert.throws(() => cutUpSources(['zz-0-0'], 'p001', ownerOf, 'cut-up'), /no known piece/);
+  assert.throws(() => cutUpSources(['pg2-0-0', 'pg3-0-0'], 'p001', ownerOf, 'erasure'), /erasure keeps only/);
+  assert.equal(JSON.stringify(cutUpSources(['pg2-0-1'], 'p001', ownerOf, 'erasure')), '[null]');
+});
+
+test('a drawn-in line from a reserve piece fires the release warning trigger', () => {
+  const owners = { 'pg2-0-0': 'p001', 'diary54-0-0': 'p006' };
+  const lines = ['pg2-0-0', 'diary54-0-0'];
+  const rec = cutUpRecord('p001', lines, cutUpSources(lines, 'p001', id => owners[id], 'cut-up'), '2026-12-01T00:00:00Z');
+  const poolOf = pid => (pid === 'p006' ? 'reserve' : 'series');
+  const bad = cutUpBadVersions([{ id: 'cut-x', ...rec }], poolOf, 'p001');
+  assert.equal(bad.length, 1);
+  assert.equal(bad[0].src.piece, 'p006');
+  assert.equal(cutUpBadVersions([{ id: 'cut-x', ...rec }], () => 'series', 'p001').length, 0);
+});
+
 // #54: chance versus rule is the author's call per poem; the record says which
 // was used. These vectors are pinned in tests/test_cut_up.py too, so the
 // studio's Shuffle and tools/cut_up.py stay one generator.
@@ -160,4 +181,18 @@ test('record carries a replayable order, struck lines dropped, and refuses a mis
   assert.equal(cutUpRecord('p001', ['pg2-0-0'], [null]).order, undefined);
   assert.throws(() => cutUpOrder(SRC, [], ['pg2-0-1', 'pg2-0-0']), /do not replay/);
   assert.throws(() => cutUpRecord('p001', ['pg2-0-1', 'pg2-0-0'], [null, null], null, { order: { source: SRC, steps: [] } }), /do not replay/);
+});
+
+test('a drawn-in line replays as a draw step and a removal as a remove step', () => {
+  const steps = [{ op: 'draw', line: 'pg3-0-0' }, { op: 'move', from: 3, to: 0 }, { op: 'draw', line: 'pg3-0-1' }, { op: 'remove', at: 4 }];
+  assert.deepEqual(plain(cutUpReplayOrder(SRC, steps)), ['pg3-0-0', 'pg2-0-0', 'pg2-0-1', 'pg2-0-2']);
+  assert.equal(cutUpOrderMode(steps), 'hand');
+  assert.equal(cutUpOrderMode([{ op: 'draw', line: 'pg3-0-0' }]), 'as-written');
+  const kept = ['pg3-0-0', 'pg2-0-0', 'pg2-0-2'];
+  const owners = { 'pg3-0-0': 'p003' };
+  const rec = cutUpRecord('p001', kept, cutUpSources(kept, 'p001', id => owners[id] || 'p001', 'cut-up'), null, { order: { source: SRC, steps } });
+  assert.equal(rec.order.mode, 'hand');
+  assert.equal(rec.src[0].piece, 'p003');
+  for (const bad of [{ op: 'draw', line: 'pg2-0-0' }, { op: 'draw', line: '' }, { op: 'draw' }, { op: 'remove', at: 3 }, { op: 'remove', at: -1 }])
+    assert.throws(() => cutUpReplayOrder(SRC, [bad]), /order step/);
 });
