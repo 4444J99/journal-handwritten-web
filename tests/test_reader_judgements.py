@@ -221,6 +221,24 @@ class AppendOnly(Base):
         shutil.copy(self.path, repo / rj.REL)
         self.assertEqual(rj.check(repo), [])
 
+    def test_a_base_record_that_is_not_json_is_a_problem(self):
+        repo, git = self.git_repo()
+        (repo / rj.REL).write_text("{")
+        git("add", ".")
+        git("commit", "-q", "-m", "base")
+        git("branch", "main")
+        shutil.copy(self.path, repo / rj.REL)
+        found = rj.check(repo)
+        self.assertEqual(len(found), 1)
+        self.assertIn("the base record at main is not JSON", found[0])
+
+    def test_check_py_prints_the_base_note(self):
+        import check as check_py
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(check_py.verify_reader_judgements(ROOT), [])
+        self.assertTrue(out.getvalue().startswith("reader judgements: append-only: "), out.getvalue())
+
     def test_an_entry_with_anything_beyond_the_five_fields_is_refused(self):
         self.add(PAGE, "form", "iambic")
         for key in ("name", "handle", "comment", "link", "text"):
