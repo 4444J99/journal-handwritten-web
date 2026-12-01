@@ -96,6 +96,10 @@ the tools tokenize `originalText`.
     unaddressable.
   - **Grammar parity** with `validate_coord.parse_coord`.
   - Address parse, format and resolve, markup hiding, and the `addressable` rules.
+- `tests/test_variorum_properties.mjs` (JHW #395): generated lines from a fixed seed segment
+  losslessly, tokenize exactly as the Python tool (including whitespace the two languages'
+  regex classes disagree on, such as U+0085 and U+FEFF), round-trip every word, `.C` and `.p`
+  address, and keep every existing version's coordinates when an unrelated version is added.
 - `tests/reader-coords-dialog.test.mjs`: headless Chrome over the real `site/`, with one fixture
   note served as `data/notes.json`. At 1280px and 390px wide it checks:
   - an address URL opens the selection;
@@ -119,6 +123,12 @@ No poem text is written into either test file. Real lines are read at run time.
 - Enter or Space opens the loupe.
 - Escape closes the loupe first, then the drawer, then the dialog.
 - Keys inside the dialog never reach the reader underneath.
+
+## Cite
+
+For a released version (one listed in a public build's `data/cite.json`), the bar also has a Cite
+button. It opens the reader's Cite dialog for the selected address, or for the version when nothing
+is selected (`opts.onCite`, [../cite.md](../cite.md)).
 
 ## Not done here
 

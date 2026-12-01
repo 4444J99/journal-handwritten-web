@@ -1,0 +1,9 @@
+{
+ "_doc": "Judgement fields of a page record (author, #253, 2026-12-01): form (with prosody, e.g. free verse, blank verse, iambic, stress) and mode (e.g. aphorism, romantic, expressionist, modernist). Each is assigned by the author or by readers, or stays null (a page or field not listed here is null). Entries are written only on the author's word (by: author) or from a recorded reader assignment (by: readers). Read by tools/facsimile_post.py: form is shown in the caption where set; the fifth tag is #poetry only where by is author.",
+ "schema": "versforms.judgement.v1",
+ "fields": [
+  "form",
+  "mode"
+ ],
+ "pages": {}
+}

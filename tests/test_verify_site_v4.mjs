@@ -35,7 +35,7 @@ function chromeBin() {
 }
 
 const MUST_PASS = ['menu-closed-rest', 'menu-opens-tap', 'menu-close-button', 'menu-close-esc', 'menu-close-outside',
-  'menu-open-poem', 'focus-exit-esc', 'focus-exit-tap', 'buttons-pressed', 'zoom-cap', 'upright-close', 'strip-labels',
+  'menu-open-poem', 'focus-exit-esc', 'focus-exit-tap', 'buttons-pressed', 'zoom-cap', 'upright-close', 'stack-reading', 'strip-labels',
   'theme-switch'];
 
 test('the v4 site verifier passes on site/ at desktop and phone sizes, light and dark', { timeout: 600000 }, async (t) => {

@@ -181,7 +181,7 @@ def build(inp: fp.Inputs, page_id: str, out_dir: Path) -> dict:
     for r in rows:
         row_slides, row_paths = [], []
         for i, d in enumerate(fp.DOMAINS):
-            s = fp.card_slide(card[d], i + 1, pal, background=r["background"], colour=r["frame"])
+            s = fp.card_slide(fp.slide_rows(d, card[d]), i + 1, pal, background=r["background"], colour=r["frame"])
             p = f"{r['axis']}/{slug(r['label'])}/{vf}_card-{i + 1}.jpg"
             files[p] = _jpeg(s)
             row_slides.append(s)

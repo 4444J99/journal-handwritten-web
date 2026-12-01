@@ -23,19 +23,92 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
-# Canonical tokenizer (Expansion A): a word is letters/digits/curly
-# apostrophe/straight apostrophe/internal hyphen; trailing punctuation rides
-# along as group 2. Hyphenated compounds without spaces stay one token.
-WORD_RE = re.compile(r"([A-Za-z0-9\u2019'\-]+)([^\w\s]*)")
+# Canonical tokenizer (Expansion A). A word starts at a letter, digit,
+# curly/straight apostrophe or hyphen and continues over those and over
+# combining marks, so hyphenated compounds without spaces stay one token and
+# a mark stays on its letter. Every other non-space character is punctuation:
+# it rides on the preceding word as .p[n] (or, before a line's first word, in
+# leading_punct). Punctuation written directly after a word also takes any
+# apostrophes, hyphens and marks that follow it ("x#-y" is x.p1 "#", x.p2 "-",
+# then y). Nothing in a line is dropped: the segments from line_segments()
+# join back to the exact line (JHW #395).
+#
+# Letters and digits are Unicode categories L* / N*, combining marks M*,
+# whitespace is str.isspace(). site/reader-coords.js uses the same classes.
+JOINERS = "'\u2019-"
 
 TERMINAL_PUNCT = (".", "?", "!")
 
-# Punctuation that can never be a word character; anything in a gap between
-# word matches is attached to the preceding word's punct list (so "Gone ?"
-# keeps its "?" as W.p1 instead of dropping it).
-GAP_PUNCT_RE = re.compile(r"[^\w\s]+")
+WORD_START = ("alnum", "joiner")
+WORD_CONTINUE = ("alnum", "joiner", "mark")
+
+
+def char_class(ch):
+    """"space", "alnum", "joiner", "mark" or "punct" for one code point."""
+    if ch.isspace():
+        return "space"
+    if ch in JOINERS:
+        return "joiner"
+    cat = unicodedata.category(ch)
+    if cat[0] in "LN":
+        return "alnum"
+    if cat[0] == "M":
+        return "mark"
+    return "punct"
+
+
+def line_segments(text):
+    """Lossless segmentation of one line, in order.
+
+    Returns [{"kind": "word" | "punct" | "space", "text", "start"}] where
+    start is a code-point offset; "".join(s["text"]) == text always. A
+    "punct" segment is one run of punctuation; build_line_ast attaches its
+    characters as .p[n] and lets a run that holds . ? or ! end a sentence.
+    """
+    n = len(text)
+    classes = [char_class(ch) for ch in text]
+    segments = []
+
+    def run(i, kinds):
+        j = i
+        while j < n and classes[j] in kinds:
+            j += 1
+        return j
+
+    i = 0
+    while i < n:
+        c = classes[i]
+        if c == "space":
+            j, kind = run(i, ("space",)), "space"
+        elif c in WORD_START:
+            j, kind = run(i, WORD_CONTINUE), "word"
+            segments.append({"kind": kind, "text": text[i:j], "start": i})
+            i = j
+            if i < n and classes[i] == "punct":
+                j, kind = run(i, ("punct", "mark", "joiner")), "punct"
+            else:
+                continue
+        else:
+            j, kind = run(i, ("punct", "mark")), "punct"
+        segments.append({"kind": kind, "text": text[i:j], "start": i})
+        i = j
+    return segments
+
+
+def word_chars(word):
+    """The .C units of a word: each code point that is not a combining mark
+    starts a character, and following combining marks stay with it, so
+    ``e`` + U+0301 is one character. The units join back to the word."""
+    out = []
+    for ch in word:
+        if out and unicodedata.category(ch)[0] == "M":
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
 
 
 def enrichment_available():
@@ -101,14 +174,17 @@ class Enricher:
     def syllables(self, word):
         """Record's get_syllables: CMU stresses + pyphen split; "?" when unknown."""
         self._load()
+        if self.pyphen_dic is None:
+            # Checked first: without a dictionary the answer never depends on
+            # CMU, so a disabled or bare build does not retry a failing
+            # import for every word.
+            return [{"id": "s1", "text": word, "stress": "?"}]
         clean = re.sub(r"[^A-Za-z]", "", word).lower()
         try:
             import pronouncing
             phones = pronouncing.phones_for_word(clean) if clean else []
         except Exception:
             phones = []
-        if self.pyphen_dic is None:
-            return [{"id": "s1", "text": word, "stress": "?"}]
         parts = self.split(word)
         stresses = pronouncing.stresses(phones[0]) if phones else ""
         if stresses and len(stresses) == 1:
@@ -165,7 +241,8 @@ def _morphemes_for(word_text, overlapping_tokens):
 
 def build_line_ast(line_text, stanza_id, line_id, sentence_tracker, enricher=None):
     """Build word nodes for one line. sentence_tracker is {"current": int}
-    and is advanced, poem-globally, after terminal punctuation.
+    and is advanced, poem-globally, after terminal punctuation (at most once
+    between two words; it records that in its "ended" key).
 
     Each word node: id, sentence_id, coord, text, punct[], ud{}, morphemes[],
     syllables[], chars[]. Punctuation attached to a word is never counted in
@@ -175,29 +252,36 @@ def build_line_ast(line_text, stanza_id, line_id, sentence_tracker, enricher=Non
     doc = enricher.doc(line_text)
     tokens = list(doc) if doc is not None else []
     words_out = []
-    w_idx = 0
-    prev_end = 0
-    for match in WORD_RE.finditer(line_text):
-        word_str, punct_str = match.group(1), match.group(2)
-        start_char, end_char = match.span(1)
-        # Standalone punctuation in the gap before this word (e.g. the "?"
-        # in "Gone ?") belongs to the previous word, not to the void.
-        if words_out and start_char > prev_end:
-            gap = line_text[prev_end:start_char]
-            for ch in GAP_PUNCT_RE.findall(gap):
-                for g in ch:
-                    words_out[-1]["punct"].append(
-                        {"id": f"p{len(words_out[-1]['punct']) + 1}", "g": g})
-                # A run such as "..." or "?!" ends the sentence once, not once per mark.
-                if any(g in TERMINAL_PUNCT for g in ch):
-                    sentence_tracker["current"] += 1
-        w_idx += 1
+    leading = []
+    for seg in line_segments(line_text):
+        if seg["kind"] == "space":
+            continue
+        if seg["kind"] == "punct":
+            if not words_out:
+                leading.append(seg["text"])
+                continue
+            # Punctuation after a word (attached, as in "for?", or standalone,
+            # as in "Gone ?" or "The walls \u2014") belongs to that word.
+            word = words_out[-1]
+            for g in seg["text"]:
+                word["punct"].append({"id": f"p{len(word['punct']) + 1}", "g": g})
+            # A run such as "..." or "?!" ends the sentence once, not once per
+            # mark, and further runs before the next word ("a. . b") do not
+            # burn a sentence id: S stays contiguous (JHW #395).
+            if any(g in TERMINAL_PUNCT for g in seg["text"]) and not sentence_tracker.get("ended"):
+                sentence_tracker["current"] += 1
+                sentence_tracker["ended"] = True
+            continue
+        word_str = seg["text"]
+        start_char = seg["start"]
+        end_char = start_char + len(word_str)
+        sentence_tracker["ended"] = False
+        w_idx = len(words_out) + 1
         # Align spaCy tokens overlapping this canonical word span, by char
         # offset -- never by token-array parity (Expansion A).
         overlapping = [t for t in tokens if t.idx >= start_char and t.idx < end_char]
         head = overlapping[0] if overlapping else None
         s_id = f"S{sentence_tracker['current']:02d}"
-        punct = [{"id": f"p{i + 1}", "g": ch} for i, ch in enumerate(punct_str)]
         if head is not None:
             try:
                 feats = head.morph.to_dict()
@@ -211,27 +295,13 @@ def build_line_ast(line_text, stanza_id, line_id, sentence_tracker, enricher=Non
             "sentence_id": s_id,
             "coord": f"{stanza_id}.{s_id}.{line_id}.W{w_idx:02d}",
             "text": word_str,
-            "punct": punct,
+            "punct": [],
             "ud": ud,
             "morphemes": _morphemes_for(word_str, overlapping),
             "syllables": enricher.syllables(word_str),
-            "chars": [{"id": f"C{i + 1:02d}", "g": c} for i, c in enumerate(word_str)],
+            "chars": [{"id": f"C{i + 1:02d}", "g": c} for i, c in enumerate(word_chars(word_str))],
         })
-        # Advance the poem-global sentence counter on terminal punctuation.
-        if any(p in punct_str for p in TERMINAL_PUNCT):
-            sentence_tracker["current"] += 1
-        prev_end = match.end()
-    # Trailing gap punctuation (e.g. the em-dash in "The walls —").
-    if words_out and prev_end < len(line_text):
-        gap = line_text[prev_end:]
-        for ch in GAP_PUNCT_RE.findall(gap):
-            for g in ch:
-                words_out[-1]["punct"].append(
-                    {"id": f"p{len(words_out[-1]['punct']) + 1}", "g": g})
-            if any(g in TERMINAL_PUNCT for g in ch):
-                sentence_tracker["current"] += 1
-    leading = line_text[: WORD_RE.search(line_text).start()] if WORD_RE.search(line_text) else line_text
-    return words_out, {"leading_punct": GAP_PUNCT_RE.findall(leading)}
+    return words_out, {"leading_punct": leading}
 
 
 def build_piece_ast(piece_id, lines, slot=None, genesis="C", stratum="r0",
@@ -283,13 +353,15 @@ def build_piece_ast(piece_id, lines, slot=None, genesis="C", stratum="r0",
     return ast
 
 
-def load_canonical_piece(root, piece_id, version_id=None):
+def load_canonical_piece(root, piece_id, version_id=None, canonical=None):
     """Read (stanza_id, line_id, text) lines for a piece from
     source/canonical.json. Blocks are read as stanzas in document order (see
     variorum-ast-store.md); lines are poem-total L01... in reading order.
+    A caller reading many versions may pass the parsed file as canonical.
     """
     root = Path(root)
-    canonical = json.loads((root / "source" / "canonical.json").read_text())
+    if canonical is None:
+        canonical = json.loads((root / "source" / "canonical.json").read_text())
     pieces = {p["id"]: p for p in canonical["pieces"]}
     piece = pieces.get(piece_id)
     if piece is None:

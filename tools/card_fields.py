@@ -56,7 +56,7 @@ WEATHER_CACHE = ROOT / "release" / "facsimile" / "weather-cache.json"
 CHRONOLOGY = ROOT / "source" / "chronology.json"
 UNKNOWN = "unknown"
 
-PROSODY_PROV = "computed: tools/prosody.py prosody/1, source/prosody/<page>.json, from the transcription (author's correction where reviewed, else the machine reading)"
+PROSODY_PROV = "computed: tools/prosody.py prosody/2, source/prosody/<page>.json, from the own text of the transcription (author's correction where reviewed, else the machine reading; marks stripped, copied passages left out)"
 SYLLABLE_PROV = PROSODY_PROV + "; syllables from the CMU pronouncing dictionary, vowel groups (a e i o u y) for a word it lacks"
 METRE_PROV = PROSODY_PROV + "; metre from syllables per line only (the file's stress per syllable is not used here)"
 PLANET_PROV = "computed: tools/card_fields.py planets/1, P. Schlyter, 'How to compute planetary positions' (stjarnhimlen.se/comp/ppcomp.html), offline"
@@ -411,15 +411,19 @@ CARD_PROVENANCE = {
     "scan.zone": "record.scan.time_zone", "scan.precision": "record.scan.precision", "scan.basis": "record.scan.basis",
     "scan.device": "record.scan.device", "scan.resolution": "record.scan.resolution",
     "scan.embedded": "record.scan.embedded_metadata",
-    "text.domain": "fixed label", "text.piece": "studio/data/review.json items on the page",
-    "text.genre": "studio/data/review.json item kinds", "text.related": "studio/data/review.json versions on other pages",
+    "text.domain": "fixed label",
+    "text.genre": "studio/data/review.json item kinds",
+    "text.related": "release/facsimile/related.json: pages the author confirmed as related (#253)",
+    "text.quoted": "source/canonical.json: the source each copied passage on the page names, as transcribed (up to its first semicolon)",
     "text.stanzas": PROSODY_PROV, "text.lines": PROSODY_PROV, "text.words": PROSODY_PROV,
     "text.characters": PROSODY_PROV + "; spaces not counted",
     "text.ink.cover": "computed: share of scan pixels darker than 120/255",
-    "prosody.domain": "fixed label", "prosody.shape": "record.prosody.stanza_shape (kind, then lines per stanza)",
+    "prosody.domain": "fixed label",
+    "prosody.form": "record.judgement.form (release/facsimile/judgement.json: assigned by the author or readers, else null)",
+    "prosody.shape": "record.prosody.stanza_shape (kind, then lines per stanza)",
     "prosody.syllables": "record.prosody.syllables_per_line, one bracket per stanza",
     "prosody.syllables.basis": "fixed label", "prosody.per.stanza": "record.prosody.syllables_per_stanza",
-    "prosody.total": "record.prosody.syllables_total", "prosody.metre": "record.prosody.metre guess and length",
+    "prosody.syllables.total": "record.prosody.syllables_total", "prosody.metre": "record.prosody.metre guess and length",
     "prosody.confidence": "record.prosody.metre confidence", "prosody.mode": "record.prosody.metre mode and share",
     "prosody.mean": "record.prosody.metre mean and spread",
     "planets.domain": "fixed label",
@@ -430,8 +434,7 @@ CARD_PROVENANCE = {
     "state.domain": "fixed label", "state.rev": "fixed: first revision",
     "state.rev.date": "input: --date (the slated day)",
     "state.confirmed": "Studio export reviews (or source/canonical.json reviews without --db)",
-    "state.open": "source/canonical.json reader notes on the page", "state.readers": SET_PROV,
-    "state.text": SET_PROV,
+    "state.open": "source/canonical.json reader notes on the page",
 }
 
 

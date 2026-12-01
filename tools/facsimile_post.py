@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the facsimile post package for a notebook page (journal-handwritten-web #207).
 
-Release means the facsimile: the scanned page posted as an Instagram carousel with
-its catalogue card, on the lighter four-check gate (tools/facsimile_gate.py), in
+Release means the facsimile: the scanned page posted to Instagram as one image with
+its catalogue card as the caption, on the lighter four-check gate (tools/facsimile_gate.py), in
 notebook order from diary1. Verification and copyright filing gate the later
 typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
 
@@ -39,16 +39,14 @@ with thumbnails (default <out-root>/dashboard.html); `check` exits 2 when two pa
 slated for the same slot or a posted package was rebuilt. A folder marked POSTED, or a page
 in posted.json, is never rebuilt: `page` and build() refuse it.
 
-A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
-    vf-NNNN_01.jpg ...  carousel slides, 1080 x 1080, treatment 9: the full page
-                        first, then the two halves cut at the stanza gap nearest the
-                        middle (pages with one block get no halves), then one card
-                        slide per domain (object, time, scan, text, prosody, planets,
-                        state)
-    caption.txt         the catalogue card as text (every domain), then the tags
-    alt.txt             one line per slide, generated from the metadata alone
-    tags.txt            the tags, one per line: the page's tag set from its metadata
-                        (tools/tag_set.py, vocabulary release/facsimile/tags.json)
+A package (default folder release/posts/<date>/vf-NNNN/, git-ignored), in the look the author
+approved for launch (#253, 2026-12-01): one image per page, no halves and no card slides.
+    vf-NNNN_01.jpg      the one slide, 1080 x 1350: the full page on flat mid grey
+                        rgb(128,128,128) with a soft natural shadow, no coloured shadow or sliver
+    caption.txt         one plain opening line, then the catalogue card as text (every domain;
+                        an optional field only where it is set), then the five tags
+    alt.txt             one line, generated from the metadata alone
+    tags.txt            the five tags, one per line, derived from the record
     card.json           the card record: the displayed domains, then `record`, the
                         computed fields (tools/card_fields.py), each with its provenance
     gate.txt            the four-line lighter-gate report
@@ -56,16 +54,17 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
                         length, tag and slide counts, alt text, metadata
     manifest.json       sha256 of every file, the inputs' sha256, the Pillow version
 
-Colours come from release/facsimile/palette.json (the colour system as data, #249): the page
-set's shared colour around the full page, a smaller sliver per half; the card set's shared
-colour around every card, a smaller sliver per card, on the card-set background.
+Treatment 9 (blurred inverted backdrop, coloured offset shadows, half-page and card slides; colours
+from release/facsimile/palette.json, #249) is kept for the option tools (media_options.py,
+palette_options.py, sharpness_options.py); the post itself no longer uses it.
 
 Deterministic: the same inputs, --date and Pillow version give the same bytes. The
 date is an input, never the clock. The slide artwork is the repository's own page
-scan (site/img/p/<page>.jpg); neither it nor the blurred backdrop made from it is
-ever shown above its true size. Every card value is metadata,
-a measurement or a fixed set value from release/facsimile/set-C.json: no line of
-the poem appears on a card, in the caption, in the alt text or in any log.
+scan (site/img/p/<page>.jpg); it is never shown above its true size. Every card value is
+metadata, a measurement, a fixed set value from release/facsimile/set-C.json, an author-confirmed
+link (release/facsimile/related.json), a judgement field (release/facsimile/judgement.json) or
+the name of a copied passage's source as transcribed (never its words): no line of
+the poem appears on a card, in the caption, in the alt text or in any log. Counts are of the author's own text (tools/prosody.py, #253).
 
 Exit codes: 0 built (gate result in gate.txt, limits in limits.txt; the queue skips a
 page that fails either), 2 the page failed the lighter gate or a platform limit (page and
@@ -103,15 +102,31 @@ from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # n
 import prosody  # noqa: E402
 import tag_set  # noqa: E402
 
-TOOL_VERSION = "facsimile-post/4"
+TOOL_VERSION = "facsimile-post/5"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
 SET_FILE = ROOT / "release" / "facsimile" / "set-C.json"
 POSTED_FILE = ROOT / "release" / "facsimile" / "posted.json"
 PALETTE_FILE = ROOT / "release" / "facsimile" / "palette.json"
 PALETTE_SCHEMA = "versforms.facsimile-palette.v1"
+JUDGEMENT_FILE = ROOT / "release" / "facsimile" / "judgement.json"
+JUDGEMENT_SCHEMA = "versforms.judgement.v1"
+JUDGEMENT_FIELDS = ("form", "mode")
+JUDGES = ("author", "readers")
+RELATED_FILE = ROOT / "release" / "facsimile" / "related.json"
+RELATED_SCHEMA = "versforms.related.v1"
 
-# Treatment 9, as specified in the 2026-11-29 record (#207, "Specifications reached", v6),
-# on the square canvas the lane asks for.
+# The post (#253, 2026-12-01): one 1080 x 1350 image, the full page on flat mid grey with a soft
+# natural shadow (a blurred dark copy of the page's rectangle, a little below it).
+POST_W, POST_H = 1080, 1350
+POST_MARGIN = 90
+POST_GREY = (128, 128, 128)
+SHADOW_OFFSET = (0, 10)     # px right, px down
+SHADOW_BLUR = 18            # Gaussian radius, px
+SHADOW_OPACITY = 0.45       # of black, at the shadow's core
+TAG_COUNT = 5
+
+# Treatment 9, as specified in the 2026-11-29 record (#207, "Specifications reached", v6), on the
+# square canvas: kept for the option tools; the post uses the 1080 x 1350 grey look above.
 W = H = 1080
 MARGIN = 90
 PANEL_BG, INK, NUM_INK = (14, 14, 14), (240, 240, 240), (110, 110, 110)
@@ -132,13 +147,16 @@ CARD_FIELDS = {
     "time": ("domain", "written", "written.basis", "written.place", "earliest", "earliest.basis", "latest",
              "latest.basis", "precision", "weather", "entered"),
     "scan": ("domain", "date", "time", "zone", "precision", "basis", "device", "resolution", "embedded"),
-    "text": ("domain", "piece", "genre", "related", "stanzas", "lines", "words", "characters", "ink.cover"),
-    "prosody": ("domain", "shape", "syllables", "syllables.basis", "per.stanza", "total", "metre", "confidence",
-                "mode", "mean"),
+    "text": ("domain", "genre", "related", "quoted", "stanzas", "lines", "words", "characters", "ink.cover"),
+    "prosody": ("domain", "form", "shape", "syllables", "syllables.total", "syllables.basis", "per.stanza", "metre",
+                "confidence", "mode", "mean"),
     "planets": ("domain", "event", "sun", "moon", "moon.lit", "mercury", "venus", "mars", "jupiter", "saturn",
                 "uranus", "neptune"),
-    "state": ("domain", "rev", "rev.date", "confirmed", "open", "readers", "text"),
+    "state": ("domain", "rev", "rev.date", "confirmed", "open"),
 }
+# Shown in the caption only where set (#253: "form shown only where set"; the quoted line names
+# copied passages, so a page without one has none). card.json carries them always, null when unset.
+OPTIONAL_FIELDS = {("text", "quoted"), ("prosody", "form")}
 BODIES = ("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune")
 
 
@@ -318,6 +336,10 @@ class Inputs:
         self.palette = load_palette(self.palette_path)
         self.tags_path = self.root / "release" / "facsimile" / tag_set.VOCAB_FILE.name
         self.tag_vocab = tag_set.load_vocab(self.tags_path)
+        self.judgement_path = self.root / "release" / "facsimile" / JUDGEMENT_FILE.name
+        self.judgement = load_judgement(self.judgement_path)
+        self.related_path = self.root / "release" / "facsimile" / RELATED_FILE.name
+        self.related = load_related(self.related_path)
         self.weather_path = self.root / "release" / "facsimile" / card_fields.WEATHER_CACHE.name
         self.weather = card_fields.load_cache(self.weather_path)
         self.chronology_path = self.root / "source" / card_fields.CHRONOLOGY.name
@@ -362,6 +384,77 @@ class Inputs:
 
     def items_on(self, page_id: str) -> list[dict]:
         return [it for it in self.items if any(v["page"] == page_id for v in it["versions"])]
+
+
+def load_judgement(path: Path = JUDGEMENT_FILE) -> dict:
+    """{page: {field: {"value": text, "by": "author" | "readers"}}} from release/facsimile/judgement.json.
+    A missing file means every judgement field is null. Refused when malformed."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise Refused(f"judgement: cannot read {path.name}: {e}")
+    if not isinstance(doc, dict) or doc.get("schema") != JUDGEMENT_SCHEMA:
+        raise Refused(f"judgement: schema is not {JUDGEMENT_SCHEMA}")
+    pages = doc.get("pages")
+    if not isinstance(pages, dict):
+        raise Refused("judgement: pages is not an object")
+    out = {}
+    for pid, fields in pages.items():
+        if not isinstance(fields, dict):
+            raise Refused(f"judgement: {pid} is not an object")
+        for name, e in fields.items():
+            if name not in JUDGEMENT_FIELDS:
+                raise Refused(f"judgement: {pid}.{name} is not a judgement field ({', '.join(JUDGEMENT_FIELDS)})")
+            if e is None:
+                continue
+            if (not isinstance(e, dict) or set(e) != {"value", "by"} or not isinstance(e["value"], str)
+                    or not e["value"].strip() or e["by"] not in JUDGES):
+                raise Refused(f"judgement: {pid}.{name} must be null or {{value: text, by: author|readers}}")
+            out.setdefault(pid, {})[name] = {"value": e["value"].strip(), "by": e["by"]}
+    return out
+
+
+def load_related(path: Path = RELATED_FILE) -> dict:
+    """{page: sorted pages the author confirmed as related} from release/facsimile/related.json.
+    A missing file means no confirmed links. Refused when malformed."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise Refused(f"related: cannot read {path.name}: {e}")
+    if not isinstance(doc, dict) or doc.get("schema") != RELATED_SCHEMA or not isinstance(doc.get("confirmed"), list):
+        raise Refused(f"related: schema is not {RELATED_SCHEMA} with a confirmed list")
+    out: dict[str, set] = {}
+    for i, e in enumerate(doc["confirmed"]):
+        pages = e.get("pages") if isinstance(e, dict) else None
+        if (not isinstance(pages, list) or len(pages) < 2 or not all(isinstance(x, str) and x for x in pages)
+                or len(set(pages)) != len(pages) or e.get("by") != "author"):
+            raise Refused(f"related: confirmed[{i}] needs two or more distinct pages and by: author")
+        for a in pages:
+            out.setdefault(a, set()).update(x for x in pages if x != a)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def judged(inp, page_id: str, name: str) -> dict | None:
+    return (inp.judgement.get(page_id) or {}).get(name)
+
+
+def tags_for(set_doc: dict, card: dict) -> list[str]:
+    """The five tags, derived from the record (#253): the set's base tags, then form_set where the
+    author set the page's form (card.json record.judgement.form.by == author), else form_unset."""
+    t = set_doc.get("tags")
+    if not isinstance(t, dict) or not isinstance(t.get("base"), list):
+        raise Refused("set: tags must be {base, form_set, form_unset}")
+    form = (((card.get("record") or {}).get("judgement") or {}).get("form") or {}).get("value") or {}
+    tags = list(t["base"]) + [t["form_set"] if form.get("by") == "author" else t["form_unset"]]
+    if len(tags) != TAG_COUNT or len(set(tags)) != TAG_COUNT:
+        raise Refused(f"set: the derived tags are not {TAG_COUNT} distinct tags: {tags}")
+    return tags
 
 
 def load_export(path: Path) -> dict:
@@ -474,9 +567,9 @@ def record_rows(record: dict, entered) -> dict:
     rows["prosody"] = [
         ("domain", "prosody"),
         ("shape", " ".join(x for x in (shape.get("kind"), " ".join(str(n) for n in lps)) if x) or None),
-        ("syllables", syl or None), ("syllables.basis", SYLLABLE_BASIS if syl else None),
+        ("syllables", syl or None), ("syllables.total", val(pr["syllables_total"]) if syl else None),
+        ("syllables.basis", SYLLABLE_BASIS if syl else None),
         ("per.stanza", " ".join(str(n) for n in val(pr["syllables_per_stanza"]) or []) or None),
-        ("total", val(pr["syllables_total"]) if syl else None),
         ("metre", " ".join(x for x in (metre.get("guess"), metre.get("length")) if x) or None),
         ("confidence", "%.3f" % metre["confidence"] if metre.get("mode") is not None else None),
         ("mode", None if metre.get("mode") is None else
@@ -512,15 +605,24 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
                     if line_text(inp, ln)[1] in ("confirmed", "corrected"))
     open_notes = len((page.get("reader") or {}).get("u") or [])
     items = inp.items_on(page_id)
-    related = sorted({inp.vf(v["page"]) for it in items for v in it["versions"]
-                      if v["page"] != page_id and v["page"] in inp.pages})
+    related = sorted(inp.vf(q) for q in inp.related.get(page_id, []) if q in inp.pages)
+    quoted = []
+    for ls in page_blocks(inp, page_id):
+        for ln in ls:
+            for src in prosody.quoted_sources(line_text(inp, ln)[0]):
+                if src not in quoted:
+                    quoted.append(src)
+    form = judged(inp, page_id, "form")
+    judgement = {name: card_fields.field(judged(inp, page_id, name),
+                                         "release/facsimile/judgement.json (author, readers, or null)")
+                 for name in JUDGEMENT_FIELDS}
     kinds = sorted({it.get("kind") for it in items if it.get("kind")})
     cb = sp.get("cb")
     frame_page = f"{cb[2] - cb[0]} x {cb[3] - cb[1]} px" if cb and len(cb) == 4 else None
     spread_no = inp.spreads.index(sp.get("k")) + 1 if sp.get("k") in inp.spreads else None
     locus = " · ".join(x for x in (f"p.{inp.order.index(page_id) + 1}", sp.get("s"),
                                      f"spread {spread_no}" if spread_no else None) if x)
-    s_obj, s_time, s_state = inp.set["object"], inp.set["time"], inp.set.get("state", {})
+    s_obj, s_time = inp.set["object"], inp.set["time"]
     spread_over = inp.set.get("spreads", {}).get(sp.get("k"), {})
     tval = dict(s_time)
     tval.update(spread_over)
@@ -529,7 +631,10 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
         prosody_doc=pros, tval=tval, set_doc=inp.set, page_range=date_range.page_range(inp.dates, page_id),
         cache=inp.weather, card_keys=[f"{d}.{k}" for d in DOMAINS for k in CARD_FIELDS[d]],
         provenance={"object.id": inp.vf_provenance()})
+    record["judgement"] = judgement
     computed = record_rows(record, date)
+    form_text = None if form is None else (form["value"] if form["by"] == "author" else f"{form['value']} · readers")
+    computed["prosody"].insert(1, ("form", form_text))
     card = {
         "object": [("domain", "object"), ("id", vf), ("source", s_obj.get("source")), ("locus", locus),
                    ("class", s_obj.get("class")), ("medium", s_obj.get("medium")), ("frame.page", frame_page),
@@ -538,16 +643,16 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
         "time": [("domain", "time"), ("written", tval.get("written")), ("written.basis", tval.get("written.basis")),
                  ("written.place", tval.get("written.place"))] + computed["time"],
         "scan": computed["scan"],
-        "text": [("domain", "text"), ("piece", " ".join(sorted(it["id"] for it in items)) or None),
+        "text": [("domain", "text"),
                  ("genre", " · ".join(kinds) or None), ("related", " ".join(related) or None),
+                 ("quoted", " · ".join(quoted) or None),
                  ("stanzas", counts["stanzas"]), ("lines", counts["lines"]), ("words", counts["words"]),
                  ("characters", counts["characters"]),
                  ("ink.cover", "%.1f%%" % (100 * ink_cover(img)))],
         "prosody": computed["prosody"],
         "planets": computed["planets"],
         "state": [("domain", "state"), ("rev", "1"), ("rev.date", date), ("confirmed", f"{confirmed}/{counts['lines']}"),
-                  ("open", open_notes), ("readers", s_state.get("readers", "0")),
-                  ("text", s_state.get("text", "link in bio"))],
+                  ("open", open_notes)],
     }
     shown = {d: [(k, _null(x)) for k, x in card[d]] for d in DOMAINS}
     for d in DOMAINS:
@@ -564,15 +669,37 @@ def card_record(card: dict) -> dict:
     return rec
 
 
-def caption_from_files(out_dir: Path) -> str:
+def caption_from_files(out_dir: Path, set_doc: dict | None = None) -> str:
     """The caption the card record and tag list on disk call for (what the gate compares caption.txt with)."""
     rec = json.loads((out_dir / "card.json").read_text(encoding="utf-8"))
     tags = (out_dir / "tags.txt").read_text(encoding="utf-8").split()
-    return caption_text({d: list(rec[d].items()) for d in DOMAINS}, tags)
+    if set_doc is None:
+        set_doc = json.loads(SET_FILE.read_text(encoding="utf-8"))
+    return caption_text({d: list(rec[d].items()) for d in DOMAINS}, tags, set_doc)
 
 
-def caption_text(card: dict, tags: list[str]) -> str:
-    parts = ["\n".join(f"{k}  {val}" for k, val in card[d]) for d in DOMAINS]
+def opening_line(card: dict, set_doc: dict) -> str:
+    """The caption's one plain opening line (#253), filled from card values by the set's template."""
+    tpl = set_doc.get("caption") or {}
+    obj, pros = dict(card["object"]), dict(card["prosody"])
+    form = pros.get("form")
+    form = None if form in (None, "", "null") else form
+    key = "opening_with_form" if form else "opening"
+    if not isinstance(tpl.get(key), str):
+        raise Refused(f"set: caption.{key} is missing")
+    return tpl[key].format(form=form, **{"class": obj.get("class"), "medium": obj.get("medium")})
+
+
+def shown_rows(card: dict, d: str) -> list[tuple[str, str]]:
+    """A domain's rows as the caption shows them: an optional field only where it is set."""
+    return [(k, v) for k, v in card[d] if not ((d, k) in OPTIONAL_FIELDS and v in (None, "", "null"))]
+
+
+def caption_text(card: dict, tags: list[str], set_doc: dict | None = None) -> str:
+    if set_doc is None:
+        set_doc = json.loads(SET_FILE.read_text(encoding="utf-8"))
+    parts = [opening_line(card, set_doc)] + ["\n".join(f"{k}  {val}" for k, val in shown_rows(card, d))
+                                             for d in DOMAINS]
     return "\n\n".join(parts) + "\n\n" + " ".join(tags) + "\n"
 
 
@@ -720,6 +847,26 @@ def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None,
     return out
 
 
+def post_slide(img: Image.Image, geometry: list | None = None) -> Image.Image:
+    """The one slide of a post (#253): the full page, never enlarged, centred on flat mid grey
+    (POST_GREY) over a soft natural shadow. Deterministic. With `geometry`, one entry is appended
+    (the scan's true size, the part drawn, its size on the slide; facsimile_gate.check_scale)."""
+    fg = contain_no_enlarge(img, (POST_W - 2 * POST_MARGIN, POST_H - 2 * POST_MARGIN))
+    if geometry is not None:
+        geometry.append({"scan": [img.width, img.height], "source": [img.width, img.height],
+                         "drawn": [fg.width, fg.height]})
+    x, y = (POST_W - fg.width) // 2, (POST_H - fg.height) // 2
+    alpha = Image.new("L", (POST_W, POST_H), 0)
+    ImageDraw.Draw(alpha).rectangle((x + SHADOW_OFFSET[0], y + SHADOW_OFFSET[1],
+                                     x + SHADOW_OFFSET[0] + fg.width - 1, y + SHADOW_OFFSET[1] + fg.height - 1),
+                                    fill=round(255 * SHADOW_OPACITY))
+    alpha = alpha.filter(ImageFilter.GaussianBlur(SHADOW_BLUR))
+    canvas = Image.new("RGB", (POST_W, POST_H), POST_GREY)
+    canvas.paste(Image.new("RGB", (POST_W, POST_H), (0, 0, 0)), (0, 0), alpha)
+    canvas.paste(fg, (x, y))
+    return canvas
+
+
 def card_slide(rows: list[tuple[str, str]], n: int, pal: dict | None = None, background=None, colour=None) -> Image.Image:
     """Card n (1-based, domain order) of the card set. background and colour override the palette's
     card-set background and shared colour (palette_options.py renders the open choices this way)."""
@@ -731,11 +878,31 @@ def card_slide(rows: list[tuple[str, str]], n: int, pal: dict | None = None, bac
     return framed_by(bg, card_panel(rows), spec)
 
 
+def slide_rows(d: str, rows: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """A domain's rows as a card slide (option tools only) draws them: the caption-only optional fields
+    (OPTIONAL_FIELDS, #253) are left out, so the slide keeps the field list settled for it in #207."""
+    return [(k, v) for k, v in rows if (d, k) not in OPTIONAL_FIELDS]
+
+
 def card_slides(card: dict, pal: dict | None = None) -> list[Image.Image]:
-    return [card_slide(card[d], i + 1, pal) for i, d in enumerate(DOMAINS)]
+    return [card_slide(slide_rows(d, card[d]), i + 1, pal) for i, d in enumerate(DOMAINS)]
+
+
+ALT_MAX = 100   # characters of alt text the composer takes (#253 findings)
+
+
+def post_alt_lines(card: dict) -> list[str]:
+    """The post's one alt line (#253: "one line"), from the metadata alone, at most ALT_MAX characters
+    after the `Slide 1: ` label."""
+    t, o = dict(card["text"]), dict(card["object"])
+    text = f"Scan of a handwritten page, {o['medium']}, {t['lines']} lines in {t['stanzas']} blocks. {o['id']}."
+    if len(text) > ALT_MAX:
+        text = f"Scan of a handwritten page, {t['lines']} lines in {t['stanzas']} blocks. {o['id']}."
+    return [f"Slide 1: {text}"]
 
 
 def alt_lines(card: dict, halves: bool, cut_after: int | None) -> list[str]:
+    """Treatment 9's alt text (one line per page and card slide), kept for the option tools."""
     t, o = dict(card["text"]), dict(card["object"])
     lines = [f"scan of a handwritten notebook page, {o['medium']}, {t['lines']} lines in {t['stanzas']} blocks. Catalogue {o['id']}."]
     if halves:
@@ -788,11 +955,11 @@ def page_halves(inp: Inputs, page_id: str, height: int) -> tuple[float | None, b
     return cut, True, sum(1 for m in mids if m < cut)
 
 
-def package_texts(card: dict, tags: list[str], halves: bool, cut_after: int | None) -> dict[str, str]:
-    """The text files of a package: caption, alt text, tags and the card record."""
+def package_texts(card: dict, tags: list[str], set_doc: dict) -> dict[str, str]:
+    """The text files of a package: caption, alt text (one line), tags and the card record (#253)."""
     return {
-        "caption.txt": caption_text(card, tags),
-        "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
+        "caption.txt": caption_text(card, tags, set_doc),
+        "alt.txt": "\n".join(post_alt_lines(card)) + "\n",
         "tags.txt": "\n".join(tags) + "\n",
         "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
     }
@@ -807,8 +974,7 @@ def page_texts(inp: Inputs, page_id: str, date: str) -> dict[str, str]:
     with Image.open(scan) as im:
         img = im.convert("RGB")
     card = build_card(inp, page_id, date, scan_bytes, img)
-    _, halves, cut_after = page_halves(inp, page_id, img.height)
-    return package_texts(card, tag_set.page_tags(inp, page_id, inp.tag_vocab), halves, cut_after)
+    return package_texts(card, tags_for(inp.set, card), inp.set)
 
 
 def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
@@ -825,16 +991,12 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     with Image.open(scan) as im:
         img = im.convert("RGB")
     card = build_card(inp, page_id, date, scan_bytes, img)
-    tags = tag_set.page_tags(inp, page_id, inp.tag_vocab)
-    cut, halves, cut_after = page_halves(inp, page_id, img.height)
+    tags = tags_for(inp.set, card)
     geometry: list[dict] = []
-    slides = page_slides(img, cut, inp.palette, geometry)
-    if halves != (len(slides) == 3):
-        raise AssertionError("page_halves disagrees with page_slides")
-    slides += card_slides(card, inp.palette)
+    slides = [post_slide(img, geometry)]
 
     vf = card_record(card)["object"]["id"]
-    texts = package_texts(card, tags, halves, cut_after)
+    texts = package_texts(card, tags, inp.set)
     leaks = [name for name, body in texts.items() if names_music_project(body)]
     if leaks:   # before anything is written: an earlier package in out_dir is left as it was
         raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4); "
@@ -868,7 +1030,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         "people": gate.check_people(page_id, inp.flagged, inp.db.get("decisions", {})),
         "metadata": gate.check_metadata(files),
         "caption": gate.check_caption((out_dir / "caption.txt").read_text(encoding="utf-8"),
-                                      caption_from_files(out_dir), card_record(card),
+                                      caption_from_files(out_dir, inp.set), card_record(card),
                                       (out_dir / "tags.txt").read_text(encoding="utf-8").split()),
     }
     if inp.db_dir is None:
@@ -889,8 +1051,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
-                   rel(inp.palette_path): sha256_bytes(inp.palette_path.read_bytes()),
-                   rel(inp.tags_path): sha256_bytes(inp.tags_path.read_bytes()),
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.judgement_path, inp.related_path) if p.is_file()},
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
                    **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path, inp.dates_path,
                                                                      prosody.path_for(inp.root, page_id))
@@ -1212,7 +1373,7 @@ def main(argv=None) -> int:
                       ("check", "exit 2 when two packages share a slot or a posted package was rebuilt")):
         c = sub.add_parser(name, help=hlp)
         c.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
-        c.add_argument("--per-day", type=int, default=2, help="the author's pace, 1 or 2")
+        c.add_argument("--per-day", type=int, default=2, help="the author's pace, 1, 2 or 3 (a set of three)")
         if name != "check":
             c.add_argument("--today", help="first day of the window, YYYY-MM-DD (default: today, America/New_York)")
             c.add_argument("--days", type=int, default=14, help="days ahead to show (default 14)")
@@ -1282,8 +1443,8 @@ def main(argv=None) -> int:
         if args.start is None:
             print("queue needs --start (or --rebuild-queue)", file=sys.stderr)
             return 64
-        if not 1 <= args.per_day <= 2:
-            print("--per-day is 1 or 2 (the author's pace)", file=sys.stderr)
+        if args.per_day not in posting_log.PACES:
+            print("--per-day is 1, 2 or 3 (the author's pace; 3 is one set of three)", file=sys.stderr)
             return 64
         res = queue(inp, args.start, args.per_day, args.count, args.out_root)
         for s in res["slots"]:

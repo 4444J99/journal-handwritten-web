@@ -259,6 +259,8 @@ def expected_files(src, result):
         names.update(result["share"]["files"])  # share pages and card images (tools/share_cards.py, #342)
     if result.get("links"):
         names.update(short_links.files(result["links"]))  # short links and links/index.html (tools/short_links.py, #316)
+    if result.get("cite"):
+        names.add(result["cite"]["file"])  # the released pieces' citation record (tools/cite.py, #394)
     if result.get("cards"):
         names.add("data/cards.json")  # the released pages' facsimile cards (JHW #251)
     names.update(result.get("app") or [])  # installable app: manifest, icons, service worker (tools/web_app.py, #40)

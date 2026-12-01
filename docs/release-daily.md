@@ -42,7 +42,7 @@ column reads `posted.json`, so it changes with step 1 as well. See "The notebook
 
 `POSTS` defaults to `release/posts/` (git-ignored). A folder outside the repository works the
 same way; use the same `--out-root` for `posted` and `queue`. `TODAY` is the date in
-America/New_York, written `YYYY-MM-DD`. `--per-day` is 1 or 2 (the author's pace; anything else
+America/New_York, written `YYYY-MM-DD`. `--per-day` is 1, 2 or 3 (the author's pace; 3 is one set of three, #253; anything else
 is refused with exit 64).
 
 ## Where today's packages are
@@ -57,14 +57,14 @@ retired  POSTS/2026-11-30/vf-0001 -> POSTS/_superseded/2026-12-01/2026-11-30/vf-
 ```
 
 `--json` writes the same as `slots`, `skipped`, `posted` and `retired`. Each folder holds the
-slides `vf-NNNN_01.jpg` onward (full page, then the two halves when the page has a block gap,
-then one card per domain: object, time, scan, text, prosody, planets, state), `caption.txt`, `alt.txt`, `tags.txt`, `card.json`,
+one slide `vf-NNNN_01.jpg` (the full page on mid grey, 1080 x 1350; #253), `caption.txt` (opening
+line, card, five tags), `alt.txt`, `tags.txt`, `card.json`,
 `gate.txt`, `limits.txt` and `manifest.json`. `vf-NNNN` is the page's permanent id (`site/data/ids.json`).
 
 Before handing a package over, open `gate.txt`: four lines, all `PASS`; and `limits.txt`: seven
-lines, all `PASS` (Instagram's limits: square 1080 x 1080 slides, never above the scan's true size,
-caption at most 2,200 characters, at most 30 hashtags and 10 slides, alt text for every slide, no
-file metadata; see `docs/facsimile.md`, "Platform limits"). `queue` only slates passing pages, but a
+lines, all `PASS` (Instagram's limits: 1080 x 1350 slides, never above the scan's true size,
+caption at most 2,200 characters, at most 5 hashtags and 10 slides, alt text of at most 100
+characters for every slide, no file metadata; see `docs/facsimile.md`, "Platform limits"). `queue` only slates passing pages, but a
 package built by hand with `page` may fail; `page` exits 2 then and prints each failing limit as
 `limits FAIL  <check>: <detail>`. To re-check a package already built:
 `python3 tools/facsimile_post.py limits POSTS/<date>/vf-NNNN`. A failing limit means the build or
@@ -253,3 +253,9 @@ python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.j
 `python3 tools/check.py` and `python3 tools/ci_local.py`; after a content change under `site/`
 or `studio/`, `python3 tools/check.py --write` to refresh the manifest shards
 (`docs/manifest.md`).
+
+## Hand-off batch
+
+To hand a set to a posting agent: `python3 tools/facsimile_batch.py write --out-root POSTS`, then
+`python3 tools/facsimile_batch.py check POSTS/batch-<day>`. The batch carries no posting times; the
+author gives them. See `docs/facsimile.md`, "Hand-off batch".

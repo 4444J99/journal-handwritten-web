@@ -43,7 +43,7 @@ def tree(d):
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(Path(d).iterdir()) if p.is_file()}
 
 
-def jpeg(size=(1080, 1080), **kw):
+def jpeg(size=(1080, 1350), **kw):
     b = io.BytesIO()
     Image.new("RGB", size, "white").save(b, "JPEG", **kw)
     return b.getvalue()
@@ -90,15 +90,14 @@ class BuiltPackage(unittest.TestCase):
     def test_geometry_covers_the_page_slides_and_never_enlarges(self):
         man = json.loads((self.a / "manifest.json").read_text())
         geo = man["slides"]
-        self.assertEqual([g["slide"] for g in geo], ["vf-0001_01.jpg", "vf-0001_02.jpg", "vf-0001_03.jpg"])
+        self.assertEqual([g["slide"] for g in geo], ["vf-0001_01.jpg"])   # one image per page (#253)
         with Image.open(ROOT / "site" / "img" / "p" / "diary1.jpg") as im:
             true = [im.width, im.height]
         for g in geo:
             self.assertEqual(g["scan"], true)
             self.assertLessEqual(g["drawn"][0], g["source"][0])
             self.assertLessEqual(g["drawn"][1], g["source"][1])
-            self.assertLessEqual(g["backdrop"][0], true[0])
-            self.assertLessEqual(g["backdrop"][1], true[1])
+            self.assertNotIn("backdrop", g)            # flat grey: no backdrop made from the scan
         self.assertEqual(geo[0]["source"], true)   # slide 1 is the whole page
 
     def test_standalone_recheck_and_cli_pass(self):
@@ -138,23 +137,23 @@ class BuiltPackage(unittest.TestCase):
 
     # ------------------------------------------------------------ each limit fails on its own
 
-    def test_size_fails_for_a_slide_not_square(self):
+    def test_size_fails_for_a_slide_not_1080_by_1350(self):
         d = self.copy("size")
-        (d / "vf-0001_05.jpg").write_bytes(jpeg((1080, 1350)))
+        (d / "vf-0001_01.jpg").write_bytes(jpeg((1080, 1080)))
         self.assertEqual(self.failing(d), {"size"})
         rc, _, err = run(["limits", str(d)])
         self.assertEqual(rc, 2)
-        self.assertIn("limits FAIL  size: not 1080 x 1080: vf-0001_05.jpg: 1080 x 1350", err)
+        self.assertIn("limits FAIL  size: not 1080 x 1350: vf-0001_01.jpg: 1080 x 1080", err)
 
     def test_size_fails_for_a_file_that_is_not_a_jpeg(self):
         d = self.copy("notjpeg")
-        (d / "vf-0001_04.jpg").write_bytes(b"\x89PNG not a jpeg")
+        (d / "vf-0001_01.jpg").write_bytes(b"\x89PNG not a jpeg")
         self.assertIn("size", self.failing(d))
 
     def test_scale_fails_when_the_page_was_enlarged(self):
         d = self.copy("enlarged")
         man = json.loads((d / "manifest.json").read_text())
-        g = man["slides"][1]
+        g = man["slides"][0]
         g["drawn"] = [g["source"][0] + 1, g["source"][1] + 1]
         (d / "manifest.json").write_text(json.dumps(man))
         self.assertEqual(self.failing(d), {"scale"})
@@ -183,9 +182,9 @@ class BuiltPackage(unittest.TestCase):
         self.assertEqual(self.failing(d), {"caption"})
         self.assertEqual(fp.package_limits(d)["caption"][1], "2201 characters (at most 2200)")
 
-    def test_more_than_30_tags_fails(self):
+    def test_more_than_5_tags_fails(self):
         d = self.copy("tags")
-        tags = [f"#t{i}" for i in range(31)]
+        tags = [f"#t{i}" for i in range(6)]
         (d / "tags.txt").write_text("\n".join(tags) + "\n")
         self.assertEqual(self.failing(d), {"tags"})
         d2 = self.copy("tagsincaption")
@@ -194,8 +193,10 @@ class BuiltPackage(unittest.TestCase):
 
     def test_more_than_10_slides_fails(self):
         d = self.copy("slides")
-        (d / "vf-0001_11.jpg").write_bytes(jpeg())
-        alt = (d / "alt.txt").read_text() + "Slide 11: catalogue card, extra fields, white text on black.\n"
+        alt = (d / "alt.txt").read_text()
+        for n in range(2, 12):
+            (d / f"vf-0001_{n:02d}.jpg").write_bytes(jpeg())
+            alt += f"Slide {n}: an extra slide.\n"
         (d / "alt.txt").write_text(alt)
         self.assertEqual(self.failing(d), {"slides"})
         self.assertEqual(fp.package_limits(d)["slides"][1], "11 slides (at most 10)")
@@ -203,13 +204,17 @@ class BuiltPackage(unittest.TestCase):
     def test_missing_alt_text_fails(self):
         d = self.copy("alt")
         lines = (d / "alt.txt").read_text().splitlines()
-        (d / "alt.txt").write_text("\n".join(lines[:-1]) + "\n")
+        self.assertEqual(len(lines), 1)
+        (d / "alt.txt").write_text("")
         self.assertEqual(self.failing(d), {"alt"})
-        self.assertIn("no alt text for slide 10", fp.package_limits(d)["alt"][1])
+        self.assertIn("no alt text for slide 1", fp.package_limits(d)["alt"][1])
         d2 = self.copy("altempty")
-        lines[3] = "Slide 4: "
-        (d2 / "alt.txt").write_text("\n".join(lines) + "\n")
-        self.assertIn("no alt text for slide 4", fp.package_limits(d2)["alt"][1])
+        (d2 / "alt.txt").write_text("Slide 1: \n")
+        self.assertIn("no alt text for slide 1", fp.package_limits(d2)["alt"][1])
+        d4 = self.copy("altlong")
+        (d4 / "alt.txt").write_text("Slide 1: " + "x" * 101 + "\n")
+        self.assertEqual(self.failing(d4), {"alt"})
+        self.assertIn("alt text of 101 characters (at most 100)", fp.package_limits(d4)["alt"][1])
         d3 = self.copy("altgone")
         (d3 / "alt.txt").unlink()
         self.assertEqual(self.failing(d3), {"alt"})
@@ -218,9 +223,9 @@ class BuiltPackage(unittest.TestCase):
         d = self.copy("meta")
         exif = Image.Exif()
         exif[0x010F] = "maker"
-        (d / "vf-0001_06.jpg").write_bytes(jpeg(exif=exif.tobytes()))
+        (d / "vf-0001_01.jpg").write_bytes(jpeg(exif=exif.tobytes()))
         self.assertEqual(self.failing(d), {"metadata"})
-        self.assertIn("vf-0001_06.jpg: APP1 (Exif/XMP)", fp.package_limits(d)["metadata"][1])
+        self.assertIn("vf-0001_01.jpg: APP1 (Exif/XMP)", fp.package_limits(d)["metadata"][1])
 
     def test_public_audit_reports_a_failing_limit_and_a_bad_report(self):
         d = self.copy("audit")
@@ -249,11 +254,11 @@ class PackageCommand(unittest.TestCase):
     """The page and queue commands report the exact limit that failed."""
 
     def test_page_command_names_the_failing_limit_and_exits_2(self):
-        with tempfile.TemporaryDirectory() as t, mock.patch.object(gate, "SLIDES_MAX", 9):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(gate, "SLIDES_MAX", 0):
             rc, out, err = run(["page", "diary1", "--date", "2026-11-30", "--db", str(DB), "--out", str(Path(t) / "p")])
             self.assertEqual(rc, 2)
-            self.assertIn("limits FAIL  slides: 10 slides (at most 9)", err)
-            self.assertIn("5 slides    FAIL  10 slides (at most 9)", out)
+            self.assertIn("limits FAIL  slides: 1 slides (at most 0)", err)
+            self.assertIn("5 slides    FAIL  1 slides (at most 0)", out)
             self.assertEqual(json.loads((Path(t) / "p" / "manifest.json").read_text())["limits"], "fail")
 
     def test_page_command_passes_and_prints_the_limits(self):
@@ -271,7 +276,7 @@ class PackageCommand(unittest.TestCase):
             self.assertEqual(res["slots"], [])
             reasons = [s["reason"] for s in res["skipped"] if "flagged" not in s["reason"]]
             self.assertTrue(reasons)
-            self.assertTrue(all(r.startswith("platform limits failed: tags: 3 hashtags (at most 1)") for r in reasons),
+            self.assertTrue(all(r.startswith("platform limits failed: tags: 5 hashtags (at most 1)") for r in reasons),
                             reasons)
 
     def test_rebuild_queue_reports_limits(self):
@@ -308,9 +313,9 @@ class Checks(unittest.TestCase):
         self.assertFalse(gate.check_scale(["s_01.jpg", "s_02.jpg"], [dict(ok, slide="s_02.jpg")])[0])  # no full page
 
     def test_tag_count_reads_tags_and_caption(self):
-        self.assertTrue(gate.check_tag_count(["#a"] * 30, "")[0])
-        self.assertFalse(gate.check_tag_count(["#a"] * 31, "")[0])
-        self.assertFalse(gate.check_tag_count([], " ".join(f"#t{i}" for i in range(31)))[0])
+        self.assertTrue(gate.check_tag_count(["#a"] * 5, "")[0])
+        self.assertFalse(gate.check_tag_count(["#a"] * 6, "")[0])
+        self.assertFalse(gate.check_tag_count([], " ".join(f"#t{i}" for i in range(6)))[0])
         self.assertTrue(gate.check_tag_count([], "size#1 &#39; ##x " * 40)[0])   # not hashtags
 
     def test_slide_count(self):
@@ -327,6 +332,14 @@ class Checks(unittest.TestCase):
         self.assertFalse(gate.check_alt(["Slide 2: b", "Slide 1: a"], 2)[0])
         self.assertFalse(gate.check_alt(["a", "Slide 2: b"], 2)[0])
         self.assertFalse(gate.check_alt([], 1)[0])
+        self.assertTrue(gate.check_alt(["Slide 1: " + "x" * gate.ALT_MAX], 1)[0])
+        self.assertFalse(gate.check_alt(["Slide 1: " + "x" * (gate.ALT_MAX + 1)], 1)[0])
+
+    def test_scale_without_a_backdrop(self):
+        ok = {"slide": "s_01.jpg", "scan": [100, 200], "source": [100, 200], "drawn": [50, 100]}
+        self.assertTrue(gate.check_scale(["s_01.jpg"], [ok])[0])
+        self.assertFalse(gate.check_scale(["s_01.jpg"], [dict(ok, drawn=[101, 200])])[0])
+        self.assertFalse(gate.check_scale(["s_01.jpg"], [dict(ok, backdrop=None)])[0])   # present but not a size
 
     def test_check_limits_with_no_slides(self):
         res = gate.check_limits([], "", [], [], None)

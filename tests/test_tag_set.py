@@ -157,7 +157,9 @@ class FromMetadata(unittest.TestCase):
             for facet in ("form", "meter"):
                 for value in vals[facet]:
                     found.setdefault((facet, value), pid)
-        regular = [(f, v) for f, v in found if f == "meter" and v.startswith("regular ") and len(v.split()) == 2]
+        meters = {f["facet"]: f["map"] for f in self.v["facets"]}["meter"]
+        # a metre the vocabulary maps gives its tag (one it does not map, e.g. monometer, gives none)
+        regular = [(f, v) for f, v in found if f == "meter" and v in meters]
         self.assertTrue(regular)
         for facet, value in regular:
             self.assertIn("#" + value.split()[1], tag_set.page_tags(self.inp, found[(facet, value)], self.v))
@@ -227,14 +229,17 @@ class Report(unittest.TestCase):
 
 
 class Package(unittest.TestCase):
-    def test_package_carries_the_page_tags_and_the_vocabulary_hash(self):
+    def test_package_carries_the_launch_tags_not_the_vocabulary(self):
+        # since #253 the post carries the five tags derived from the record (facsimile_post.tags_for);
+        # this vocabulary is a per-piece report and no longer an input of the package
         inp = fp.Inputs(ROOT, DB)
         with tempfile.TemporaryDirectory() as d:
             fp.build(inp, "diary2", "2026-12-01", Path(d))
             tags = (Path(d) / "tags.txt").read_text().split()
-            self.assertEqual(tags, tag_set.page_tags(inp, "diary2"))
+            card = json.loads((Path(d) / "card.json").read_text())
+            self.assertEqual(tags, fp.tags_for(inp.set, card))
             man = json.loads((Path(d) / "manifest.json").read_text())
-            self.assertIn("release/facsimile/tags.json", man["inputs"])
+            self.assertNotIn("release/facsimile/tags.json", man["inputs"])
             self.assertTrue((Path(d) / "caption.txt").read_text().endswith(" ".join(tags) + "\n"))
 
     def test_audit_refuses_other_tags(self):
@@ -242,11 +247,11 @@ class Package(unittest.TestCase):
         inp = fp.Inputs(ROOT, DB)
         with tempfile.TemporaryDirectory() as d:
             fp.build(inp, "diary1", "2026-12-01", Path(d))
-            self.assertNotIn("tags.txt: not the page's tag set (tools/tag_set.py)", public_audit.audit_package(d))
-            with mock.patch.object(fp.tag_set, "page_tags", lambda inp, pid, vocab=None: ["#other"]):
+            self.assertNotIn("tags.txt: not the tags derived from the record", public_audit.audit_package(d))
+            with mock.patch.object(fp, "tags_for", lambda set_doc, card: ["#a", "#b", "#c", "#d", "#e"]):
                 other = Path(d) / "other"
                 fp.build(fp.Inputs(ROOT, DB), "diary1", "2026-12-01", other)
-            self.assertIn("tags.txt: not the page's tag set (tools/tag_set.py)", public_audit.audit_package(other))
+            self.assertIn("tags.txt: not the tags derived from the record", public_audit.audit_package(other))
 
     def test_invalid_vocabulary_stops_the_package_command(self):
         with tempfile.TemporaryDirectory() as d:

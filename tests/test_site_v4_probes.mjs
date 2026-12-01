@@ -1,4 +1,4 @@
-// The zoom-cap and upright-close checks of tools/verify_site.mjs (tools/site_v4_probes.mjs).
+// The zoom-cap, upright-close and stack-reading checks of tools/verify_site.mjs (tools/site_v4_probes.mjs).
 //
 // The verdicts are tested on hand-made probe results; the probes themselves run here against a small stand-in for
 // the page's test hooks (window.__jc), one that turns close lines upright as site/index.html does and one that does
@@ -8,8 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright, sampleVerdict, turnDeg,
-  UPRIGHT_FULL_PX, ZOOM_CAP_RANGE,
+  zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright, sampleVerdict, turnDeg, judgeStackReading,
+  UPRIGHT_FULL_PX, ZOOM_CAP_RANGE, STACK_MOVE_PX,
 } from '../tools/site_v4_probes.mjs';
 
 // ------------------------------------------------------------------ verdicts
@@ -158,4 +158,80 @@ test('probes: run in the Lines content and return the page to the content it was
   assert.equal(page.jc.state, 'pages-scatter');
   await inPage(page, zoomCapProbe);
   assert.equal(page.jc.state, 'pages-scatter');
+});
+
+// ------------------------------------------------------------------ stack-reading verdict
+// A run as tools/verify_site.mjs records it at 1280x900 (shape of the real desktop run, values rounded).
+const stackRun = (over = {}) => {
+  const top = 904, bottom = 1633, s = 0.9;
+  const base = {
+    key: 's385', vw: 1280, vh: 900,
+    open: { stack: { piece: 'p020', n: 2, pt: 0, front: 'p020-a' }, bounds: { width: 655, height: 1538, top, bottom, tall: true }, cam: { x: 0, y: top, s }, ui: false },
+    wheelY: top + 120 / s, arrowY: top + 162 / s, dragY: top + 500 / s, dragPt: 0, dragFront: 'p020-a',
+    maxY: bottom, minY: top, uiDuring: false,
+  };
+  return { ...base, ...over, open: { ...base.open, ...(over.open || {}) } };
+};
+
+test('stack reading: passes when the poem opens on its first lines at reading size and every input scrolls it, clamped', () => {
+  const [st, obs] = judgeStackReading(stackRun());
+  assert.equal(st, 'EXERCISED-PASS', obs);
+  assert.match(obs, /on its first lines/);
+  assert.match(obs, /by an upward drag 500px/);
+});
+
+test('stack reading: fails when the poem opens away from its first lines', () => {
+  const r = stackRun(); r.open = { ...r.open, cam: { ...r.open.cam, y: r.open.bounds.top + 200 } };
+  r.wheelY += 200; r.arrowY += 200; r.dragY += 200;
+  const [st, obs] = judgeStackReading(r);
+  assert.equal(st, 'EXERCISED-FAIL');
+  assert.match(obs, /opened 180px from its first lines/);
+});
+
+test('stack reading: fails when the poem opens whole (at the fit scale) instead of at reading size', () => {
+  const r = stackRun(); r.open = { ...r.open, cam: { ...r.open.cam, s: 0.4 } };
+  const [st, obs] = judgeStackReading(r);
+  assert.equal(st, 'EXERCISED-FAIL');
+  assert.match(obs, /not above the whole-sheet fit/);
+});
+
+test('stack reading: fails when a vertical drag peels the stack instead of scrolling', () => {
+  const r = stackRun({ dragY: stackRun().open.cam.y, dragPt: 1, dragFront: 'p020-b' });
+  const [st, obs] = judgeStackReading(r);
+  assert.equal(st, 'EXERCISED-FAIL');
+  assert.match(obs, /the drag peeled the stack/);
+  assert.match(obs, /an upward drag moved the poem 0px down/);
+});
+
+test('stack reading: fails when the wheel or the arrow does not scroll', () => {
+  const y = stackRun().open.cam.y;
+  assert.match(judgeStackReading(stackRun({ wheelY: y }))[1], /one wheel notch moved the poem 0px/);
+  assert.match(judgeStackReading(stackRun({ arrowY: y + (STACK_MOVE_PX - 2) / 0.9 }))[1], /the down arrow moved the poem 6px/);
+  assert.equal(judgeStackReading(stackRun({ arrowY: y }))[0], 'EXERCISED-FAIL');
+});
+
+test('stack reading: fails when scrolling is not clamped to the poem', () => {
+  const r = stackRun();
+  assert.match(judgeStackReading({ ...r, maxY: r.open.bounds.bottom + 300 })[1], /wheeling far down stopped 270px from the poem's end/);
+  assert.match(judgeStackReading({ ...r, minY: r.open.bounds.top - 100 })[1], /wheeling far up stopped -90px from the poem's first lines/);
+});
+
+test('stack reading: fails when the controls show while scrolling', () => {
+  assert.match(judgeStackReading(stackRun({ uiDuring: true }))[1], /controls were showing/);
+});
+
+test('stack reading: not exercised without a key, an opened stack, several versions or a tall poem', () => {
+  assert.equal(judgeStackReading(null)[0], 'NOT-EXERCISED');
+  assert.equal(judgeStackReading({ key: null })[0], 'NOT-EXERCISED');
+  const none = judgeStackReading({ key: 's1', open: { focus: null, state: 'pages-poem', stack: null, ui: false } });
+  assert.equal(none[0], 'NOT-EXERCISED');
+  assert.match(none[1], /focused: null; content-arrangement pages-poem/);
+  const one = stackRun(); one.open = { ...one.open, stack: { ...one.open.stack, n: 1 } };
+  assert.match(judgeStackReading(one)[1], /a single version/);
+  const short = stackRun(); short.open = { ...short.open, bounds: { ...short.open.bounds, tall: false } };
+  assert.match(judgeStackReading(short)[1], /not too tall/);
+});
+
+test('stack reading: same run, same verdict text', () => {
+  assert.deepEqual(judgeStackReading(stackRun()), judgeStackReading(stackRun()));
 });

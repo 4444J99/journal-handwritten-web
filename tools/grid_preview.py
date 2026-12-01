@@ -8,7 +8,7 @@ three columns, newest first, each tile the centred 3:4 crop the profile grid has
 (a web-sourced fact, not Instagram's own documentation; #253). It does not choose an option: every
 grid is labelled with its option's values and the manifest says `"chosen": null`.
 
-    python3 tools/grid_preview.py --out OUTSIDE_REPO/grid [--count 9] [--start PAGE] [--pages P1,P2,...]
+    python3 tools/grid_preview.py --out OUTSIDE_REPO/grid [--count 9] [--next N] [--start PAGE] [--pages P1,P2,...]
 
 Options rendered (OPTIONS below):
     grey-4x5      flat mid grey rgb(128,128,128), soft shadow, 1080 x 1350: the look the author
@@ -16,10 +16,11 @@ Options rendered (OPTIONS below):
     grey-1x1      the same look on the 1080 x 1080 square
     treatment-9   the full-page slide tools/facsimile_post.py builds today (1080 x 1080)
 
-Selection: with --pages, those pages in the order given. Otherwise the pages already posted
-(release/facsimile/posted.json) in notebook order, then the following pages in notebook order from
---start (default: the first page not posted), flagged pages held as the queue holds them, until
---count posts (default 9, three rows). The lighter gate is not run here, so the grid can show a
+Selection: with --pages, those pages in the order given. Otherwise --count posts (default 9, three
+rows): the newest pages still up on the profile (release/facsimile/posted.json; withdrawn pages are
+neither shown nor slated), then the next --next pages in notebook order from --start (default: the
+count less up to one row of current posts), passing over recorded pages and holding flagged ones as
+the queue does. When fewer upcoming pages exist, more recent posts fill the grid. The lighter gate is not run here, so the grid can show a
 page the queue would still skip for a failed check.
 
 Output (outside the repository; rendered media is never committed):
@@ -152,26 +153,44 @@ def grid(tiles_newest_first: list[Image.Image]) -> Image.Image:
     return im
 
 
+def visible_posts(posted: dict, order: list[str]) -> list[str]:
+    """The pages up on the profile now, oldest posting first (by posting day, then notebook order).
+
+    `posted` is facsimile_post.posted_pages(): a withdrawn page's value is "withdrawn D"; it is not on
+    the profile, and it is not slated again either (tools/release_list.py)."""
+    rank = {p: i for i, p in enumerate(order)}
+    up = [p for p, d in posted.items() if not str(d).startswith("withdrawn")]
+    return sorted(up, key=lambda p: (str(posted[p]), rank.get(p, len(rank))))
+
+
 def select_pages(inp: fp.Inputs, count: int, start: str | None = None, pages: list[str] | None = None,
-                 posted: dict | None = None) -> dict:
-    """{"pages": [...] in posting order, "posted": [...], "held": [{page, reason}]}."""
+                 posted: dict | None = None, upcoming: int | None = None) -> dict:
+    """{"pages": [...] oldest first, "posted": [...], "held": [{page, reason}]}.
+
+    Without `pages`: the next `upcoming` pages (default count minus up to one row of current posts) in
+    notebook order from `start`, flagged and already-recorded pages passed over, after the newest posts
+    still on the profile, `count` in all. When fewer upcoming pages exist, more recent posts fill in."""
+    posted = posted or {}
+    up = visible_posts(posted, inp.order)
     if pages:
         unknown = [p for p in pages if p not in inp.pages]
         if unknown:
             raise Refused("unknown page(s): " + ", ".join(unknown))
         if len(set(pages)) != len(pages):
             raise Refused("a page is named twice")
-        return {"pages": list(pages), "posted": [p for p in pages if p in (posted or {})], "held": []}
+        return {"pages": list(pages), "posted": [p for p in pages if p in up], "held": []}
     if count < 1:
         raise Refused("--count must be at least 1")
+    if upcoming is None:
+        upcoming = count - min(len(up), COLS, count)
+    if not 0 <= upcoming <= count:
+        raise Refused("--next must be between 0 and --count")
     if start is not None and start not in inp.pages:
         raise Refused(f"unknown page {start}")
-    posted = posted or {}
-    done = [p for p in inp.order if p in posted][:count]
-    out, held = list(done), []
+    nxt, held = [], []
     started = start is None
     for pid in inp.order:
-        if len(out) >= count:
+        if len(nxt) >= upcoming:
             break
         started = started or pid == start
         if not started or pid in posted:
@@ -179,8 +198,9 @@ def select_pages(inp: fp.Inputs, count: int, start: str | None = None, pages: li
         if pid in inp.flagged:
             held.append({"page": pid, "reason": "flagged page, held until the author rules on it"})
             continue
-        out.append(pid)
-    return {"pages": out, "posted": done, "held": held}
+        nxt.append(pid)
+    shown = up[max(0, len(up) - (count - len(nxt))):] if count > len(nxt) else []
+    return {"pages": shown + nxt, "posted": shown, "held": held}
 
 
 def _jpeg(im: Image.Image) -> bytes:
@@ -294,13 +314,16 @@ def build(inp: fp.Inputs, sel: dict, out_dir: Path) -> dict:
     files["index.html"] = page.encode()
     rel = lambda p: str(Path(p).relative_to(inp.root))  # noqa: E731
     inputs[rel(inp.canon_path)] = fp.sha256_bytes(inp.canon_path.read_bytes())
+    # treatment 9's colours come from the palette file (facsimile_post.page_slides -> default_palette)
+    inputs[rel(fp.PALETTE_FILE)] = fp.sha256_bytes(fp.PALETTE_FILE.read_bytes())
     manifest = {
         "tool": TOOL_VERSION, "pillow": PIL.__version__, "chosen": None,
         "pages": pages, "posted": sel["posted"], "held": sel["held"],
         "grid": {"columns": COLS, "order": "newest first", "tile_ratio": list(TILE_RATIO),
                  "tile_px": [TILE_W, TILE_H]},
         "options": {n: dict(o, shadow=SHADOW if o["style"] == "grey" else None,
-                            background=list(GREY) if o["style"] == "grey" else None, margin=MARGIN)
+                            background=list(GREY) if o["style"] == "grey" else None, margin=MARGIN,
+                            palette=str(fp.PALETTE_FILE.relative_to(ROOT)) if o["style"] == "treatment-9" else None)
                     for n, o in OPTIONS.items()},
         "report": report, "inputs": inputs,
         "files": {k: fp.sha256_bytes(v) for k, v in sorted(files.items())},
@@ -318,6 +341,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--count", type=int, default=9)
+    ap.add_argument("--next", type=int, dest="upcoming")
     ap.add_argument("--start")
     ap.add_argument("--pages", help="comma-separated page ids, in posting order")
     try:
@@ -330,7 +354,7 @@ def main(argv=None) -> int:
             raise Refused("--out must be outside the repository (rendered media is never committed)")
         inp = fp.Inputs(ROOT)
         pages = [p.strip() for p in a.pages.split(",") if p.strip()] if a.pages else None
-        sel = select_pages(inp, a.count, a.start, pages, fp.posted_pages(ROOT))
+        sel = select_pages(inp, a.count, a.start, pages, fp.posted_pages(ROOT), a.upcoming)
         m = build(inp, sel, out)
     except (Refused, fp.Refused) as exc:
         print(f"refused: {exc}", file=sys.stderr)
