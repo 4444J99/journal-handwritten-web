@@ -118,14 +118,18 @@ const VIEWPORTS = [
 ];
 const SCHEMES = ["light", "dark"];
 
-// v4 items in docs/plan.md, "Merged piece v4 changes". Keys are stable ids used in the report.
+// v4 items in docs/plan.md, "Merged piece v4 changes", with the menu that replaced the v4 bar. Keys are stable ids
+// used in the report.
 const V4 = [
-  ["controls-hidden-rest", "Controls: hidden at rest"],
-  ["controls-pointer-rest", "Controls: on desktop appear when the pointer rests on the bar's own place"],
-  ["controls-pointer-elsewhere", "Controls: on desktop stay hidden when the pointer rests elsewhere along the bottom edge"],
-  ["controls-margin", "Controls: sit 34px above the screen edge (desktop)"],
-  ["controls-autohide", "Controls: hide 2.8s after use"],
-  ["controls-open-poem-hides", "Controls: opening a poem hides them"],
+  // The v4 bottom bar's items (hidden at rest, shown when the pointer rests on its place and not elsewhere, 34px
+  // above the edge, hidden 2.8s after use, hidden when a poem opens) were superseded by the menu launcher the author
+  // chose on 2026-11-06 (docs/decisions.md); the menu items below replace them.
+  ["menu-closed-rest", "Menu: closed at rest; only the small launcher shows"],
+  ["menu-opens-tap", "Menu: one tap on the launcher opens it"],
+  ["menu-close-button", "Menu: Close shuts it and returns focus to the launcher"],
+  ["menu-close-esc", "Menu: Esc shuts it"],
+  ["menu-close-outside", "Menu: a tap outside shuts it without reaching the work"],
+  ["menu-open-poem", "Menu: stays closed when a poem is opened"],
   ["unfold-own-lines", "Unfold mode: a focused page's own lines are not dimmed"],
   ["canvas-tiles", "Canvas: tiles not yet composed drawn directly (no blank notched shapes)"],
   ["canvas-theme-frame", "Canvas: theme switch keeps last frame until the new one completes, then fades"],
@@ -209,83 +213,71 @@ async function runCell(cdp, baseUrl, cell) {
   cell.facts.testHooks = hooks;
   if (!ready) { for (const [k] of V4) setCheck(cell, k, "NOT-EXERCISED", "page never reached body.ready"); return finish(); }
 
-  // observer: timestamp when body loses class "ui"
-  await ev(`(()=>{window.__uiOff=null;window.__uiMo&&window.__uiMo.disconnect();window.__uiMo=new MutationObserver(()=>{if(!document.body.classList.contains("ui")&&window.__uiOff===null)window.__uiOff=performance.now()});window.__uiMo.observe(document.body,{attributes:true,attributeFilter:["class"]})})()`);
-
-  // 1. hidden at rest
+  // 1-5. the menu. The v4 bar (hidden until the pointer rested on its place, 34px above the edge, hiding 2.8s after
+  // use) was replaced by the author on 2026-11-06 (docs/decisions.md): a small launcher marked "menu" opens a menu
+  // that is otherwise closed. These checks test that design; the v4 bar's own items are retired.
+  const menuState = () => ev(`(()=>{const ov=document.querySelector("#ov"),bd=document.querySelector("#menu-backdrop"),b=document.querySelector("#b-menu");const r=b?b.getBoundingClientRect():null;const vis=e=>!!e&&!e.hidden&&getComputedStyle(e).display!=="none"&&getComputedStyle(e).visibility!=="hidden";return{open:vis(ov),backdrop:vis(bd),ui:document.body.classList.contains("ui"),expanded:b?b.getAttribute("aria-expanded"):null,launcher:!!r&&r.width>0&&r.height>0&&vis(b),lw:r?Math.round(r.width):0,lh:r?Math.round(r.height):0,active:document.activeElement?(document.activeElement.id||document.activeElement.tagName):null}})()`);
+  const isClosed = m => !m.open && !m.backdrop && !m.ui && m.expanded === "false";
+  const isOpen = m => m.open && m.ui && m.expanded === "true";
+  const fmtMenu = m => `#ov shown=${m.open}, backdrop shown=${m.backdrop}, body.ui=${m.ui}, launcher aria-expanded=${m.expanded}, focus on ${m.active}`;
+  const openMenu = async () => { await tapCenter("#b-menu"); await sleep(400); return menuState(); };
   {
-    const o = await ev(`(()=>{const ov=document.querySelector("#ov");const c=getComputedStyle(ov);return{ui:document.body.classList.contains("ui"),opacity:c.opacity,pe:c.pointerEvents}})()`);
-    setCheck(cell, "controls-hidden-rest", !o.ui && o.opacity === "0" && o.pe === "none" ? "EXERCISED-PASS" : "EXERCISED-FAIL", `body.ui=${o.ui} #ov opacity=${o.opacity} pointer-events=${o.pe}`);
+    const m = await menuState();
+    const area = m.lw * m.lh, share = area / (vp.width * vp.height);
+    setCheck(cell, "menu-closed-rest", isClosed(m) && m.launcher && share < 0.02 ? "EXERCISED-PASS" : "EXERCISED-FAIL",
+      `${fmtMenu(m)}; launcher shown=${m.launcher} at ${m.lw}x${m.lh}px, ${(share * 100).toFixed(2)}% of the screen (accepted under 2%)`);
+  }
+  {
+    const m = await openMenu();
+    setCheck(cell, "menu-opens-tap", isOpen(m) ? "EXERCISED-PASS" : "EXERCISED-FAIL", `one real tap on #b-menu: ${fmtMenu(m)}`);
+    if (isOpen(m)) {
+      await tapCenter("#menu-close"); await sleep(400);
+      const c = await menuState();
+      setCheck(cell, "menu-close-button", isClosed(c) && c.active === "b-menu" ? "EXERCISED-PASS" : "EXERCISED-FAIL", `real tap on #menu-close: ${fmtMenu(c)}`);
+    } else setCheck(cell, "menu-close-button", "NOT-EXERCISED", "the menu did not open");
+  }
+  {
+    const m = await openMenu();
+    if (isOpen(m)) {
+      await key("Escape", "Escape", 27); await sleep(400);
+      const c = await menuState();
+      setCheck(cell, "menu-close-esc", isClosed(c) ? "EXERCISED-PASS" : "EXERCISED-FAIL", `Escape key event sent with the menu open: ${fmtMenu(c)}`);
+    } else setCheck(cell, "menu-close-esc", "NOT-EXERCISED", "the menu did not open");
+  }
+  {
+    const m = await openMenu();
+    if (isOpen(m)) {
+      // a point outside the menu's own box: the screen corner farthest from it
+      const ov = await rectOf("#ov");
+      const px = ov && ov.x + ov.w / 2 > vp.width / 2 ? 14 : vp.width - 14, py = ov && ov.y + ov.h / 2 > vp.height / 2 ? 14 : vp.height - 14;
+      const f0 = hooks ? await ev(`window.__jc.focusKey()`) : null, st0 = hooks ? await ev(`window.__jc.state`) : null;
+      await tap(px, py); await sleep(900);
+      const c = await menuState();
+      const f1 = hooks ? await ev(`window.__jc.focusKey()`) : null, st1 = hooks ? await ev(`window.__jc.state`) : null;
+      const reached = hooks && (f1 !== f0 || st1 !== st0);
+      setCheck(cell, "menu-close-outside", isClosed(c) && !reached ? "EXERCISED-PASS" : "EXERCISED-FAIL",
+        `one real tap at (${px},${py}), outside #ov: ${fmtMenu(c)}; ${hooks ? `focused item ${f0} -> ${f1}, state ${st0} -> ${st1}` : "test hooks absent: whether the tap reached the work was not read"}`);
+    } else setCheck(cell, "menu-close-outside", "NOT-EXERCISED", "the menu did not open");
+    if (!isClosed(await menuState())) { await key("Escape", "Escape", 27); await sleep(400); }
   }
 
-  // 2/3. pointer rest reveals + margin (fine pointer only), then auto-hide
-  if (env.hoverFine) {
-    const r = await rectOf("#pill");
-    if (!r || !r.w) setCheck(cell, "controls-pointer-rest", "EXERCISED-FAIL", "#pill has no box");
-    else {
-      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-      // negative half first, with the bar still hidden: rest on the bottom edge well away from the bar
-      {
-        const ex = Math.max(12, Math.min(vp.width - 12, cx < vp.width / 2 ? cx + vp.width * 0.35 : cx - vp.width * 0.35)), ey = vp.height - 6;
-        await mouse("mouseMoved", 20, 20); await sleep(150);
-        await mouse("mouseMoved", ex - 20, ey); await mouse("mouseMoved", ex, ey);
-        await sleep(1200);
-        const leaked = await uiOn();
-        setCheck(cell, "controls-pointer-elsewhere", !leaked ? "EXERCISED-PASS" : "EXERCISED-FAIL", `pointer moved to (${Math.round(ex)},${Math.round(ey)}), on the bottom edge ${Math.round(Math.abs(ex - cx))}px from the centre of #pill, and rested ~1.2s: body.ui=${leaked}`);
-        if (leaked) { await mouse("mouseMoved", 20, 20); await sleep(3600); }
-      }
-      await mouse("mouseMoved", 20, 20); await sleep(150);
-      await mouse("mouseMoved", cx - 30, cy); await mouse("mouseMoved", cx, cy);
-      await sleep(900);
-      const on = await uiOn();
-      setCheck(cell, "controls-pointer-rest", on ? "EXERCISED-PASS" : "EXERCISED-FAIL", `pointer moved to the centre of #pill (${Math.round(cx)},${Math.round(cy)}) and rested ~0.9s: body.ui=${on}`);
-      if (on) {
-        await mouse("mouseMoved", cx + 3, cy); // pointer enters the revealed bar (the page then holds it open while hovered)
-        await sleep(500);
-        const ov = await rectOf("#ov"); const pill = await rectOf("#pill");
-        const gap = vp.height - ov.b, pgap = vp.height - pill.b;
-        setCheck(cell, "controls-margin", Math.abs(gap - 34) <= 1 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `viewport height ${vp.height}; #ov bottom gap=${gap.toFixed(1)}px, #pill bottom gap=${pgap.toFixed(1)}px (documented 34px)`);
-        // leave the bar: auto-hide timing from the moment the pointer leaves
-        await ev(`window.__uiOff=null`);
-        const t1 = await ev(`performance.now()`);
-        await mouse("mouseMoved", vp.width / 2, 120);
-        await sleep(2000); const still = await uiOn();
-        let off = null; for (let i = 0; i < 30 && off === null; i++) { await sleep(200); off = await ev(`window.__uiOff`); }
-        const el = off === null ? null : (off - t1) / 1000;
-        setCheck(cell, "controls-autohide", still && el !== null && el >= 2.5 && el <= 3.6 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `still visible at 2.0s after pointer left: ${still}; body.ui removed ${el === null ? "never (within 8s)" : el.toFixed(2) + "s"} after pointer left (documented 2.8s)`);
-      } else { setCheck(cell, "controls-margin", "NOT-EXERCISED", "controls did not appear"); setCheck(cell, "controls-autohide", "NOT-EXERCISED", "controls did not appear"); }
-    }
-  } else {
-    setCheck(cell, "controls-pointer-rest", "NOT-EXERCISED", "matchMedia((hover:hover) and (pointer:fine)) is false in this cell; the pointer-rest path only runs for fine pointers");
-    setCheck(cell, "controls-pointer-elsewhere", "NOT-EXERCISED", "matchMedia((hover:hover) and (pointer:fine)) is false in this cell; there is no resting pointer");
-    setCheck(cell, "controls-margin", "NOT-EXERCISED", "the 34px margin is declared only under (hover:hover) and (pointer:fine), which does not match here");
-    if (hooks) {
-      await ev(`window.__uiOff=null`); await ev(`window.__jc.ui(true)`);
-      const t1 = await ev(`performance.now()`); await sleep(1900); const still = await uiOn();
-      let off = null; for (let i = 0; i < 30 && off === null; i++) { await sleep(200); off = await ev(`window.__uiOff`); }
-      const el = off === null ? null : (off - t1) / 1000;
-      setCheck(cell, "controls-autohide", still && el !== null && el >= 2.5 && el <= 3.6 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `controls shown through the page's test hook __jc.ui(true) (not by touch); still visible at 1.9s: ${still}; body.ui removed ${el === null ? "never (within 8s)" : el.toFixed(2) + "s"} later (documented 2.8s)`);
-    } else setCheck(cell, "controls-autohide", "NOT-EXERCISED", "no touch path to show the bar without a poem-free tap target, and the __jc test hook is absent");
-  }
-
-  // 4. open a poem (real tap), controls hide; 5. Esc; 6. tap outside
+  // 6. open a poem (real tap) with the menu closed; it stays closed; 7. Esc; 8. tap outside
   let itemKey = null;
   if (hooks) itemKey = await ev(`window.__jc.tallest("s")||window.__jc.tallest("f")`);
   cell.facts.itemKey = itemKey;
   const openItem = async () => {
     await ev(`window.__jc.centerOn(${JSON.stringify(itemKey)})`); await ev(`window.__jc.zoom(4)`); await sleep(700);
     const q = await ev(`window.__jc.quad(${JSON.stringify(itemKey)})`);
-    await ev(`window.__jc.ui(true)`); await sleep(500);
-    const uiBefore = await uiOn();
+    const menuBefore = await menuState();
     await tap(q.cx, q.cy); await sleep(1500);
-    return { q, uiBefore, focusKey: await ev(`window.__jc.focusKey()`), uiAfter: await uiOn() };
+    return { q, menuBefore, focusKey: await ev(`window.__jc.focusKey()`), menuAfter: await menuState() };
   };
   if (!itemKey) {
-    for (const k of ["controls-open-poem-hides", "focus-exit-esc", "focus-exit-tap", "focus-exit-nojump"]) setCheck(cell, k, "NOT-EXERCISED", hooks ? "no tappable item key found" : "test hooks absent; cannot locate an item to tap");
+    for (const k of ["menu-open-poem", "focus-exit-esc", "focus-exit-tap", "focus-exit-nojump"]) setCheck(cell, k, "NOT-EXERCISED", hooks ? "no tappable item key found" : "test hooks absent; cannot locate an item to tap");
   } else {
     const a = await openItem();
     const okOpen = a.focusKey !== null;
-    setCheck(cell, "controls-open-poem-hides", okOpen && a.uiBefore && !a.uiAfter ? "EXERCISED-PASS" : "EXERCISED-FAIL", `item ${itemKey} located via test hook (quad cx=${Math.round(a.q.cx)} cy=${Math.round(a.q.cy)} w=${Math.round(a.q.w)} h=${Math.round(a.q.h)}) and tapped with real input; controls visible before=${a.uiBefore}; focusKey after=${a.focusKey}; controls visible after=${a.uiAfter}`);
+    setCheck(cell, "menu-open-poem", okOpen && isClosed(a.menuBefore) && isClosed(a.menuAfter) ? "EXERCISED-PASS" : "EXERCISED-FAIL", `item ${itemKey} located via test hook (quad cx=${Math.round(a.q.cx)} cy=${Math.round(a.q.cy)} w=${Math.round(a.q.w)} h=${Math.round(a.q.h)}) and tapped with real input; menu before: ${fmtMenu(a.menuBefore)}; focusKey after=${a.focusKey}; menu after: ${fmtMenu(a.menuAfter)}`);
     if (!okOpen) { for (const k of ["focus-exit-esc", "focus-exit-tap", "focus-exit-nojump"]) setCheck(cell, k, "NOT-EXERCISED", "tap did not focus the item"); }
     else {
       await key("Escape", "Escape", 27); await sleep(1500);

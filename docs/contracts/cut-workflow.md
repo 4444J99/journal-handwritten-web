@@ -60,6 +60,26 @@ Allowed actions: `select`, `order`, `strike`, `keep`, `fold-in`, `stop`. An `ord
 either an explicit sequence or `{ "chance": "seed", "seed": 17 }`. The author chooses chance or rule
 per poem; the tool records which was used and never chooses on its own.
 
+**Built (issue #54, 2026-12-01): order provenance on every Cut-tab save.** The studio's Shuffle is a
+seeded Fisher-Yates (mulberry32; `cutUpShuffle` in `studio/index.html`, `shuffle_order` in
+`tools/cut_up.py`, one generator pinned by shared test vectors). A saved cut-up or erasure version
+now carries:
+
+```json
+"order": {
+  "mode": "mixed",
+  "source": ["pg2-0-0", "pg2-0-1", "pg2-0-2"],
+  "steps": [{ "op": "shuffle", "seed": 17 }, { "op": "move", "from": 0, "to": 2 }]
+}
+```
+
+`mode` is `as-written` (no shuffle, no move), `chance` (shuffles only), `hand` (hand moves only) or
+`mixed`. `source` is the piece's line ids as written; replaying `steps` over it and dropping the
+struck lines gives exactly the record's `lines`, and both the studio (`cutUpOrder`) and
+`cut_up.check_order()` refuse a record where it does not. The Cut tab shows the order so far
+(mode, seeds, hand moves). Whether a seed is ever published, and whether chance or the hand is the
+rule for a given poem, stay the author's; this records what was done and chooses nothing.
+
 ### Combination atom
 
 Use the shared shape (see `docs/contracts/source-regions.md` §7):
