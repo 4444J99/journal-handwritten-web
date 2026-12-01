@@ -1,0 +1,80 @@
+{
+ "schema_version": 1,
+ "id": "reverser-v1",
+ "phoneset": "arpabet-41-v1",
+ "source": "claude/Voice Banks Buildout Spec.pdf, section 'Reverser rules'",
+ "rules": {
+  "split_affricate": {
+   "CH": [
+    "SH",
+    "T"
+   ],
+   "JH": [
+    "ZH",
+    "D"
+   ],
+   "note": "Affricate splits and flips"
+  },
+  "split_diphthong": {
+   "AY": [
+    "IY",
+    "AA"
+   ],
+   "EY": [
+    "IY",
+    "EH"
+   ],
+   "OY": [
+    "IY",
+    "AO"
+   ],
+   "AW": [
+    "UW",
+    "AA"
+   ],
+   "OW": [
+    "UW",
+    "AO"
+   ],
+   "stress_on": {
+    "AY": "AA",
+    "EY": "EH",
+    "OY": "AO",
+    "AW": "AA",
+    "OW": "AO"
+   },
+   "note": "Glide direction flips; the nucleus keeps the forward stress, the glide is unstressed"
+  },
+  "aspiration": {
+   "stops": [
+    "P",
+    "T",
+    "K"
+   ],
+   "before_stress": [
+    "1",
+    "2"
+   ],
+   "insert": "HH",
+   "note": "A voiceless stop before a stressed vowel: reversed form is HH + vowel + stop (aspiration moves before the closure)"
+  },
+  "keep_flag": {
+   "phones": [
+    "ER"
+   ],
+   "note": "No clean reversal; kept as is and flagged for review"
+  },
+  "syllabic_check": {
+   "phones": [
+    "L",
+    "N"
+   ],
+   "after": "AH0",
+   "note": "Syllabic L/N (AH0 + L/N closing a syllable) are kept as is and flagged for review"
+  },
+  "stress": {
+   "note": "Primary stress stays on the vowel that carried it forward"
+  }
+ },
+ "override": "A lexicon entry's 'rev' field replaces the rule output for that word."
+}

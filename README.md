@@ -323,6 +323,20 @@ retrievable form. This repository was seeded from the published outputs of the t
 2026-10-27. If copies exist on the author's machine they belong in `archive/`, `font/`
 and `tools/`; otherwise the tooling is rebuilt here against `site/data/j.json`.
 
+Rebuilt so far:
+
+- **Archive bundle** — `python3 tools/archive_bundle.py build` writes the bundle to the
+  git-ignored `archive-bundle/` folder from `source/canonical.json`, `studio/data/review.json` and
+  the page images: one plain-text and one Markdown file per page, the whole notebook in one file of
+  each, `journal.json` (pages, blocks and lines in notebook order; every piece with its draft group),
+  `flagged.json` (the 32 visibility-flagged pages), copies of the page images and the 2015 spreads,
+  and `MANIFEST.sha256`. Author corrections from the studio replace the transcribed text and are
+  marked; the writing recovered from the spreads on the 8 cut-off pages is marked as such.
+  `python3 tools/archive_bundle.py verify` checks a bundle against its manifest. The bundle carries
+  unpublished line text: it is never written under a published folder and is not committed. The
+  SHA-256 of the 2015 originals cannot be recomputed here: those files are not in this repository;
+  the manifest covers the preserved page images instead.
+
 ## Rights
 
 All poems, journal pages, handwriting and the handwriting font: © Anthony James Padavano.
