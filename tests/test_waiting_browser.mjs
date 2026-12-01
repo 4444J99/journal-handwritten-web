@@ -202,3 +202,26 @@ test('Decisions lists the pages with copied passages, and Post writes quoted-<pa
   await page.waitForFunction(k => document.querySelector(`.dbody[data-key="${k}"] .choice[data-v="post"]`)?.getAttribute('aria-pressed') === 'true',
     'quoted-' + expected[0].page);
 });
+
+test('docs/decisions.md Left open items (#422): merged ones show the item, standalone ones link the digest', { skip, timeout: 60000 }, async t => {
+  const fx = structuredClone(FIXTURE);
+  fx.sources.decisions = 'docs/decisions.md';
+  fx.items[4].left_open = [{ n: 22, text: 'Name, handles and domain beyond the account (#41, #51).', issues: [41, 51] }];
+  fx.items[4].where.push({ ...iss(51), from: 'left_open' });
+  const lo = { n: 9, text: 'Sharpness: one of three approaches (#207).', issues: [207] };
+  fx.items.push({ id: 'd9-a', issue: 207, record: '', title: '', ask: 'Left open 9', needed: lo.text, left_open: [lo],
+    where: [{ kind: 'sheet', path: 'tools/sharpness_options.py', url: `${R}/blob/main/tools/sharpness_options.py` }, iss(207)],
+    source: { kind: 'decisions', url: `${R}/blob/main/docs/decisions.md`, date: '' } });
+  const page = await openWaiting(t, { fixture: fx });
+  await page.locator('#wl-sum').waitFor();
+  const merged = page.locator('.wl-item[data-id="w41-elsewhere"]');
+  assert.equal(await merged.locator('.wl-lo').textContent(), 'Left open 22: Name, handles and domain beyond the account (#41, #51).');
+  assert.deepEqual(await merged.locator('.wl-go > *').evaluateAll(els => els.map(e => e.textContent)), ['Open #41', 'Open #51']);
+  const own = page.locator('.wl-item[data-id="d9-a"]');
+  assert.equal(await own.locator('.wl-ask').textContent(), 'Left open 9');
+  assert.equal(await own.locator('.wl-lo').count(), 0, 'the item text is not shown twice');
+  assert.deepEqual(await own.locator('.wl-go > *').evaluateAll(els => els.map(e => e.textContent)), ['Open tools/sharpness_options.py', 'Open #207']);
+  assert.equal(await own.locator('.wl-src a').textContent(), 'docs/decisions.md, Left open 9');
+  assert.equal(await own.locator('.wl-src a').getAttribute('href'), `${R}/blob/main/docs/decisions.md`);
+  assert.equal(await writes(page), 0);
+});

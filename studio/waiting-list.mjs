@@ -1,6 +1,7 @@
 // The Studio's Waiting tab (issue #396): what waits on the author, read from
 // studio/data/waiting.json, which tools/author_waiting.py bakes from the ledger
-// comments on issues labelled `worked` (and docs/asks.md when it exists).
+// comments on issues labelled `worked` (and docs/asks.md when it exists), plus the
+// "Left open" items of docs/decisions.md (#422).
 //
 // Pure functions only; studio/index.html draws the screen. The list is read-only:
 // nothing here can mark an item done. An item leaves the list only when a newer
@@ -34,6 +35,8 @@ export function validate(data) {
       else if ((w.kind === 'sheet' || w.kind === 'issue') && !/^https:\/\//.test(w.url || '')) errs.push(at + ': ' + w.kind + ' without an https address');
       else if (w.kind === 'command' && !(typeof w.command === 'string' && w.command)) errs.push(at + ': empty command');
     }
+    if ('left_open' in it && !(Array.isArray(it.left_open) && it.left_open.every(lo => lo && Number.isInteger(lo.n) && typeof lo.text === 'string' && lo.text))) errs.push(at + ': left_open is not a list of numbered items');
+    if (it.source && it.source.kind === 'decisions' && !(Array.isArray(it.left_open) && it.left_open.length === 1)) errs.push(at + ': a docs/decisions.md entry without its Left open item');
     if ('done' in it || 'status' in it) errs.push(at + ': carries a done/status field');
   });
   return errs;
@@ -66,6 +69,14 @@ export function controlLabel(w, ctx = {}) {
   if (w.kind === 'command') return 'Copy command';
   if (w.kind === 'issue') return w.issue != null ? 'Open #' + w.issue : 'Open the record';
   return 'Open';
+}
+
+// The words on the link to where an item came from: a ledger comment, docs/asks.md, or docs/decisions.md (#422).
+export function sourceLabel(it) {
+  const src = (it && it.source) || {};
+  if (src.kind === 'asks') return 'docs/asks.md';
+  if (src.kind === 'decisions') return 'docs/decisions.md' + (it.left_open && it.left_open[0] ? ', Left open ' + it.left_open[0].n : '');
+  return 'Ledger' + (src.date ? ', ' + src.date : '');
 }
 
 // Items grouped by the record (issue) they come from, in issue order; items with no issue last.

@@ -79,3 +79,26 @@ test('counts and filters', () => {
   assert.equal(WL.filterItems(DATA.items, 'unknown').length, 5);
   assert.deepEqual(WL.FILTERS.map(f => f[0]), ['all', 'studio', 'sheet', 'command', 'elsewhere']);
 });
+
+test('docs/decisions.md entries (#422): left_open is checked and the source is labelled', () => {
+  const lo = { n: 5, text: 'Tags: the form of each page.', issues: [253] };
+  const d = structuredClone(DATA);
+  d.items.push(item('d5-a', 253, [], { ask: 'Left open 5', needed: lo.text, left_open: [lo], source: { kind: 'decisions', url: 'https://x/blob/main/docs/decisions.md', date: '' } }));
+  d.items[0].left_open = [{ n: 22, text: 'Name and domain.', issues: [41] }];
+  assert.deepEqual(WL.validate(d), []);
+  assert.equal(WL.sourceLabel(d.items[5]), 'docs/decisions.md, Left open 5');
+  assert.equal(WL.sourceLabel(d.items[0]), 'Ledger, 2026-12-01');
+  assert.equal(WL.sourceLabel({ source: { kind: 'asks' } }), 'docs/asks.md');
+  const bad = structuredClone(d);
+  bad.items[0].left_open = [{ n: 'x', text: '' }];
+  delete bad.items[5].left_open;
+  const errs = WL.validate(bad);
+  assert.ok(errs.some(e => /item 0: left_open is not a list/.test(e)), errs.join('; '));
+  assert.ok(errs.some(e => /item 5: a docs\/decisions.md entry without/.test(e)), errs.join('; '));
+});
+
+test('the committed file lists docs/decisions.md as a source', () => {
+  const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'studio/data/waiting.json'), 'utf8'));
+  assert.equal(d.sources.decisions, 'docs/decisions.md');
+  assert.ok(d.items.some(it => it.source.kind === 'decisions'));
+});

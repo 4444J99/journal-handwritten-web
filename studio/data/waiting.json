@@ -60,7 +60,8 @@
    206,
    207
   ],
-  "asks": null
+  "asks": null,
+  "decisions": "docs/decisions.md"
  },
  "items": [
   {
@@ -100,13 +101,35 @@
      "kind": "issue",
      "issue": 4,
      "url": "https://github.com/4444J99/journal-handwritten-web/issues/4"
+    },
+    {
+     "kind": "issue",
+     "issue": 41,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41",
+     "from": "left_open"
+    },
+    {
+     "kind": "issue",
+     "issue": 51,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/51",
+     "from": "left_open"
     }
    ],
    "source": {
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/4#issuecomment-7321175237",
     "date": "2026-12-01"
-   }
+   },
+   "left_open": [
+    {
+     "n": 22,
+     "text": "Name, handles and domain beyond the account `vers.forms` and the title `versforms` (#41, #51).",
+     "issues": [
+      41,
+      51
+     ]
+    }
+   ]
   },
   {
    "id": "w4-9ae5ef1b7c",
@@ -150,13 +173,28 @@
      "kind": "issue",
      "issue": 6,
      "url": "https://github.com/4444J99/journal-handwritten-web/issues/6"
+    },
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207",
+     "from": "left_open"
     }
    ],
    "source": {
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/6#issuecomment-7320221757",
     "date": "2026-12-01"
-   }
+   },
+   "left_open": [
+    {
+     "n": 6,
+     "text": "The 32 flagged pages: post, withhold or remove from the public repository (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ]
   },
   {
    "id": "w8-c91e3f4f3e",
@@ -411,13 +449,35 @@
      "kind": "issue",
      "issue": 14,
      "url": "https://github.com/4444J99/journal-handwritten-web/issues/14"
+    },
+    {
+     "kind": "issue",
+     "issue": 41,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41",
+     "from": "left_open"
+    },
+    {
+     "kind": "issue",
+     "issue": 106,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/106",
+     "from": "left_open"
     }
    ],
    "source": {
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/14#issuecomment-7321292679",
     "date": "2026-12-01"
-   }
+   },
+   "left_open": [
+    {
+     "n": 18,
+     "text": "Group registration of unpublished works (GRUW): undecided; the Studio path honours a recorded policy of exactly `skip` (#41, #106).",
+     "issues": [
+      41,
+      106
+     ]
+    }
+   ]
   },
   {
    "id": "w14-fd6734ac4d",
@@ -1062,13 +1122,28 @@
      "kind": "issue",
      "issue": 33,
      "url": "https://github.com/4444J99/journal-handwritten-web/issues/33"
+    },
+    {
+     "kind": "issue",
+     "issue": 201,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/201",
+     "from": "left_open"
     }
    ],
    "source": {
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/33#issuecomment-7320274444",
     "date": "2026-12-01"
-   }
+   },
+   "left_open": [
+    {
+     "n": 15,
+     "text": "First language and script to pilot for translation, and which kind of collaborator to invite first (#201).",
+     "issues": [
+      201
+     ]
+    }
+   ]
   },
   {
    "id": "w33-a3970888ed",
@@ -1518,16 +1593,44 @@
      "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/release-daily.md"
     },
     {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "sec-form",
+     "from": "left_open"
+    },
+    {
      "kind": "issue",
      "issue": 46,
      "url": "https://github.com/4444J99/journal-handwritten-web/issues/46"
+    },
+    {
+     "kind": "issue",
+     "issue": 253,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/253",
+     "from": "left_open"
     }
    ],
    "source": {
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/46#issuecomment-7320292497",
     "date": "2026-12-01"
-   }
+   },
+   "left_open": [
+    {
+     "n": 5,
+     "text": "Tags: the form of each page, which sets the fifth tag and the caption's opening line.",
+     "issues": [
+      253
+     ]
+    },
+    {
+     "n": 7,
+     "text": "Posting pace: sets of three (2026-12-01); cadence and start undecided, the proposed 09:00 / 12:00 / 15:00 schedule not confirmed (#253).",
+     "issues": [
+      253
+     ]
+    }
+   ]
   },
   {
    "id": "w46-4888f595a8",
@@ -2654,7 +2757,16 @@
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/199#issuecomment-7321515221",
     "date": "2026-12-01"
-   }
+   },
+   "left_open": [
+    {
+     "n": 13,
+     "text": "Which Photos album or date range and which Notes folder to harvest (#199, rec:2026-11-25-witness-chronology-integration).",
+     "issues": [
+      199
+     ]
+    }
+   ]
   },
   {
    "id": "w200-8eed64a47c",
@@ -2674,7 +2786,16 @@
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/200#issuecomment-7322085474",
     "date": "2026-12-01"
-   }
+   },
+   "left_open": [
+    {
+     "n": 14,
+     "text": "Which platforms besides Instagram; how many original poems there are (\"It might be 60 something. It might be 50 something.\"); how to release and number generally; whether original and filled-in sets are numbered as separate ranges or interleaved (#200).",
+     "issues": [
+      200
+     ]
+    }
+   ]
   },
   {
    "id": "w200-edcf24ee94",
@@ -2967,6 +3088,464 @@
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207#issuecomment-7321924992",
     "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "d1-b9ebee0e4d",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Left open 1",
+   "needed": "Reel: which of movements A to E go further, where the metadata quarter sits (end, between stanzas, start) and the reel length (#207).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "tools/media_options.py",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/tools/media_options.py"
+    },
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 1,
+     "text": "Reel: which of movements A to E go further, where the metadata quarter sits (end, between stanzas, start) and the reel length (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d2-9551e44277",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Left open 2",
+   "needed": "Audio: BPM, and which MIDI tracks make the stack (#207).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "tools/media_options.py",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/tools/media_options.py"
+    },
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 2,
+     "text": "Audio: BPM, and which MIDI tracks make the stack (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d4-c5392f329e",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Left open 4",
+   "needed": "Card: whether the line removed was the repeated `id` (not `domain`), the final field list, the grey value, cyan as the card-set colour (#207).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "tools/palette_options.py",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/tools/palette_options.py"
+    },
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 4,
+     "text": "Card: whether the line removed was the repeated `id` (not `domain`), the final field list, the grey value, cyan as the card-set colour (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d8-8cfd5f46e3",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Left open 8",
+   "needed": "Where the notebook was written and scanned, and at what precision; whether location and device appear at city or device level for photos and notes (#207).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 8,
+     "text": "Where the notebook was written and scanned, and at what precision; whether location and device appear at city or device level for photos and notes (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d9-ea13e7658b",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Left open 9",
+   "needed": "Sharpness: never above true size, trace ink to outlines, or enlarge only for deliberately blurred backdrops (#207).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "tools/sharpness_options.py",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/tools/sharpness_options.py"
+    },
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 9,
+     "text": "Sharpness: never above true size, trace ink to outlines, or enlarge only for deliberately blurred backdrops (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d10-ced870adec",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Left open 10",
+   "needed": "The word for people who read (\"witness\" already means a source document) and the 3 and 5 thresholds (#207).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 10,
+     "text": "The word for people who read (\"witness\" already means a source document) and the 3 and 5 thresholds (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d11-9f2b847333",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Left open 11",
+   "needed": "Whether the critic-derived discourse is published, under what label, and where (#207).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 11,
+     "text": "Whether the critic-derived discourse is published, under what label, and where (#207).",
+     "issues": [
+      207
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d12-7b68d33f0f",
+   "issue": 199,
+   "record": "2026-11-28-archival-civilization-witnesses",
+   "title": "Full chat record: Archival civilization, witness triangulation, Composition vs. Digitization Clock, critic-operators & macOS harvester",
+   "ask": "Left open 12",
+   "needed": "Whether the original-era Notes take a third siglum `N` or sit inside `C` and `S` with a source-medium tag, and whether they count in the 100 slots (#199).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 199,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/199"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 12,
+     "text": "Whether the original-era Notes take a third siglum `N` or sit inside `C` and `S` with a source-medium tag, and whether they count in the 100 slots (#199).",
+     "issues": [
+      199
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d16-b6fec8a52d",
+   "issue": 202,
+   "record": "2026-11-28-literary-lineage-and-precedents",
+   "title": "Full chat record: Leaves of Grass, Ulysses, Finnegans Wake & wider archival/variorum precedents",
+   "ask": "Left open 16",
+   "needed": "Which of the three literary lineages is closest to the reading experience, and which precedent cluster is most useful (#202).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 202,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/202"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 16,
+     "text": "Which of the three literary lineages is closest to the reading experience, and which precedent cluster is most useful (#202).",
+     "issues": [
+      202
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d17-60fa51d22e",
+   "issue": 203,
+   "record": "2026-11-28-thesis-committee-prosody-prompts",
+   "title": "Full chat record: 11 poetic touchstones as craft peers, standardized prosody dossier protocol, universal prompt & 11 individual author prompts",
+   "ask": "Left open 17",
+   "needed": "Which committee poet opens as Dossier 1 (#203).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 203,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/203"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 17,
+     "text": "Which committee poet opens as Dossier 1 (#203).",
+     "issues": [
+      203
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d19-2a4db9c522",
+   "issue": 17,
+   "record": "",
+   "title": "",
+   "ask": "Left open 19",
+   "needed": "Placement of footnotes and endnotes (#17).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 17,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/17"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 19,
+     "text": "Placement of footnotes and endnotes (#17).",
+     "issues": [
+      17
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d20-06685b6549",
+   "issue": 27,
+   "record": "2026-10-27-product-business-model",
+   "title": "02 · Business-model research report",
+   "ask": "Left open 20",
+   "needed": "Business model: all product types and models are open, nothing ruled out (#27).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 27,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/27"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 20,
+     "text": "Business model: all product types and models are open, nothing ruled out (#27).",
+     "issues": [
+      27
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d21-026fb3f994",
+   "issue": null,
+   "record": "",
+   "title": "",
+   "ask": "Left open 21",
+   "needed": "First posting date and the first poem for the Edition (`docs/plan.md`, rec:2026-11-05-t03-release-preparation).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/plan.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/plan.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 21,
+     "text": "First posting date and the first poem for the Edition (`docs/plan.md`, rec:2026-11-05-t03-release-preparation).",
+     "issues": []
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d23-0b1d1362e7",
+   "issue": 253,
+   "record": "",
+   "title": "",
+   "ask": "Left open 23",
+   "needed": "The 22 pages holding copied passages (to check) and whether a photo witness becomes a second slide where one exists (#253).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 253,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/253"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 23,
+     "text": "The 22 pages holding copied passages (to check) and whether a photo witness becomes a second slide where one exists (#253).",
+     "issues": [
+      253
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
+   }
+  },
+  {
+   "id": "d24-7978fced88",
+   "issue": 253,
+   "record": "",
+   "title": "",
+   "ask": "Left open 24",
+   "needed": "The date of the phone photo of page 1, and whether the posted page 1 caption is edited to the revised caption (#253).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 253,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/253"
+    }
+   ],
+   "left_open": [
+    {
+     "n": 24,
+     "text": "The date of the phone photo of page 1, and whether the posted page 1 caption is edited to the revised caption (#253).",
+     "issues": [
+      253
+     ]
+    }
+   ],
+   "source": {
+    "kind": "decisions",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": ""
    }
   }
  ]
