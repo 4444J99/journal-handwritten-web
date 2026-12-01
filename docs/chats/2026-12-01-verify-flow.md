@@ -31,8 +31,8 @@ None stated in this session.
 
 ## Status
 
-- `python3 tools/check.py` OK. `python3 tools/ci_local.py`: the 13 new tests pass (8 unit, 5 browser);
-  the run as a whole FAILs in this cloud container with exactly the failures the same command gives
-  on unmodified `main` here (7 Python font/posting tests without the font venv, one CDP socket test,
-  8 studio-cf-node tests without wrangler). No new failure.
+- `python3 tools/check.py` OK. `python3 tools/ci_local.py` on the branch merged with `main` (after #254):
+  **PASS**, every suite (1043 Python, 243 node, 69 + 154 studio-cf, release gate), 47 skips, none of
+  them Verify tests. The 14 Verify tests (8 unit, 6 browser) run and pass. Review: one Codex finding
+  (no touch control back from the done screen), fixed with the Last line button.
 - Not verified: a session against the deployed Studio and its live database.
