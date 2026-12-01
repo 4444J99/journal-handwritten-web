@@ -1,0 +1,10 @@
+{
+ "_doc": "The source tree's citation record: no pieces. Only a public build (tools/build_public.py) writes a record that lists released pieces (tools/cite.py, docs/cite.md). Written by python3 tools/cite.py --source --write; do not edit by hand.",
+ "format": "versforms-cite",
+ "formatVersion": 1,
+ "generator": "tools/cite.py cite/1",
+ "credit": "Anthony James Padavano",
+ "site": "versforms",
+ "base": "https://versforms.pages.dev",
+ "pieces": []
+}
