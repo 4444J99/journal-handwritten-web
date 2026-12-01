@@ -32,6 +32,10 @@ Sharpness options (author, #207 open decision 10; "High quality, no pixelation")
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
 
+Stable addresses (author, #207: "URLs can change and that must be solved"): every page, piece, version and card has a permanent identifier (`vf-0001`, `vf-p001`, `vf-p001.2`; a card carries its page's), kept in `site/data/ids.json`; `site/data/redirects.json` holds every address the site has given out, append-only and checked against git history; `/id/<ID>` resolves (`site/id/`) and the reader forwards listed addresses. Tooling: `tools/permanent_ids.py`; see `docs/contracts/permanent-ids.md`. Suggestion (Claude, not decided): ship a copy filtered to published pieces with the public reader so `/id/` also resolves there.
+
+Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement (A–E, card placement and time/space layouts), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;

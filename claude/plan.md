@@ -31,6 +31,8 @@ Card record (#222; author, #207: card as uniform textual data that will drive au
 
 Sharpness options (author, #207 open decision 10; "High quality, no pixelation"): `tools/sharpness_options.py` renders never above true size, ink traced to vector outlines, and enlarged only as the blurred backdrop, for a page at 1080 x 1080 and 1135 x 1600 with pixel dimensions, none chosen; see `docs/sharpness-options.md`. Open for the author: which approach.
 
+Stable addresses (author, #207: "URLs can change and that must be solved"): every page, piece, version and card has a permanent identifier (`vf-0001`, `vf-p001`, `vf-p001.2`; a card carries its page's), kept in `site/data/ids.json`; `site/data/redirects.json` holds every address the site has given out, append-only and checked against git history; `/id/<ID>` resolves (`site/id/`) and the reader forwards listed addresses. Tooling: `tools/permanent_ids.py`; see `docs/contracts/permanent-ids.md`. Suggestion (Claude, not decided): ship a copy filtered to published pieces with the public reader so `/id/` also resolves there.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;
