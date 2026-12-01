@@ -237,7 +237,7 @@ async function silentServer() {
   return { port: server.address().port, state, stop: async () => { sockets.forEach(x => x.destroy()); await new Promise(r => server.close(r)); } };
 }
 
-test('connect gives up when the endpoint accepts the connection but never completes the handshake, and closes the socket', { timeout: 8000 }, async () => {
+test('connect gives up when the endpoint accepts the connection but never completes the handshake, and closes the socket', { timeout: 15000 }, async () => {
   const srv = await silentServer();
   const t0 = Date.now();
   try {
@@ -245,8 +245,10 @@ test('connect gives up when the endpoint accepts the connection but never comple
     assert.ok(Date.now() - t0 < 4000, 'rejected promptly');
     // How many TCP connections a native WebSocket makes before it gives up depends on the Node version (24.x opens
     // and at once closes a second one when the connecting socket is aborted), so wait until every accepted
-    // connection has closed, and stays that way, rather than expecting a particular count.
-    for (let i = 0; i < 60; i++) {
+    // connection has closed, and stays that way, rather than expecting a particular count. Node 22.2x opens the
+    // second connection through undici's pool and lets it go only at undici's idle keep-alive limit (4 s), so the
+    // wait covers that limit with margin; every connection must still be closed by the end of it.
+    for (let i = 0; i < 160; i++) {
       await sleep(50);
       if (srv.state.accepted >= 1 && srv.state.closed === srv.state.accepted) { await sleep(150); if (srv.state.closed === srv.state.accepted) break; }
     }

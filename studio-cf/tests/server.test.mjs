@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { makeKey, signRS256, unsigned, signHS256WithPublicKey, claims, startJwks } from './helpers/jwt.mjs';
-import { startPagesDev } from './helpers/wrangler.mjs';
+import { startPagesDev, skipWithoutWrangler } from './helpers/wrangler.mjs';
+const NO_WRANGLER = skipWithoutWrangler();
 
 const AUD = 'test-aud-0123456789abcdef';
 const OWNER = 'owner@example.test';
@@ -26,6 +27,7 @@ const putDoc = (coll, id, obj, token = owner()) =>
 const fakeJpeg = n => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(n)]);
 
 before(async () => {
+  if (NO_WRANGLER) return;
   goodKey = makeKey('good-kid-1');
   otherKey = makeKey('good-kid-1'); // same kid, different key material: wrong signature
   const state = { keys: [goodKey] };
@@ -49,7 +51,7 @@ const ROUTES = [
   ['GET', '/cf-adapter.js'], ['GET', '/api/me'], ['GET', '/api/db/reviews'], ['GET', '/_blob/x'], ['POST', '/api/assets'],
 ];
 
-describe('every route is closed without a valid token', () => {
+describe('every route is closed without a valid token', { skip: NO_WRANGLER }, () => {
   const wrong = {
     'no token': () => null,
     'garbage token': () => 'not.a.jwt',
@@ -87,7 +89,7 @@ describe('every route is closed without a valid token', () => {
   });
 });
 
-describe('owner token', () => {
+describe('owner token', { skip: NO_WRANGLER }, () => {
   test('static files are served with private caching', async () => {
     let r = await call('/', { token: owner() });
     assert.equal(r.status, 200);
@@ -314,7 +316,7 @@ describe('owner token', () => {
   });
 });
 
-describe('read-only email', () => {
+describe('read-only email', { skip: NO_WRANGLER }, () => {
   test('canWrite is false and every write is 403', async () => {
     const t = tok(READER);
     let r = await call('/api/me', { token: t });

@@ -12,6 +12,7 @@ the network except pip's download of the packages named in requirements.txt.
 Exit status: 0 every module imports, 1 something is still missing or pip failed.
 """
 import argparse
+import shutil
 import subprocess
 import sys
 import venv
@@ -45,6 +46,14 @@ def missing_modules(python, modules=None):
     return p.stdout.split()
 
 
+def report_node_tools():
+    """Node and wrangler are not Python packages: say on stderr when they are missing, without failing."""
+    if not shutil.which("node"):
+        print("note: node is not on PATH; the node-tests and studio-cf-node suites need Node 22+", file=sys.stderr)
+    if not shutil.which("wrangler") and not shutil.which("/opt/homebrew/bin/wrangler"):
+        print("note: wrangler is not on PATH; the studio-cf tests that need it will be skipped. Install it with: npm install -g wrangler", file=sys.stderr)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--venv", default=str(ROOT / ".venv"), help="environment directory (default <repo>/.venv)")
@@ -62,6 +71,7 @@ def main(argv=None):
         print(f"{target}: " + ("ready" if not miss else "missing " + ", ".join(MODULES[m] for m in miss)))
         if nlp_miss:
             print("missing enrichment: " + ", ".join(NLP_MODULES[m] for m in nlp_miss), file=sys.stderr)
+        report_node_tools()
         return 1 if (miss or nlp_miss) else 0
 
     if not py.exists():
@@ -80,6 +90,7 @@ def main(argv=None):
     if nlp_miss:
         print("still missing after install (enrichment): " + ", ".join(NLP_MODULES[m] for m in nlp_miss), file=sys.stderr)
         return 1
+    report_node_tools()
     print(f"ready: {py}\nrun the gate with: {py} tools/ci_local.py   (or just python3 tools/ci_local.py; .venv is picked up)")
     return 0
 

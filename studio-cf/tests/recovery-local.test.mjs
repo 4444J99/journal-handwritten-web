@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {startPagesDev,d1Execute,SCRATCH,STUDIO_CF} from './helpers/wrangler.mjs';
+import {startPagesDev,d1Execute,SCRATCH,STUDIO_CF,skipWithoutWrangler} from './helpers/wrangler.mjs';
 import {makeKey,signRS256,claims,startJwks} from './helpers/jwt.mjs';
 import {createArtifactRevision,artifactHeads} from '../../studio/artifact-model.mjs';
 import {contractDigest} from '../../studio/release-contract.mjs';
@@ -48,7 +48,7 @@ function fixtureDocuments() {
   return docs;
 }
 
-test('all collections survive save, reload, restart, export and independent resumed restore; other tables survive', {timeout:180000}, async t=>{
+test('all collections survive save, reload, restart, export and independent resumed restore; other tables survive', {timeout:180000, skip:skipWithoutWrangler()}, async t=>{
   fs.mkdirSync(SCRATCH,{recursive:true});
   const work=fs.mkdtempSync(path.join(SCRATCH,'recovery-'));
   const key=makeKey('recovery-key'),jwks=await startJwks({keys:[key]});

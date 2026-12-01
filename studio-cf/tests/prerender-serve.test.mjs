@@ -7,6 +7,7 @@ import {buildCandidate, digest} from '../../studio/publish-compiler.mjs';
 import {render, write} from '../prerender_release.mjs';
 import {serveCheck, baseEq, summarize, r2Stub} from '../measure_release_cpu.mjs';
 import {fixture} from './helpers/publish-fixture.mjs';
+import {skipWithoutWrangler} from './helpers/wrangler.mjs';
 
 async function site() {
   const f = fixture(), bytes = {};
@@ -20,7 +21,7 @@ async function site() {
   return {r, dir, root};
 }
 
-test('wrangler pages dev serves the pre-rendered site from static assets with no Functions build', async () => {
+test('wrangler pages dev serves the pre-rendered site from static assets with no Functions build', {skip: skipWithoutWrangler()}, async () => {
   const {r, dir, root} = await site();
   try {
     const s = await serveCheck(r, dir);

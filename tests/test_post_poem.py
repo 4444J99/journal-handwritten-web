@@ -2178,6 +2178,7 @@ class HardenedPostingTests(Base):
                 with contextlib.redirect_stdout(output):
                     code = post_poem.main(argv)
             self.assertEqual({key: os.environ[key] for key in injected}, injected)
+        self.skip_if_refused_for_want_of_venv(output.getvalue())
         self.assertEqual(code, 0, output.getvalue())
         self.assertEqual(git(clone, "rev-parse", "main"), before)
         self.assertEqual(git(clone, "status", "--porcelain"), "")
@@ -2354,6 +2355,12 @@ class HardenedPostingTests(Base):
         doc = self.db / "release" / "p001.json"
         doc.chmod(0)
         self.addCleanup(doc.chmod, 0o644)
+        try:
+            doc.read_bytes()
+        except PermissionError:
+            pass
+        else:  # e.g. running as root: mode 0 does not stop the read, so the condition under test cannot be made
+            self.skipTest("a file with mode 0 is still readable here (running as root?); cannot make the document unreadable")
         self.assertEqual(self.go("p001"), 3, self.out)
         self.assertIn("cannot read", self.out)
 

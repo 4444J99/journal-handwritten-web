@@ -11,6 +11,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 import sqlguard  # noqa: E402
 import import_export as ie  # noqa: E402
+from _scratch import default_scratch  # noqa: E402
 
 
 class AcceptTests(unittest.TestCase):
@@ -119,7 +120,7 @@ class ImportRefusesTests(unittest.TestCase):
         original = ie.HERE
         import tempfile
         import os
-        scratch = Path(os.environ.get("STUDIO_CF_SCRATCH", "/Volumes/Archive4T/Temporary/versforms-work/studio-cf"))
+        scratch = default_scratch()
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch, prefix="guard-test-") as d:
             (Path(d) / "schema.sql").write_text("DROP TABLE submissions;\n")
@@ -136,7 +137,7 @@ class ImportRefusesTests(unittest.TestCase):
         import os
         import tempfile
         from unittest import mock
-        scratch = Path(os.environ.get("STUDIO_CF_SCRATCH", "/Volumes/Archive4T/Temporary/versforms-work/studio-cf"))
+        scratch = default_scratch()
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch, prefix="guard-test-") as d:
             exp = Path(d) / "exp"
