@@ -187,5 +187,136 @@ class Batch(unittest.TestCase):
             self.assertIn(phrase, text)
 
 
+OLD_DOC = ("Facsimile posts handed off as one batch (tools/facsimile_batch.py, #253). time is null until "
+           "the author sets it.")
+NULL_CADENCE = {"_doc": "fixture", "schema": "versforms.cadence.v1",
+                "start": None, "times": None, "per_set": None, "source": None, "stated": None}
+# a fixture only: the 09:00 / 12:00 / 15:00 schedule floated in #253 is not the author's confirmed cadence
+FIXTURE_CADENCE = dict(NULL_CADENCE, start="2026-12-10", times=["09:00", "12:00", "15:00"], per_set=3,
+                       source="fixture", stated="2026-12-01")
+
+
+class Cadence(unittest.TestCase):
+    """Posting times from the author's stated cadence, and none before (#411)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        t = Path(cls.tmp.name)
+        cls.posts = t / "posts"
+        cls.queue = fp.queue(fp.Inputs(ROOT, DB), "2026-12-02", 3, 6, cls.posts)
+        cls.null = t / "null.json"
+        cls.null.write_text(json.dumps(NULL_CADENCE))
+        cls.fixture = t / "fixture.json"
+        cls.fixture.write_text(json.dumps(FIXTURE_CADENCE))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_committed_record_is_all_null(self):
+        doc = json.loads(fb.CADENCE.read_text())
+        self.assertEqual(doc["schema"], "versforms.cadence.v1")
+        self.assertEqual([doc[k] for k in fb.CADENCE_KEYS], [None] * 5)
+        self.assertIn("author's word", doc["_doc"])
+        self.assertIsNone(fb.load_cadence())
+        self.assertEqual(fb.check_record(ROOT), [])
+
+    def test_null_cadence_gives_the_current_batch_byte_for_byte(self):
+        out = Path(self.tmp.name) / "null-batch"
+        res = fb.write(ROOT, self.posts, out, cadence_path=self.null)
+        self.assertEqual(res["problems"], [])
+        self.assertEqual((out / "HANDOFF.md").read_bytes(), fb.HANDOFF.encode())
+        rows = []
+        for i, s in enumerate(self.queue["slots"]):
+            d = Path(s["dir"])
+            image = f"{i + 1:02d}_{s['id']}.jpg"
+            rows.append({"n": i + 1, "set": i // 3 + 1, "day": s["day"], "time": None, "page": s["page"],
+                         "id": s["id"], "image": image, "image_sha256": fb.posting_log.sha256_file(out / image),
+                         "caption": (d / "caption.txt").read_text(),
+                         "alt": (d / "alt.txt").read_text().strip().split(": ", 1)[-1],
+                         "tags": (d / "tags.txt").read_text().split(),
+                         "package": d.relative_to(self.posts).as_posix()})
+        want = {"_doc": OLD_DOC, "count": 6, "set_size": 3, "posts": rows}
+        self.assertEqual((out / "manifest.json").read_bytes(),
+                         (json.dumps(want, indent=1, ensure_ascii=False) + "\n").encode())
+        self.assertEqual((out / "manifest.csv").read_text(), fb.csv_text(rows))
+        # the committed (null) record and the default path give the same bytes
+        out2 = Path(self.tmp.name) / "default-batch"
+        fb.write(ROOT, self.posts, out2)
+        for name in ("manifest.json", "manifest.csv", "HANDOFF.md"):
+            self.assertEqual((out / name).read_bytes(), (out2 / name).read_bytes(), name)
+
+    def test_fixture_cadence_fills_day_and_time_across_two_days(self):
+        out = Path(self.tmp.name) / "timed"
+        res = fb.write(ROOT, self.posts, out, cadence_path=self.fixture)
+        self.assertEqual(res["problems"], [])
+        doc = json.loads((out / "manifest.json").read_text())
+        got = [(p["n"], p["set"], p["day"], p["time"]) for p in doc["posts"]]
+        self.assertEqual(got, [(1, 1, "2026-12-10", "09:00"), (2, 1, "2026-12-10", "12:00"),
+                               (3, 1, "2026-12-10", "15:00"), (4, 2, "2026-12-11", "09:00"),
+                               (5, 2, "2026-12-11", "12:00"), (6, 2, "2026-12-11", "15:00")])
+        self.assertEqual(doc["cadence"]["source"], "fixture")
+        rows = list(csv.DictReader(io.StringIO((out / "manifest.csv").read_text())))
+        self.assertEqual([r["time"] for r in rows], ["09:00", "12:00", "15:00"] * 2)
+        handoff = (out / "HANDOFF.md").read_text()
+        self.assertIn("Cadence source: fixture (stated 2026-12-01)", handoff)
+        self.assertNotIn("`time` is null", handoff)
+        self.assertEqual(fb.check(out, self.fixture), [])
+        code, text, _ = quiet(fb.main, ["check", str(out), "--cadence", str(self.fixture)])
+        self.assertEqual((code, text.strip()), (0, "OK"))
+        # the same batch checked against the null record: every time is an error, as before
+        out_null = fb.check(out, self.null)
+        self.assertEqual(sum("times are the author's" in x for x in out_null), 6)
+
+    def test_a_time_that_disagrees_with_the_record_fails_check(self):
+        out = Path(self.tmp.name) / "timed-bad"
+        fb.write(ROOT, self.posts, out, cadence_path=self.fixture)
+        doc = json.loads((out / "manifest.json").read_text())
+        doc["posts"][1]["time"] = "13:00"
+        doc["posts"][4]["day"] = "2026-12-12"
+        (out / "manifest.json").write_text(json.dumps(doc))
+        (out / "manifest.csv").write_text(fb.csv_text(doc["posts"]))
+        problems = fb.check(out, self.fixture)
+        self.assertIn("post 2: set 1, 2026-12-10 13:00 does not match the cadence (set 1, 2026-12-10 12:00)", problems)
+        self.assertIn("post 5: set 2, 2026-12-12 12:00 does not match the cadence (set 2, 2026-12-11 12:00)", problems)
+        self.assertEqual(len(problems), 2)
+        code, _, _ = quiet(fb.main, ["check", str(out), "--cadence", str(self.fixture)])
+        self.assertEqual(code, 2)
+
+    def test_record_shape(self):
+        self.assertEqual(fb.cadence_problems(NULL_CADENCE), [])
+        self.assertEqual(fb.cadence_problems(FIXTURE_CADENCE), [])
+        bad = {
+            "partly set": dict(NULL_CADENCE, start="2026-12-10"),
+            "start is not a date": dict(FIXTURE_CADENCE, start="2026-13-01"),
+            "stated is not a date": dict(FIXTURE_CADENCE, stated="Dec 1"),
+            "times is not a non-empty list": dict(FIXTURE_CADENCE, times=["9:00"]),
+            "not in order": dict(FIXTURE_CADENCE, times=["12:00", "09:00"]),
+            "per_set is not": dict(FIXTURE_CADENCE, per_set=0),
+            "source is empty": dict(FIXTURE_CADENCE, source=" "),
+            "schema is not": dict(NULL_CADENCE, schema="x"),
+            "unknown field": dict(NULL_CADENCE, extra=1),
+        }
+        for phrase, doc in bad.items():
+            self.assertTrue(any(phrase in x for x in fb.cadence_problems(doc)), phrase)
+        missing = dict(NULL_CADENCE)
+        del missing["stated"]
+        self.assertIn("missing field(s): stated", fb.cadence_problems(missing))
+        path = Path(self.tmp.name) / "bad.json"
+        path.write_text(json.dumps(bad["partly set"]))
+        with self.assertRaises(ValueError):
+            fb.load_cadence(path)
+        with self.assertRaisesRegex(fb.Refused, "cadence record is malformed"):
+            fb.write(ROOT, self.posts, Path(self.tmp.name) / "never", cadence_path=path)
+        self.assertEqual(quiet(fb.main, ["cadence", "--cadence", str(path)])[0], 2)
+        code, text, _ = quiet(fb.main, ["cadence"])
+        self.assertEqual(code, 0)
+        self.assertIn("cadence: null", text)
+        code, text, _ = quiet(fb.main, ["cadence", "--cadence", str(self.fixture)])
+        self.assertEqual(code, 0)
+        self.assertIn("09:00, 12:00, 15:00", text)
+
+
 if __name__ == "__main__":
     unittest.main()

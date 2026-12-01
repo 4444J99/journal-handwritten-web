@@ -530,6 +530,16 @@ def verify_posting_log(root: Path) -> list[str]:
         return [str(e)]
 
 
+def verify_cadence(root: Path) -> list[str]:
+    """The author's posting cadence (release/facsimile/cadence.json, versforms.cadence.v1) is every
+    value null or every value present and valid (JHW #411)."""
+    if not (root / "tools" / "facsimile_batch.py").is_file() or not (root / "release" / "facsimile").is_dir():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import facsimile_batch
+    return facsimile_batch.check_record(root)
+
+
 def main() -> int:
     conflicts = record_conflicts()
     if conflicts:
@@ -654,6 +664,12 @@ def main() -> int:
         print(f"POSTLOG {p}")
     problems += len(log_problems)
     print(f"posting log: {len(log_problems)} problem(s)")
+
+    cadence_problems = verify_cadence(ROOT)
+    for p in cadence_problems:
+        print(f"CADENCE {p}")
+    problems += len(cadence_problems)
+    print(f"cadence: {len(cadence_problems)} problem(s)")
 
     # the single source of every page's prosody (#256): present, well-formed, current.
     # A checkout without the canonical source (a scratch fixture) has no pages to measure.
