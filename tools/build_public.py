@@ -25,6 +25,8 @@ A non-empty build also
   - drops prov.repo, prov.commit and prov.path from data/j.json (the engine only prints
     them in the info panel and tolerates their absence),
   - renumbers the piece links of published blocks to the published piece list,
+  - writes manifest.webmanifest, icons/ (from the author's traced crown mark) and sw.js and
+    links them from index.html, so the site installs as an app (tools/web_app.py, #40),
   - sets the page title to "versforms" and renames the handwriting font family to
     "ajp-scribbles" in index.html (CSS, canvas font strings, the font-load call, visible text)
     and, through tools/font_rename.py run with the font venv python, inside the font
@@ -720,6 +722,10 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
                 html, fonts = rename_embedded_fonts(html, site=site)
             except FontToolError as e:
                 font_error = str(e)
+        # Installable app (JHW #40): manifest, icons from the author's mark, service worker.
+        import web_app
+        app = web_app.write(out, site=site)
+        html = web_app.link_tags(html, icons=any(f.startswith("icons/") for f in app))
         (out / "index.html").write_text(add_noindex(html), encoding="utf-8")
         (out / "_headers").write_text(HEADERS)
     else:
@@ -731,7 +737,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
             "pools": pools, "translations": translations_written, "search": search_entries,
-            "cards": cards_written, "feed": feed}
+            "cards": cards_written, "feed": feed, "app": app if want else []}
 
 
 def main():
