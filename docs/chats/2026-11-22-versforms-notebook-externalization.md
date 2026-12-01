@@ -28,7 +28,7 @@ Each notebook chat was committed on its own isolated branch and PR with disjoint
 Added after the export; the rest of this file is the export as written on 2026-11-22.
 
 - Only chat 01 is in the repository: `01-variorum-coordinates-and-schema.md`, merged through PR #192 (closeout record: [2026-11-30-finish-pr-192-variorum-chat-record.md](2026-11-30-finish-pr-192-variorum-chat-record.md)). The branches for chats 02 to 05 were never pushed, so those four files do not exist here; the table below names them without links.
-- This index and `PROVENANCE.md` merged through PR #229 (draft PR #193 closed in its favour; issue #228).
+- This index and `PROVENANCE.md` are in PR #243 (issue #228); draft PR #193 is to be closed once it merges.
 - Section 2 records conclusions of the notebook session. The author's decisions of record are in issue #207 and in `docs/plan.md`; where they differ, those take precedence.
 - Track A, step 2 says "126 verified transcripts". As read on 2026-11-29 (issue #207, Findings), `site/data/j.json` holds machine transcriptions of 123 pages and only `diary1` (`p001`) has author-verified lines.
 
