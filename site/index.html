@@ -326,6 +326,9 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 #results mark{background:var(--hl);color:inherit;border-radius:2px}
 #results .cnt{padding:4px 10px;color:var(--ui-3);font-size:11px;font-variant-numeric:tabular-nums}
 #results .alt{opacity:.7}
+#results a.go{color:inherit;text-decoration:none}
+#results .t.card{font-family:inherit;font-size:.95rem}
+#results .t.card .k{color:var(--ui-3)}
 #infop,#helpp{padding:0;font-size:13px;line-height:1.6;color:var(--ui-2)}
 .panel-heading{padding:10px 14px;gap:10px}
 .panel-content{padding:4px 18px 18px;overflow-wrap:anywhere}
@@ -972,6 +975,27 @@ async function loadTranslations(){
       TRANSLATIONS.records = records; TRANSLATIONS.loaded = true; return;
     } catch(e){
       if (e.final || k === 2){ console.warn("translations.json unavailable; translations off:", e.message); return; }
+      await new Promise(res => setTimeout(res, 350 * Math.pow(3, k)));
+    }
+  }
+}
+/* ---------- search (JHW #258): the prebuilt index data/search.json, written by
+   tools/search_index.py from the data this reader is served. It holds the
+   author's verified readings of published lines and the fields of posted
+   catalogue cards only, never a machine reading. Loaded once; searching is
+   in memory, so it keeps working offline. No index, no results. */
+let SEARCH_LAYER = null, SEARCH = [];
+async function loadSearch(){
+  try { SEARCH_LAYER = await import("./search-layer.mjs"); }
+  catch(e){ console.warn("search-layer unavailable; search off:", e.message); return; }
+  for (let k = 0; k < 3; k++){
+    try {
+      const r = await fetch("data/search.json", {cache:"no-cache"});
+      if (!r.ok){ const e = new Error(r.status); e.final = r.status < 500; throw e; }
+      let d; try { d = await r.json(); } catch(_){ const e = new Error("not json"); e.final = true; throw e; }
+      SEARCH = SEARCH_LAYER.prepare(d); return;
+    } catch(e){
+      if (e.final || k === 2){ console.warn("search.json unavailable; search finds nothing:", e.message); return; }
       await new Promise(res => setTimeout(res, 350 * Math.pow(3, k)));
     }
   }
@@ -3694,49 +3718,47 @@ $("#notes-x").addEventListener("click", () => closeNotesPanel(true));
 document.addEventListener("pointerdown", e => {
   if (panelOpen() && !e.target.closest(".panel,#b-search,#b-info,#b-help")) closePanels();
 }, true);
-let IDX = [];
-function buildIndex(){ IDX = LN.map(L => { const all = authText(L.nodes); return all ? {L, all, n:all.toLowerCase()} : null; }).filter(Boolean); }
 const qi = $("#q"), res = $("#results");
-const SIDE_ICON = {
-  book:`<svg class="i" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg>`,
-  canvas:`<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="7" r="1.6"/><circle cx="17.5" cy="5.5" r="1.2"/><circle cx="12" cy="12.5" r="2.2"/><circle cx="5.5" cy="17.5" r="1.1"/><circle cx="18" cy="17" r="1.7"/></svg>`
-};
-qi.addEventListener("input", () => {
-  const q = qi.value.trim().toLowerCase();
-  if (q.length < 2){ res.innerHTML = ""; return; }
-  const hits = IDX.filter(x => x.n.includes(q));
-  const hl = h => { const s = h.L.text.toLowerCase().includes(q) ? h.L.text : h.all; const i = s.toLowerCase().indexOf(q);
-    return esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + q.length)) + "</mark>" + esc(s.slice(i + q.length)); };
-  const other = side === "canvas" ? "book" : "canvas";
-  res.innerHTML = `<div class="cnt" aria-live="polite">${hits.length}</div>` + (hits.length ? `<ol>${hits.slice(0, 80).map(h => `<li><button type="button" class="go" data-li="${h.L.li}"><i class="th" style="${thumbStyle(P[h.L.pi], 30)};flex:0 0 auto;display:block;background-repeat:no-repeat;filter:var(--scan-filter)"></i><span class="t">${hl(h)}</span></button><button type="button" class="b alt" data-li="${h.L.li}" data-other="1" aria-label="${other === "book" ? "Open in the journal" : "Show in the constellation"}">${SIDE_ICON[other]}<span>${other === "book" ? "Journal" : "Constellation"}</span></button></li>`).join("")}</ol>` : "");
-});
+// Results come from the prebuilt index only (loadSearch). Each one is a link to
+// the address it opens: a line's #study-<page>-<block>-<line>, a card's
+// #read-<page>; both stay valid through data/redirects.json.
+function searchMark(text, q){
+  const span = SEARCH_LAYER ? SEARCH_LAYER.matchSpan(text, q) : null;
+  if (!span) return esc(text);
+  return esc(text.slice(0, span[0])) + "<mark>" + esc(text.slice(span[0], span[1])) + "</mark>" + esc(text.slice(span[1]));
+}
+function renderSearch(){
+  const q = qi.value;
+  if (!SEARCH_LAYER || SEARCH_LAYER.normalize(q).length < 2){ res.innerHTML = ""; return; }
+  const hits = SEARCH_LAYER.search(SEARCH, q);
+  res.innerHTML = `<div class="cnt" aria-live="polite">${hits.length}</div>` + (hits.length ? `<ol>${hits.map(h => {
+    const p = BYID[h.page];
+    const thumb = p ? `<i class="th" style="${thumbStyle(p, 30)};flex:0 0 auto;display:block;background-repeat:no-repeat;filter:var(--scan-filter)"></i>` : "";
+    const where = p ? esc(label(h.page)) : esc(h.page);
+    const body = h.k === "card"
+      ? `<span class="t card"><span class="k">${esc(h.id)} · ${esc(h.f)}</span> ${searchMark(h.t, q)}</span>`
+      : `<span class="t">${searchMark(h.t, q)}</span>`;
+    return `<li><a class="go" href="${esc(h.a)}" aria-label="${h.k === "card" ? "Card" : "Line"}, page ${where}">${thumb}${body}</a></li>`;
+  }).join("")}</ol>` : "");
+}
+qi.addEventListener("input", renderSearch);
 qi.addEventListener("keydown", e => {
-  if (e.key === "Enter"){ const b = res.querySelector("button.go"); if (b) b.click(); }
-  if (e.key === "ArrowDown"){ const b = res.querySelector("button"); if (b){ e.preventDefault(); b.focus(); } }
+  if (e.key === "Enter"){ const b = res.querySelector(".go"); if (b){ e.preventDefault(); b.click(); } }
+  if (e.key === "ArrowDown"){ const b = res.querySelector(".go"); if (b){ e.preventDefault(); b.focus(); } }
 });
 res.addEventListener("keydown", e => {
-  const bs = $$("button.go", res), i = bs.indexOf(document.activeElement);
+  const bs = $$(".go", res), i = bs.indexOf(document.activeElement);
   if (e.key === "ArrowDown" && i < bs.length - 1){ e.preventDefault(); bs[i + 1].focus(); }
   if (e.key === "ArrowUp"){ e.preventDefault(); (i > 0 ? bs[i - 1] : qi).focus(); }
 });
 res.addEventListener("click", e => {
-  const b = e.target.closest("button[data-li]"); if (!b) return;
-  const L = LN[+b.dataset.li]; closePanels(); hideUI(true);
-  const toBook = (side === "book") !== !!b.dataset.other;
-  if (toBook){
-    if (side === "book"){ if (B.mode !== "journal") setMode("journal"); B.pid = P[L.pi].id; B.focus = {pid:B.pid, k:L.b + "-" + L.l}; renderBook(0); applyFocus(document, true); setHash(); }
-    else openBook({pid:P[L.pi].id, k:L.b + "-" + L.l, it:canvasItemFor(L)});
-  } else {
-    if (side === "book"){ B.mode === "journal" || setMode("journal"); B.pid = P[L.pi].id; B.focus = {pid:B.pid, k:L.b + "-" + L.l}; renderBook(0); closeBook(); }
-    else { const it = canvasItemFor(L); if (it){ if (!settled){ updateAll(performance.now() + 1e6); settled = true; } focusOn(it); } }
-  }
+  const a = e.target.closest("a.go"); if (!a) return;
+  e.preventDefault();
+  const href = a.getAttribute("href");
+  closePanels(); hideUI(true);
+  if (location.hash === href){ forwardHash(); applyHash(readHash(), true); }
+  else location.hash = href;
 });
-function canvasItemFor(L){
-  const k = content === "lines" ? (L.scan && L.scan.k) : content === "type" ? (L.font && L.font.k) : "p" + L.pi;
-  const it = k && BY[k];
-  if (it && it.tg.a > 0) return it;
-  return PAGES[L.pi];
-}
 /* info */
 function fillInfo(){
   const pv = DATA.prov || {};
@@ -4126,14 +4148,14 @@ async function boot(){
   body.classList.add("side-canvas", "m-journal");
   let d;
   try {
-    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
+    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), loadSearch(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
   } catch(e){ $("#err").hidden = false; return; }
   $("#err").hidden = true;
   prepData(d);
   initNotes();
   initTranslations();
   initWorker();
-  buildItems(); initLayoutWorker(); buildIndex(); fillInfo(); buildRevDock(); buildHFDock();
+  buildItems(); initLayoutWorker(); fillInfo(); buildRevDock(); buildHFDock();
   B.pid = P[0].id; B.wide = isWide(); buildViews();
   initReadProgress(); wireReadToggle();
   forwardHash();

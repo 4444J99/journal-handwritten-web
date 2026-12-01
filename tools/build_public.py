@@ -317,7 +317,7 @@ def load_release(path):
 
 
 # Reader modules copied beside index.html when present (the page or another module loads them).
-READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs")
+READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs", "search-layer.mjs")
 
 
 def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None):
@@ -649,6 +649,24 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     if unavailable:
         pub["sourceAnchors"] = unavailable
     (out / "data" / "j.json").write_text(json.dumps(pub, ensure_ascii=False, separators=(",", ":")))
+    # Search (JHW #258): an index built from the public data just written, so it can hold nothing
+    # that data does not: verified readings of the published lines, and the posted cards of the
+    # published pages (tools/search_index.py). The reviews were made against the machine readings,
+    # which are the source data's lines (the published ones may carry the author's corrections).
+    search_entries = None
+    if want:
+        import search_index
+        # A tree with no canonical source has no author reviews: then no line is verified and
+        # none is indexed, and no card can be built.
+        root = site.parent
+        canon_path = root / "source" / "canonical.json"
+        canon = json.loads(canon_path.read_text(encoding="utf-8")) if canon_path.is_file() else {}
+        posted_path = root / "release" / "facsimile" / "posted.json"
+        posted = (json.loads(posted_path.read_text(encoding="utf-8")).get("posted") or {}) if posted_path.is_file() and canon else {}
+        index = search_index.build(pub, dict((canon.get("reviews") or {}).get("current") or {}), posted,
+                                   source_pages=source_pages, pools=None, root=root)
+        (out / "data" / "search.json").write_text(search_index.text(index), encoding="utf-8")
+        search_entries = len(index["entries"])
     # Translations (JHW #227): only public translations of the versions released here,
     # and only while their recorded source fingerprint is this release's binding.
     trans_path, translations_written = site / "data" / "translations.json", 0
@@ -684,7 +702,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
-            "pools": pools, "translations": translations_written}
+            "pools": pools, "translations": translations_written, "search": search_entries}
 
 
 def main():
