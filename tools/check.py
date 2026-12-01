@@ -409,6 +409,16 @@ def verify_corrections(root: Path) -> list[str]:
     return corrections.check(root)
 
 
+def verify_uncertain_readings(root: Path) -> list[str]:
+    """Every uncertain or illegible reading in the transcriptions uses the one marking,
+    [[?]] or [[? reading]] (docs/uncertain-readings.md, JHW #280)."""
+    if not (root / "tools" / "uncertain_readings.py").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import uncertain_readings
+    return uncertain_readings.check(root)
+
+
 def verify_posting_log(root: Path) -> list[str]:
     """The facsimile posting record (release/facsimile/posted.json) and, where the git-ignored
     package folder release/posts/ exists, no two packages in one slot and no posted package
@@ -518,6 +528,12 @@ def main() -> int:
         print(f"CORRECT {p}")
     problems += len(correction_problems)
     print(f"corrections: {len(correction_problems)} problem(s)")
+
+    mark_problems = verify_uncertain_readings(ROOT)
+    for p in mark_problems:
+        print(f"MARK    {p}")
+    problems += len(mark_problems)
+    print(f"uncertain readings: {len(mark_problems)} problem(s)")
 
     log_problems = verify_posting_log(ROOT)
     for p in log_problems:

@@ -105,6 +105,7 @@ export function confirmDoc(reading, at) {
 export function correctionDoc(reading, value, at) {
   const v = String(value).replace(/\s*\n\s*/g, ' ');
   if (!balanced(v)) return { error: 'Unbalanced [[ ]] — not saved' };
+  if (markProblems(v).length) return { error: 'Write [[?]] for illegible, [[? reading]] for uncertain — not saved' };
   if (QUOTE.test(v) !== QUOTE.test(reading)) return { error: 'Quotation placeholders cannot be added or removed here' };
   if (v.trim() === reading.trim()) return { doc: confirmDoc(reading, at) };
   return { doc: { status: 'corrected', text: v, original: reading, at } };
@@ -195,4 +196,63 @@ export function sessionSummary({ lineIds, pieces, review, reading, gapMs = SESSI
     next = { ...up[0], lineId: p.lineIds[at] };
   }
   return { start: s.start, end: s.end, confirmed, corrected, completed, nearest: up.slice(0, nearest), next };
+}
+
+/* ------------------------------------------------------------ uncertain readings */
+
+// The one marking for a reading that cannot be settled (docs/uncertain-readings.md),
+// the same grammar as tools/uncertain_readings.py (tests/fixtures/uncertain-readings.json
+// holds the cases both must agree on):
+//   [[?]]           illegible
+//   [[? reading]]   uncertain reading: one space after '?', no space at either end of the
+//                   reading, never empty, never another [[? inside it.
+const FOREIGN = /(?<!\[)\[\?\](?!\])|\[illegible\]|\[unclear\]|\[\[\s*(?:illegible|unclear)|\[\[\s+\?/g;
+
+function closeAt(s, i) {
+  let j = i + 2, d = 1;
+  while (j < s.length) {
+    if (s.startsWith('[[', j)) { d++; j += 2; }
+    else if (s.startsWith(']]', j)) { d--; if (d === 0) return j; j += 2; }
+    else j++;
+  }
+  return -1;
+}
+
+export function scanMarks(s, insideUncertain = false) {
+  s = s || '';
+  const marks = [], problems = [];
+  let i = 0;
+  while (i < s.length) {
+    if (!s.startsWith('[[', i)) { i++; continue; }
+    const j = closeAt(s, i);
+    if (j < 0) { if (s.startsWith('[[?', i)) problems.push('unclosed [[?'); break; }
+    const inner = s.slice(i + 2, j);
+    if (inner.startsWith('?')) {
+      if (insideUncertain) problems.push('an uncertain reading inside an uncertain reading');
+      if (inner === '?') marks.push({ kind: 'illegible', reading: null });
+      else if (inner.startsWith('? ') && inner.length > 2 && inner.slice(2) === inner.slice(2).trim()) {
+        const reading = inner.slice(2);
+        marks.push({ kind: 'uncertain', reading });
+        const sub = scanMarks(reading, true);
+        marks.push(...sub.marks); problems.push(...sub.problems);
+      } else problems.push('malformed uncertainty mark: use [[?]] or [[? reading]]'); // never echo the text
+    } else {
+      const m = /^(struck|ins):\s?/.exec(inner);
+      if (m && inner.slice(m[0].length) === '?') marks.push({ kind: 'illegible', reading: null }); // [[struck: ?]] / [[ins: ?]]: the short form
+      else if (m) { const sub = scanMarks(inner.slice(m[0].length), insideUncertain); marks.push(...sub.marks); problems.push(...sub.problems); }
+    }
+    i = j + 2;
+  }
+  if (!insideUncertain) for (const _ of s.matchAll(FOREIGN)) problems.push('foreign uncertainty form: use [[?]] or [[? reading]]');
+  return { marks, problems };
+}
+
+export const uncertainMarks = s => scanMarks(s).marks;
+export const markProblems = s => scanMarks(s).problems;
+
+export function countMarks(texts) {
+  const out = { illegible: 0, uncertain: 0 };
+  for (const t of texts) for (const m of uncertainMarks(t)) out[m.kind]++;
+  out.total = out.illegible + out.uncertain;
+  return out;
 }

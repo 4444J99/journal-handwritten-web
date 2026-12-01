@@ -487,7 +487,7 @@ function renderTag(nodes, parent) {
     return;
   }
   if (head.trim() === '?' && !rest.length) { parent.append(h('span', { class: 'mk-ill', title: 'illegible' })); return; }
-  if (head.startsWith('?')) return mk('mk-u', 'uncertain reading', inner('?'));
+  if (head.startsWith('? ')) return mk('mk-u', 'uncertain reading', inner('?')); // docs/uncertain-readings.md: one form only
   parent.append('[['); renderNodes(nodes, parent); parent.append(']]');
 }
 function renderMarkup(s, cls) {
@@ -964,6 +964,7 @@ function startEdit(id) {
     const v = ta.value.replace(/\s*\n\s*/g, ' ');
     if (!balanced(v)) { msg.textContent = 'Unbalanced [[ ]] — not saved'; return; }
     if (/\[\[quoted passage:/.test(v) !== /\[\[quoted passage:/.test(l.tx)) { msg.textContent = 'Quotation placeholders cannot be added or removed here'; return; }
+    if (VF && VF.markProblems(v).length) { msg.textContent = 'Write [[?]] for illegible, [[? reading]] for uncertain — not saved'; return; }
     S.editing = null;
     if (v.trim() === l.tx.trim()) write('reviews', id, { status: 'confirmed', original: l.tx, at: nowISO() });
     else write('reviews', id, { status: 'corrected', text: v, original: l.tx, at: nowISO() });

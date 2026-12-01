@@ -83,10 +83,11 @@ def parse(s: str) -> list[dict]:
                 buf = ""
             inner = s[i + 2:j]
             m = re.match(r"^struck:\s?([\s\S]*)$", inner)
+            # [[struck: ?]] / [[ins: ?]]: an illegible struck or inserted passage (docs/uncertain-readings.md)
             if m:
-                out.append({"t": "st", "c": parse(m.group(1))})
+                out.append({"t": "st", "c": [{"t": "ill"}] if m.group(1) == "?" else parse(m.group(1))})
             elif (m := re.match(r"^ins:\s?([\s\S]*)$", inner)):
-                out.append({"t": "in", "c": parse(m.group(1))})
+                out.append({"t": "in", "c": [{"t": "ill"}] if m.group(1) == "?" else parse(m.group(1))})
             elif inner.strip() == "?":
                 out.append({"t": "ill"})
             elif (m := re.match(r"^\?\s+([\s\S]*)$", inner)):
@@ -110,7 +111,7 @@ def unresolved(nodes: list[dict]) -> str | None:
         if n["t"] == "ill":
             return "an illegible mark"
         if n["t"] == "gs":
-            return "a guessed reading"
+            return "an uncertain reading"
         if n["t"] == "q":
             return "a quotation placeholder"
         if "c" in n:

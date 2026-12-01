@@ -17,7 +17,7 @@ test('a fully gated piece is ready and reports no blockers', async () => {
   const [r] = await assess({...f, pieces: ['p001']});
   assert.equal(r.ready, true);
   assert.deepEqual(r.blockers, []);
-  assert.deepEqual(r.review, {lines: 1, confirmed: 1, corrected: 0});
+  assert.deepEqual(r.review, {lines: 1, confirmed: 1, corrected: 0, uncertain: 0, illegible: 0});
   assert.equal(r.pool, 'series');
 });
 
@@ -51,7 +51,7 @@ test('shared scans name the other piece and are never accepted or forced by the 
 test('corrected lines count toward progress and corrections on unpublished versions warn', async () => {
   const f = fixture();
   f.db.reviews['pg1-0-0'] = {status: 'corrected', original: 'machine-pg1', text: 'fixed'};
-  assert.deepEqual(reviewProgress(f.source, f.db, 'p001'), {lines: 1, confirmed: 0, corrected: 1});
+  assert.deepEqual(reviewProgress(f.source, f.db, 'p001'), {lines: 1, confirmed: 0, corrected: 1, uncertain: 0, illegible: 0});
   const [r] = await assess({...f, pieces: ['p001', 'p999']});
   assert.equal(r.ready, true);
   const missing = (await assess({...f, pieces: ['p999']}))[0];
