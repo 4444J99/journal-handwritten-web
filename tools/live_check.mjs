@@ -189,7 +189,7 @@ export function summary(report) {
   if (report.exit !== EXIT.UNREACHABLE) {
     out.push(`  title: ${JSON.stringify(report.title)}  noindex: ${report.noindex ? "yes" : "no"}  X-Robots-Tag: ${report.xRobotsTag ?? "none"}`);
     out.push(`  released pieces: ${(report.pieces || []).length}`);
-    if (report.model === "count") out.push(`  line model: private to this engine; compared by total count (${report.linesBuilt} built, ${report.linesExpected} released)`);
+    if (report.model === "count") out.push(`  no lines() hook in this engine; compared by total count (${report.linesBuilt} built, ${report.linesExpected} released)`);
     for (const p of report.pieces || []) out.push(`    ${p.ok ? "ok  " : "MISS"} ${p.piece}  ${p.rendered ?? "?"}/${p.expected} lines${p.blank ? ` (${p.blank} blank: no scan box, no text)` : ""}${p.countOnly ? " (count only)" : ""}`);
     if (report.optionalAbsent?.length) out.push(`  optional files absent (the reader does without them): ${report.optionalAbsent.map(e => new URL(e.url).pathname).join(" ")}`);
     for (const k of ["http", "failedRequests", "console", "exceptions", "logErrors"]) for (const e of report[k] || []) out.push(`  ${k}: ${typeof e === "string" ? e : JSON.stringify(e)}`);
