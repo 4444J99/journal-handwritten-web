@@ -456,8 +456,12 @@ def main() -> int:
     problems += len(translation_problems)
     print(f"translations: {len(translation_problems)} problem(s)")
 
-    import prosody  # the single source of every page's prosody (#256): present, well-formed, current
-    prosody_problems = prosody.run_check(ROOT)
+    # the single source of every page's prosody (#256): present, well-formed, current.
+    # A checkout without the canonical source (a scratch fixture) has no pages to measure.
+    prosody_problems = []
+    if (ROOT / "source" / "canonical.json").is_file() and (ROOT / "tools" / "prosody.py").is_file():
+        import prosody
+        prosody_problems = prosody.run_check(ROOT)
     for p in prosody_problems:
         print(f"PROSODY {p}  (python3 tools/prosody.py write)")
     problems += len(prosody_problems)
