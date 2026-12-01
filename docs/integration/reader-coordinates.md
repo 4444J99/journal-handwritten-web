@@ -124,6 +124,12 @@ No poem text is written into either test file. Real lines are read at run time.
 - Escape closes the loupe first, then the drawer, then the dialog.
 - Keys inside the dialog never reach the reader underneath.
 
+## Cite
+
+For a released version (one listed in a public build's `data/cite.json`), the bar also has a Cite
+button. It opens the reader's Cite dialog for the selected address, or for the version when nothing
+is selected (`opts.onCite`, [../cite.md](../cite.md)).
+
 ## Not done here
 
 - **Public build.** `tools/build_public.py` does not yet copy `reader-coords.js`. The public data

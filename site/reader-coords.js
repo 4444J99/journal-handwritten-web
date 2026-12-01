@@ -490,7 +490,16 @@ export function openCoordinates(opts) {
   labelsBtn.setAttribute('aria-pressed', 'false'); notesBtn.setAttribute('aria-pressed', 'false');
   const addr = make('span', 'vc-addr'), status = make('span', 'vc-status');
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-  bar.append(closeBtn, labelsBtn, notesBtn, copyBtn, addr, status);
+  bar.append(closeBtn, labelsBtn, notesBtn, copyBtn);
+  // Cite (JHW #394): offered only when the reader says this version is
+  // released; it is handed the selected address (or null for the version).
+  if (typeof opts.onCite === 'function') {
+    const citeBtn = button('Cite');
+    citeBtn.dataset.cite = '';
+    citeBtn.onclick = () => opts.onCite(current ? formatAddress(current.address) : null);
+    bar.append(citeBtn);
+  }
+  bar.append(addr, status);
   const drawer = make('aside', 'vc-drawer'); drawer.hidden = true; drawer.setAttribute('aria-label', 'Notes');
   body.append(plate, drawer);
   const loupe = make('div', 'vc-loupe'); loupe.hidden = true; loupe.setAttribute('role', 'group'); loupe.setAttribute('aria-label', 'Word');

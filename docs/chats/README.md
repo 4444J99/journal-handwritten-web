@@ -183,6 +183,7 @@ Conventions
 | 2026-12-01 | [Studio backup: download and restore](2026-12-01-studio-backup.md) | Issue #317: `studio-cf/backup.py` `export` writes every Studio collection as one dated, checksummed file; `restore` refuses another identity or a damaged file and otherwise restores exactly; realistic round-trip tests; commands on the operator page. |
 | 2026-12-01 | [Broadside](2026-12-01-broadside.md) | Issue #343: `tools/broadside.py` writes a Letter and an A4 print page per released piece: facsimile at true size or smaller, the reader's text with uncertain readings marked, the catalogue card as colophon; unreleased pieces refused. |
 | 2026-12-01 | [Verifier: reading a long version stack](2026-12-01-verify-stack-reading.md) | Issue #390: `tools/verify_site.mjs` opens the tallest multi-version stack and checks it opens on its first lines at reading size, scrolls by wheel, arrow and drag without peeling, and stops at both ends; fails on a page without the v4 fix. |
+| 2026-12-01 | [Cite: a copyable reference for a released piece](2026-12-01-cite.md) | Issue #394: the reader's Cite control gives a prose and a BibLaTeX reference from metadata only (recorded credit, permanent identifier, version, computed range of writing, stable address, access date, and the Coordinates line or sub-word span), with Copy and a fallback; `tools/cite.py` writes `data/cite.json` (released pieces only) into every public build. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.

@@ -18,6 +18,8 @@ Nothing else leaves this repository. For the released pieces the build copies:
     reader) and the link-in-bio index links/index.html, made by tools/short_links.py (#316),
   - share/<vf>/index.html and share/<vf>.png per released piece: Open Graph and Twitter tags and a
     1200 x 630 image of its catalogue card, from the same two files (tools/share_cards.py, #342),
+  - data/cite.json: the citation record the reader's Cite control reads (credit, identifiers,
+    versions, computed ranges of writing, addresses) for the released pieces (tools/cite.py, #394),
   - img/w/<sha16>.webp and data/scans.json: a WebP copy of every copied scan that is smaller
     than its JPEG, named by the hash of its bytes (tools/scan_tier.py, #29). Built when Pillow
     has WebP support (--webp requires it, --no-webp skips it); the JPEGs stay as the fallback,
@@ -360,7 +362,7 @@ def page_image_subdirs(site, pid):
 
 
 READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs", "search-layer.mjs",
-                 "reader-facsimile.mjs", "piece-nav.mjs")
+                 "reader-facsimile.mjs", "piece-nav.mjs", "cite-layer.mjs")
 
 
 def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None, feed_base="https://versforms.pages.dev", webp="auto"):
@@ -738,7 +740,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
 
     # Atom feed and sitemap (JHW #281): written from the data/j.json and data/cards.json just
     # written, so they hold exactly the released pieces and are rebuilt with every build.
-    feed = links = None
+    feed = links = citation = None
     if want:
         import feeds
         reg_path = site / "data" / "ids.json"
@@ -747,6 +749,9 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         # Short links and the link-in-bio index (JHW #316): from the same records as the feed.
         import short_links
         links = short_links.write(out, root=site.parent, base=feed_base, registry=registry)
+        # Citation record (JHW #394): what the reader's Cite control cites, for the released pieces only.
+        import cite
+        citation = cite.write(out, root=site.parent, base=feed_base, registry=registry)
 
     # Share pages and images (JHW #342): link-preview tags and a 1200 x 630 catalogue-card image per
     # released piece, from the same two files, so nothing unreleased gets a page, an image or a tag.
@@ -787,7 +792,8 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
             "pools": pools, "translations": translations_written, "search": search_entries,
-            "cards": cards_written, "feed": feed, "share": share, "app": app if want else [], "scans": scans, "links": links}
+            "cards": cards_written, "feed": feed, "share": share, "app": app if want else [], "scans": scans, "links": links,
+            "cite": citation}
 
 
 def main():
