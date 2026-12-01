@@ -117,7 +117,22 @@ export function addressable(version, pages, acceptedReadings = {}) {
   const lines = versionLines(version, pages);
   if (!lines || !lines.length) return false;
   for (const [pageId] of version.P) if (pages[pageId]?.derivedRender || pages[pageId]?.xv) return false;
-  return lines.every(l => typeof acceptedReadings?.[l.sourceLineId] !== 'string' || acceptedReadings[l.sourceLineId] === l.text);
+  if (!lines.every(l => typeof acceptedReadings?.[l.sourceLineId] !== 'string' || acceptedReadings[l.sourceLineId] === l.text)) return false;
+  return withinGrammar(buildAst(lines));
+}
+
+// The frozen grammar (tools/validate_coord.py) gives P, S, L, W and C two
+// digits each. A version that would need a 100th of any of them gets no
+// coordinates rather than ones the grammar rejects.
+export function withinGrammar(ast) {
+  const MAX = 99;
+  if (ast.lines.length > MAX) return false;
+  if (new Set(ast.lines.map(l => l.stanza_id)).size > MAX) return false;
+  for (const l of ast.lines) {
+    if (l.words.length > MAX) return false;
+    for (const w of l.words) if (w.chars.length > MAX || parseInt(w.sentence_id.slice(1), 10) > MAX) return false;
+  }
+  return true;
 }
 
 export function buildAst(lines) {
@@ -644,8 +659,17 @@ export function openCoordinates(opts) {
   notesBtn.onclick = () => openDrawer(drawer.hidden);
   copyBtn.onclick = async () => {
     const href = doc.defaultView?.location?.href || '';
-    try { await doc.defaultView.navigator.clipboard.writeText(href); status.textContent = 'Copied'; }
-    catch { status.textContent = href; }
+    // Visible feedback: the button says Copied for a moment; if the
+    // clipboard is unavailable, the link is shown, selected, in the bar.
+    try {
+      await doc.defaultView.navigator.clipboard.writeText(href);
+      status.textContent = 'Copied'; copyBtn.textContent = 'Copied';
+      doc.defaultView.setTimeout(() => { copyBtn.textContent = 'Copy link'; }, 1500);
+    } catch {
+      status.textContent = href; addr.textContent = href;
+      const range = doc.createRange(); range.selectNodeContents(addr);
+      const sel = doc.defaultView.getSelection(); sel?.removeAllRanges(); sel?.addRange(range);
+    }
   };
   doc.defaultView?.addEventListener('resize', () => { if (!loupe.hidden && current?.hit.word) place(current.hit.word); }, { signal: abort.signal });
 

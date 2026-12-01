@@ -3845,10 +3845,12 @@ async function openCoords(source,address){
  const hit=M&&coordsVersion(source);if(!hit)return false;
  closeCoords(true);if(variorumClose)variorumClose();
  const origin=document.activeElement,state={pieceId:hit.pc.id,versionId:hit.version.id,address:null,quiet:false,ctl:null};B.coord=state;
- const ctl=M.openCoordinates({piece:hit.pc,version:hit.version,pages:BYID,acceptedReadings:DATA?.acceptedReadings,address:address||null,
+ let ctl=null;
+ try{ctl=M.openCoordinates({piece:hit.pc,version:hit.version,pages:BYID,acceptedReadings:DATA?.acceptedReadings,address:address||null,
   notes:NOTES.index&&NOTES_LAYER?{index:NOTES.index,numbers:NOTES.numbers,layer:NOTES_LAYER}:null,
   onAddress(text){if(state.quiet||B.coord!==state)return;state.address=text||null;setHash();},
-  onClose(){if(B.coord===state)B.coord=null;if(state.quiet)return;setHash();(origin&&origin!==document.body&&origin.isConnected?origin:coordsButton).focus?.();}});
+  onClose(){if(B.coord===state)B.coord=null;if(state.quiet)return;setHash();(origin&&origin!==document.body&&origin.isConnected?origin:coordsButton).focus?.();}});}
+ catch(e){console.warn('coordinates failed to open:',e.message);}
  if(!ctl){if(B.coord===state)B.coord=null;return false;}
  state.ctl=ctl;return true;
 }

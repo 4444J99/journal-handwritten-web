@@ -135,6 +135,11 @@ test('reader addresses: parse, format and resolve against a built version', () =
   const astral = C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: '\u{1F600} a b', sourceLineId: 'e'}]).lines[0];
   assert.deepEqual(C.wordsForSelector(astral, {start: 2, end: 3}).map(w => w.text), ['a']);
   assert.deepEqual(C.wordsForSelector(astral, {start: 4, end: 5}).map(w => w.text), ['b']);
+  // Past two digits the grammar has no address: no coordinates at all.
+  const many = n => Array.from({length: n}, (_, i) => ({stanza_id: 'P01', line_id: 'L' + String(i + 1).padStart(2, '0'), text: 'w.', sourceLineId: 'm' + i}));
+  assert.equal(C.withinGrammar(C.buildAst(many(99))), true);
+  assert.equal(C.withinGrammar(C.buildAst(many(100))), false, '100 lines');
+  assert.equal(C.withinGrammar(C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: 'w '.repeat(100), sourceLineId: 'x'}])), false, '100 words on a line');
   // An illegible passage shows as a gap; a guessed reading keeps its style.
   const unsure = C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: 'a [[?]] b [[? c]] d', sourceLineId: 'u'}]).lines[0];
   assert.deepEqual(C.lineParts(unsure).map(p => p.t === 'word' ? [p.w.text, p.style] : p.t === 'gap' ? 'gap' : p.s),

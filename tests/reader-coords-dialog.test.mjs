@@ -167,6 +167,11 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
         assert.equal((await ev('window.__jc.coords()')).address, target.next.coord + '.C02');
         await ev(`document.querySelector('.vc-w[data-coord="${target.word.coord}"]').click()`);
 
+        // 4d. Copy link gives visible feedback: the button says Copied, or,
+        // without clipboard access, the bar shows the link itself.
+        await ev('[...document.querySelectorAll(".vc-bar button")].find(b => b.textContent === "Copy link").click()');
+        await until('[...document.querySelectorAll(".vc-bar button")].some(b => b.textContent === "Copied") || document.querySelector(".vc-bar .vc-addr").textContent === location.href', 'copy feedback');
+
         // 5. Phone width and desktop: nothing scrolls sideways.
         assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true, 'no horizontal page scroll at ' + width);
         assert.equal(await ev('(() => { const d = document.querySelector(".vc-dialog"); return d.scrollWidth <= d.clientWidth + 1; })()'), true, 'no horizontal dialog scroll at ' + width);
