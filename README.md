@@ -115,6 +115,13 @@ The SIGTERM failure was not reproduced on rerun; treat it as host-load interfere
 offline against a database export and prints, per piece, which gates fail and the Studio step that
 clears each one. See [docs/release-readiness.md](docs/release-readiness.md). It reads only.
 
+## Running the daily facsimile release
+
+[docs/release-daily.md](docs/release-daily.md) is the operator page: where the day's packages are,
+the four lighter-gate checks and what each failure means, recording a post, how the queue
+advances, holding a page, rebuilding after a card or look change, and how the edition, reel and
+audio tracks sit beside it. The command reference is [docs/facsimile.md](docs/facsimile.md).
+
 ## Layout
 
 ```

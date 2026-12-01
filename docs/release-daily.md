@@ -1,0 +1,163 @@
+# Daily facsimile release: operator page
+
+Technical document. It contains no editorial content. Issue #257.
+
+One page for whoever runs the daily facsimile release. The reference for every command and file
+named here is [`docs/facsimile.md`](facsimile.md); the author's decisions behind it are in
+[`docs/decisions.md`](decisions.md) and issue #207 (release means the facsimile, on a lighter
+gate, in notebook order from `diary1`, one to two a day).
+
+Nothing here posts anything. The tools build packages and record what the author says was
+posted; the post itself is made by the author. No step changes `release/public.json` or
+`exports/`, confirms or corrects a line, or sorts a piece.
+
+## The daily run
+
+```
+# 0. A current Studio export (needed for a passing gate)
+python3 studio-cf/export_db.py --from-json D1_DUMP.json --out EXPORT_DIR
+
+# 1. Record what went up since the last run
+python3 tools/facsimile_post.py posted --out-root POSTS                    # sweep POSTED markers
+python3 tools/facsimile_post.py posted --page diary1 --date 2026-12-01     # or: the author's word
+
+# 2. Rebuild the queue from today
+python3 tools/facsimile_post.py queue --start TODAY --per-day 2 --count 16 \
+    --db EXPORT_DIR --out-root POSTS --json POSTS/queue-TODAY.json
+
+# 3. If step 1 changed release/facsimile/posted.json: refresh the edition cards, then commit
+python3 tools/build_edition.py --check || python3 tools/build_edition.py --write
+python3 tools/check.py --write && python3 tools/check.py
+git add release/facsimile/posted.json site/edition manifest && git commit
+```
+
+The edition's hidden catalogue card takes `entered` and `rev.date` from `posted.json`, so recording
+a page that is in an edition changes that edition page (`docs/edition.md`). When `--check` exits 0
+nothing under `site/` changed and `check.py --write` leaves the shards as they are.
+
+`POSTS` defaults to `release/posts/` (git-ignored). A folder outside the repository works the
+same way; use the same `--out-root` for `posted` and `queue`. `TODAY` is the date in
+America/New_York, written `YYYY-MM-DD`. `--per-day` is 1 or 2 (the author's pace; anything else
+is refused with exit 64).
+
+## Where today's packages are
+
+`POSTS/<date>/vf-NNNN/`, one folder per slated page. The first `--per-day` lines that `queue`
+prints are today's:
+
+```
+2026-12-01  vf-0001  diary1  POSTS/2026-12-01/vf-0001
+skip  vf-0007  diary4a  flagged page, held until the author rules on it
+retired  POSTS/2026-11-30/vf-0001 -> POSTS/_superseded/2026-12-01/2026-11-30/vf-0001
+```
+
+`--json` writes the same as `slots`, `skipped`, `posted` and `retired`. Each folder holds the
+slides `vf-NNNN_01.jpg` onward (full page, then the two halves when the page has a block gap,
+then the object, time, text and state cards), `caption.txt`, `alt.txt`, `tags.txt`, `card.json`,
+`gate.txt` and `manifest.json`. `vf-NNNN` is the page's permanent id (`site/data/ids.json`).
+
+Before handing a package over, open `gate.txt`: four lines, all `PASS`. `queue` only slates
+passing pages, but a package built by hand with `page` may fail; `page` exits 2 then.
+
+## The four lighter-gate checks
+
+Implemented in `tools/facsimile_gate.py`; the report line reads
+`N name PASS|FAIL  detail`. A failing page is skipped by `queue` (its folder stays, with the
+failing `gate.txt`) and the next page in notebook order takes its slot.
+
+| # | Check | A FAIL means | What clears it |
+|---|---|---|---|
+| 1 | `exposure` | `no Studio export given (--db)`: the run had no export. `whole two-page spread`: the page's scan is a spread, not a page crop, so the facing page would show. `identical to another page's scan`: the scan file is byte-identical to another page's. `withheld in the Studio sort`: a piece on the page is in Reserve, Archive or an unreadable pool. | Re-run with `--db`. A spread or duplicate scan is a source-data fault: report it, do not edit the image. A Studio sort is the author's; do not change it. |
+| 2 | `people` | `the author marked this page private`: Studio decision `vis-<page>` is `private`. `a visibility-flagged page with no 'public' decision`: the page is flagged in `studio/data/review.json`. A record check, not a visual one. | Only the author's Studio decision `vis-<page>` = `public`. |
+| 3 | `metadata` | A slide carries Exif/XMP (APP1), ICC (APP2), IPTC (APP13), another APPn segment or a comment, or is not a readable JPEG. The tool writes none, so a FAIL means a file was changed after the build or the build environment differs. | Rebuild the package; never post the failing file. |
+| 4 | `caption` | `caption is not the card text` (the caption was edited, or `card.json`/`tags.txt` changed after the build); `'written' is not a year range or an estimate` or `'written.basis' is missing` (a set value in `release/facsimile/set-C.json`); more than five tags; `#versforms`; a URL; over 2,200 characters. | Rebuild. A `written` or tag problem is in `set-C.json`, which records the author's set values; report it rather than editing it. |
+
+A package already built can be re-checked without rebuilding: `python3 tools/public_audit.py
+--db EXPORT_DIR --posts POSTS --out OUTSIDE_REPO/public-audit.txt` compares every file with its
+`manifest.json`, the card with its schema, and requires four `PASS` lines in `gate.txt`
+(exit 2 on findings). `_superseded/` is skipped.
+
+## Recording a post
+
+A page counts as posted when `release/facsimile/posted.json` names it, or when its package folder
+holds a file named `POSTED`. Either is enough for `queue` to move past it.
+
+- After posting, create `POSTS/<date>/vf-NNNN/POSTED`, ideally containing the posting date as
+  `YYYY-MM-DD`. Without that text the file's own date (America/New_York) is used.
+- `posted --out-root POSTS` copies every marker (including those in `_superseded/`) into
+  `posted.json`. `posted --page P --date D` records one page on the author's word; the page must
+  be in the notebook order and the date a real `YYYY-MM-DD`.
+- Existing entries are never overwritten. A wrong entry is corrected by editing `posted.json`
+  in a reviewed commit, on the author's word only.
+- `posted.json` is the record that survives the container; package folders do not. Commit it
+  after every run that added to it (`tools/check.py` before committing).
+
+## How the queue advances
+
+`queue` walks `source/canonical.json` `order.pages` from the start and, for each page:
+
+1. posted (in `posted.json` or a `POSTED` marker): passed over;
+2. visibility-flagged in `studio/data/review.json`: skipped, `held until the author rules on it`;
+3. otherwise built for the current day; a failing gate is skipped with the failing checks;
+4. a passing page takes the next slot; after `--per-day` slots the day moves on.
+
+It stops after `--count` slots. Nothing posted means nothing moves: the same pages are slated again
+from the new `--start`, so the schedule slips a day at a time. The unposted folders the new run no
+longer slates (an earlier date for the same page, or past the new count) move intact to
+`POSTS/_superseded/<start>/`, so each page has one dated folder. A folder holding `POSTED`, one
+for a page in `posted.json`, or one the tool did not build is never moved; an existing archive
+is never overwritten (a repeat becomes `vf-NNNN-2`).
+
+## Holding or skipping a page
+
+There is no hold list or skip flag in the tool. A page leaves the queue only by one of the
+records the gate reads, all of them the author's:
+
+| To | Record | Effect |
+|---|---|---|
+| Hold one page | Studio decision `vis-<page>` = `private` | `people` fails; `queue` skips it every run until the decision changes |
+| Release a flagged page | Studio decision `vis-<page>` = `public` | `people` passes; the page is slated in its notebook place |
+| Hold a page because of a piece on it | The piece's Studio sort (Reserve or Archive) | `exposure` fails |
+| Mark a page done out of order | `posted --page P --date D` | Passed over; only when the author did post it |
+
+The 32 flagged pages stay held until the author rules on them (issue #207, open decision:
+post, withhold, or remove from the public repository). `tools/flagged_review.py sheet` builds
+the review sheet for that ruling (see `docs/facsimile.md`, "Flagged pages"). Do not record a page
+as posted to skip it: `posted.json` is a record of what was posted. Every change above appears
+in the next export and takes effect on the next `queue` run.
+
+## Rebuilding after the card or look changes
+
+Packages are deterministic: the same inputs, `--date` and Pillow version give the same bytes.
+When the card (`tools/card_fields.py`, `facsimile_post.build_card`, `release/facsimile/set-C.json`,
+`weather-cache.json`, `source/chronology.json`) or the look (treatment 9 constants in
+`tools/facsimile_post.py`, `tools/fonts/`) changes:
+
+1. Land the change on `main` with its tests (`tests/test_facsimile_post.py`,
+   `tests/test_card_fields.py`) and the gate below.
+2. Run `posted` first, so nothing already posted is rebuilt.
+3. Run `queue --start TODAY` with the same `--out-root`. Each slated folder is rewritten in place
+   (old slides and text files removed first); its `manifest.json` records the new input hashes.
+4. Run `public_audit.py --posts POSTS` to confirm every package matches its manifest and schema.
+
+Posted packages are never rebuilt or moved, so they keep the card and look they went out with.
+To check one package after the fact, build it again with `page P --date D --db EXPORT_DIR --out
+NEW_DIR` and compare it byte for byte with the original folder.
+
+## The other tracks
+
+| Track | Tool | Gate | Relation to the daily facsimile |
+|---|---|---|---|
+| Typeset edition | `tools/build_edition.py` (`site/edition/`), `docs/edition.md` | Every line author-reviewed and current, no unresolved marks, reader pool `series` or unsorted | Separate. Line verification and copyright filing gate the edition, never a facsimile. |
+| Posting a poem to the public site | `tools/post_poem.py`, `docs/posting.md` | Per-line verified gate, Studio release sort, `release/public.json` | Separate; it opens a pull request on the public repository and never merges. |
+| Reel options | `tools/media_options.py`, `docs/media-options.md` | None: option sheets, nothing chosen | Rendered outside the repository; never holds a facsimile post. |
+| Audio and MIDI | `tools/poem_audio.py`, `docs/audio/poem-audio.md` | None: options from the page's measurements | Built from measurements only; never holds a facsimile post. |
+
+The facsimile queue reads none of their outputs. Of these tools only `build_edition.py` reads
+`posted.json` (for the card dates under each edition page; see step 3 of the daily run).
+
+## Gate for changes to this lane
+
+`python3 tools/check.py` and `python3 tools/ci_local.py`; after a content change under `site/`
+or `studio/`, `python3 tools/check.py --write` to refresh the manifest shards
+(`docs/manifest.md`).
