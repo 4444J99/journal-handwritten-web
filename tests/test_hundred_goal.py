@@ -87,6 +87,28 @@ class RealData(unittest.TestCase):
             self.assertEqual(r["full_poems"], 54)
 
 
+    def test_a_staged_new_poem_counts_as_new_in_progress(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        import source_foundation as sf
+        source = json.loads(hg.CANONICAL.read_text())
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            photo = tmp / "synthetic.jpg"
+            Image.new("RGB", (64, 48), (200, 200, 200)).save(photo, "JPEG")
+            desc = {"pieceId": "goal-test-new", "versionId": "goal-test-new-0", "pageId": "goal-test-new-page",
+                    "blockId": "goal-test-new-block", "lineId": "goal-test-new-line", "fixture": True,
+                    "newPiece": True, "kind": "poem"}
+            staged, _ = sf.stage_photo(source, desc, photo)
+            canon = write(tmp / "canonical.json", staged)
+            catalog = write(tmp / "review.json", {"items": staged["studio"]["items"]})
+            r = hg.build(catalog, canon)
+            self.assertEqual(r["groups"]["new-in-progress"]["ids"], ["goal-test-new"])
+            self.assertEqual(r["full_poems"], 54)
+            self.assertEqual(r["layer_problems"], [])
+
 class Groups(unittest.TestCase):
     def setUp(self):
         self._d = tempfile.TemporaryDirectory()
