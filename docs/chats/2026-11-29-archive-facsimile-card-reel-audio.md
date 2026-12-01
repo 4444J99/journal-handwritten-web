@@ -71,7 +71,7 @@
 - Tempo is his decision; "I feel like it could be slowed down a lot."
 - Wants other methods of deriving audio data (researched in earlier chats).
 - Wants MIDI with pitch, duration, velocity "and all other parameters defined as well."
-- For one word missing from the pronunciation dictionary, the pronunciation he gave first is the one to use.
+- For the one word missing from the pronunciation dictionary, he chose the first of the pronunciations offered.
 
 ## Left open by the author
 1. Which reel movement options (A to E) go further; where the metadata quarter sits (end, between stanzas, start); reel length.

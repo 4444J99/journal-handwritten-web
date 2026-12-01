@@ -97,7 +97,7 @@ How to read it
 - 2026-11-29 · The syllable pulse is a timing agent or percussive; then not a kick but an auto-pan or LFO ducking the other sounds (replaces "percussive", same day) (#207).
 - 2026-11-29 · Tempo is his decision; "I feel like it could be slowed down a lot" (#207).
 - 2026-11-29 · Wants other methods of deriving audio data, as researched in earlier chats, and MIDI carrying pitch, duration, velocity "and all other parameters defined as well" (#207).
-- 2026-11-29 · For a word missing from the pronunciation dictionary, the pronunciation he gave first is the one to use (#207).
+- 2026-11-29 · For the one word in vf-0001 missing from the pronunciation dictionary, he chose the first of the pronunciations offered; this is not a general rule for other words (#207).
 
 ## Archive model
 
@@ -129,7 +129,7 @@ How to read it
 ## Copyright
 
 - 2026-11-29 · Copyright filing gates the later typeset Edition, not the facsimile (`docs/plan.md`, recording #207).
-- No decision on group registration of unpublished works (GRUW) has been stated by him; skipping it was an assistant suggestion (see "Left open").
+- Group registration of unpublished works (GRUW): no decision stated by him; skipping it was an assistant suggestion. Listed under "Left open" (#41, #106).
 
 ## Site
 
@@ -160,7 +160,6 @@ How to read it
 - 2026-11-05 · The font tooling is installed in its own virtual environment so the embedded font's internal name can be renamed (rec:2026-11-05-local-session-finish-and-launch).
 - 2026-11-05 · He wants the claude.ai Project's downloaded files placed on the archive volume where they belong (rec:2026-11-05-local-session-finish-and-launch).
 - 2026-11-06 · Implement the supplied Studio publishing plan and proceed with the reviewed merge and deployment steps; no paid subscription is activated to get around the CPU limit (rec:2026-11-06-studio-publish).
-- 2026-11-05 · Review decisions (Series / Archive sort, numbering, first-post date) are made in the studio's Decisions and Release tabs (`docs/plan.md`).
 
 ## Left open
 
