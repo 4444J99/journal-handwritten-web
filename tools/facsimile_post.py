@@ -768,7 +768,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                                       caption_from_files(out_dir), card_record(card),
                                       (out_dir / "tags.txt").read_text(encoding="utf-8").split()),
         "limits": gate.check_limits(files, placements, (out_dir / "caption.txt").read_text(encoding="utf-8"),
-                                    (out_dir / "alt.txt").read_text(encoding="utf-8").splitlines()),
+                                    (out_dir / "alt.txt").read_text(encoding="utf-8").splitlines(),
+                                    len(placed)),
     }
     if inp.db_dir is None:
         results["exposure"] = (False, "no Studio export given (--db): the Studio sort could not be read")
@@ -1004,7 +1005,8 @@ def check_package_limits(d: Path) -> dict[str, tuple[bool, str]]:
     except OSError as e:
         return {"metadata": gate.check_metadata(slides),
                 "limits": (False, f"package files unreadable: {e.__class__.__name__} {Path(e.filename or '').name}")}
-    ok, detail = gate.check_limits(slides, placements or {}, caption, alt)
+    # every slide before the cards shows the scan (the full page, then any halves)
+    ok, detail = gate.check_limits(slides, placements or {}, caption, alt, len(slides) - len(DOMAINS))
     if placements is None:
         detail = ("enlarged: manifest.json records no placements (rebuild the package)"
                   + ("" if ok else "; " + detail))

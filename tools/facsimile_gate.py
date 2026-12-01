@@ -157,11 +157,14 @@ def check_caption(caption: str, expected: str, card: dict, tags: list[str]) -> t
 
 
 def check_limits(slides: list[Path], placements: dict, caption: str, alt: list[str],
-                 size: tuple[int, int] = SLIDE_SIZE) -> tuple[bool, str]:
+                 scan_slides: int, size: tuple[int, int] = SLIDE_SIZE) -> tuple[bool, str]:
     """slides: the slide JPEGs in carousel order. placements: slide file name -> list of
     {"what", "source": [w, h], "placed": [w, h]}, one per scan image drawn on that slide (the page or
     its half, and the blurred backdrop), as the builder recorded them. caption: caption.txt. alt: the
-    lines of alt.txt. Each problem is prefixed with the part of the check that failed."""
+    lines of alt.txt. scan_slides: how many leading slides show the scan; each must have a placement
+    record for its page image and for its backdrop, or the check cannot vouch for it and fails.
+    Each slide is decoded in full, so a damaged file fails. Each problem is prefixed with the part of
+    the check that failed."""
     problems = []
     n = len(slides)
     if not 1 <= n <= SLIDES_MAX:
@@ -170,12 +173,18 @@ def check_limits(slides: list[Path], placements: dict, caption: str, alt: list[s
         try:
             with Image.open(p) as im:
                 got = im.size
+                im.load()
         except (OSError, ValueError) as e:
             problems.append(f"size: {Path(p).name} unreadable ({e.__class__.__name__})")
             continue
         if tuple(got) != tuple(size):
             problems.append(f"size: {Path(p).name} is {got[0]} x {got[1]} (not {size[0]} x {size[1]})")
     names = [Path(p).name for p in slides]
+    for name in names[:max(0, scan_slides)]:
+        entries = placements.get(name)
+        whats = [e.get("what") for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+        if "backdrop" not in whats or not any(w != "backdrop" for w in whats):
+            problems.append(f"enlarged: {name} has no placement record for its scan image and backdrop")
     for name in sorted(placements):
         if name not in names:
             problems.append(f"enlarged: placement recorded for {name}, which is not a slide")

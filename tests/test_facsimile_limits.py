@@ -60,10 +60,32 @@ class CheckLimits(unittest.TestCase):
         return [f"Slide {i + 1}: text." for i in range(n)]
 
     def place(self, source, placed):
-        return {"vf-0009_01.jpg": [{"what": "page", "source": list(source), "placed": list(placed)}]}
+        return {"vf-0009_01.jpg": [{"what": "page", "source": list(source), "placed": list(placed)},
+                                   {"what": "backdrop", "source": list(source), "placed": list(source)}]}
+
+    def check(self, slides, placements, caption, alt, scan=0):
+        return gate.check_limits(slides, placements, caption, alt, scan)
+
+    def test_scan_slides_need_placement_records(self):
+        """No evidence is not a pass: a scan slide without its page and backdrop records fails."""
+        for pl in ({}, {"vf-0009_01.jpg": []},
+                   {"vf-0009_01.jpg": [{"what": "backdrop", "source": [9, 9], "placed": [9, 9]}]},
+                   {"vf-0009_01.jpg": [{"what": "page", "source": [9, 9], "placed": [9, 9]}]}):
+            ok, why = self.check(self.slides(2), pl, "x", self.alt(2), scan=1)
+            self.assertFalse(ok, pl)
+            self.assertIn("enlarged: vf-0009_01.jpg has no placement record for its scan image and backdrop", why)
+        self.assertTrue(self.check(self.slides(2), self.place((9, 9), (9, 9)), "x", self.alt(2), scan=1)[0])
+
+    def test_truncated_slide_fails(self):
+        s = self.slides(1)
+        data = s[0].read_bytes()
+        s[0].write_bytes(data[:len(data) // 2])
+        ok, why = self.check(s, {}, "x", self.alt(1))
+        self.assertFalse(ok)
+        self.assertIn("size: vf-0009_01.jpg unreadable", why)
 
     def test_a_fitting_package_passes(self):
-        ok, why = gate.check_limits(self.slides(10), self.place((1390, 1959), (639, 900)), "x #a #b", self.alt(10))
+        ok, why = self.check(self.slides(10), self.place((1390, 1959), (639, 900)), "x #a #b", self.alt(10), scan=1)
         self.assertTrue(ok, why)
         self.assertIn("10 slides of 1080 x 1080", why)
         self.assertIn("2 hashtags", why)
@@ -71,78 +93,78 @@ class CheckLimits(unittest.TestCase):
     def test_slide_not_square(self):
         s = self.slides(3)
         square(s[1], (1080, 1350))
-        ok, why = gate.check_limits(s, {}, "x", self.alt(3))
+        ok, why = self.check(s, {}, "x", self.alt(3))
         self.assertFalse(ok)
         self.assertEqual(why, "size: vf-0009_02.jpg is 1080 x 1350 (not 1080 x 1080)")
 
     def test_slide_wrong_square(self):
         s = self.slides(1, (1000, 1000))
-        ok, why = gate.check_limits(s, {}, "x", self.alt(1))
+        ok, why = self.check(s, {}, "x", self.alt(1))
         self.assertFalse(ok)
         self.assertIn("size: vf-0009_01.jpg is 1000 x 1000", why)
 
     def test_unreadable_slide(self):
         s = self.slides(1)
         s[0].write_bytes(b"not a jpeg")
-        ok, why = gate.check_limits(s, {}, "x", self.alt(1))
+        ok, why = self.check(s, {}, "x", self.alt(1))
         self.assertFalse(ok)
         self.assertIn("size: vf-0009_01.jpg unreadable", why)
 
     def test_enlarged_past_true_size(self):
         for placed in ((1391, 900), (600, 1960)):
-            ok, why = gate.check_limits(self.slides(1), self.place((1390, 1959), placed), "x", self.alt(1))
+            ok, why = self.check(self.slides(1), self.place((1390, 1959), placed), "x", self.alt(1))
             self.assertFalse(ok, placed)
             self.assertTrue(why.startswith("enlarged: vf-0009_01.jpg page drawn at"), why)
-        ok, _ = gate.check_limits(self.slides(1), self.place((1390, 1959), (1390, 1959)), "x", self.alt(1))
+        ok, _ = self.check(self.slides(1), self.place((1390, 1959), (1390, 1959)), "x", self.alt(1))
         self.assertTrue(ok)   # true size is allowed
 
     def test_placement_for_missing_slide_or_malformed(self):
-        ok, why = gate.check_limits(self.slides(1), {"vf-0009_05.jpg": []}, "x", self.alt(1))
+        ok, why = self.check(self.slides(1), {"vf-0009_05.jpg": []}, "x", self.alt(1))
         self.assertFalse(ok)
         self.assertIn("not a slide", why)
-        ok, why = gate.check_limits(self.slides(1), {"vf-0009_01.jpg": [{"what": "page"}]}, "x", self.alt(1))
+        ok, why = self.check(self.slides(1), {"vf-0009_01.jpg": [{"what": "page"}]}, "x", self.alt(1))
         self.assertFalse(ok)
         self.assertIn("unreadable placement record", why)
 
     def test_caption_length(self):
-        self.assertTrue(gate.check_limits(self.slides(1), {}, "x" * 2200, self.alt(1))[0])
-        ok, why = gate.check_limits(self.slides(1), {}, "x" * 2201, self.alt(1))
+        self.assertTrue(self.check(self.slides(1), {}, "x" * 2200, self.alt(1))[0])
+        ok, why = self.check(self.slides(1), {}, "x" * 2201, self.alt(1))
         self.assertFalse(ok)
         self.assertEqual(why, "caption: 2201 characters (at most 2200)")
 
     def test_hashtags(self):
         thirty = " ".join(f"#t{i}" for i in range(30))
-        self.assertTrue(gate.check_limits(self.slides(1), {}, thirty, self.alt(1))[0])
-        ok, why = gate.check_limits(self.slides(1), {}, thirty + " #extra", self.alt(1))
+        self.assertTrue(self.check(self.slides(1), {}, thirty, self.alt(1))[0])
+        ok, why = self.check(self.slides(1), {}, thirty + " #extra", self.alt(1))
         self.assertFalse(ok)
         self.assertEqual(why, "hashtags: 31 (at most 30)")
         # a '#' inside a word or doubled is not a new hashtag
-        self.assertTrue(gate.check_limits(self.slides(1), {}, thirty + " a#b ##", self.alt(1))[0])
+        self.assertTrue(self.check(self.slides(1), {}, thirty + " a#b ##", self.alt(1))[0])
 
     def test_slide_count(self):
-        ok, why = gate.check_limits(self.slides(11), {}, "x", self.alt(11))
+        ok, why = self.check(self.slides(11), {}, "x", self.alt(11))
         self.assertFalse(ok)
         self.assertEqual(why, "slides: 11 slides (1 to 10)")
-        ok, why = gate.check_limits([], {}, "x", [])
+        ok, why = self.check([], {}, "x", [])
         self.assertFalse(ok)
         self.assertIn("slides: 0 slides", why)
 
     def test_alt_text(self):
         alt = self.alt(4)
-        ok, why = gate.check_limits(self.slides(4), {}, "x", alt[:2] + ["Slide 3: "] + alt[3:])
+        ok, why = self.check(self.slides(4), {}, "x", alt[:2] + ["Slide 3: "] + alt[3:])
         self.assertFalse(ok)
         self.assertEqual(why, "alt: no alt text for vf-0009_03.jpg")
-        ok, why = gate.check_limits(self.slides(4), {}, "x", alt[:3])
+        ok, why = self.check(self.slides(4), {}, "x", alt[:3])
         self.assertFalse(ok)
         self.assertEqual(why, "alt: no alt text for vf-0009_04.jpg")
-        ok, why = gate.check_limits(self.slides(2), {}, "x", alt)
+        ok, why = self.check(self.slides(2), {}, "x", alt)
         self.assertFalse(ok)
         self.assertIn("alt: alt text for slides that do not exist: 3, 4", why)
 
     def test_every_failing_part_is_named(self):
         s = self.slides(11)
         square(s[0], (1080, 1081))
-        ok, why = gate.check_limits(s, self.place((10, 10), (20, 20)), "#a " * 31 + "x" * 2200, self.alt(10))
+        ok, why = self.check(s, self.place((10, 10), (20, 20)), "#a " * 31 + "x" * 2200, self.alt(10))
         self.assertFalse(ok)
         for part in ("slides:", "size:", "enlarged:", "caption:", "hashtags:", "alt:"):
             self.assertIn(part, why)
@@ -245,6 +267,15 @@ class PackageLimits(unittest.TestCase):
         del man["placements"]
         (d / "manifest.json").write_text(json.dumps(man))
         cases.append((d, "5 limits    FAIL  enlarged: manifest.json records no placements"))
+        d = self.copy()
+        man = json.loads((d / "manifest.json").read_text())
+        man["placements"] = {}
+        (d / "manifest.json").write_text(json.dumps(man))
+        cases.append((d, "5 limits    FAIL  enlarged: vf-0001_01.jpg has no placement record"))
+        d = self.copy()
+        data = (d / "vf-0001_06.jpg").read_bytes()
+        (d / "vf-0001_06.jpg").write_bytes(data[:len(data) // 2])
+        cases.append((d, "5 limits    FAIL  size: vf-0001_06.jpg unreadable"))
         for d, expect in cases:
             code, out, _ = run(["limits", str(d)])
             self.assertEqual(code, 2, (expect, out))
