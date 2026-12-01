@@ -554,6 +554,23 @@ def name_scan(out):
     return dict(hits=sorted(set(hits)), fonts_checked=checked, unchecked=unchecked, undecodable=undecodable, reason=reason)
 
 
+# a 'Scans:' clause is guarded when its template literal is the branch taken only when source parts exist:
+# `<list>.length ? `, `<list>.length > 0 ? `, `<list>.length !== 0 && `, or `pv.repo|commit|path ? ` directly before it
+SCANS_GUARD_RE = re.compile(r"(?<![!\w.])(?:\w+\.length(?:\s*>\s*0|\s*!==?\s*0)?|pv\.(?:repo|commit|path))\s*\)?\s*(?:\?|&&)\s*\(?\s*$")
+
+
+def scans_line_unguarded(plain):
+    """True when the reader template prints its 'Scans:' source line even with prov.repo/commit/path absent:
+    any occurrence that is not a template literal opened directly as the branch of a condition."""
+    for m in re.finditer(r"Scans: ", plain):
+        before = plain[max(0, m.start() - 80):m.start()]
+        g = SCANS_GUARD_RE.search(before[:-1]) if before.endswith("`") else None
+        # a negated condition (`!`, with or without spaces or a parenthesis after it) renders the clause when empty
+        if g is None or re.search(r"!\s*\(?\s*$", before[:g.start()]):
+            return True
+    return False
+
+
 def audit_strings(out_dir):
     """Reader-visible strings the build would publish, as (kind, value) rows. It only lists; the author decides."""
     out = Path(out_dir)
@@ -593,7 +610,10 @@ def audit_strings(out_dir):
         else:
             rows.append(("info panel review status", "global transcription status omitted from public output"))
         if not ({"repo", "commit", "path"} & set(prov)):
-            rows.append(("info panel (from prov)", "Scans: line renders with an empty link, empty commit and empty path (source repository keys removed)"))
+            if scans_line_unguarded(plain):  # an older template printed the clause whatever prov held
+                rows.append(("info panel (from prov)", "Scans: line renders with an empty link, empty commit and empty path (source repository keys removed)"))
+            else:
+                rows.append(("info panel source", "Scans: clause omitted (source repository keys removed)"))
     return rows
 
 

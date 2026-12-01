@@ -118,6 +118,41 @@ class Site(unittest.TestCase):
         self.assertEqual(len(res["findings"]), 1)
         self.assertIn("not yet checked by the author", res["findings"][0])
 
+    def test_alt_text_must_follow_the_template(self):
+        good = ('<img alt="Page ${esc(label(p.id))}"><img alt="Spread, page ${esc(label(p.id))}">'
+                '<img alt="Photograph, version ${(p.B[0].v ?? 0) + 1}">')
+        write_site(self.d, [], [], {}, good)
+        self.assertEqual(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"], [])
+        write_site(self.d, [], [], {}, good + '<img alt="Spread"><img alt="Composite photograph">')
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("alt text outside the uniform template: 'Spread'", text)
+        self.assertIn("'Composite photograph'", text)
+        # literal text after the interpolation, and a script-set alt outside the template
+        bad = good + '<img alt="Page ${esc(label(p.id))} extra ${1}"><script>image.alt=v.photo?.label||\'Composite photograph\';</script>'
+        write_site(self.d, [], [], {}, bad)
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("extra ${1}", text)
+        self.assertIn("v.photo?.label", text)
+        write_site(self.d, [], [], {}, good + "<script>image.alt='Photograph, version '+(pc.V.indexOf(v)+1);</script>")
+        self.assertEqual(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"], [])
+
+    def test_empty_source_line_in_the_info_panel(self):
+        old = "<script>x = `Scans: ${repoLink}, commit`</script>"
+        write_site(self.d, [], [], {"tdate": "d"}, old)
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("empty link, commit and path", text)
+        write_site(self.d, [], [], {"repo": "r"}, old)
+        self.assertEqual(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"], [])
+        # guarded however the condition is spelled; an unconditional clause elsewhere still counts
+        for guarded in ("x = (src.length ? `Scans: ${a}. ` : '')", "x = (src.length > 0 ? `Scans: ${a}. ` : '')",
+                        "x = src.length && `Scans: ${a}`"):
+            self.assertFalse(pa.post_poem.scans_line_unguarded(guarded), guarded)
+        self.assertTrue(pa.post_poem.scans_line_unguarded("a = (src.length ? `Scans: x` : ''); b = `Scans: ${repoLink}`"))
+        # a condition that renders the clause when the parts are absent is not a guard
+        for wrong in ("x = src.length === 0 ? `Scans: ${a}` : ''", "x = !src.length ? `Scans: ${a}` : ''", "x = ! src.length ? `Scans: ${a}` : ''", "x = !( src.length) ? `Scans: ${a}` : ''",
+                      "x = true ? `Scans: ${a}` : ''"):
+            self.assertTrue(pa.post_poem.scans_line_unguarded(wrong), wrong)
+
     def test_report_has_no_line_text(self):
         write_site(self.d, [self.pub_page(["a note"])], [{"id": "p9"}], {})
         res = pa.audit_site(self.d, self.src, {"reviews": REVIEWS}, strings=False)

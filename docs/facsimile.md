@@ -159,7 +159,10 @@ text (lines are named `page-block-line` and counted).
 - Site: every published line is compared with the reading the repository would publish now
   (`author`, `superseded`, `unreviewed`, `differs`, `withheld`: a quotation block must keep its
   placeholder); a version carrying its own text (typeset, composite) is reported, not compared; page reading notes must be
-  absent; `prov.verified` is checked against the line results; the pieces on the site are
+  absent; `prov.verified` is checked against the line results; every image `alt` in `index.html`
+  must be one of the uniform templates (`Page <label>`, `Spread, page <label>`,
+  `Photograph, version <n>`), and the About panel must not print an empty scans source line once
+  `prov.repo`/`commit`/`path` are removed; the pieces on the site are
   compared with `release/public.json`; reader-visible strings are listed with
   `post_poem.audit_strings` for the author to judge.
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
