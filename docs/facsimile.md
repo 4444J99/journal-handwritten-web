@@ -26,7 +26,12 @@ python3 tools/facsimile_post.py page diary1 --date 2026-11-30 [--db EXPORT] [--o
 python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 [--db EXPORT] [--out-root DIR] [--json FILE]
 python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
 python3 tools/facsimile_post.py limits DIR
+python3 tools/release_day.py [--today D] [--per-day N] --db EXPORT [--out-root DIR] [--write]
 ```
+
+`tools/release_day.py` (#415) runs the operator's whole daily run in order (posted sweep, queue,
+edition and notebook-map refresh, posting-log check, batch check), dry by default; see
+[`docs/release-daily.md`](release-daily.md), "The one command".
 
 `page` builds one package and exits 2 when the page fails the lighter gate or a platform limit
 (below; each failing limit is printed to stderr as `limits FAIL  <check>: <detail>`). `queue` walks the
