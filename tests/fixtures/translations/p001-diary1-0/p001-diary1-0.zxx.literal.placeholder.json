@@ -1,0 +1,153 @@
+{
+  "format": "versforms-translation",
+  "formatVersion": 1,
+  "id": "p001-diary1-0.zxx.literal.placeholder",
+  "pieceId": "p001",
+  "versionId": "p001-diary1-0",
+  "sourceFingerprint": "sha256:17a2950bf426bc437f00ef97c550c2ef017c734b7d50bf20c4606a01907b9a1b",
+  "language": "zxx",
+  "direction": "ltr",
+  "type": "literal",
+  "translator": {
+    "id": "placeholder",
+    "name": "Placeholder Translator",
+    "role": "collaborator"
+  },
+  "date": "2026-12-01",
+  "status": "public",
+  "lines": [
+    {
+      "source": [
+        "L01"
+      ],
+      "text": "[placeholder L01]"
+    },
+    {
+      "source": [
+        "L02"
+      ],
+      "text": "[placeholder L02]"
+    },
+    {
+      "source": [
+        "L03"
+      ],
+      "text": "[placeholder L03]"
+    },
+    {
+      "source": [
+        "L04"
+      ],
+      "text": "[placeholder L04]"
+    },
+    {
+      "source": [
+        "L05"
+      ],
+      "text": "[placeholder L05]"
+    },
+    {
+      "source": [
+        "L06"
+      ],
+      "text": "[placeholder L06]"
+    },
+    {
+      "source": [
+        "L07"
+      ],
+      "text": "[placeholder L07]"
+    },
+    {
+      "source": [
+        "L08"
+      ],
+      "text": "[placeholder L08]"
+    },
+    {
+      "source": [
+        "L09"
+      ],
+      "text": "[placeholder L09]"
+    },
+    {
+      "source": [
+        "L10"
+      ],
+      "text": "[placeholder L10]"
+    },
+    {
+      "source": [
+        "L11"
+      ],
+      "text": "[placeholder L11]"
+    },
+    {
+      "source": [
+        "L12"
+      ],
+      "text": "[placeholder L12]"
+    },
+    {
+      "source": [
+        "L13"
+      ],
+      "text": "[placeholder L13]"
+    },
+    {
+      "source": [
+        "L14"
+      ],
+      "text": "[placeholder L14]"
+    },
+    {
+      "source": [
+        "L15"
+      ],
+      "text": "[placeholder L15]"
+    },
+    {
+      "source": [
+        "L16"
+      ],
+      "text": "[placeholder L16]"
+    },
+    {
+      "source": [
+        "L17"
+      ],
+      "text": "[placeholder L17]"
+    },
+    {
+      "source": [
+        "L18"
+      ],
+      "text": "[placeholder L18]"
+    },
+    {
+      "source": [
+        "L19"
+      ],
+      "text": "[placeholder L19]"
+    },
+    {
+      "source": [
+        "L20"
+      ],
+      "text": "[placeholder L20]"
+    },
+    {
+      "source": [
+        "L21"
+      ],
+      "text": "[placeholder L21]"
+    },
+    {
+      "source": [
+        "L22"
+      ],
+      "text": "[placeholder L22]"
+    }
+  ],
+  "fixture": true
+}

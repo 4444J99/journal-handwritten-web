@@ -304,8 +304,10 @@ export function lineParts(line) {
   const gapAt = new Set(gaps);
   const parts = [];
   const starts = new Map(line.words.map(w => [w.span[0], w]));
-  let buf = '';
-  const flush = () => { if (buf) parts.push({ t: 'text', s: buf }); buf = ''; };
+  // Non-word text keeps its markup style too (struck punctuation stays
+  // struck): a new text part starts wherever the style changes.
+  let buf = '', bufStyle = null;
+  const flush = () => { if (buf) parts.push({ t: 'text', s: buf, style: bufStyle }); buf = ''; };
   for (let i = 0; i < line.text.length;) {
     if (gapAt.has(i)) { flush(); parts.push({ t: 'gap' }); }
     const w = starts.get(i);
@@ -315,7 +317,11 @@ export function lineParts(line) {
       i = w.span[1];
       continue;
     }
-    if (!hide[i]) buf += line.text[i];
+    if (!hide[i]) {
+      if (buf && style[i] !== bufStyle) flush();
+      if (!buf) bufStyle = style[i];
+      buf += line.text[i];
+    }
     i++;
   }
   flush();
@@ -362,7 +368,9 @@ const CSS = `
 .vc-dialog .vc-w{font:inherit;color:inherit;background:none;border:0;border-radius:3px;padding:0 1px;min-height:0;margin:0;cursor:pointer}
 /* Markings combine: struck = line-through, guess = dotted border, noted =
    a dotted background line, so a noted deleted word keeps its strikethrough. */
-.vc-dialog .vc-w.vc-struck{text-decoration:line-through}
+.vc-dialog .vc-w.vc-struck,.vc-dialog .vc-t.vc-struck{text-decoration:line-through}
+.vc-dialog .vc-t.vc-ins{color:var(--ink-ins,#3d5a94)}
+.vc-dialog .vc-t.vc-guess{border-bottom:1.5px dotted var(--mark,#a59d8b)}
 .vc-dialog .vc-w.vc-ins{color:var(--ink-ins,#3d5a94)}
 .vc-dialog .vc-w.vc-guess{border-bottom:1.5px dotted var(--mark,#a59d8b);border-radius:0}
 .vc-ill{display:inline-block;width:1.4em;height:.1em;border-bottom:1.5px dotted var(--mark,#a59d8b);vertical-align:.15em;margin:0 .1em}
@@ -456,7 +464,11 @@ export function openCoordinates(opts) {
     const num = make('span', 'vc-num', line.id); num.setAttribute('aria-hidden', 'true');
     const text = make('span', 'vc-text');
     for (const part of lineParts(line)) {
-      if (part.t === 'text') { text.append(doc.createTextNode(part.s)); continue; }
+      if (part.t === 'text') {
+        if (!part.style) { text.append(doc.createTextNode(part.s)); continue; }
+        text.append(make('span', 'vc-t' + part.style.split(' ').map(k => ' vc-' + k).join(''), part.s));
+        continue;
+      }
       if (part.t === 'gap') { const g = make('span', 'vc-ill'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', 'illegible'); text.append(g); continue; }
       const w = part.w, b = button(w.text, 'vc-w' + (part.style ? part.style.split(' ').map(k => ' vc-' + k).join('') : '') + (notedWords.has(w) || notedLines.has(line.id) ? ' vc-noted' : ''));
       b.tabIndex = -1; b.dataset.coord = w.coord;
