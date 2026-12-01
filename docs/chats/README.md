@@ -9,6 +9,8 @@ Conventions
 - "Author decisions" holds only what Anthony stated. Claude's suggestions go under "Plan" and are labelled.
 - Each record now has an Exchanges table: one document per exchange in `docs/chats/<record>/` and one GitHub issue each (#3–#72; this chat and the Versforms dashboard chat are numbered after PR #73), made from the full transcripts on 2026-11-05.
   Correct a record by editing it in a new commit; history keeps the earlier wording.
+- Records of the chat-record issues #198 to #207 keep the date in their issue slug (the chat date); their last-activity date is in each header table.
+- The author's stated decisions across all records are consolidated in [`../decisions.md`](../decisions.md); update it whenever a record adds or changes one.
 - New chats: add a record before the session ends (see `CLAUDE.md` at the repo root).
 - Per-exchange breakdown: each chat runs its prompt from `PROMPTS.md`, which follows `PROCESS.md` and writes `docs/chats/<record>/NN-*.md` plus one GitHub issue per exchange.
 
@@ -16,6 +18,15 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-11-29 | [Archive model, facsimile gate, catalogue card, reel options, metadata audio and MIDI for vf-0001](2026-11-29-archive-facsimile-card-reel-audio.md) | Record of issue #207; its decisions were built as the 2026-11-30 facsimile tooling; reel, tempo and MIDI choices open; nothing posted. |
+| 2026-11-29 | [Repository ecosystem interaction map](2026-11-29-repo-ecosystem-interaction-map.md) | Record of issue #206; research map, no author decision beyond the scope he listed. |
+| 2026-11-29 | [Metadata-driven generative audio research](2026-11-28-variorum-generative-audio-research.md) | Record of issue #204; direction and research request only; tool and licence choices open. |
+| 2026-11-29 | [Thesis committee, prosody dossier protocol and prompts](2026-11-28-thesis-committee-prosody-prompts.md) | Record of issue #203; first dossier not chosen. |
+| 2026-11-29 | [Literary lineage and precedents](2026-11-28-literary-lineage-and-precedents.md) | Record of issue #202; research only; no cluster chosen. |
+| 2026-11-29 | [Self-translation, multi-script music and collaborator network](2026-11-28-self-translation-multiscript-network.md) | Record of issue #201; pilot script and first collaborator open. |
+| 2026-11-29 | [Variorum 7-layer coordinate system](2026-11-28-variorum-coordinate-system.md) | Record of issue #200; validator later built (2026-11-30); loupe UI and AST store note open. |
+| 2026-11-29 | [Archival civilization and witness triangulation](2026-11-28-archival-civilization-witnesses.md) | Record of issue #199; harvest author-gated; siglum for original-era Notes open. |
+| 2026-11-30 | [Variorum architecture review](2026-11-28-variorum-architecture-review.md) | Record of issue #198; C/S standardized; build steps follow the plan comment. |
 | 2026-11-30 | [Edition dry-run tooling and restored p001 reviews](2026-11-30-edition-dry-run-restore.md) | `restore_missing_reviews.py` + `edition_queue_report.py`; five lost p001-related author reviews restored to Studio from the 2026-11-05 export; p001 Edition dry-run green. |
 | 2026-11-30 | [Facsimile post tooling and the release board](2026-11-30-facsimile-post-tooling.md) | `tools/facsimile_post.py` + `tools/facsimile_gate.py` (four-check lighter gate, #207) with tests; packages for the first 16 pages built outside the repository; nothing posted. |
 | 2026-11-30 | [Finish PR #192 variorum chat-record externalization](2026-11-30-finish-pr-192-variorum-chat-record.md) | Merged draft PR #192 (`docs/notebook-chat-01-variorum-coordinates`): notebook chat 01 — variorum 7-layer coordinates, C/S delineation, schema — externalized into `docs/chats/`; rebased onto main, `tools/check.py` green, merged to `main`. |
