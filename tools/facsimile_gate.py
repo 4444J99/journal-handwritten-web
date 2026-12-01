@@ -49,7 +49,9 @@ WRITTEN_RE = re.compile(r"^(\d{4}(/\d{4})? est\.|\d{4}(-\d{2}(-\d{2})?)?/\d{4}(-
 
 
 def jpeg_metadata_segments(data: bytes) -> list[str]:
-    """Names of metadata segments in a JPEG's header. Raises ValueError when it is not a JPEG."""
+    """Names of metadata segments in a JPEG's header. Raises ValueError when it is not a JPEG, or when
+    the header ends (end of file, EOI, a segment running past the end) before the start of scan: a
+    file with no image data is not a clean slide."""
     if data[:2] != b"\xff\xd8":
         raise ValueError("not a JPEG (no SOI marker)")
     found, i, n = [], 2, len(data)
@@ -65,16 +67,16 @@ def jpeg_metadata_segments(data: bytes) -> list[str]:
         if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
             continue
         if marker == 0xD9:
-            break
+            raise ValueError("end of image before the start of scan (no image data)")
         if i + 2 > n:
             raise ValueError("truncated segment length")
         length = int.from_bytes(data[i:i + 2], "big")
         if marker in METADATA_MARKERS:
             found.append(METADATA_MARKERS[marker])
         if marker == 0xDA:  # start of scan: the header is over
-            break
+            return found
         i += length
-    return found
+    raise ValueError("the header ends before the start of scan (no image data)")
 
 
 def check_exposure(page: dict, page_ids_on_scan: list[str], pools: dict[str, str]) -> tuple[bool, str]:
