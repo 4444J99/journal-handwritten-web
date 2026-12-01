@@ -12,6 +12,7 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
     python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D]
     python3 tools/facsimile_post.py report | dashboard | check [--out-root DIR] [--per-day N]
+    python3 tools/facsimile_post.py limits DIR
 
 `queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
 in place, with its own page and date (after a change to this tool or its inputs). A posted
@@ -41,6 +42,8 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     card.json           the card record: the displayed domains, then `record`, the
                         computed fields (tools/card_fields.py), each with its provenance
     gate.txt            the four-line lighter-gate report
+    limits.txt          the platform-limits report (#278): slide size, scale, caption
+                        length, tag and slide counts, alt text, metadata
     manifest.json       sha256 of every file, the inputs' sha256, the Pillow version
 
 Colours come from release/facsimile/palette.json (the colour system as data, #249): the page
@@ -54,8 +57,9 @@ ever shown above its true size. Every card value is metadata,
 a measurement or a fixed set value from release/facsimile/set-C.json: no line of
 the poem appears on a card, in the caption, in the alt text or in any log.
 
-Exit codes: 0 built (gate result in gate.txt; the queue skips a failing page),
-2 the page failed the lighter gate (page command), 64 usage error.
+Exit codes: 0 built (gate result in gate.txt, limits in limits.txt; the queue skips a
+page that fails either), 2 the page failed the lighter gate or a platform limit (page and
+limits commands; each failing limit is printed as `limits FAIL  name: detail`), 64 usage error.
 """
 from __future__ import annotations
 
@@ -84,7 +88,7 @@ import posting_log  # noqa: E402
 from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # noqa: E402,F401
 import prosody  # noqa: E402
 
-TOOL_VERSION = "facsimile-post/2"
+TOOL_VERSION = "facsimile-post/3"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
 SET_FILE = ROOT / "release" / "facsimile" / "set-C.json"
 POSTED_FILE = ROOT / "release" / "facsimile" / "posted.json"
@@ -103,7 +107,7 @@ JPEG = dict(quality=92, subsampling=0, optimize=False, progressive=False)
 INK_THRESHOLD = 120
 SYLLABLE_BASIS = "CMU, else vowel groups"   # tools/prosody.py: dictionary first, vowel groups for a word it lacks
 DOMAINS = ("object", "time", "scan", "text", "prosody", "planets", "state")
-OUTPUT_NAMES = ("caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json")
+OUTPUT_NAMES = ("caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "limits.txt", "manifest.json")
 # Every field the card carries, per domain, in card order. build_card() writes exactly these
 # (a test holds it to that); tools/public_audit.py refuses a card with any other field.
 # The computed record (tools/card_fields.py) is shown in the same layout: about ten fields a card,
@@ -579,14 +583,22 @@ def backdrop(art: Image.Image, size: tuple[int, int] = (W, H)) -> Image.Image:
     the frame (the square by default) but never above its true size; a scan smaller than the frame sits
     centred on black."""
     W, H = size
-    scale = min(1.0, max(W / art.width, H / art.height))
-    im = art if scale >= 1.0 else art.resize((max(1, round(art.width * scale)), max(1, round(art.height * scale))), Image.LANCZOS)
+    bw, bh = backdrop_size(art, size)
+    im = art if (bw, bh) == (art.width, art.height) else art.resize((bw, bh), Image.LANCZOS)
     x, y = max(0, (im.width - W) // 2), max(0, (im.height - H) // 2)
     im = im.crop((x, y, x + min(W, im.width), y + min(H, im.height)))
     canvas = Image.new("RGB", (W, H), (255, 255, 255))
     canvas.paste(im, ((W - im.width) // 2, (H - im.height) // 2))
     dark = ImageEnhance.Brightness(ImageOps.invert(canvas)).enhance(BACKDROP_DIM)
     return dark.filter(ImageFilter.GaussianBlur(BACKDROP_BLUR))
+
+
+def backdrop_size(art: Image.Image, size: tuple[int, int] = (W, H)) -> tuple[int, int]:
+    """The scan's size inside the backdrop: scaled to cover the frame, never above its true size."""
+    scale = min(1.0, max(size[0] / art.width, size[1] / art.height))
+    if scale >= 1.0:
+        return art.width, art.height
+    return max(1, round(art.width * scale)), max(1, round(art.height * scale))
 
 
 def contain_no_enlarge(img: Image.Image, box: tuple[int, int]) -> Image.Image:
@@ -618,8 +630,11 @@ def framed_by(bg: Image.Image, fg: Image.Image, spec: dict) -> Image.Image:
     return framed(bg, fg, spec["colour"], spec["sliver"], spec["offset"], spec["sliver_offset"])
 
 
-def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None) -> list[Image.Image]:
-    """The full page (the page set's colour), then the two halves (subset slides 1 and 2, each with its sliver)."""
+def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None,
+                geometry: list | None = None) -> list[Image.Image]:
+    """The full page (the page set's colour), then the two halves (subset slides 1 and 2, each with its sliver).
+    When `geometry` is a list, one entry per slide is appended: the scan's true size, the part of it drawn,
+    that part's size on the slide and the scan's size in the backdrop (facsimile_gate.check_scale reads it)."""
     pal = pal or default_palette()
     arts = [(img, None)]
     if cut is not None:
@@ -627,8 +642,14 @@ def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None) ->
         if 0 < y < img.height:
             arts += [(img.crop((0, 0, img.width, y)), 1), (img.crop((0, y, img.width, img.height)), 2)]
     bg = backdrop(img)
-    return [framed_by(bg.copy(), contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN)), frame_spec(pal, "page", n))
-            for a, n in arts]
+    out = []
+    for a, n in arts:
+        fg = contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN))
+        if geometry is not None:
+            geometry.append({"scan": [img.width, img.height], "source": [a.width, a.height],
+                             "drawn": [fg.width, fg.height], "backdrop": list(backdrop_size(img))})
+        out.append(framed_by(bg.copy(), fg, frame_spec(pal, "page", n)))
+    return out
 
 
 def card_slide(rows: list[tuple[str, str]], n: int, pal: dict | None = None, background=None, colour=None) -> Image.Image:
@@ -687,7 +708,8 @@ def piece_pools(inp: Inputs, page_id: str) -> dict[str, str]:
 def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     if page_id not in inp.pages:
         raise Refused(f"unknown page {page_id}")
-    dt.date.fromisoformat(date)
+    if _iso_day(date) is None:   # names the folder and the card: a real YYYY-MM-DD only
+        raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
     if (Path(out_dir) / "POSTED").exists():
         raise Refused(f"{out_dir} is marked POSTED: a posted package is never rebuilt")
     scan = inp.scan_path(page_id)
@@ -701,7 +723,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     caption = caption_text(card, tags)
     blocks = page_blocks(inp, page_id)
     cut = cut_fraction(blocks) if len(blocks) > 1 else None
-    slides = page_slides(img, cut, inp.palette)
+    geometry: list[dict] = []
+    slides = page_slides(img, cut, inp.palette, geometry)
     halves = len(slides) == 3
     cut_after = None
     if halves:
@@ -722,6 +745,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         p = out_dir / f"{vf}_{i + 1:02d}.jpg"
         save_jpeg(s, p)
         files.append(p)
+    geometry = [{"slide": files[i].name, **g} for i, g in enumerate(geometry)]
     texts = {
         "caption.txt": caption,
         "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
@@ -744,11 +768,15 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         results["exposure"] = (False, "no Studio export given (--db): the Studio sort could not be read")
     report = "\n".join(gate.report_lines(results)) + "\n"
     (out_dir / "gate.txt").write_text(report, encoding="utf-8")
+    limits = package_limits(out_dir, geometry)
+    (out_dir / "limits.txt").write_text("\n".join(gate.limits_lines(limits)) + "\n", encoding="utf-8")
 
     rel = lambda p: str(Path(p).relative_to(inp.root))  # noqa: E731
     manifest = {
         "tool": TOOL_VERSION, "pillow": PIL.__version__, "page": page_id, "id": vf, "date": date,
         "gate": "pass" if gate.passed(results) else "fail",
+        "limits": "pass" if gate.limits_passed(limits) else "fail",
+        "slides": geometry,
         "inputs": {rel(scan): sha256_bytes(scan_bytes),
                    rel(inp.canon_path): sha256_bytes(inp.canon_path.read_bytes()),
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
@@ -764,8 +792,36 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                   if p.is_file() and p.name != "manifest.json"},
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    return {"page": page_id, "id": vf, "dir": str(out_dir), "gate": results, "slides": len(slides),
+    return {"page": page_id, "id": vf, "dir": str(out_dir), "gate": results, "limits": limits, "slides": len(slides),
             "confirmed": dict(card["state"])["confirmed"]}
+
+
+def slide_files(out_dir: Path) -> list[Path]:
+    """The package's slides in carousel order (vf-NNNN_01.jpg, _02, ...)."""
+    return sorted((p for p in Path(out_dir).glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name)),
+                  key=lambda p: p.name)
+
+
+def package_limits(out_dir: Path, geometry=None) -> dict:
+    """Hold a built package to the platform limits (facsimile_gate.check_limits, #278), from its files.
+    geometry: the slide geometry; when None it is read from the package's manifest.json and each
+    entry's scan size is checked against this repository's scan of the manifest's page."""
+    out_dir = Path(out_dir)
+    read = lambda n: (out_dir / n).read_text(encoding="utf-8") if (out_dir / n).is_file() else ""  # noqa: E731
+    if geometry is None:
+        man = _manifest(out_dir)
+        geometry = man.get("slides")
+        page = man.get("page")
+        scan = ROOT / "site" / "img" / "p" / f"{page}.jpg" if isinstance(page, str) and re.fullmatch(r"[\w-]+", page) else None
+        if not (scan is not None and scan.is_file()):
+            geometry = None   # no scan of the manifest's page here: the true size is unknown
+        elif isinstance(geometry, list):
+            with Image.open(scan) as im:
+                true = [im.width, im.height]
+            # the true size is this repository's scan, never what the manifest claims
+            geometry = [dict(g, scan=true) if isinstance(g, dict) else g for g in geometry]
+    return gate.check_limits(slide_files(out_dir), read("caption.txt"), read("tags.txt").split(),
+                             read("alt.txt").splitlines(), geometry)
 
 
 def posted_pages(root: Path = ROOT) -> dict:
@@ -778,6 +834,8 @@ def posted_pages(root: Path = ROOT) -> dict:
 def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> dict:
     if count < 1:
         raise ValueError("--count must be at least 1")
+    if _iso_day(start) is None:
+        raise ValueError(f"{start!r} is not a date written YYYY-MM-DD")
     posted = posted_pages(inp.root)
     out_root = Path(out_root)
     day = dt.date.fromisoformat(start)
@@ -798,6 +856,11 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
         if not gate.passed(res["gate"]):
             failed = [f"{k}: {v[1]}" for k, v in res["gate"].items() if not v[0]]
             skipped.append({"page": pid, "id": res["id"], "reason": "lighter gate failed: " + "; ".join(failed),
+                            "dir": res["dir"]})
+            continue
+        if not gate.limits_passed(res["limits"]):
+            skipped.append({"page": pid, "id": res["id"],
+                            "reason": "platform limits failed: " + "; ".join(gate.limits_failures(res["limits"])),
                             "dir": res["dir"]})
             continue
         slots.append({"day": day.isoformat(), "slot": n_today + 1, "page": pid, "id": res["id"], "dir": res["dir"],
@@ -835,7 +898,8 @@ def rebuild_queue(inp: Inputs, out_root: Path) -> dict:
             continue
         res = build(inp, pid, date, d)
         rebuilt.append({"day": date, "page": pid, "id": res["id"], "dir": res["dir"], "slides": res["slides"],
-                        "gate": "pass" if gate.passed(res["gate"]) else "fail"})
+                        "gate": "pass" if gate.passed(res["gate"]) else "fail",
+                        "limits": "pass" if gate.limits_passed(res["limits"]) else "fail"})
     return {"rebuilt": rebuilt, "posted": kept, "left": left}
 
 
@@ -977,6 +1041,8 @@ def main(argv=None) -> int:
     q.add_argument("--db", type=Path)
     q.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
     q.add_argument("--json", type=Path, help="write the queue summary here")
+    lim = sub.add_parser("limits", help="re-check a built package against the platform limits (exit 2 on a failure)")
+    lim.add_argument("dir", type=Path, help="the package folder")
     r = sub.add_parser("posted", help="record posted pages in release/facsimile/posted.json")
     r.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
     r.add_argument("--page", help="a page the author said was posted (needs --date)")
@@ -1000,6 +1066,15 @@ def main(argv=None) -> int:
         return 0 if e.code == 0 else 64
     if args.cmd in ("report", "dashboard", "check"):
         return log_command(args)
+    if args.cmd == "limits":
+        if not (args.dir / "manifest.json").is_file():
+            print(f"refused: {args.dir} holds no manifest.json (not a package)", file=sys.stderr)
+            return 64
+        res = package_limits(args.dir)
+        print("\n".join(gate.limits_lines(res)))
+        for f in gate.limits_failures(res):
+            print(f"limits FAIL  {f}", file=sys.stderr)
+        return 0 if gate.limits_passed(res) else 2
     if args.cmd == "posted":
         if (args.page is None) != (args.date is None):
             print("--page and --date go together", file=sys.stderr)
@@ -1025,12 +1100,16 @@ def main(argv=None) -> int:
                 raise Refused(f"{args.page} is posted: a posted package is never rebuilt")
             res = build(inp, args.page, args.date, out)
             print((Path(res["dir"]) / "gate.txt").read_text(), end="")
+            print("limits")
+            print((Path(res["dir"]) / "limits.txt").read_text(), end="")
             print(res["dir"])
-            return 0 if gate.passed(res["gate"]) else 2
+            for f in gate.limits_failures(res["limits"]):
+                print(f"limits FAIL  {f}", file=sys.stderr)
+            return 0 if gate.passed(res["gate"]) and gate.limits_passed(res["limits"]) else 2
         if args.rebuild_queue:
             res = rebuild_queue(inp, args.out_root)
             for s in res["rebuilt"]:
-                print(f"rebuilt  {s['day']}  {s['id']}  {s['page']}  gate {s['gate']}  {s['dir']}")
+                print(f"rebuilt  {s['day']}  {s['id']}  {s['page']}  gate {s['gate']}  limits {s['limits']}  {s['dir']}")
             for s in res["posted"]:
                 print(f"posted, untouched  {s['page']}  {s['dir']}")
             for s in res["left"]:

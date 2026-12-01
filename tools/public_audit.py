@@ -38,7 +38,9 @@ Facsimile packages (--posts, every vf-NNNN folder below it except _superseded):
     which must match schemas/card-record.schema.json (every field with its provenance);
   * caption.txt is the card rendered from card.json plus tags.txt;
   * tags.txt is the set's tag list; alt.txt is the machine template filled from card.json;
-  * gate.txt has four PASS lines.
+  * gate.txt has four PASS lines;
+  * limits.txt has a PASS line for every platform limit (facsimile_gate.LIMIT_NAMES), and the
+    limits re-checked from the files now (facsimile_post.package_limits) still pass.
 
 Exit codes: 0 no findings; 2 findings (listed in the report); 3 the inputs cannot be read;
 64 usage error.
@@ -63,6 +65,7 @@ EXIT_OK, EXIT_FINDINGS, EXIT_STOP, EXIT_USAGE = 0, 2, 3, 64
 STATUSES = ("author", "superseded", "unreviewed", "differs", "withheld")
 PACKAGE_RE = re.compile(r"^vf-\d{4}$")
 GATE_RE = re.compile(r"^([1-4]) (\w+)\s+(PASS|FAIL)\b")
+LIMITS_RE = re.compile(r"^(\d+) (\w+)\s+(PASS|FAIL)\b")
 # the reader's image alt templates: "Page <label>", "Spread, page <label>", "Photograph, version <n>"
 # each template is one fixed word part and exactly one interpolation of a known form (no literal text after it)
 ALT_RE = re.compile(r"^(?:(?:Page|Spread, page) \$\{esc\(label\([\w.]+\)\)\}"
@@ -323,6 +326,24 @@ def audit_package(d):
         for m in results:
             if m.group(3) != "PASS":
                 out.append(f"gate.txt: check {m.group(1)} {m.group(2)} FAIL")
+
+    import facsimile_gate as fg
+    try:
+        limit_lines = (d / "limits.txt").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        limit_lines = None
+    if limit_lines is None:
+        out.append("limits.txt: missing (rebuild the package)")
+    else:
+        ms = [LIMITS_RE.match(ln) for ln in limit_lines]
+        if not all(ms) or [m.group(2) for m in ms] != list(fg.LIMIT_NAMES):
+            out.append("limits.txt: not the platform-limits report")
+        else:
+            for m in ms:
+                if m.group(3) != "PASS":
+                    out.append(f"limits.txt: check {m.group(1)} {m.group(2)} FAIL")
+    for f in fg.limits_failures(fp.package_limits(d)):
+        out.append(f"limits: {f}")
     return out
 
 

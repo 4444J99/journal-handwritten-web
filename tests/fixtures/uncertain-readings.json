@@ -1,0 +1,171 @@
+{
+ "_doc": "Cases for the one uncertainty marking (docs/uncertain-readings.md). tools/uncertain_readings.py (tests/test_uncertain_readings.py) and studio/verify-flow.mjs (tests/test_uncertain_readings.mjs) must both give these marks and these problem counts. Invented text only.",
+ "cases": [
+  {
+   "text": "plain words",
+   "marks": [],
+   "problems": 0
+  },
+  {
+   "text": "a [[?]] b",
+   "marks": [
+    [
+     "illegible",
+     null
+    ]
+   ],
+   "problems": 0
+  },
+  {
+   "text": "a [[? word]] b",
+   "marks": [
+    [
+     "uncertain",
+     "word"
+    ]
+   ],
+   "problems": 0
+  },
+  {
+   "text": "[[? two words]] and [[?]]",
+   "marks": [
+    [
+     "uncertain",
+     "two words"
+    ],
+    [
+     "illegible",
+     null
+    ]
+   ],
+   "problems": 0
+  },
+  {
+   "text": "[[struck: [[?]]]] then [[ins: [[? new]]]]",
+   "marks": [
+    [
+     "illegible",
+     null
+    ],
+    [
+     "uncertain",
+     "new"
+    ]
+   ],
+   "problems": 0
+  },
+  {
+   "text": "[[struck: ?]] and [[ins: ?]]",
+   "marks": [
+    [
+     "illegible",
+     null
+    ],
+    [
+     "illegible",
+     null
+    ]
+   ],
+   "problems": 0
+  },
+  {
+   "text": "[[struck:?]]",
+   "marks": [
+    [
+     "illegible",
+     null
+    ]
+   ],
+   "problems": 0
+  },
+  {
+   "text": "[[struck: ? x]]",
+   "marks": [],
+   "problems": 0
+  },
+  {
+   "text": "[[? old [[struck: x]]]]",
+   "marks": [
+    [
+     "uncertain",
+     "old [[struck: x]]"
+    ]
+   ],
+   "problems": 0
+  },
+  {
+   "text": "[[quoted passage: two lines; begins 'x']]",
+   "marks": [],
+   "problems": 0
+  },
+  {
+   "text": "a question? yes",
+   "marks": [],
+   "problems": 0
+  },
+  {
+   "text": "[[?word]]",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "[[?  word]]",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "[[? ]]",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "[[? word ]]",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "[[ ?]]",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "[[? a [[? b]]]]",
+   "marks": [
+    [
+     "uncertain",
+     "a [[? b]]"
+    ],
+    [
+     "uncertain",
+     "b"
+    ]
+   ],
+   "problems": 1
+  },
+  {
+   "text": "open [[? word",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "a [?] b",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "a [illegible] b [unclear]",
+   "marks": [],
+   "problems": 2
+  },
+  {
+   "text": "[[illegible]]",
+   "marks": [],
+   "problems": 1
+  },
+  {
+   "text": "[[unclear: x]]",
+   "marks": [],
+   "problems": 1
+  }
+ ]
+}

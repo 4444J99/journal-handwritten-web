@@ -23,6 +23,13 @@ the first `--limit` (default 12) pieces in source order.
 Exit status: 0 report written (and every `--require` piece is releasable), 1 a `--require` piece is
 blocked, 2 bad arguments or an unassessed `--require` piece.
 
+Each piece's line shows `lines R/N reviewed (C corrected)` and `uncertain U illegible I`: the
+uncertain and illegible readings (`[[? reading]]`, `[[?]]`; docs/uncertain-readings.md) still in the
+text the piece reads now, which is the author's correction where it is current, else the machine
+reading. The `--json` rows carry them as `review.uncertain` and `review.illegible`. A count is
+information, not a gate: a confirmed line may keep an uncertain reading. The same counts from the
+canonical source alone: `python3 tools/uncertain_readings.py report`.
+
 ## What each blocker means and which Studio step clears it
 
 | Blocker | Meaning | Step |
