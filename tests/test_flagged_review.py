@@ -64,10 +64,10 @@ class Facts(unittest.TestCase):
             kinds = {i["id"]: i["kind"] for i in pg["share"]["pieces"]}
             self.assertEqual(pg["share"]["non_poem"], [k for k, v in kinds.items() if v != "poem"])
 
-    def test_gate_is_the_four_checks_and_people_fails_without_a_decision(self):
+    def test_gate_is_the_five_checks_and_people_fails_without_a_decision(self):
         for pg in self.rep["pages"]:
             names = [c["name"] for c in pg["gate"]["checks"]]
-            self.assertEqual(names, ["exposure", "people", "metadata", "caption"])
+            self.assertEqual(names, ["exposure", "people", "metadata", "caption", "limits"])
             people = pg["gate"]["checks"][1]
             self.assertIsNone(pg["decision"])
             self.assertFalse(people["pass"])

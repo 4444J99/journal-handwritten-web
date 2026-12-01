@@ -1,4 +1,4 @@
-"""Facsimile post package and the lighter four-check gate (journal-handwritten-web #207)."""
+"""Facsimile post package and the lighter gate (journal-handwritten-web #207)."""
 import hashlib
 import io
 import json
@@ -160,9 +160,9 @@ class Package(unittest.TestCase):
         self.assertEqual(self.inp.vf("diary1"), "vf-0001")
         self.assertEqual(self.inp.vf("diary62a"), "vf-0121")
 
-    def test_gate_passes_and_report_has_four_lines(self):
+    def test_gate_passes_and_report_has_five_lines(self):
         lines = (self.a / "gate.txt").read_text().splitlines()
-        self.assertEqual(len(lines), 4)
+        self.assertEqual(len(lines), 5)
         self.assertTrue(all("PASS" in l for l in lines), lines)
 
     def test_no_poem_text_in_caption_or_alt(self):
@@ -273,7 +273,7 @@ class Gate(unittest.TestCase):
         r = {n: (True, "ok") for n in gate.NAMES}
         r["people"] = (False, "flagged")
         lines = gate.report_lines(r)
-        self.assertEqual(len(lines), 4)
+        self.assertEqual(len(lines), 5)
         self.assertIn("FAIL", lines[1])
         self.assertFalse(gate.passed(r))
 

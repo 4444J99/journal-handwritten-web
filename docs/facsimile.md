@@ -108,8 +108,8 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 | `alt.txt` | One line per slide, generated from the metadata alone, the same wording for every page |
 | `tags.txt` | `#manuscript #handwriting #poetry #archive` (the record's proposal without `#versforms`) |
 | `card.json` | The card record: the displayed domains, then the computed `record` (below) |
-| `gate.txt` | The four-line gate report |
-| `manifest.json` | sha256 of every file and input, the tool and Pillow versions; no paths outside the repository |
+| `gate.txt` | The five-line gate report |
+| `manifest.json` | sha256 of every file and input, the tool and Pillow versions, and `placements`: for each page slide, each scan image drawn on it (`page` or `half N`, and `backdrop`) with its source and drawn size in pixels; no paths outside the repository |
 
 `vf-NNNN` is the page's permanent identifier from `site/data/ids.json` (`diary1` = `vf-0001`, `diary62a` = `vf-0121`: the numbers first given in notebook order, now frozen; a page added later takes the next free number). See `docs/contracts/permanent-ids.md`. `record.card["object.id"]` names the registry as its source.
 
@@ -234,8 +234,20 @@ To print a chart: `python3 tools/card_fields.py planets 2015-09-17T21:50`. Tests
 2. **people**: the page is not visibility-flagged in `studio/data/review.json` unless the author's Studio decision `vis-<page>` is `public`; `private` fails. A record check, not a visual one.
 3. **metadata**: every slide JPEG is parsed; Exif/XMP (APP1), ICC (APP2), IPTC (APP13), other APPn and comment segments fail it.
 4. **caption**: byte-identical to the caption rendered from `card.json` and `tags.txt` as written to disk, `written` a year range or an estimate with a `written.basis` key, at most five tags, no `#versforms`, no URL, at most 2,200 characters.
+5. **limits** (issue #278): the package fits Instagram's carousel limits. Every slide is 1080 x 1080 (`size:`); no scan image is drawn above the scan's true size, read from the placements the build records in `manifest.json` (`enlarged:`); 1 to 10 slides (`slides:`); caption at most 2,200 characters (`caption:`) with at most 30 hashtags (`hashtags:`); one non-empty `Slide N:` line in `alt.txt` for every slide and none for a slide that does not exist (`alt:`). Metadata is check 3, not repeated. The detail names every part that failed, so `gate.txt` and the `queue` skip reason say exactly which limit a package broke.
 
-Tests: `tests/test_facsimile_post.py` (builds `diary1` twice and compares every byte).
+A built package can be re-checked against the limits as its files are now:
+
+    python3 tools/facsimile_post.py limits DIR [DIR ...]
+
+It runs checks 3 (metadata) and 5 (limits) on each folder, prints `DIR  N name PASS|FAIL  detail`,
+and exits 2 when any fails (64 for a folder that does not exist). A package built before #278 has no
+placements and fails `enlarged:` until it is rebuilt (`queue --rebuild-queue`).
+
+Tests: `tests/test_facsimile_post.py` (builds `diary1` twice and compares every byte) and
+`tests/test_facsimile_limits.py` (each limit failing on its own, the `page` and `limits` commands
+naming the failed check, the queue skipping a failing page, rebuilding the same page in place and
+afresh giving identical bytes).
 
 ## Flagged pages (`tools/flagged_review.py`)
 
@@ -251,7 +263,7 @@ For each flagged page, in notebook order:
 - **share**: the pieces and non-poem items written on the page (id and kind), the other pages
   each piece also appears on (and whether those are flagged), the facing page of the same spread
   and its pieces, and the flag keys naming the page or its spread (`vis-<page>`, `vis-<page>-spread`).
-- **gate**: the four lighter-gate checks, from a real package built for the page into a temporary
+- **gate**: the five lighter-gate checks, from a real package built for the page into a temporary
   folder and deleted. `people` fails for every flagged page until the author's Studio decision
   `vis-<page>` is `public`; without `--db`, `exposure` fails (the Studio sort is not read).
 - **files**: for `site/img/p`, `site/img/i`, `site/img/m` and `studio/img/thumbs`: pixel size,
@@ -292,7 +304,7 @@ text (lines are named `page-block-line` and counted).
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
   `facsimile_post.CARD_FIELDS` then a `record` that matches `schemas/card-record.schema.json` and
   gives the provenance of every displayed field, caption = card + tags, tags = the set's list, alt text = the
-  machine template filled from the card, four PASS lines in `gate.txt`. `_superseded/` is skipped.
+  machine template filled from the card, five PASS lines in `gate.txt`, one per check in order. `_superseded/` is skipped.
   The card's `fixity` must be this repository's scan of the manifest's page. Other card values are
   not re-derived from the record: the audit catches edits after the build, and a package that is
   in doubt is rebuilt with `facsimile_post.py page` and compared byte for byte.

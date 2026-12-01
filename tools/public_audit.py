@@ -38,7 +38,7 @@ Facsimile packages (--posts, every vf-NNNN folder below it except _superseded):
     which must match schemas/card-record.schema.json (every field with its provenance);
   * caption.txt is the card rendered from card.json plus tags.txt;
   * tags.txt is the set's tag list; alt.txt is the machine template filled from card.json;
-  * gate.txt has four PASS lines.
+  * gate.txt has one PASS line per lighter-gate check (facsimile_gate.NAMES, five).
 
 Exit codes: 0 no findings; 2 findings (listed in the report); 3 the inputs cannot be read;
 64 usage error.
@@ -62,7 +62,7 @@ import post_poem  # noqa: E402
 EXIT_OK, EXIT_FINDINGS, EXIT_STOP, EXIT_USAGE = 0, 2, 3, 64
 STATUSES = ("author", "superseded", "unreviewed", "differs", "withheld")
 PACKAGE_RE = re.compile(r"^vf-\d{4}$")
-GATE_RE = re.compile(r"^([1-4]) (\w+)\s+(PASS|FAIL)\b")
+GATE_RE = re.compile(r"^([1-9]) (\w+)\s+(PASS|FAIL)\b")
 # the reader's image alt templates: "Page <label>", "Spread, page <label>", "Photograph, version <n>"
 # each template is one fixed word part and exactly one interpolation of a known form (no literal text after it)
 ALT_RE = re.compile(r"^(?:(?:Page|Spread, page) \$\{esc\(label\([\w.]+\)\)\}"
@@ -317,8 +317,10 @@ def audit_package(d):
         out.append(f"alt.txt: {len(alt)} lines for {len(slides)} slides")
 
     results = [GATE_RE.match(ln) for ln in gate_lines]
-    if len(gate_lines) != 4 or not all(results):
-        out.append("gate.txt: not a four-line gate report")
+    names = fp.gate.NAMES
+    if (len(gate_lines) != len(names) or not all(results)
+            or [m.group(2) for m in results] != list(names)):
+        out.append(f"gate.txt: not a {len(names)}-line gate report ({', '.join(names)})")
     else:
         for m in results:
             if m.group(3) != "PASS":

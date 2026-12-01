@@ -8,7 +8,7 @@ rules. This tool decides nothing. For each flagged page it reports:
   share     the pieces and non-poem items written on the page, the other pages those
             pieces also appear on, the facing page(s) of the same spread and what is
             written there, and which flag keys name the page or its spread
-  gate      the four lighter-gate checks (tools/facsimile_gate.py), run on a real
+  gate      the five lighter-gate checks (tools/facsimile_gate.py), run on a real
             facsimile package built for the page into a temporary folder and thrown away
   files     for each repository image of the page: pixel size, bytes, the first 16 hex
             digits of its sha256 and the metadata segments it carries (Exif, XMP, ICC,

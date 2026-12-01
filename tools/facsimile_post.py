@@ -2,7 +2,8 @@
 """Build the facsimile post package for a notebook page (journal-handwritten-web #207).
 
 Release means the facsimile: the scanned page posted as an Instagram carousel with
-its catalogue card, on the lighter four-check gate (tools/facsimile_gate.py), in
+its catalogue card, on the lighter gate (tools/facsimile_gate.py; four checks, and a fifth for
+Instagram's limits, #278), in
 notebook order from diary1. Verification and copyright filing gate the later
 typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
 
@@ -12,6 +13,7 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
     python3 tools/facsimile_post.py posted [--out-root DIR] [--page P --date D]
     python3 tools/facsimile_post.py report | dashboard | check [--out-root DIR] [--per-day N]
+    python3 tools/facsimile_post.py limits DIR [DIR ...]
 
 `queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
 in place, with its own page and date (after a change to this tool or its inputs). A posted
@@ -29,6 +31,10 @@ with thumbnails (default <out-root>/dashboard.html); `check` exits 2 when two pa
 slated for the same slot or a posted package was rebuilt. A folder marked POSTED, or a page
 in posted.json, is never rebuilt: `page` and build() refuse it.
 
+`limits` re-checks built package folders against Instagram's carousel limits (gate checks 3
+and 5: metadata, then square slides, no scan enlarged past its true size, caption length,
+hashtags, slide count, alt text per slide) and prints the exact part that failed.
+
 A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     vf-NNNN_01.jpg ...  carousel slides, 1080 x 1080, treatment 9: the full page
                         first, then the two halves cut at the stanza gap nearest the
@@ -40,8 +46,9 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     tags.txt            the tags, one per line
     card.json           the card record: the displayed domains, then `record`, the
                         computed fields (tools/card_fields.py), each with its provenance
-    gate.txt            the four-line lighter-gate report
-    manifest.json       sha256 of every file, the inputs' sha256, the Pillow version
+    gate.txt            the five-line lighter-gate report
+    manifest.json       sha256 of every file, the inputs' sha256, the Pillow version,
+                        and each slide's scan placements (source and drawn size)
 
 Colours come from release/facsimile/palette.json (the colour system as data, #249): the page
 set's shared colour around the full page, a smaller sliver per half; the card set's shared
@@ -55,7 +62,7 @@ a measurement or a fixed set value from release/facsimile/set-C.json: no line of
 the poem appears on a card, in the caption, in the alt text or in any log.
 
 Exit codes: 0 built (gate result in gate.txt; the queue skips a failing page),
-2 the page failed the lighter gate (page command), 64 usage error.
+2 the page failed the lighter gate (page command) or a package failed `limits`, 64 usage error.
 """
 from __future__ import annotations
 
@@ -573,13 +580,22 @@ def card_panel(rows: list[tuple[str, str]]) -> Image.Image:
     return panel
 
 
+def backdrop_scaled_size(art_size: tuple[int, int], size: tuple[int, int] = (W, H)) -> tuple[int, int]:
+    """The size the backdrop draws the page at before cropping: cover the frame, never above true size."""
+    aw, ah = art_size
+    scale = min(1.0, max(size[0] / aw, size[1] / ah))
+    if scale >= 1.0:
+        return aw, ah
+    return max(1, round(aw * scale)), max(1, round(ah * scale))
+
+
 def backdrop(art: Image.Image, size: tuple[int, int] = (W, H)) -> Image.Image:
     """Treatment 9's backdrop: the slide's own page, inverted, dimmed and blurred. It is scaled to cover
     the frame (the square by default) but never above its true size; a scan smaller than the frame sits
     centred on black."""
     W, H = size
-    scale = min(1.0, max(W / art.width, H / art.height))
-    im = art if scale >= 1.0 else art.resize((max(1, round(art.width * scale)), max(1, round(art.height * scale))), Image.LANCZOS)
+    bw, bh = backdrop_scaled_size(art.size, size)
+    im = art if (bw, bh) == art.size else art.resize((bw, bh), Image.LANCZOS)
     x, y = max(0, (im.width - W) // 2), max(0, (im.height - H) // 2)
     im = im.crop((x, y, x + min(W, im.width), y + min(H, im.height)))
     canvas = Image.new("RGB", (W, H), (255, 255, 255))
@@ -617,8 +633,11 @@ def framed_by(bg: Image.Image, fg: Image.Image, spec: dict) -> Image.Image:
     return framed(bg, fg, spec["colour"], spec["sliver"], spec["offset"], spec["sliver_offset"])
 
 
-def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None) -> list[Image.Image]:
-    """The full page (the page set's colour), then the two halves (subset slides 1 and 2, each with its sliver)."""
+def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None,
+                placements: list | None = None) -> list[Image.Image]:
+    """The full page (the page set's colour), then the two halves (subset slides 1 and 2, each with its sliver).
+    With `placements`, one list per slide is appended: each scan image drawn on it, with its source size and
+    the size it was drawn at (the limits check holds these to the scan's true size)."""
     pal = pal or default_palette()
     arts = [(img, None)]
     if cut is not None:
@@ -626,8 +645,16 @@ def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None) ->
         if 0 < y < img.height:
             arts += [(img.crop((0, 0, img.width, y)), 1), (img.crop((0, y, img.width, img.height)), 2)]
     bg = backdrop(img)
-    return [framed_by(bg.copy(), contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN)), frame_spec(pal, "page", n))
-            for a, n in arts]
+    bg_placed = list(backdrop_scaled_size(img.size))
+    out = []
+    for a, n in arts:
+        fg = contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN))
+        if placements is not None:
+            placements.append([
+                {"what": "page" if n is None else f"half {n}", "source": list(a.size), "placed": list(fg.size)},
+                {"what": "backdrop", "source": list(img.size), "placed": bg_placed}])
+        out.append(framed_by(bg.copy(), fg, frame_spec(pal, "page", n)))
+    return out
 
 
 def card_slide(rows: list[tuple[str, str]], n: int, pal: dict | None = None, background=None, colour=None) -> Image.Image:
@@ -700,7 +727,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     caption = caption_text(card, tags)
     blocks = page_blocks(inp, page_id)
     cut = cut_fraction(blocks) if len(blocks) > 1 else None
-    slides = page_slides(img, cut, inp.palette)
+    placed = []
+    slides = page_slides(img, cut, inp.palette, placed)
     halves = len(slides) == 3
     cut_after = None
     if halves:
@@ -721,6 +749,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         p = out_dir / f"{vf}_{i + 1:02d}.jpg"
         save_jpeg(s, p)
         files.append(p)
+    placements = {files[i].name: pl for i, pl in enumerate(placed)}
     texts = {
         "caption.txt": caption,
         "alt.txt": "\n".join(alt_lines(card, halves, cut_after)) + "\n",
@@ -738,6 +767,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         "caption": gate.check_caption((out_dir / "caption.txt").read_text(encoding="utf-8"),
                                       caption_from_files(out_dir), card_record(card),
                                       (out_dir / "tags.txt").read_text(encoding="utf-8").split()),
+        "limits": gate.check_limits(files, placements, (out_dir / "caption.txt").read_text(encoding="utf-8"),
+                                    (out_dir / "alt.txt").read_text(encoding="utf-8").splitlines()),
     }
     if inp.db_dir is None:
         results["exposure"] = (False, "no Studio export given (--db): the Studio sort could not be read")
@@ -758,6 +789,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path,
                                                                      prosody.path_for(inp.root, page_id))
                       if p.is_file()}},
+        "placements": placements,
         "studio_export_reviews": len(inp.reviews) if inp.db_dir is not None else None,
         "files": {p.name: sha256_bytes(p.read_bytes()) for p in sorted(out_dir.iterdir())
                   if p.is_file() and p.name != "manifest.json"},
@@ -959,6 +991,41 @@ def log_command(args) -> int:
         return 64
 
 
+def check_package_limits(d: Path) -> dict[str, tuple[bool, str]]:
+    """Gate checks 3 (metadata) and 5 (limits) on a built package folder, from its files and the
+    placements its manifest.json recorded."""
+    d = Path(d)
+    man = _manifest(d)
+    slides = sorted(p for p in d.glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name))
+    placements = man.get("placements") if isinstance(man.get("placements"), dict) else None
+    try:
+        caption = (d / "caption.txt").read_text(encoding="utf-8")
+        alt = (d / "alt.txt").read_text(encoding="utf-8").splitlines()
+    except OSError as e:
+        return {"metadata": gate.check_metadata(slides),
+                "limits": (False, f"package files unreadable: {e.__class__.__name__} {Path(e.filename or '').name}")}
+    ok, detail = gate.check_limits(slides, placements or {}, caption, alt)
+    if placements is None:
+        detail = ("enlarged: manifest.json records no placements (rebuild the package)"
+                  + ("" if ok else "; " + detail))
+        ok = False
+    return {"metadata": gate.check_metadata(slides), "limits": (ok, detail)}
+
+
+def limits_command(dirs: list[Path]) -> int:
+    failed = False
+    for d in dirs:
+        if not Path(d).is_dir():
+            print(f"refused: {d} is not a package folder", file=sys.stderr)
+            return 64
+        res = check_package_limits(d)
+        for i, name in ((3, "metadata"), (5, "limits")):
+            ok, detail = res[name]
+            failed |= not ok
+            print(f"{d}  {i} {name:<9} {'PASS' if ok else 'FAIL'}  {detail}")
+    return 2 if failed else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -993,10 +1060,14 @@ def main(argv=None) -> int:
             c.add_argument("--json", type=Path, help="also write the summary here")
         if name == "dashboard":
             c.add_argument("--out", type=Path, help="the page (default <out-root>/dashboard.html)")
+    lim = sub.add_parser("limits", help="check built packages against Instagram's carousel limits")
+    lim.add_argument("dirs", type=Path, nargs="+", help="package folders")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 0 if e.code == 0 else 64
+    if args.cmd == "limits":
+        return limits_command(args.dirs)
     if args.cmd in ("report", "dashboard", "check"):
         return log_command(args)
     if args.cmd == "posted":
