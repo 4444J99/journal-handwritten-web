@@ -354,7 +354,7 @@ def plan(src: Source, logs: dict) -> dict[str, dict]:
         applied = done.get(rel_log(ch["piece"]), set())
         flags = [entry_digest(e) in applied for e in es]
         last = max((i for i, f in enumerate(flags) if f), default=-1)
-        superseded = [e["n"] for e, f in zip(es[:last], flags[:last]) if not f]
+        superseded = [e["n"] for e, f in zip(es[:max(last, 0)], flags[:max(last, 0)]) if not f]
         todo = es[last + 1:]
         shown = src.shown(lid)
         go, left = [], None
@@ -486,9 +486,9 @@ def report(root: Path, db: Path | None = None, posts: Path | None = None, *, pac
             flag(lid, "reader", "the reader shows another reading", file=str(READER))
     fresh = sf.build_outputs(src.canon)
     for name, body in fresh.items():
-        if (root / name).is_file() and (root / name).read_bytes() != body:
+        if not (root / name).is_file() or (root / name).read_bytes() != body:
             for lid in ch:
-                flag(lid, "reader", "differs from a fresh rebuild of the canonical source", file=name)
+                flag(lid, "reader", "missing or differs from a fresh rebuild of the canonical source", file=name)
 
     # 3. the card's measurements
     pages = sorted({src.lines[lid]["pageId"] for lid in ch})

@@ -313,6 +313,7 @@ class ApplyAndReport(unittest.TestCase):
     def test_two_entries_applied_together_keep_both_in_history(self):
         self.add(NEW, AT1)
         self.add(NEWER, AT2)
+        self.assertEqual(quiet(cx.report, self.root)["pieces"][PIECE]["superseded"], [])  # both will apply
         res = quiet(cx.apply, self.root)
         self.assertEqual([e["n"] for e in res["applied"]], [1, 2])
         canon = json.loads((self.root / "source/canonical.json").read_text(encoding="utf-8"))
@@ -410,9 +411,11 @@ class ApplyAndReport(unittest.TestCase):
         quiet(cx.apply, self.root)
         for name, raw in old.items():
             (self.root / name).write_bytes(raw)
+        (self.root / "studio/data/review.json").unlink()  # a missing output is out of date too
         rep = quiet(cx.report, self.root)
         surfaces = {r["surface"] for r in rep["pieces"][PIECE]["stale"]}
         self.assertTrue({"reader", "edition", "search", "card"} <= surfaces, surfaces)
+        self.assertTrue(any(r.get("file") == "studio/data/review.json" for r in rep["pieces"][PIECE]["stale"]))
         rc, out, _ = cli(self.root, "report")
         self.assertEqual(rc, 1)
         self.assertNotIn(NEW, out)
