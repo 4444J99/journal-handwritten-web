@@ -39,6 +39,22 @@ The identity itself is already directed: `vers.forms` / public title `versforms`
 | **D14 — author: identity presentation concerns**; #70 | **A:** retain current spelling without explanatory bio copy. **B:** retain spelling and supply the author's own explanation/phrase if wanted. | Whether the previously raised slang/dot-loss concern needs any response; exact author copy only for B. | This is not a new naming round. Moving removed avatar words to the bio was a suggestion, not a decision. **Open; no bio drafted or changed.** |
 | **D15 — author with T03/T07: later press milestone**; #43 | **A (proposal):** review readiness when cleared examples, a stable public URL and media-kit receipts exist. **B:** optionally use poem 10 or 25 as a review reminder, still subject to those criteria. | Author project description/bio, permitted images/credits, availability/contact method, chosen target criteria and approval for each later outreach. | Count alone does not make the project press-ready. No outreach or automated reminder is authorized. **Open; no target contacted.** |
 
+## Later author decisions that bear on these rows
+
+This register was prepared before the author's 2026-11-28 and 2026-11-29 decisions (#199, #200, #207). Where a row above disagrees with them, the later decision wins. The consolidated list is [`docs/decisions.md`](../decisions.md). Row text above is kept unchanged as the record of what was proposed.
+
+| Row | Later author decision (source) | Effect on the row |
+|---|---|---|
+| Header, "Weekly cadence" | Release means the facsimile, in notebook order, on a lighter gate. The posting pace is still open: `docs/plan.md` records "one to two a day" (#207; `docs/decisions.md`, "Left open", item 7). | Weekly cadence is no longer a fixed constraint for the facsimile round. The pace remains the author's choice. The daily tooling (`docs/release-daily.md`) takes it as `--per-day`. |
+| D04, D05 | No posting slot or reply window has been stated. | **Still open.** |
+| D06 | No thresholds have been stated. | **Still open.** The first-12-poems no-analytics rule remains unaccepted (#57). |
+| D07, alt text | Alt text "should be uniform and machine generated derived from metadata" (#207). | Option text "author alt text per asset" is superseded. `tools/facsimile_post.py` writes `alt.txt` from the metadata alone. |
+| D07, caption | A template for each artifact with the metadata as the post text. Tentative: "I don't know if that's wise or not. We need to decide that" (#207). | The facsimile packages use the catalogue card as the caption (`docs/facsimile.md`), and the gate holds them to it. Final acceptance of that template is **still the author's**. |
+| D07, hashtags | The five tags, and whether `#versforms` stays (#207; `docs/decisions.md`, "Left open", item 5). | **Still open.** The gate allows at most five tags and refuses `#versforms` until he decides otherwise. |
+| D09 | The Reserve is dropped: "my instinct is drop it" (#207). | The "Reserve" case in option A no longer exists. Exposure of a private or unregistered item is **still open** under A or B. |
+| D10 | First to release on Instagram, per post: the original scans together with any photos of the poems (#199). Release means the facsimile on "a lighter gate"; copyright filing gates only the later typeset Edition (#207). | The scans are what is posted, each package held to `tools/facsimile_gate.py`. Clearance of each scan's visible surface stays with the author at the gate. Re-checking the Instagram Terms licence clause when its 2027-01-20 update takes effect stays with him. |
+| D01–D03, D08, D11–D15 | No later statement. | **Still open.** |
+
 ## How a decision becomes operative
 
 Record `{id, option/value, author_source, decided_at, scope, supersedes}` in the private decision history. Keep the earlier proposal and its source. A blank field, an AI recommendation, a merged docs PR, a historical approval or a green integrity check does not adopt a choice. Existing T03 decisions remain there; T06 references them instead of duplicating them.

@@ -12,7 +12,7 @@ posting and public-build mechanics.
 | #48 | Scans cropped to paper; tall pages get a cover crop for 4:5; handle `forms_verse` retained from T06 (no change here). | `production/kit/kit.py::render_*` |
 | #66 | Widget path turned into a real scan-based kit: private tiles in 1×1, 2×2, 2×1 and wide sizes, with a private zip and device-test record. Shared-album behaviour remains untested and is named. | `production/exports/p001/widget/`, `production/device/` |
 | #67 | Mockups recovered from the bundled design canvas into inspectable boards and converted into a real scan-based widget/download kit. Recovered boards are design evidence only, not releasable assets. | `production/reference/mockups/`, `production/tools/recover_mockups.py` |
-| #68 | 9:16 assembly prepared: 9 s, write-on page (4.5 s) + hold, two looping layers as slots. Finished sample still needs the author's original Live Photo/video clips; reconstructed stroke animation is left as an artistic decision. | `production/exports/p001/story/`, `production/kit/templates/story-9x16.html` |
+| #68 | 9:16 assembly prepared: 9 s, write-on page (4.5 s) + hold, two looping layers as slots. Finished sample still needs the author's original Live Photo/video clips; `kit.py --photo-clip/--background-clip` (2026-12-01) builds it from them with no further code. Reconstructed stroke animation is left as an artistic decision. | `production/exports/p001/story/`, `production/kit/templates/story-9x16.html` |
 
 ## Cross-cutting
 

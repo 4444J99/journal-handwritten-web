@@ -86,3 +86,19 @@ parses and matches the word's position (stanza, sentence, line, index);
 1 per line from 01; `P` runs P01… in order; every `.m` / `.s` / `.C` /
 `.p` index is in range for its node; non-`r0` strata declare an existing
 parent; every apparatus-note anchor resolves to a real node.
+
+Sub-word spans (rule R4 of the #200 draft, `validate_coord.subword_span_errors`):
+syllables, when a word has them, partition it. Each syllable is non-empty, ids
+run `s1…`, and their texts concatenate to the word exactly, so `.s<n>.C<nn>`
+always lands on a character of the word. A morpheme that carries a
+`char_span` lies inside the word, matches the surface slice, and starts where
+the previous one ended. Morphemes without `char_span` are canonical MorphSeg
+segments and are not position-checked.
+
+The builder meets this by splitting each word at pyphen's break positions on
+the word itself (an internal hyphen stays in the part before it). CMU stress is
+attached only when its syllable count equals the number of parts. One CMU
+syllable keeps the whole word as one stressed syllable; any other mismatch
+keeps the parts with stress `?`. Before this rule an enriched build gave 475 of
+the corpus's 8,470 words an empty syllable and 77 syllables that did not rejoin
+their word. `check.py` builds without enrichment, so its gate is unchanged.

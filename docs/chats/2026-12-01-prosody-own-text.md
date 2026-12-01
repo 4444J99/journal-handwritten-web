@@ -15,6 +15,10 @@ Cloud worker session for issue #253, row "Text counts": count the author's own t
   90 words, 103 syllables).
 - `audio_build/` measurements and option scores for `diary1` regenerated with
   `tools/poem_audio.py` (only the input hashes change).
+- `audio_build/pronunciation/summary.json` rewritten with `tools/pronunciation.py write` (it reads
+  the same own text through `prosody.page_lines`).
+- `tests/test_tag_set.py`: the meter check covers the metres the vocabulary maps (one page now
+  measures as regular monometer, which `release/facsimile/tags.json` does not map).
 - `tools/card_fields.py`: provenance names `prosody/2` and the own-text rule.
 - Tests: `tests/test_prosody.py` class `OwnText` (mark stripping, agreement with the reader's
   search text, source names, own flags and page-level counts, committed files exclude copied

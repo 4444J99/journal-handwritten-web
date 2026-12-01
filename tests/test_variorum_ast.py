@@ -26,6 +26,12 @@ try:
 except Exception:
     NLP = False
 
+try:
+    import pronouncing  # noqa: F401
+    PRONOUNCING = True
+except Exception:
+    PRONOUNCING = False
+
 
 def _morphseg_model_cached():
     """True only if morphseg's English model is fully on disk. Its first
@@ -158,6 +164,49 @@ class EnrichmentFallbackTest(unittest.TestCase):
         self.assertTrue(word["syllables"])
         self.assertTrue(all(s["stress"] in ("/", "u", "?")
                             for s in word["syllables"]))
+
+
+class SyllableSplitTest(unittest.TestCase):
+    """Syllables partition the word (JHW #200 R4): parts come from pyphen's
+    break positions on the word itself, never padded with empty syllables."""
+
+    class StubPyphen:
+        def __init__(self, positions):
+            self._positions = positions
+
+        def positions(self, word):
+            return self._positions
+
+    def enricher(self, positions):
+        e = Enricher(enabled=True)
+        e._tried = True  # no spaCy load; only the stub hyphenation dictionary
+        e.pyphen_dic = self.StubPyphen(positions)
+        return e
+
+    def test_split_rejoins_the_word_and_keeps_an_internal_hyphen(self):
+        e = self.enricher([5])
+        self.assertEqual(e.split("well-known"), ["well-", "known"])
+        e = self.enricher([0, 2, 2, 4, 9])
+        self.assertEqual(e.split("zqxwvbn"), ["zq", "xw", "vbn"])
+
+    def test_unknown_word_gets_parts_with_unknown_stress(self):
+        sylls = self.enricher([2, 4]).syllables("zqxwvbn")
+        self.assertEqual(sylls, [{"id": "s1", "text": "zq", "stress": "?"},
+                                 {"id": "s2", "text": "xw", "stress": "?"},
+                                 {"id": "s3", "text": "vbn", "stress": "?"}])
+
+    @unittest.skipUnless(PRONOUNCING, "pronouncing not installed")
+    def test_stress_only_when_cmu_count_matches_the_split(self):
+        # "every" is three syllables in CMU; a two-way split keeps the parts
+        # and marks stress unknown instead of padding an empty third syllable.
+        sylls = self.enricher([2]).syllables("every")
+        self.assertEqual([s["text"] for s in sylls], ["ev", "ery"])
+        self.assertEqual({s["stress"] for s in sylls}, {"?"})
+        sylls = self.enricher([2, 3]).syllables("every")
+        self.assertEqual([s["text"] for s in sylls], ["ev", "e", "ry"])
+        self.assertEqual(sylls[0]["stress"], "/")
+        # One CMU syllable: the whole word, stressed, whatever the split says.
+        self.assertEqual(self.enricher([3]).syllables("strength"), [{"id": "s1", "text": "strength", "stress": "/"}])
 
 
 class P001GoldenFixtureTest(unittest.TestCase):

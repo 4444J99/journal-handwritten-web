@@ -915,6 +915,25 @@ class BuildTests(Base):
         (out / "data" / "extra.txt").write_text("before " + self.FRAGMENT + " after " + self.FRAGMENT)
         self.assertEqual(post_poem.leak_check(src, out, published, texts_ok), [self.FRAGMENT])
 
+    def test_editorial_only(self):
+        for text in ("[[quoted passage:]]", "[[struck: ?]]", "[[ins: ?]]", "[[struck:?]]", "[[?]] [[?]]", "- [[struck: ?]] -"):
+            self.assertTrue(post_poem.editorial_only(text), text)
+        for text in ("", "plain words", "[[struck: gone]]", "[[? reading]]", "a [[struck: ?]]", "[[ins: ?]] 2"):
+            self.assertFalse(post_poem.editorial_only(text), text)
+
+    def test_a_line_of_editorial_marks_only_is_not_a_leak_but_a_written_line_is(self):
+        """An unpublished line that is only an illegible-struck mark matches the reader's own code comment; it holds no writing."""
+        self.fragment_case()
+        src, out, published, texts_ok = self.built_output()
+        mark = "[[struck: ?]] [[?]]"
+        src.jpages["pg1"]["B"][0]["L"][1] = mark
+        (out / "data" / "extra.txt").write_text("// " + mark + " is an illegible struck passage")
+        self.assertEqual(post_poem.leak_check(src, out, published, texts_ok), [])
+        written = "[[struck: ?]] kept words"
+        src.jpages["pg1"]["B"][0]["L"][1] = written
+        (out / "data" / "extra.txt").write_text("// " + written)
+        self.assertEqual(post_poem.leak_check(src, out, published, texts_ok), [written])
+
     def test_an_unpublished_line_that_is_in_no_published_line_is_a_leak_in_plain_and_in_json_escaped_form(self):
         self.fragment_case()
         src, out, published, texts_ok = self.built_output()
