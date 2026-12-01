@@ -28,7 +28,7 @@ Card record (#222; author, #207: card as uniform textual data that will drive au
 
 Verify tab (gate b of the typeset Edition): the Studio's **Verify** tab lists pieces by fewest lines left to verify and walks one piece line by line beside its scan region, one keypress per confirmation, writing the same review documents as the Review tab; see `docs/verify-flow.md`. Nothing is confirmed automatically or in bulk there.
 
-Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement A–E x card placement (end, between stanzas, start) x 15 and 30 s as playable silent reels (the 1/4 metadata is a share of duration, #223), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
+Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement A–E and V (versions in sequence, #38) x card placement (end, between stanzas, start) x 15 and 30 s as playable silent reels (the 1/4 metadata is a share of duration, #223), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
 
 Reel and audio pairings (#255): `tools/reel_audio_pairs.py` lays each audio option (1–4, `tools/poem_audio.py`) at two tempos (30 and 60 BPM by default) under each reel movement A–E at 30 s and each card placement, as playable MP4s with one index page listing every pairing's parameters (poem 3/4 and card 1/4 of the running time, which ticks and pulse steps sound under the card); none chosen; see `docs/media-options.md`, "Pairings". Open for the author: which pairing goes further.
 
@@ -37,6 +37,8 @@ Sharpness options (author, #207 open decision 10; "High quality, no pixelation")
 Audio and MIDI from a page's measurements (#219; #207 "Audio": every loop completes more than once, the syllable pulse ducks and pans and makes no sound, tempo is the author's, MIDI with every parameter): `tools/poem_audio.py` writes numbers-only measurements, then a JSON score, MIDI at 20/30/40/60/100 BPM and a standard-library WAV preview for four OPTIONS, none chosen; diary1 outputs in `audio_build/options/diary1/`; see `docs/audio/poem-audio.md`. Open for the author: tempo, which option or layers go further, pulse mode.
 
 Prosody (#256): `tools/prosody.py` writes one measurements file per transcribed page, `source/prosody/<page>.json` (syllables per line by stanza, CMU stress per syllable with stated confidence, line and stanza counts, rhyme letters, caesura candidates; measurements only, no text). The card, its record, `tools/poem_audio.py` and `tools/media_options.py` read it and count nothing themselves; `tools/check.py` fails on a missing or stale file. See `docs/prosody.md`.
+
+Pronunciation (#35 Phase 3; author: voice and ambience only from his own recorded voice): `tools/pronunciation.py` looks up every transcribed word in the CMU dictionary and never guesses; words with several pronunciations, unknown words, illegible readings and non-word tokens go to a Sound review queue that only his `audio_build/pronunciation/author.json` entries resolve. The committed `summary.json` is text-free (counts, forward and reversed diphone needs); the queue and the renderer's lexicon are local files. See `docs/audio/pronunciation.md`. Open for the author: the queued pronunciations (D03, D07, D13), and phones for "Minotaur" (respelled MIN-uh-tor in #207).
 
 Facsimile colour system (#249; author, #207: page set red with a smaller sliver for the halves; card set one shared colour plus a smaller sliver per card): the colours are data in `release/facsimile/palette.json` with a `by_position` sliver rule, read by `tools/facsimile_post.py`; slides unchanged with the defaults. `tools/palette_options.py` renders the open choices (the grey value; cyan as the card-set colour) as labelled samples beside the default, none chosen; see `docs/facsimile.md`, "Colour system". Open for the author: the grey and the card-set colour.
 
@@ -302,7 +304,9 @@ Work is in an isolated branch `t08/source-regions-pilot-2026-11-05`; nothing is 
 - **Evidence**: owner prototype reproduced headless — 0 atlas pixels outside 22 line regions, all 22
   source line ids used, no console errors (`docs/pilots/t08-p001/evidence/`).
 - **Hand-offs**: Cut and Key Sheet/page:line:word cipher contracts are prepared for author-operated
-  tools and staged through the studio integrator; no UI is built. T02's identifier/deposit contract
+  tools and staged through the studio integrator; no UI is built. The Key Sheet contract now has its private tool,
+  `tools/key_sheet.py` (validate, encipher, resolve; 2026-12-01, issue #52); it waits for the author's
+  key sheet and sentence. T02's identifier/deposit contract
   was not located, so ids stay provisional. T03's clearance contract is a draft (PR #119), not
   authority.
 - **Open artistic questions** remain as mapped in `docs/pilots/t08-p001/decision-map.md`: chance vs
