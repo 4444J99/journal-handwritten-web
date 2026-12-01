@@ -24,6 +24,30 @@ kind of review and never confirms a line on its own.
   piece on the list, and a **Last line** button (`←`) that shows the line just
   verified again, so a mistaken last confirmation can be undone by touch too.
 
+## Session summary
+
+The list screen (where `Esc` and **Back to list** land when the author stops)
+opens with **Last session**, read from the review documents and nothing else
+(`sessionSummary()` in `studio/verify-flow.mjs`):
+
+- **Last session**: the session's first and last review time. A session is the
+  run of review times (`at`) ending at the newest one, with no gap longer than
+  30 minutes (`SESSION_GAP_MS`). Because the times come from the documents, the
+  summary is the same on any device and after a reload, and it includes lines
+  reviewed in the Review tab.
+- **Lines**: reviews from the session that count as verified (see below), split
+  into confirmed and corrected. A review that is stale or incomplete is not
+  counted; an undone review no longer exists and is not counted.
+- **Pieces verified**: pieces fully verified now that have a line verified in
+  the session.
+- **Nearest to done**: the first three pieces of Next up, with lines left.
+- **Next session**: a **Start** button naming the first piece of Next up and
+  its first unverified line in reading order; it opens that piece (keyboard:
+  `Tab` to it, `Enter`). "Nothing left to verify" when the queue is empty.
+
+The summary writes nothing; no review document is created or changed by
+viewing it. With no timed review there is no summary.
+
 ## Keys
 
 | Key | Action |
@@ -99,7 +123,8 @@ and reopened while it still has lines left.
   and totals, one write per `C`, nothing written by a held key, the correction
   field's content and document, Skip/Previous/Next, Undo (by key and by touch from
   the done screen), Next piece, read-only,
-  and phone-width layout in light and dark. Skipped, with the reason, when
+  phone-width layout in light and dark, and the session summary after
+  stopping (counts, pieces, Start by keyboard, no write). Skipped, with the reason, when
   Playwright or Chromium is missing. `VERIFY_FLOW_SHOTS=DIR` saves screenshots
   locally; they show poem text and must not be committed.
 

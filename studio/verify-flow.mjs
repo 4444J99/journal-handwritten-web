@@ -134,3 +134,65 @@ export function keyAction(key, repeat) {
   }
   return null;
 }
+
+/* ------------------------------------------------------------ session summary */
+
+// What the author did in their last sitting, read from the review documents
+// alone (docs/verify-flow.md, "Session summary"). Nothing here writes.
+//
+// A session is the run of review times (`at`) that ends at the newest one,
+// with no gap between neighbours longer than `gapMs`. Times come from the
+// documents, so the summary is the same on any device and after a reload.
+export const SESSION_GAP_MS = 30 * 60 * 1000;
+
+export function lastSession(times, gapMs = SESSION_GAP_MS) {
+  const ts = times.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!ts.length) return null;
+  const end = ts[ts.length - 1];
+  let start = end;
+  for (let i = ts.length - 2; i >= 0; i--) {
+    if (start - ts[i] > gapMs) break;
+    start = ts[i];
+  }
+  return { start, end };
+}
+
+// lineIds: every line the Studio knows. pieces: as for nextUp().
+// review(id) -> the line's review document or null; reading(id) -> its
+// current machine reading. Returns null when no review has a time.
+//   start, end   the session's first and last review time (ms)
+//   confirmed    lines whose review from this session counts as confirmed
+//   corrected    lines whose review from this session counts as corrected
+//   completed    pieces fully verified now with a line verified this session
+//   nearest      the first `nearest` pieces of nextUp() (fewest lines left)
+//   next         where the next session starts: nextUp()'s first piece and
+//                its first unverified line in reading order, or null
+export function sessionSummary({ lineIds, pieces, review, reading, gapMs = SESSION_GAP_MS, nearest = 3 }) {
+  const timeOf = id => {
+    const r = review(id);
+    return r && typeof r.at === 'string' ? Date.parse(r.at) : NaN;
+  };
+  const ids = [...new Set(lineIds)];
+  const s = lastSession(ids.map(timeOf), gapMs);
+  if (!s) return null;
+  const inSession = id => { const t = timeOf(id); return t >= s.start && t <= s.end; };
+  const verified = id => isVerified(review(id), reading(id));
+  let confirmed = 0, corrected = 0;
+  for (const id of ids) {
+    if (!inSession(id)) continue;
+    const st = lineState(review(id), reading(id));
+    if (st === 'confirmed') confirmed++;
+    else if (st === 'corrected') corrected++;
+  }
+  const completed = pieces
+    .filter(p => p.lineIds.length && p.lineIds.every(verified) && p.lineIds.some(id => inSession(id) && verified(id)))
+    .map(p => ({ id: p.id, index: p.index, total: p.lineIds.length }));
+  const up = nextUp(pieces, verified);
+  let next = null;
+  if (up.length) {
+    const p = pieces.find(x => x.index === up[0].index);
+    const at = firstOpen(p.lineIds, verified);
+    next = { ...up[0], lineId: p.lineIds[at] };
+  }
+  return { start: s.start, end: s.end, confirmed, corrected, completed, nearest: up.slice(0, nearest), next };
+}

@@ -331,6 +331,14 @@ details.tn ul{margin:4px 0;padding-left:18px}
 .vf-keys kbd{margin:0 3px 0 0}
 .vf-msg{font-size:13px;color:var(--margin);min-height:1.4em}
 .vf-done{padding:18px 0}
+.vf-session{margin:6px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.vf-sdl{margin:0;font-size:13.5px}
+.vf-srow{display:flex;flex-wrap:wrap;gap:2px 12px;padding:3px 0}
+.vf-srow dt{flex:0 0 9em;color:var(--muted)}
+.vf-srow dd{margin:0;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.vf-srow ul{margin:0;padding:0;list-style:none}
+.vf-srow b{font-variant-numeric:tabular-nums}
+#vf-s-next{text-align:left;white-space:normal;max-width:100%}
 #v-verify .editor{padding-left:0}
 .vf-mark{position:absolute;border:2px solid var(--margin);border-radius:3px;pointer-events:none}
 #vf-list .qi:focus{outline:2px solid var(--margin);outline-offset:-2px;background:var(--margin-soft)}
@@ -2097,7 +2105,7 @@ function vfReady() { return S.dbState === 'none' || !!S.seen.reviews; }
 function vfSig() {
   if (!VF) return 'x';
   const base = [S.dbState, canWrite(), vfReady(), V.item, V.editing, V.stay, V.msg];
-  if (V.item < 0) return JSON.stringify([base, vfNextUp().map(r => r.index + ':' + r.left)]);
+  if (V.item < 0) { const sm = vfSummary(); return JSON.stringify([base, vfNextUp().map(r => r.index + ':' + r.left), sm && [sm.start, sm.end, sm.confirmed, sm.corrected, sm.completed.length]]); }
   vfSync();
   const st = V.lines.map(id => { const ln = S.lines.get(id); const r = rv(id); return VF.lineState(r, ln.l.tx) + (r && r.status === 'corrected' ? ':' + r.text : ''); });
   return JSON.stringify([base, V.pos, V.lines, st, VF.queueTotals(vfNextUp()).lines]);
@@ -2139,12 +2147,43 @@ function renderVerify() {
   return renderVerifySession(root);
 }
 
+// Session summary (docs/verify-flow.md): the last sitting, read from the
+// review documents only. Shown on the list, which is where Esc and "Back to
+// list" land when the author stops.
+function vfSummary() {
+  return VF.sessionSummary({ lineIds: ALL_LINE_IDS, pieces: vfPieces(), review: rv, reading: id => { const ln = S.lines.get(id); return ln ? ln.l.tx : undefined; } });
+}
+function vfTime(ms) {
+  const d = new Date(ms), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function vfLineLabel(id) { const ln = S.lines.get(id); return ln ? `${ln.p.id} b${ln.bi}·${ln.li + 1}` : id; }
+function renderVerifySummary(root) {
+  const sm = vfSummary(); if (!sm) return;
+  const a = vfTime(sm.start), b = vfTime(sm.end);
+  const span = a.slice(0, 10) === b.slice(0, 10) ? `${a}–${b.slice(11)}` : `${a} – ${b}`;
+  const row = (label, ...kids) => h('div', { class: 'vf-srow' }, h('dt', null, label), h('dd', null, ...kids));
+  const pieceRef = r => { const it = S.items[r.index]; return `${it.id} · ${it.first}`; };
+  const dl = h('dl', { class: 'vf-sdl' },
+    row('Lines', h('span', { 'data-k': 'confirmed' }, h('b', null, String(sm.confirmed)), ' confirmed'), ' · ', h('span', { 'data-k': 'corrected' }, h('b', null, String(sm.corrected)), ' corrected')),
+    row('Pieces verified', sm.completed.length ? h('ul', { id: 'vf-s-done' }, ...sm.completed.map(r => h('li', { 'data-item': r.id }, pieceRef(r)))) : 'None'),
+    row('Nearest to done', sm.nearest.length ? h('ul', { id: 'vf-s-near' }, ...sm.nearest.map(r => h('li', { 'data-item': r.id }, `${pieceRef(r)} · ${r.left} of ${r.total} left`))) : 'None'),
+    row('Next session', sm.next
+      ? h('button', { class: 'btn small', type: 'button', id: 'vf-s-next', 'data-item': sm.next.id, onclick: () => vfOpen(sm.next.index) }, `Start: ${pieceRef(sm.next)} · ${vfLineLabel(sm.next.lineId)}`)
+      : 'Nothing left to verify'));
+  root.append(h('section', { class: 'vf-session', id: 'vf-session', 'aria-labelledby': 'vf-session-h' },
+    h('h2', { class: 'sub', id: 'vf-session-h' }, 'Last session'),
+    h('p', { class: 'vf-sum', id: 'vf-s-span' }, span),
+    dl));
+}
+
 function renderVerifyList(root) {
   const list = vfNextUp(); const tot = VF.queueTotals(list);
   const all = vfPieces().filter(p => p.lineIds.length).length;
   root.append(h('div', { class: 'vf-sum', id: 'vf-sum' },
     h('b', null, String(tot.lines)), ' lines left in ', h('b', null, String(tot.pieces)), ` pieces · ${all - tot.pieces}/${all} pieces verified`));
   if (!canWrite()) root.append(h('p', { class: 'note' }, 'Read-only: confirmations are not saved in this view.'));
+  renderVerifySummary(root);
   root.append(h('h2', { class: 'sub' }, 'Next up'));
   if (!list.length) { root.append(h('p', { class: 'empty-note' }, 'Every line of every piece is verified.')); return; }
   const box = h('div', { id: 'vf-list' });
