@@ -194,6 +194,12 @@ class ShapeAndRules(unittest.TestCase):
         self.assertEqual(cx.dump(json.loads(raw)), raw)
         self.assertEqual(raw.count(b"\n"), 6)  # header, open of list, two entries, close of list, close of file
 
+    def test_unresolved_line_value_is_not_echoed(self):
+        log = log_of(entry(1, "Synthetic words where an id belongs", "a", "b", AT1))
+        problems = self.problems(log)
+        self.assertTrue(problems)
+        self.assertFalse(any("Synthetic words" in p for p in problems))
+
     def test_tool_never_proposes_a_reading(self):
         text = (ROOT / "tools" / "corrections.py").read_text(encoding="utf-8")
         for mod in ("rapidfuzz", "difflib", "match_witnesses", "notes_sources"):  # no matching or OCR input
@@ -360,6 +366,19 @@ class ApplyAndReport(unittest.TestCase):
         self.assertEqual(cx.load_source(self.root).shown(LINE), NEWER)
         self.assertEqual(cx.out_of_date(quiet(cx.report, self.root)), [])
         self.assertEqual(cx.check(self.root), [])
+
+    def test_adopting_after_several_outside_reviews(self):
+        self.add(NEW, AT1)                                     # A -> B, waiting
+        self.studio_review("Synthetic outside C", "2026-12-01T15:01:00Z")
+        self.add("Synthetic logged D", "2026-12-01T15:02:00Z")  # C -> D, waiting
+        self.studio_review("Synthetic outside E", "2026-12-01T15:03:00Z")
+        e = self.add("Synthetic outside E", "2026-12-01T15:04:00Z")  # adopt E
+        self.assertEqual((e["was"], e["now"]), ("Synthetic logged D", "Synthetic outside E"))
+        res = quiet(cx.apply, self.root)
+        self.assertEqual(res["left"], [])
+        self.assertEqual(cx.load_source(self.root).shown(LINE), "Synthetic outside E")
+        rep = quiet(cx.report, self.root)
+        self.assertEqual(cx.out_of_date(rep), [])
 
     def test_waiting_entry_superseded_by_a_change_outside_the_log(self):
         self.add(NEW, AT1)  # not applied yet

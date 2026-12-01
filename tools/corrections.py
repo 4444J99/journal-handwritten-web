@@ -264,7 +264,8 @@ def validate_log(log, piece: str, src: Source) -> list[str]:
         lid = e["line"]
         why = src.why_not_correctable(lid) if isinstance(lid, str) else "must be a line id"
         if why:
-            out.append(f"{at}: line {lid}: {why}")
+            known = isinstance(lid, str) and lid in src.lines
+            out.append(f"{at}: line" + (f" {lid}" if known else "") + f": {why}")
         elif lid not in own:
             out.append(f"{at}: line {lid} is not in any version of {piece}")
         for k in ("was", "now"):
@@ -309,9 +310,9 @@ def validate_all(root: Path, src: Source | None = None, logs: dict | None = None
         if raw != dump(log):
             out.append(f"{rel_log(piece)}: not in the log's own layout (write entries with tools/corrections.py add)")
     # An entry once applied is in the review history with its log and digest; it must still be in that log.
-    held = {rel_log(p): {entry_digest(e) for e in l["entries"]} for p, l in logs.items()
-            if isinstance(l, dict) and isinstance(l.get("entries"), list)
-            and all(isinstance(e, dict) for e in l["entries"])}
+    held = {rel_log(p): {entry_digest(e) for e in log["entries"]} for p, log in logs.items()
+            if isinstance(log, dict) and isinstance(log.get("entries"), list)
+            and all(isinstance(e, dict) for e in log["entries"])}
     prefix = LOG_DIR.as_posix() + "/"
     for ev in src.canon["reviews"]["history"]:
         path, sha = ev["provenance"]["path"], ev["provenance"]["sha256"]
@@ -364,9 +365,12 @@ def plan(src: Source, logs: dict) -> dict[str, dict]:
         else:
             start = next((i for i in range(len(todo)) if todo[i]["was"] == shown and all(
                 todo[k]["was"] == todo[k - 1]["now"] for k in range(i + 1, len(todo)))), None)
-            if start is None and todo[-1]["now"] == shown and all(
-                    todo[k]["was"] == todo[k - 1]["now"] for k in range(1, len(todo))):
-                start = 0  # the entries end on the reading shown now: they adopt it, nothing shown changes
+            if start is None and todo[-1]["now"] == shown:
+                # The waiting entries end on the reading shown now: the longest run of them that chains up
+                # to the last one adopts it, nothing shown changes; earlier waiting entries are superseded.
+                start = len(todo) - 1
+                while start > 0 and todo[start]["was"] == todo[start - 1]["now"]:
+                    start -= 1
             if start is None:
                 left = (f"entries {', '.join(str(e['n']) for e in todo)} do not start from the reading shown now; "
                         "log the reading shown now as a new entry")
@@ -452,7 +456,7 @@ def report(root: Path, db: Path | None = None, posts: Path | None = None, *, pac
     logs = load_logs(root)
     src = load_source(root)
     problems = validate_all(root, src, logs)
-    result = {"pieces": {}, "problems": problems}
+    result = {"pieces": {}, "problems": problems, "unreadable_packages": []}
     if problems or not any(log["entries"] for log in logs.values()):
         for piece, log in logs.items():
             if not problems:
@@ -565,7 +569,10 @@ def report(root: Path, db: Path | None = None, posts: Path | None = None, *, pac
             for d in fp._package_dirs(posts):
                 man = fp._manifest(d)
                 page, date = man.get("page"), man.get("date")
-                if page not in pages or fp._iso_day(date) is None:
+                if not isinstance(page, str) or fp._iso_day(date) is None:
+                    result["unreadable_packages"].append(str(d))
+                    continue
+                if page not in pages:
                     continue
                 try:
                     want = fp.page_texts(inp, page, date)
@@ -684,13 +691,13 @@ def apply(root: Path, db: Path | None = None, posts: Path | None = None, backup:
     logged = sorted(chains(logs))
     if not logged:
         return {"applied": events, "left": left, "changed": changed,
-                "packages": {"rebuilt": [], "posted": [], "skipped": None}}
+                "packages": {"rebuilt": [], "posted": [], "unreadable": [], "skipped": None}}
 
     src = Source(updated)
     pages = sorted({src.lines[lid]["pageId"] for lid in logged})
     rebuild_surfaces(root, updated, pages, changed)
     # facsimile packages
-    packages = {"rebuilt": [], "posted": [], "skipped": None}
+    packages = {"rebuilt": [], "posted": [], "unreadable": [], "skipped": None}
     posts = Path(posts) if posts is not None else root / POSTS
     if posts.is_dir():
         if db is None:
@@ -703,7 +710,11 @@ def apply(root: Path, db: Path | None = None, posts: Path | None = None, backup:
             for d in fp._package_dirs(posts):
                 man = fp._manifest(d)
                 page, date = man.get("page"), man.get("date")
-                if page not in pages or fp._iso_day(date) is None:
+                if not isinstance(page, str) or fp._iso_day(date) is None:
+                    # an interrupted build leaves no manifest: its page and date are unknown here
+                    packages["unreadable"].append({"dir": str(d)})
+                    continue
+                if page not in pages:
                     continue
                 want = fp.page_texts(inp, page, date)
                 if all(_read(d / n) == want[n] for n in ("caption.txt", "alt.txt", "card.json")):
@@ -730,8 +741,20 @@ def today_new_york() -> str:
 
 def add(root: Path, piece: str, line: str, now: str, kind: str, *, ref: str | None = None,
         date: str | None = None, at: str | None = None, was: str | None = None) -> dict:
-    """Append one author correction to the piece's log; returns the entry. The text is the author's."""
+    """Append one author correction to the piece's log; returns the entry. The text is the author's.
+    The read, validation and write hold an exclusive lock on the log folder, released by the operating
+    system if the process stops, so two adds never write over each other."""
+    import fcntl
     root = Path(root)
+    if not PIECE.match(piece):
+        raise Refused(f"no piece {piece}")
+    (root / LOG_DIR).mkdir(parents=True, exist_ok=True)
+    with open(root / LOG_DIR / ".add.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _add(root, piece, line, now, kind, ref=ref, date=date, at=at, was=was)
+
+
+def _add(root: Path, piece: str, line: str, now: str, kind: str, *, ref, date, at, was) -> dict:
     problems = validate_all(root)
     if problems:
         raise Refused("the log is not valid: " + problems[0])
@@ -806,8 +829,10 @@ def main(argv=None) -> int:
             problems = validate_all(root)
             for x in problems:
                 print(x)
-            n = sum(len(l.get("entries", [])) for l in load_logs(root).values() if isinstance(l.get("entries"), list))
-            print(f"corrections: {len(load_logs(root))} log(s), {n} entr{'y' if n == 1 else 'ies'}, "
+            logs = load_logs(root)
+            n = sum(len(log["entries"]) for log in logs.values()
+                    if isinstance(log, dict) and isinstance(log.get("entries"), list))
+            print(f"corrections: {len(logs)} log(s), {n} entr{'y' if n == 1 else 'ies'}, "
                   f"{len(problems)} problem(s)")
             return 1 if problems else 0
         if args.cmd == "add":
@@ -836,6 +861,9 @@ def main(argv=None) -> int:
                 print(f"rebuilt  {pk['page']}  gate {pk['gate']}  {pk['dir']}")
             for pk in res["packages"]["posted"]:
                 print(f"posted, untouched  {pk['page']}  {pk['dir']}")
+            for pk in res["packages"]["unreadable"]:
+                print(f"left     {pk['dir']}  no readable manifest (an interrupted build?): rebuild it with "
+                      "tools/facsimile_post.py page")
             if res["packages"]["skipped"]:
                 print(f"packages: {res['packages']['skipped']}")
             if not res["applied"] and not res["changed"] and not res["left"]:
@@ -848,6 +876,8 @@ def main(argv=None) -> int:
             args.json.write_text(json.dumps(rep, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
         for x in rep["problems"]:
             print(f"INVALID  {x}")
+        for d in rep["unreadable_packages"]:
+            print(f"PACKAGE  {d}  no readable manifest (an interrupted build?): rebuild it with tools/facsimile_post.py page")
         for piece, v in rep["pieces"].items():
             state = "out of date" if v["stale"] else "current"
             print(f"{piece}  {v['entries']} entr{'y' if v['entries'] == 1 else 'ies'}, {len(v['lines'])} line(s): {state}")

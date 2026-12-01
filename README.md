@@ -117,8 +117,9 @@ The SIGTERM failure was not reproduced on rerun; treat it as host-load interfere
 
 `source/corrections/<piece>.json` is the author's append-only record of corrections to the
 transcription; `tools/corrections.py apply` carries it into the canonical source, the reader, the
-card measurements, the editions, the search index and unposted facsimile packages, and `report`
-lists what is out of date with it. It ships empty. See [docs/corrections.md](docs/corrections.md).
+card measurements, the editions and the search index (`apply --db EXPORT` also rebuilds unposted
+facsimile packages; plain `apply` leaves packages as they are), and `report` lists what is out of
+date with it. It ships empty. See [docs/corrections.md](docs/corrections.md).
 
 ## Discourse track
 

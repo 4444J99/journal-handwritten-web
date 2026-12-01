@@ -2,7 +2,7 @@
  "$id": "versforms.corrections-log.v1",
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "title": "Corrections log (journal-handwritten-web #279)",
- "description": "One piece's append-only record of the author's corrections to its transcription: source/corrections/<pieceId>.json. Entries are numbered from 1 and each carries the digest of the entry before it. A line's entries chain: an entry's 'was' is the 'now' of that line's previous entry. Only the author's corrections enter it; no tool proposes one. tools/corrections.py validates it, applies it to source/canonical.json and every surface that shows the text, and reports what is out of date. See docs/corrections.md.",
+ "description": "One piece's append-only record of the author's corrections to its transcription: source/corrections/<pieceId>.json. Entries are numbered from 1 and each carries the digest of the entry before it. A line's entries normally chain (an entry's 'was' is the 'now' of that line's previous entry); after the reading was changed outside the log (e.g. a Studio review), a new entry starts from that reading or adopts it, which is supported and is not a broken digest chain (the digest chain is 'prev'). Only the author's corrections enter it; no tool proposes one. tools/corrections.py validates it, applies it to source/canonical.json and every surface that shows the text, and reports what is out of date. See docs/corrections.md.",
  "type": "object",
  "additionalProperties": false,
  "required": ["format", "version", "piece", "entries"],
