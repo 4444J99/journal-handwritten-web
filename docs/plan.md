@@ -42,6 +42,8 @@ Facsimile colour system (#249; author, #207: page set red with a smaller sliver 
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
 
+Piece census (author, #10: how many complete poems): `tools/piece_census.py` counts the catalog in `studio/data/review.json` by kind and status (54 complete poems, 4 complete songs, 42 drafts and fragments, 7 prose and letters, 19 note pieces; drafts of one piece counted once), lists the ids in any group with `--list`, and never reads poem text. The counts are the catalog's calls; the borderline calls (a final version against drafts, possible pairs, lines that may echo other sources) remain the author's.
+
 Edition readiness (#276): `tools/edition_readiness.py` reports every piece against the Edition gates (pool, lines verified, filed batch, shared scan) from the newest Studio export, nearest to publishable first, with the one next action for each, as text and a private HTML page; read-only. See `docs/edition.md`, "Readiness of every piece".
 
 Stable addresses (author, #207: "URLs can change and that must be solved"): every page, piece, version and card has a permanent identifier (`vf-0001`, `vf-p001`, `vf-p001.2`; a card carries its page's), kept in `site/data/ids.json`; `site/data/redirects.json` holds every address the site has given out, append-only and checked against git history; `/id/<ID>` resolves (`site/id/`) and the reader forwards listed addresses. Tooling: `tools/permanent_ids.py`; see `docs/contracts/permanent-ids.md`. Suggestion (Claude, not decided): ship a copy filtered to published pieces with the public reader so `/id/` also resolves there.
@@ -162,12 +164,12 @@ No live state, private whitelist, publication, filing, merge or deployment is ch
 |---|---|---|
 | Transcription | All 123 pages + recovered spread text; machine transcription, **not yet verified by the author**; 306 uncertain-reading notes | `archive/data/journal.json`, `transcripts/` |
 | Copied reading notes | Recorded by source and opening words only (Lowry, Homer, Emerson, Bryant, Frost, Robinson, Bradstreet, Aeschylus, Shelley, Bowie, Manson, Talking Heads, etc.) | same |
-| Piece catalog | 126 pieces: 54 complete poems, 4 complete songs, 42 drafts/fragments, 7 prose/letters, 19 note pieces | `archive/data/pieces.json` |
+| Piece catalog | 126 pieces: 54 complete poems, 4 complete songs, 42 drafts/fragments, 7 prose/letters, 19 note pieces (plus 32 non-piece items on pages); the catalog's calls, not yet confirmed by the author. Recount any time: `python3 tools/piece_census.py` (#10) | `archive/data/pieces.json`; in this repository `studio/data/review.json` (`items`) |
 | Archive bundle | Web images, plain/markdown text, manifest with SHA-256 of originals | `archive/` |
 | Handwriting font | Etceter4 Diary (OTF/WOFF2); weak: X, digits, Q Z V K G ! ; " ( ) & | `font/` |
 | Merged piece | Canvas (12 combos, fresh layouts each visit) + book side (Journal, Study, Revisions, Hand↔Font) + version stacks (17 pieces with several drafts). **Version 4 (2026-10-28): interaction fixes, see below** | artifact `1Pcbgrvp7BqfmcYhzZLEss`; `app/`, `app_build/` |
 | Review studio | Line-by-line verification, decisions, new-version photo inbox, **Release tab (v2, 2026-10-27)**; saves to the page's database | artifact `MVognnZQrtRQ6QCMaF7341`; `review/`, `review_build/` |
-| Font fill-in sheet | 2-page template (Letter/A4) + `ingest_fillin.py`; trial builds go to `font/fillin/test/out/` | `font/fillin/` |
+| Font fill-in sheet | 2-page template (Letter; A4 variant not in the repository) + ingest. The original `ingest_fillin.py` is lost; rebuilt 2026-12-01 as `tools/fillin_font.py` (photos → separate test font, optional base font, proof sheet; [docs/font-fillin.md](docs/font-fillin.md)) | `claude/fillin_sheet.pdf`, `tools/fillin_font.py` |
 | Business-model research | Report comparing all monetization routes (2026-10-27) | research report in the chat of that date |
 | Repository | Private `4444J99/journal-handwritten-web` (working name), seeded 2026-10-27 from both artifacts: `site/` (merged piece, deployable), `studio/`, `tools/check.py`, checksums, CI + manual Pages workflow. Source of record from here on | github.com/4444J99/journal-handwritten-web |
 | Earlier prototypes | Reader (`9hrwYckEYpMQFqkbBT4eX4`), canvas test (`1ppNwGfhEi1qMmUWhpKPXA`), research report (`EzChFp1LM3f5jp4ZitWFFF`) | superseded by the merged piece |
@@ -248,7 +250,7 @@ Database shape: `release/{pieceKey}` = {pool, order, num, prep{}, exposures[], s
 - Review in the studio (start with the 58 complete pieces) and the Decisions tab.
 - Release tab → Sort: pick Series / Reserve / Archive; choose a first-post date.
 - Name candidates (then handle/domain availability checks).
-- Fill in and photograph the font sheet.
+- Fill in and photograph the font sheet; then build a test font with `python3 tools/fillin_font.py ingest` (docs/font-fillin.md).
 - Decide whether the site goes public (Pages sites are public even from a private repo; putting all poems online conflicts with the Reserve).
 - Check why Actions won't start runners on the private repo (billing/minutes setting).
 - Confirm where the local build folders live (or connect that folder) so the rebuild scripts can run.
@@ -260,7 +262,7 @@ Photo → `app_build/ingest_version.py <photo> --piece <id|new>` (straighten, cl
 - Group registration for unpublished works (GRUW): up to 10 unpublished works, same author(s) as claimant(s), same administrative class (poems are literary works), one file per work with file name matching its title, no collection title; fee $85. Sources: copyright.gov/gruw, Circular 24, copyright.gov/about/fees.html.
 - Register each batch of 10 **before** posting. Log which version each filing covered; later revisions add new material.
 - Group registration for two-dimensional artwork exists (2–20 *published* works, same calendar year, $85; available since 17 Feb 2026). Relevant only if the handwritten pages are registered as visual art after posting.
-- Deposit generator: `release/copyright/make_deposit.py <up to 10 piece ids>` builds one PDF per poem (text + page scan) and a manifest; refuses unverified pieces unless overridden. The Release tab prints this command per batch.
+- Deposit generator: `release/copyright/make_deposit.py <up to 10 piece ids>` builds one PDF per poem (text + page scan) and a manifest; refuses unverified pieces unless overridden. The Release tab prints this command per batch. Rebuilt 2026-12-01 (the original was lost): the text is the author-verified reading under the Edition's rule, then the page scans; `--allow-unverified` gives a scan-only copy, never machine transcription; output under the git-ignored `release/copyright/out/`. See [docs/copyright-deposit.md](copyright-deposit.md). Whether to file is still the author's decision.
 
 ## Rebuild order (technical)
 
