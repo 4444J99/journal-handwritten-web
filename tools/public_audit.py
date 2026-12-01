@@ -27,6 +27,8 @@ data/j.json only):
   * a version that carries its own text (typeset or composite) is reported, not compared;
   * page reading notes (the 'u' lists) must be absent;
   * prov.verified against the line results (the info panel's "checked by the author" line);
+  * every image alt in index.html is one of the uniform templates (Page, Spread, Photograph),
+    and the info panel does not print an empty source link once prov.repo/commit/path are removed;
   * the pieces the site carries against release/public.json;
   * reader-visible strings (title, aria labels, alt text, font names, info panel) are listed
     for the author with post_poem.audit_strings, the same list a post dry run prints.
@@ -59,6 +61,8 @@ EXIT_OK, EXIT_FINDINGS, EXIT_STOP, EXIT_USAGE = 0, 2, 3, 64
 STATUSES = ("author", "superseded", "unreviewed", "differs", "withheld")
 PACKAGE_RE = re.compile(r"^vf-\d{4}$")
 GATE_RE = re.compile(r"^([1-4]) (\w+)\s+(PASS|FAIL)\b")
+# the reader's image alt templates: "Page <label>", "Spread, page <label>", "Photograph, version <n>"
+ALT_RE = re.compile(r"^(Page|Spread, page|Photograph, version) \$\{[^\n]*\}$")
 
 
 class Stop(Exception):
@@ -182,9 +186,17 @@ def audit_site(site_dir, src, db, strings=True):
     except OSError as e:
         raise Stop(f"cannot read {site_dir}/index.html: {e}")
     prov = pub.get("prov") or {}
+    plain = post_poem.strip_data_uris(html)
+    # alt text is one machine template per kind of image, filled from the record (#207: uniform, from metadata)
+    for alt in sorted(set(re.findall(r'\balt="([^"]*)"', plain))):
+        if not ALT_RE.match(alt):
+            findings.append(f"alt text outside the uniform template: {alt[:80]!r}")
+    if not ({"repo", "commit", "path"} & set(prov)) and post_poem.scans_line_unguarded(plain):
+        findings.append("info panel prints the scans' source line with an empty link, commit and path "
+                        "(the public build removes them; the reader template must omit the empty parts)")
     compared = [st for _, st in rows if st != "withheld"]
     all_author = bool(compared) and all(st == "author" for st in compared)
-    if "Machine transcription (" in post_poem.strip_data_uris(html):
+    if "Machine transcription (" in plain:
         if prov.get("verified") is not True and all_author:
             findings.append("info panel says the transcription is not yet checked by the author, "
                             "but every public line is the author's reading (prov.verified is false)")

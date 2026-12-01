@@ -118,6 +118,24 @@ class Site(unittest.TestCase):
         self.assertEqual(len(res["findings"]), 1)
         self.assertIn("not yet checked by the author", res["findings"][0])
 
+    def test_alt_text_must_follow_the_template(self):
+        good = ('<img alt="Page ${esc(label(p.id))}"><img alt="Spread, page ${esc(label(p.id))}">'
+                '<img alt="Photograph, version ${(p.B[0].v ?? 0) + 1}">')
+        write_site(self.d, [], [], {}, good)
+        self.assertEqual(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"], [])
+        write_site(self.d, [], [], {}, good + '<img alt="Spread"><img alt="Composite photograph">')
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("alt text outside the uniform template: 'Spread'", text)
+        self.assertIn("'Composite photograph'", text)
+
+    def test_empty_source_line_in_the_info_panel(self):
+        old = "<script>x = `Scans: ${repoLink}, commit`</script>"
+        write_site(self.d, [], [], {"tdate": "d"}, old)
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("empty link, commit and path", text)
+        write_site(self.d, [], [], {"repo": "r"}, old)
+        self.assertEqual(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"], [])
+
     def test_report_has_no_line_text(self):
         write_site(self.d, [self.pub_page(["a note"])], [{"id": "p9"}], {})
         res = pa.audit_site(self.d, self.src, {"reviews": REVIEWS}, strings=False)

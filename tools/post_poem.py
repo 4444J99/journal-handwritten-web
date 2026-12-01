@@ -554,6 +554,14 @@ def name_scan(out):
     return dict(hits=sorted(set(hits)), fonts_checked=checked, unchecked=unchecked, undecodable=undecodable, reason=reason)
 
 
+SCANS_GUARDED = "(src.length ? `Scans: "
+
+
+def scans_line_unguarded(plain):
+    """True when the reader template prints its 'Scans:' source line even with prov.repo/commit/path absent."""
+    return "Scans: " in plain and SCANS_GUARDED not in plain
+
+
 def audit_strings(out_dir):
     """Reader-visible strings the build would publish, as (kind, value) rows. It only lists; the author decides."""
     out = Path(out_dir)
@@ -593,7 +601,10 @@ def audit_strings(out_dir):
         else:
             rows.append(("info panel review status", "global transcription status omitted from public output"))
         if not ({"repo", "commit", "path"} & set(prov)):
-            rows.append(("info panel (from prov)", "Scans: line renders with an empty link, empty commit and empty path (source repository keys removed)"))
+            if scans_line_unguarded(plain):  # an older template printed the clause whatever prov held
+                rows.append(("info panel (from prov)", "Scans: line renders with an empty link, empty commit and empty path (source repository keys removed)"))
+            else:
+                rows.append(("info panel source", "Scans: clause omitted (source repository keys removed)"))
     return rows
 
 

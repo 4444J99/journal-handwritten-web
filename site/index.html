@@ -2532,7 +2532,7 @@ function rectsSVG(p, cls = ""){
 }
 function leafHTML(g){
   const p = g.p;
-  if(p.derivedRender)return `<div class="leaf" data-pid="${esc(p.id)}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px;overflow:auto;background:var(--sheet)">${p.photo?.url?`<img src="${esc(p.photo.url)}" alt="Composite photograph" style="width:100%;height:100%;object-fit:contain">`:wordsHTML(p)}</div>`;
+  if(p.derivedRender)return `<div class="leaf" data-pid="${esc(p.id)}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px;overflow:auto;background:var(--sheet)">${p.photo?.url?`<img src="${esc(p.photo.url)}" alt="Photograph, version ${(p.B[0].v ?? 0) + 1}" style="width:100%;height:100%;object-fit:contain">`:wordsHTML(p)}</div>`;
   return `<div class="leaf" data-pid="${p.id}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px;width:${g.w.toFixed(1)}px;height:${g.h.toFixed(1)}px">` +
     `<img src="img/p/${p.id}.jpg" alt="Page ${esc(label(p.id))}" decoding="async" draggable="false">${rectsSVG(p)}</div>`;
 }
@@ -2637,7 +2637,7 @@ function renderStudy(dir = 0){
     scan=leafHTML({p,x:0,y:0,w:sw,h:sh});
   } else if (useSpread){
     const cb = sp.cb;
-    scan = `<div class="leaf" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="img/s/${sp.f}.jpg" alt="Spread" draggable="false" style="height:100%">` +
+    scan = `<div class="leaf" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="img/s/${sp.f}.jpg" alt="Spread, page ${esc(label(p.id))}" draggable="false" style="height:100%">` +
       `<svg viewBox="0 0 3300 2550" preserveAspectRatio="none" aria-hidden="true">${cb ? `<rect class="crop" x="${cb[0]}" y="${cb[1]}" width="${cb[2] - cb[0]}" height="${cb[3] - cb[1]}"></rect>` : ""}</svg></div>`;
   } else {
     scan = `<div class="leaf tap${B.outline ? " ol" : ""}" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="img/p/${p.id}.jpg" alt="Page ${esc(label(p.id))}" draggable="false" style="height:100%">${rectsSVG(p)}</div>`;
@@ -3664,8 +3664,12 @@ function canvasItemFor(L){
 /* info */
 function fillInfo(){
   const pv = DATA.prov || {};
-  const repoLink = pv.repo ? `<a href="${esc(pv.repo)}" target="_blank" rel="noopener">${esc(pv.repo.replace("https://", ""))}</a>` : `<code>${esc(pv.path || "private source")}</code>`;
-  $("#i-src").innerHTML = `Scans: ${repoLink}, commit <code>${esc((pv.commit || "").slice(0, 7))}</code>, <code>${esc(pv.path || "")}</code>. ${P.length} pages; spreads scanned Sept. 2015. Page positions within spreads approximate.`;
+  // the public build removes prov.repo / commit / path: only the parts that are present are shown, never an empty link
+  const src = [];
+  if (pv.repo) src.push(`<a href="${esc(pv.repo)}" target="_blank" rel="noopener">${esc(pv.repo.replace("https://", ""))}</a>`);
+  if (pv.commit) src.push(`commit <code>${esc(pv.commit.slice(0, 7))}</code>`);
+  if (pv.path) src.push(`<code>${esc(pv.path)}</code>`);
+  $("#i-src").innerHTML = (src.length ? `Scans: ${src.join(", ")}. ` : "") + `${P.length} pages; spreads scanned Sept. 2015. Page positions within spreads approximate.`;
   $("#i-tr").innerHTML = [
     `Machine transcription (${esc(pv.tdate || "")}), ${pv.verified ? "checked" : "not yet checked"} by the author. Spelling and line breaks kept.`,
     `Line positions on the scans detected automatically; approximate.`
@@ -3793,7 +3797,7 @@ function openVariorum(pieceId, initialVersionId, single=false){
   for(const [vi,v]of versions.entries()){const label=make('button',String(pc.V.indexOf(v)+1));label.className='vf-column-label';label.type='button';label.setAttribute('aria-label','Align to version '+(vi+1));label.onclick=()=>{pivot=v.id;draw();};grid.append(label);}
   const rows=[];for(const id of pc.variorum?.canonicalOrder||parts.map(p=>p.id)){const values=[...new Set(Object.values(maps).flatMap(m=>(m.segments?.[id]||[]).map(o=>o.occurrence)))].sort((a,b)=>a-b);for(const occurrence of values.length?values:[1])rows.push({partId:id,occurrence});}
   const first=maps[pivot]?.version_part_order||[],seen=new Set(first.map(rowKey)),order=[...first,...rows.filter(r=>!seen.has(rowKey(r)))];
-  if(!order.length){for(const v of versions){const cell=make('div');cell.className='vf-cell';if(v.render==='photo'&&v.photo?.url){const image=document.createElement('img');image.src=v.photo.url;image.alt=v.photo?.label||'Composite photograph';image.style.maxWidth='100%';cell.append(image);}for(const line of sourceLines(v)){const p=make('p',line.text);if(line.breakBefore)p.style.marginTop='1.5em';cell.append(p);}grid.append(cell);}return;}
+  if(!order.length){for(const v of versions){const cell=make('div');cell.className='vf-cell';if(v.render==='photo'&&v.photo?.url){const image=document.createElement('img');image.src=v.photo.url;image.alt='Photograph, version '+(pc.V.indexOf(v)+1);image.style.maxWidth='100%';cell.append(image);}for(const line of sourceLines(v)){const p=make('p',line.text);if(line.breakBefore)p.style.marginTop='1.5em';cell.append(p);}grid.append(cell);}return;}
   for(const row of order)for(const v of versions){const cell=make('div'),mapped=maps[v.id]?.segments?.[row.partId],occ=mapped?.find(o=>o.occurrence===row.occurrence),lineMap=new Map(sourceLines(v).map(l=>[l.lineId,l]));cell.className='vf-cell';cell.dataset.part=rowKey(row);const label=make('span',parts.find(p=>p.id===row.partId)?.name||String((pc.variorum.canonicalOrder||[]).indexOf(row.partId)+1));label.className='vf-part-label';cell.append(label);
    if(occ){for(const id of occ.lines){const line=lineMap.get(id);const p=make('p',line?.text||'');p.tabIndex=0;p.setAttribute("role","button");p.setAttribute("aria-pressed","false");p.onclick=()=>{for(const c of grid.children){const selected=c.dataset.part===rowKey(row);c.classList.toggle('vf-comparison',selected);for(const control of c.querySelectorAll('[role="button"]'))control.setAttribute("aria-pressed",String(selected));}};p.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();p.click();}};cell.append(p);}}
    else {cell.dataset.state=mapped?.length===0?'absent':mapped===undefined?'untagged':'unavailable';cell.setAttribute('aria-label',cell.dataset.state);cell.append(make('span','—'));}
