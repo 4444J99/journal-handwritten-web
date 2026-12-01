@@ -175,6 +175,7 @@ Conventions
 | 2026-12-01 | [Thesis committee: prompts filed, seats, profile schema](2026-12-01-thesis-committee-files.md) | `docs/committee/`: the universal and eleven per-author prompts filed verbatim, `seats.json`, `schemas/operator-profile.v1.schema.json`, `tools/committee.py` (check, status, fill, profile) in `check.py`; no dossier run, Dossier #1 left to the author (#203). |
 | 2026-12-01 | [Profile grid preview](2026-12-01-profile-grid-preview.md) | `tools/grid_preview.py`: the profile grid of posted and next pages, once per frame option (grey 4:5 as posted, grey square, treatment 9), 3:4 tile crops with a cut report, nothing chosen (#47). |
 | 2026-12-01 | [Ecosystem test: a poet's name is not a repository](2026-12-01-ecosystem-test-repo-reference.md) | `tests/test_ecosystem_doc.py` reads a one-word repository name only as a repository reference, so the committee's `chaucer` seat (#203) no longer fails it; fixes `main` after #361 (#206). |
+| 2026-12-01 | [Share images: a released piece's link unfurls with its catalogue card](2026-12-01-share-images.md) | Issue #342: `tools/share_cards.py` writes `share/<vf>/index.html` (Open Graph and Twitter tags, then a move to the reader) and a 1200 x 630 object-card image per released piece in every public build; nothing unreleased is emitted. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
