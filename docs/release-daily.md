@@ -248,6 +248,38 @@ python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.j
 - Tests: `studio-cf/tests/test_backup.py` (round trip of a realistic dataset, determinism,
   identity and damage refusals; a local D1 round trip when `wrangler` is installed).
 
+## Checking the live site after a deploy
+
+`tools/live_check.mjs` (#413) opens the public site in headless Chromium and confirms the released
+work is what it shows:
+
+```
+node tools/live_check.mjs --url https://versforms.pages.dev --json-out OUTSIDE_REPO/live-check.json
+```
+
+It waits for the reader to be ready, reads the site's own `data/j.json`, and reports for each
+released piece how many of its lines the reader built and can draw, compared by count and line id
+(`<page>/<block>/<line>`), never by text. The ids come from the reader's read-only
+`window.__jc.lines()` hook (ids and flags only). A line with neither a scan box nor readable text
+has nothing to draw and is counted as `blank`, not as missing. It also reports line images the
+reader failed to load, HTTP errors, failed requests, console errors and exceptions, the `noindex`
+robots tag (and any `X-Robots-Tag` header), and whether the title is exactly `versforms`. A 404 for
+a file the reader does without and the public build leaves out on purpose (`data/pools.json`,
+`data/redirects.json`, `data/translations.json`, the notes, dates and witnesses layers,
+`read-progress.mjs`) is listed as an optional file, not counted as an error.
+
+| Exit | Meaning |
+|---|---|
+| 0 | every released piece's lines render; no errors; `noindex` present; title `versforms` |
+| 1 | the site answered but something is missing or wrong; the findings list says what |
+| 2 | the site could not be reached (DNS, connection, or a proxy refusing the host, reported as a network refusal and not as a fault of the site), or no browser could be started |
+
+The browser is `--chrome PATH`, else `$CHROME_BIN`, else `/opt/pw-browsers/chromium`. Behind an
+egress proxy the browser uses `HTTPS_PROXY`. An older engine without the `lines()` hook (the one live on
+2026-12-01) is compared by the total number of line items it built, shown as `count only`. It only reads the site; nothing is posted or changed. The offline test
+(`tests/live-check.test.mjs`) builds a fixture release with `tools/build_public.py`, serves it on
+127.0.0.1 and runs the check against it.
+
 ## Gate for changes to this lane
 
 `python3 tools/check.py` and `python3 tools/ci_local.py`; after a content change under `site/`
