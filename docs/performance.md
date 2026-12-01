@@ -165,7 +165,7 @@ Every scenario (constellation, page-scan, page-words, page-study, on
 | `requests` | completed requests |
 | `largestImageBytes` | the largest image fetched |
 | `cls` | cumulative layout shift |
-| `failedRequests` | requests that failed (for example a 404) |
+| `failedRequests` | requests that failed: network failures and HTTP errors (a 404 or 500), not the browser's own `/favicon.ico` probe |
 | `upscaledImages` | images drawn above their true size |
 
 A value over its limit, or a scenario that never becomes readable, fails.
@@ -186,7 +186,7 @@ machine:
 - the most requests in any run + 2 (the constellation's count varies by one
   between runs);
 - layout shift 0.01;
-- failed requests at the most measured (0 for the reader, 4 or 5 for the
+- failed requests at the most measured (0 for the reader, 7 or 8 for the
   public build, see below);
 - no image above true size.
 
@@ -216,7 +216,10 @@ Median of 3 runs each, `diary1`, device scale 3. Reports:
 | page-study, after | **0.32 s** | 2.33 s | 268 KB | 291 KB | 15 | **5** |
 
 The readable times are the same before and after, within run-to-run
-variation (about ±0.06 s). The reader (`site/`) is unchanged by this
+variation (about ±0.06 s). The failed-request column counts network failures
+only, as the tool did when these were measured. It now also counts HTTP
+errors, so the same "after" build shows 7 (constellation) or 8 failed
+requests (see "Not changed"). The reader (`site/`) is unchanged by this
 work:
 
 | Reader | First paint | Readable | Bytes to readable | Bytes total | Requests | Largest image |
@@ -267,10 +270,13 @@ Not changed, and why:
   touches the publish path (`post_poem.py` and its font checks). Left for a
   decision; with change 1 the embedded font no longer delays the first
   paint.
-- **Reader modules missing from a public build.** `notes-layer.mjs`,
-  `witnesses-layer.mjs`, `dates-layer.mjs`, `read-progress.mjs` and
-  `reader-coords.js` are requested by the reader and not copied into a
-  public build. They are the remaining 4–5 failed requests per scenario. The
-  reader runs without them. Whether the public site should carry those
-  layers is a content decision, not a speed one, so the budget holds their
-  count where it is: a new failed request fails the gate.
+- **Reader modules and data files missing from a public build.**
+  `notes-layer.mjs`, `witnesses-layer.mjs`, `dates-layer.mjs`,
+  `read-progress.mjs` and `reader-coords.js` (modules), and
+  `data/pools.json`, `data/redirects.json` and `data/translations.json`
+  (data), are requested by the reader and not written into a public build.
+  They are the 7–8 failed requests per scenario, and the reader runs without
+  them. Whether the public site should carry those layers is a content
+  decision, not a speed one; `pools.json` in particular holds the private
+  sorting. So the budget holds their count where it is: a new failed request
+  fails the gate.

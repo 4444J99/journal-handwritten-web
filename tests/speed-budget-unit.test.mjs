@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { failures } from "../tools/perf_reader.mjs";
 import { validateBudget, compare, table, loadBudget, BudgetError, METRICS, SCENARIOS, BUDGET_FILE, resolveExecutable, pythonBin } from "../tools/speed_budget.mjs";
 
 const limits = over => Object.fromEntries(Object.keys(METRICS).map(m => [m, 100, ...[]]).map(([m, v]) => [m, over?.[m] ?? v]));
@@ -98,4 +99,22 @@ test("the interpreter handed to the public build is an absolute path, found on P
     assert.equal(pythonBin("python3", dir), exe);  // --python python3 resolves too
     assert.ok(path.isAbsolute(pythonBin(undefined, dir)));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a failed request is a network failure or an HTTP error, not the browser's favicon probe", () => {
+  const got = failures([
+    { url: "http://h/data/j.json", type: "Fetch", status: 200 },
+    { url: "http://h/data/search.json", type: "Fetch", status: 404 },
+    { url: "http://h/notes-layer.mjs", type: "Script", failed: "net::ERR_ABORTED" },
+    { url: "http://h/img/a.jpg", type: "Image", status: 500 },
+    { url: "http://h/favicon.ico", type: "Other", status: 404 },
+    { url: "http://h/favicon.ico", type: "Image", status: 404 },
+    { url: "http://h/r.json", type: "Fetch", status: 304 },
+  ]);
+  assert.deepEqual(got, [
+    { path: "/data/search.json", error: "HTTP 404" },
+    { path: "/notes-layer.mjs", error: "net::ERR_ABORTED" },
+    { path: "/img/a.jpg", error: "HTTP 500" },
+    { path: "/favicon.ico", error: "HTTP 404" },  // asked for by the page itself: counted
+  ]);
 });
