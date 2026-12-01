@@ -115,8 +115,10 @@
      "type": "array",
      "minItems": 1,
      "items": {
-      "$ref": "#/$defs/snake"
-     }
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_]*$"
+     },
+     "description": "Strata identifiers; case is kept so corpus sigla stay as written (S_bridge_..., r0_to_r1_...)."
     }
    }
   },

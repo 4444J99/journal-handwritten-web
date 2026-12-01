@@ -126,6 +126,7 @@ class Profile(unittest.TestCase):
         self.bad(lambda p: p.pop("diagnostics"), "profile.diagnostics: missing")
         self.bad(lambda p: p.update(extra=1), "profile.extra: unknown key")
         self.bad(lambda p: p["prosodic_system"].update(primary_substrate="Loose Iambic"), "snake_case")
+        self.bad(lambda p: p["variorum_hooks"].update(best_for_strata=["S bridge"]), "must be an identifier")
         self.bad(lambda p: p.update(axioms=[]), "axioms: must be a non-empty list")
         self.assertEqual(cm.validate_profile([1]), ["profile is not a mapping"])
 
@@ -176,6 +177,18 @@ class Filed(unittest.TestCase):
         self.assertEqual(sorted(waves[2]), ["dickinson", "larkin"])
         self.assertEqual(sorted(waves[3]), ["cummings", "stevens", "whitman"])
         self.assertEqual(sorted(waves[4]), ["eliot", "joyce"])
+
+    def test_every_filed_stub_validates_once_its_placeholders_are_filled(self):
+        """A dossier that keeps a prompt's own identifiers (S_bridge_..., r0_to_r1_...) must pass."""
+        for s in cm.load_seats(ROOT):
+            stub = cm.parse_yaml(cm.yaml_stub((ROOT / s["prompt"]).read_text()))
+            stub["axioms"][0]["statement"] = "Filled."
+            for k in ("name", "signal", "repair"):
+                stub["diagnostics"][0][k] = "Filled."
+            with self.subTest(seat=s["slug"]):
+                self.assertEqual(cm.validate_profile(stub, slug=s["slug"]), [])
+        self.assertTrue(any(x.startswith("S_") for s in cm.load_seats(ROOT)
+                            for x in cm.parse_yaml(cm.yaml_stub((ROOT / s["prompt"]).read_text()))["variorum_hooks"]["best_for_strata"]))
 
     def test_no_dossier_has_been_run(self):
         for s in cm.load_seats(ROOT):

@@ -61,6 +61,7 @@ SECTIONS = [
 ]
 LEVELS = {"P", "L", "S.SW", "W", ".s", ".m", ".p", ".c", ".g"}
 SNAKE = re.compile(r"^[a-z0-9][a-z0-9_]*$")
+STRATUM = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_]*$")  # keeps the corpus sigla: S_bridge_..., r0_to_r1_...
 PLACEHOLDER = re.compile(r"^\s*(\.\.\.|<[^>]*>)\s*$")
 
 
@@ -237,13 +238,14 @@ def validate_profile(p, *, template: bool = False, slug: str | None = None) -> l
         return ["profile is not a mapping"]
 
     def text(path, v, snake=False):
+        pat = snake if isinstance(snake, re.Pattern) else SNAKE if snake else None
         if not isinstance(v, str) or not v.strip():
             probs.append(f"{path}: must be a non-empty string")
         elif PLACEHOLDER.match(v):
             if not template:
                 probs.append(f"{path}: placeholder {v.strip()!r} not filled")
-        elif snake and not SNAKE.match(v):
-            probs.append(f"{path}: must be snake_case, got {v!r}")
+        elif pat and not pat.match(v):
+            probs.append(f"{path}: must be {'snake_case' if pat is SNAKE else 'an identifier (letters, digits, _)'}, got {v!r}")
 
     def strings(path, v, snake=False, nonempty=True):
         if not isinstance(v, list) or (nonempty and not v):
@@ -296,7 +298,7 @@ def validate_profile(p, *, template: bool = False, slug: str | None = None) -> l
             if len(set(lv)) != len(lv):
                 probs.append("variorum_hooks.primary_levels: repeated level")
         if "best_for_strata" in vh:
-            strings("variorum_hooks.best_for_strata", vh["best_for_strata"], snake=not template)
+            strings("variorum_hooks.best_for_strata", vh["best_for_strata"], snake=STRATUM)
     for key, prefix, fields in (("axioms", "AX", ["id", "statement"]),
                                 ("diagnostics", "DG", ["id", "name", "target_level", "signal", "repair"])):
         if key not in top:
