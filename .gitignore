@@ -35,3 +35,6 @@ production/tools/.build/
 
 # Private Edition readiness report (tools/edition_readiness.py): names unpublished pages
 /edition-readiness/
+
+# Private archive bundle (tools/archive_bundle.py): carries unpublished line text, never committed
+/archive-bundle/
