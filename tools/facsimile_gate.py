@@ -26,6 +26,9 @@ checks, each computed from data in this repository and the Studio export:
                most 2,200 characters.
 
 Each check returns (ok, detail). report_lines() renders the four-line report.
+
+check_limits() (below, #278) holds the built package to Instagram's carousel limits
+and the square format; limits_lines() renders its report (limits.txt).
 No check reads or prints poem text.
 """
 from __future__ import annotations
@@ -152,3 +155,188 @@ def report_lines(results: dict[str, tuple[bool, str]]) -> list[str]:
 
 def passed(results: dict[str, tuple[bool, str]]) -> bool:
     return all(results[n][0] for n in NAMES)
+
+
+# ------------------------------------------------------------------ platform limits (#278)
+#
+# A package must post in a minute, so before the author opens it every slide and text is held
+# to Instagram's carousel limits and to the tool's own square format. These checks are separate
+# from the four-check lighter gate above (the author's gate, #207): the gate says whether a page
+# may go out; the limits say whether the package as built can be posted as it is. The report is
+# written to limits.txt, one line per check, in the same `N name PASS|FAIL  detail` form.
+#
+#   size      every slide is the square the tooling targets (SLIDE_SIZE) and a readable JPEG
+#   scale     no slide shows the scan above its true size: the page art and the blurred
+#             backdrop are never enlarged (from the slide geometry the build records)
+#   caption   at most CAPTION_MAX characters
+#   tags      at most PLATFORM_TAGS_MAX hashtags, counted in tags.txt and in the caption
+#   slides    1 to SLIDES_MAX slides
+#   alt       alt.txt has exactly one non-empty `Slide N: ...` line for each slide, in order
+#   metadata  no slide carries Exif/XMP, ICC, IPTC, another APPn or a comment segment
+
+SLIDE_SIZE = (1080, 1080)
+SLIDES_MAX = 10
+PLATFORM_TAGS_MAX = 30
+LIMIT_NAMES = ("size", "scale", "caption", "tags", "slides", "alt", "metadata")
+HASHTAG_RE = re.compile(r"(?<![\w#&])#\w+")
+ALT_LINE_RE = re.compile(r"^Slide (\d+): (.*)$")
+
+
+def _jpeg_size(data: bytes) -> tuple[int, int]:
+    """(width, height) from a JPEG's SOFn segment. Raises ValueError when there is none."""
+    if data[:2] != b"\xff\xd8":
+        raise ValueError("not a JPEG (no SOI marker)")
+    i, n = 2, len(data)
+    while i < n:
+        if data[i] != 0xFF:
+            raise ValueError(f"marker expected at byte {i}")
+        while i < n and data[i] == 0xFF:
+            i += 1
+        if i >= n:
+            break
+        marker = data[i]
+        i += 1
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            continue
+        if marker in (0xD9, 0xDA):
+            break
+        if i + 2 > n:
+            raise ValueError("truncated segment length")
+        length = int.from_bytes(data[i:i + 2], "big")
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if i + 7 > n:
+                raise ValueError("truncated frame header")
+            return int.from_bytes(data[i + 5:i + 7], "big"), int.from_bytes(data[i + 3:i + 5], "big")
+        i += length
+    raise ValueError("no frame header (SOFn)")
+
+
+def _dims(x) -> tuple[int, int] | None:
+    if isinstance(x, (list, tuple)) and len(x) == 2 and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in x):
+        return int(x[0]), int(x[1])
+    return None
+
+
+def check_slide_size(paths: list[Path], size: tuple[int, int] = SLIDE_SIZE) -> tuple[bool, str]:
+    problems = []
+    for p in paths:
+        try:
+            got = _jpeg_size(Path(p).read_bytes())
+        except (OSError, ValueError) as e:
+            problems.append(f"{Path(p).name}: {e}")
+            continue
+        if got != tuple(size):
+            problems.append(f"{Path(p).name}: {got[0]} x {got[1]}")
+    if problems:
+        return False, f"not {size[0]} x {size[1]}: " + "; ".join(problems)
+    return True, f"{len(paths)} slide(s), each {size[0]} x {size[1]}"
+
+
+def check_scale(slide_names: list[str], geometry) -> tuple[bool, str]:
+    """geometry: one entry per slide that shows the scan, {"slide", "scan": [w, h] (the scan's true
+    size), "source": [w, h] (the part of the scan drawn), "drawn": [w, h] (its size on the slide),
+    "backdrop": [w, h] (the scan's size in the backdrop)}. Any size above the scan's fails."""
+    if not isinstance(geometry, list) or not geometry:
+        return False, "no slide geometry recorded, so the scale cannot be checked"
+    problems, seen = [], set()
+    names = set(slide_names)
+    for g in geometry:
+        name = g.get("slide") if isinstance(g, dict) else None
+        if not isinstance(name, str):
+            problems.append("a geometry entry names no slide")
+            continue
+        if name not in names:
+            problems.append(f"{name}: in the geometry but not a slide")
+        if name in seen:
+            problems.append(f"{name}: listed twice")
+        seen.add(name)
+        scan, src, drawn, back = (_dims(g.get(k)) for k in ("scan", "source", "drawn", "backdrop"))
+        if None in (scan, src, drawn, back):
+            problems.append(f"{name}: geometry incomplete")
+            continue
+        if src[0] > scan[0] or src[1] > scan[1]:
+            problems.append(f"{name}: source {src[0]} x {src[1]} exceeds the scan {scan[0]} x {scan[1]}")
+        if drawn[0] > src[0] or drawn[1] > src[1]:
+            problems.append(f"{name}: page enlarged {src[0]} x {src[1]} -> {drawn[0]} x {drawn[1]}")
+        if back[0] > scan[0] or back[1] > scan[1]:
+            problems.append(f"{name}: backdrop enlarged {scan[0]} x {scan[1]} -> {back[0]} x {back[1]}")
+    if slide_names and sorted(slide_names)[0] not in seen:
+        problems.append(f"{sorted(slide_names)[0]}: the full-page slide has no geometry")
+    if problems:
+        return False, "; ".join(problems)
+    return True, f"{len(seen)} page slide(s), none above the scan's true size"
+
+
+def check_caption_length(caption: str) -> tuple[bool, str]:
+    if len(caption) > CAPTION_MAX:
+        return False, f"{len(caption)} characters (at most {CAPTION_MAX})"
+    return True, f"{len(caption)} characters (at most {CAPTION_MAX})"
+
+
+def check_tag_count(tags: list[str], caption: str) -> tuple[bool, str]:
+    n = max(len(tags), len(HASHTAG_RE.findall(caption)))
+    if n > PLATFORM_TAGS_MAX:
+        return False, f"{n} hashtags (at most {PLATFORM_TAGS_MAX})"
+    return True, f"{n} hashtags (at most {PLATFORM_TAGS_MAX})"
+
+
+def check_slide_count(n: int) -> tuple[bool, str]:
+    if n < 1:
+        return False, "no slides"
+    if n > SLIDES_MAX:
+        return False, f"{n} slides (at most {SLIDES_MAX})"
+    return True, f"{n} slides (at most {SLIDES_MAX})"
+
+
+def check_alt(alt: list[str], n_slides: int) -> tuple[bool, str]:
+    problems, order = [], []
+    have = {}
+    for ln in alt:
+        m = ALT_LINE_RE.match(ln)
+        if not m:
+            problems.append(f"line not of the form 'Slide N: text': {ln[:40]!r}")
+            continue
+        k = int(m.group(1))
+        order.append(k)
+        if k in have:
+            problems.append(f"slide {k} has two lines")
+        have[k] = m.group(2).strip()
+    missing = [k for k in range(1, n_slides + 1) if not have.get(k)]
+    if missing:
+        problems.append("no alt text for slide " + ", ".join(str(k) for k in missing))
+    extra = sorted(k for k in have if not 1 <= k <= n_slides)
+    if extra:
+        problems.append("alt text for a slide that does not exist: " + ", ".join(str(k) for k in extra))
+    if not problems and order != sorted(order):
+        problems.append("alt lines out of slide order")
+    if problems:
+        return False, "; ".join(problems)
+    return True, f"{n_slides} alt line(s), one per slide"
+
+
+def check_limits(slides: list[Path], caption: str, tags: list[str], alt: list[str], geometry) -> dict[str, tuple[bool, str]]:
+    """Every platform limit for one package. slides in carousel order."""
+    names = [Path(p).name for p in slides]
+    return {
+        "size": check_slide_size(slides),
+        "scale": check_scale(names, geometry),
+        "caption": check_caption_length(caption),
+        "tags": check_tag_count(tags, caption),
+        "slides": check_slide_count(len(slides)),
+        "alt": check_alt(alt, len(slides)),
+        "metadata": check_metadata(slides) if slides else (False, "no slides"),
+    }
+
+
+def limits_lines(results: dict[str, tuple[bool, str]]) -> list[str]:
+    return [f"{i + 1} {name:<9} {'PASS' if results[name][0] else 'FAIL'}  {results[name][1]}"
+            for i, name in enumerate(LIMIT_NAMES)]
+
+
+def limits_passed(results: dict[str, tuple[bool, str]]) -> bool:
+    return all(results[n][0] for n in LIMIT_NAMES)
+
+
+def limits_failures(results: dict[str, tuple[bool, str]]) -> list[str]:
+    """`name: detail` for each failing limit, in report order (what the package command prints)."""
+    return [f"{n}: {results[n][1]}" for n in LIMIT_NAMES if not results[n][0]]

@@ -39,7 +39,7 @@ class Package(unittest.TestCase):
 
     def test_files(self):
         names = set(tree(self.a))
-        self.assertTrue({"caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json"} <= names)
+        self.assertTrue({"caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "limits.txt", "manifest.json"} <= names)
         self.assertEqual(sorted(n for n in names if n.endswith(".jpg")), [f"vf-0001_{i:02d}.jpg" for i in range(1, 4 + len(fp.DOMAINS))])
         for n in names:
             if n.endswith(".jpg"):
@@ -65,7 +65,7 @@ class Package(unittest.TestCase):
         self.assertEqual(card["record"]["prosody"]["lines"]["value"], 22)
         man = json.loads((self.a / "manifest.json").read_text())
         self.assertIn("release/facsimile/weather-cache.json", man["inputs"])
-        self.assertEqual(man["tool"], "facsimile-post/2")
+        self.assertEqual(man["tool"], "facsimile-post/3")
 
     def test_displayed_card_shows_the_computed_record(self):
         card = json.loads((self.a / "card.json").read_text())

@@ -19,6 +19,7 @@ Conventions
 | Date | Chat | Status |
 |---|---|---|
 | 2026-12-01 | [Verify tab: session summary](2026-12-01-verify-session-summary.md) | Issue #275: Last session panel on the Verify list (lines confirmed/corrected, pieces verified, nearest to done, Start for the next session); read-only over reviews. |
+| 2026-12-01 | [Release packages: platform limits](2026-12-01-release-limits.md) | Issue #278: `limits.txt` per facsimile package (square 1080 slides, never above the scan's true size, caption ≤ 2,200, ≤ 30 tags, ≤ 10 slides, alt per slide, no metadata); `page` names the failing check; byte-identical rebuilds tested. |
 | 2026-12-01 | [Witness model](2026-12-01-witness-model.md) | Issue #268: witness record schema, `tools/witnesses.py` (validate, chronology with earliest/latest bounds and evidence, sidecar), reader Witnesses view; register empty, nothing confirmed by code. |
 | 2026-12-01 | [Daily release operator page](2026-12-01-release-daily-doc.md) | `docs/release-daily.md` (#257): daily run, the four lighter-gate checks and their failures, recording posts, queue advance, holding a page, rebuild after a card or look change, the other tracks; linked from README and CLAUDE.md. |
 | 2026-12-01 | [Stale draft pull requests #195, #193, #192](2026-12-01-stale-draft-prs.md) | #192 already merged; #195 closed (content on `main`); #193 notebook export index finished in PR #243, unmerged because `ci_local.py` fails (on `main` too) (issue #228). |

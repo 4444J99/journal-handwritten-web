@@ -14,9 +14,11 @@ verification and copyright filing gate the later typeset **Edition** (`tools/pos
 python3 tools/facsimile_post.py page diary1 --date 2026-11-30 [--db EXPORT] [--out DIR]
 python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 [--db EXPORT] [--out-root DIR] [--json FILE]
 python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
+python3 tools/facsimile_post.py limits DIR
 ```
 
-`page` builds one package and exits 2 when the page fails the lighter gate. `queue` walks the
+`page` builds one package and exits 2 when the page fails the lighter gate or a platform limit
+(below; each failing limit is printed to stderr as `limits FAIL  <check>: <detail>`). `queue` walks the
 notebook order (`source/canonical.json` `order.pages`), skips pages already posted, skips the
 visibility-flagged pages (held until the author rules on them) and any page that fails the
 gate, and slates the rest `--per-day` (1 or 2) per day from `--start`. `--db` is a Studio
@@ -109,7 +111,8 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 | `tags.txt` | `#manuscript #handwriting #poetry #archive` (the record's proposal without `#versforms`) |
 | `card.json` | The card record: the displayed domains, then the computed `record` (below) |
 | `gate.txt` | The four-line gate report |
-| `manifest.json` | sha256 of every file and input, the tool and Pillow versions; no paths outside the repository |
+| `limits.txt` | The platform-limits report, one line per limit (below) |
+| `manifest.json` | sha256 of every file and input, the tool and Pillow versions, `gate` and `limits` (`pass`/`fail`), and `slides`: the geometry of each slide that shows the scan; no paths outside the repository |
 
 `vf-NNNN` is the page's permanent identifier from `site/data/ids.json` (`diary1` = `vf-0001`, `diary62a` = `vf-0121`: the numbers first given in notebook order, now frozen; a page added later takes the next free number). See `docs/contracts/permanent-ids.md`. `record.card["object.id"]` names the registry as its source.
 
@@ -245,6 +248,36 @@ and `.venv/bin/python -m coverage report -m` (100% of statements and branches on
 `page --date` and `queue --start` take a real calendar date written YYYY-MM-DD only; the date names
 the package folder, which the posting log reads.
 
+## Platform limits (`facsimile_gate.check_limits`, issue #278)
+
+The package must post in a minute, so the build holds it to Instagram's carousel limits and the
+tool's square format before the author opens it. These are not part of the author's four-check
+gate: the gate says whether a page may go out, the limits whether the package as built can be
+posted as it is. The report is `limits.txt`, `N name PASS|FAIL  detail`, one line per limit:
+
+| # | Limit | Fails when |
+|---|---|---|
+| 1 | `size` | a slide is not 1080 x 1080 (read from the JPEG frame header) or is not a readable JPEG |
+| 2 | `scale` | a slide shows the scan above its true size: the drawn page (or half) is larger than the part of the scan it shows, or the backdrop's scan is larger than the scan; or a page slide has no geometry |
+| 3 | `caption` | `caption.txt` is over 2,200 characters |
+| 4 | `tags` | more than 30 hashtags, counted in `tags.txt` and in the caption (the larger count) |
+| 5 | `slides` | no slides, or more than 10 |
+| 6 | `alt` | `alt.txt` lacks a non-empty `Slide N: ...` line for a slide, has one for a slide that does not exist, repeats one, or is out of order |
+| 7 | `metadata` | a slide carries Exif/XMP, ICC, IPTC, another APPn or a comment segment (the gate's parser) |
+
+The build records each page slide's geometry in `manifest.json` `slides`: `scan` (the scan's true
+size), `source` (the part drawn: the whole page or a half), `drawn` (its size on the slide) and
+`backdrop` (the scan's size in the blurred backdrop). `limits DIR` re-checks a built package from
+its files alone, taking the scan's true size from this repository's `site/img/p/<page>.jpg`, never
+from the manifest; it exits 0 when every limit passes, 2 when one fails (each named on stderr),
+64 when the folder is not a package. `queue` skips a page over a limit with the reason
+`platform limits failed: <check>: <detail>`; `rebuild-queue` prints `limits pass|fail`; the
+posting log holds a package whose manifest says `"limits": "fail"` as it holds a gate failure;
+`public_audit.py` requires a `limits.txt` with every limit `PASS` and re-checks the files.
+Rebuilding the same page with the same inputs gives byte-identical files, `limits.txt` included.
+
+Tests: `tests/test_facsimile_limits.py`.
+
 ## Flagged pages (`tools/flagged_review.py`)
 
 `studio/data/review.json` flags 32 pages for visibility with no recorded reasons, and the queue
@@ -300,7 +333,8 @@ text (lines are named `page-block-line` and counted).
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
   `facsimile_post.CARD_FIELDS` then a `record` that matches `schemas/card-record.schema.json` and
   gives the provenance of every displayed field, caption = card + tags, tags = the set's list, alt text = the
-  machine template filled from the card, four PASS lines in `gate.txt`. `_superseded/` is skipped.
+  machine template filled from the card, four PASS lines in `gate.txt`, every limit PASS in
+  `limits.txt` and the limits re-checked from the files. `_superseded/` is skipped.
   The card's `fixity` must be this repository's scan of the manifest's page. Other card values are
   not re-derived from the record: the audit catches edits after the build, and a package that is
   in doubt is rebuilt with `facsimile_post.py page` and compared byte for byte.
