@@ -40,7 +40,7 @@ None stated in this session.
 
 ## Status
 
-- `python3 tools/check.py` OK after `--write` (new files recorded in `MANIFEST.sha256`).
+- `python3 tools/check.py` OK after `--write` (new files recorded in the `manifest/` shards).
 - `python3 tools/ci_local.py --python <venv>` in the cloud container: FAIL. The failures are the
   same as on `main` (dc4d328) in the same container: py-tests 2 failures and 5 errors (the font
   Python path, a git-config test); node-tests 1 failure (a `cdp_client` handshake-timeout test);
