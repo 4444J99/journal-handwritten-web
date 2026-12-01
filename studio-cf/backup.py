@@ -202,17 +202,16 @@ def validate_documents(documents):
 
 
 def restore_sql(docs, now):
-    """import_export.py's SQL for these documents, with one more preflight: the whole transaction aborts
-    (a deliberate NOT NULL violation, as build_sql's own preflights) when the target database holds any
-    document the backup does not, so a restore never quietly becomes a merge."""
+    """import_export.py's SQL for these documents, closed by one fixed-size check: after every backed-up
+    document is written, vf_docs must hold exactly that many documents. Any document the backup lacks makes
+    the count larger, and a deliberate NOT NULL violation (as build_sql's own preflights) aborts the whole
+    transaction, so a restore never quietly becomes a merge. The statement stays a few hundred bytes however
+    many documents the backup holds (D1 limits one statement to 100,000 bytes)."""
     sql = import_export.build_sql(docs, now)
-    keys = sorted(f"{c}/{i}" for c in COLLECTIONS for i in docs[c])
-    keep = ("collection || '/' || id NOT IN (" + ", ".join(import_export.sql_string(k) for k in keys) + ")") if keys else "1"
+    total = sum(len(docs[c]) for c in COLLECTIONS)
     guard = ("INSERT INTO vf_docs(collection,id,data,updated_at,rev) SELECT 'publish','restore-refused',NULL,'',0 "
-             f"WHERE EXISTS (SELECT id FROM vf_docs WHERE {keep});")
-    marker = "-- review studio import,"
-    head, tail = sql.split(marker, 1)
-    sql = head + "-- studio backup restore: refuse a target holding documents outside the backup\n" + guard + "\n" + marker + tail
+             f"WHERE (SELECT count(*) FROM vf_docs) != {total};")
+    sql = sql + "-- studio backup restore: refuse a target holding documents outside the backup\n" + guard + "\n"
     import_export.sqlguard.check(sql)
     return sql
 

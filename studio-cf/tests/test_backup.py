@@ -214,11 +214,20 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         direct, rejects = ie.scan(self.src)
         self.assertEqual(rejects, [])
+        direct_sql = ie.build_sql(direct, "2026-12-01T00:00:00Z")
         got = sql.read_text(encoding="ascii")
-        guard = [l for l in got.splitlines() if "restore-refused" in l and "NOT IN" in l]
-        self.assertEqual(len(guard), 1)  # the one added preflight: no document outside the backup
-        self.assertEqual(got.replace(guard[0] + "\n", "").replace("-- studio backup restore: refuse a target holding documents outside the backup\n", ""),
-                         ie.build_sql(direct, "2026-12-01T00:00:00Z"))
+        self.assertTrue(got.startswith(direct_sql))
+        tail = got[len(direct_sql):].splitlines()
+        total = sum(len(v) for v in self.docs.values())
+        self.assertEqual(len(tail), 2)  # one comment and the one added check
+        self.assertIn(f"(SELECT count(*) FROM vf_docs) != {total}", tail[1])
+
+    def test_restore_guard_is_small_for_any_number_of_documents(self):
+        docs = {c: {} for c in ie.COLLECTIONS}
+        for n in range(1000):
+            docs["reviews"][("r" * 100) + f"{n:010d}"] = {"at": "t", "original": "x", "status": "ok"}
+        sql = bk.restore_sql(docs, "2026-12-01T00:00:00Z")
+        self.assertLess(max(len(stmt) for stmt in sql.split(";\n")), 100_000)
 
     def test_remote_command_names_the_checked_database(self):
         preview = self.tmp / "preview.json"
@@ -251,18 +260,33 @@ class BackupTest(unittest.TestCase):
                 bk.main(["restore", str(self.file), "--local", str(self.tmp / "d1"), "--env", "preview"])
 
     def test_restore_sql_refuses_a_target_holding_other_documents(self):
-        """The same guard statement run against SQLite directly (wrangler's local D1 is SQLite)."""
+        """The whole restore SQL run as one transaction against SQLite (wrangler's local D1 is SQLite)."""
         import sqlite3
         sql = bk.restore_sql(bk.ordered(self.docs), "2026-12-01T00:00:00Z")
-        guard = next(l for l in sql.splitlines() if "NOT IN" in l and "restore-refused" in l)
-        con = sqlite3.connect(":memory:")
-        con.executescript((STUDIO_CF / "schema.sql").read_text())
-        first = next(iter(self.docs["reviews"]))
-        con.execute("INSERT INTO vf_docs(collection,id,data,updated_at,rev) VALUES ('reviews',?,?,'',1)", (first, "{}"))
-        con.execute(guard)  # only backed-up ids present: passes
-        con.execute("INSERT INTO vf_docs(collection,id,data,updated_at,rev) VALUES ('reviews','added-later','{}','',1)")
-        with self.assertRaises(sqlite3.IntegrityError):
-            con.execute(guard)
+
+        def apply(con):
+            try:
+                con.executescript("BEGIN;\n" + sql + "COMMIT;\n")
+                return True
+            except sqlite3.IntegrityError:
+                con.rollback()
+                return False
+
+        def count(con):
+            return con.execute("SELECT count(*) FROM vf_docs").fetchone()[0]
+
+        total = sum(len(v) for v in self.docs.values())
+        empty = sqlite3.connect(":memory:", isolation_level=None)
+        self.assertTrue(apply(empty))
+        self.assertEqual(count(empty), total)
+        self.assertTrue(apply(empty))  # again into its own state: exact and idempotent
+        self.assertEqual(count(empty), total)
+
+        other = sqlite3.connect(":memory:", isolation_level=None)
+        other.executescript((STUDIO_CF / "schema.sql").read_text())
+        other.execute("INSERT INTO vf_docs(collection,id,data,updated_at,rev) VALUES ('reviews','added-later','{}','',1)")
+        self.assertFalse(apply(other))
+        self.assertEqual(count(other), 1)  # refused and unchanged
 
     def test_cli_round_trip(self):
         restored = self.tmp / "cli-restored"
