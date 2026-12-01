@@ -157,8 +157,12 @@ class Rules(unittest.TestCase):
         scan = inp.scan_path("diary1")
         with Image.open(scan) as im:
             card = fp.build_card(inp, "diary1", "2026-12-02", scan.read_bytes(), im.convert("RGB"))
-        want = [(f"{d}.{k}", v) for d in fp.DOMAINS for k, v in card[d] if k != "domain" and v != "null"]
+        want = [(f"{d}.{k}", v) for d in fp.DOMAINS for k, v in card[d]
+                if k != "domain" and v != "null" and len(v.strip()) >= si.MIN_QUERY]
         self.assertEqual([(x["f"], x["t"]) for x in cards], want)
+        # a value shorter than the shortest query the reader runs is left out: it could never be found
+        self.assertTrue(any(len(v.strip()) < si.MIN_QUERY for d in fp.DOMAINS for _, v in card[d]))
+        self.assertFalse([x for x in cards if len(x["t"].strip()) < si.MIN_QUERY])
         self.assertTrue(all(x["page"] == "diary1" and x["a"] == "#read-diary1" and x["id"] == inp.vf("diary1")
                             for x in cards))
         # a posted page the data does not carry gives no card

@@ -27,6 +27,18 @@ import facsimile_gate as gate  # noqa: E402
 import facsimile_post as fp  # noqa: E402
 import prosody  # noqa: E402
 
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import posted_isolation  # noqa: E402
+
+
+def setUpModule():
+    posted_isolation.isolate()   # these tests were written for an empty posting log (#253)
+
+
+def tearDownModule():
+    posted_isolation.restore()
+
 DB = ROOT / "exports" / "studio-db-delta-2026-11-14"
 GOOD_CARD = {"time": {"written": "2014/2015 est.", "written.basis": "null"}}
 GOOD_PAGE = {"reader": {"sp": {"s": "right", "cb": [1, 2, 3, 4]}}}

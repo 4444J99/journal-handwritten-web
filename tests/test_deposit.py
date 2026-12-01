@@ -21,6 +21,18 @@ sys.path.insert(0, str(ROOT / "tools"))
 import deposit as D  # noqa: E402
 import facsimile_post as fp  # noqa: E402
 
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import posted_isolation  # noqa: E402
+
+
+def setUpModule():
+    posted_isolation.isolate()   # these tests were written for an empty posting log (#253)
+
+
+def tearDownModule():
+    posted_isolation.restore()
+
 PAGE, DATE = "diary1", "2026-12-02"
 FILLED = {"creator": "Test Creator", "license": "cc-by-4.0",
           "license_url": "https://creativecommons.org/licenses/by/4.0/", "site_url": "https://example.org/sub/"}

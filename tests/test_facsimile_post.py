@@ -15,6 +15,18 @@ import facsimile_gate as gate  # noqa: E402
 import facsimile_post as fp  # noqa: E402
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import posted_isolation  # noqa: E402
+
+
+def setUpModule():
+    posted_isolation.isolate()   # these tests were written for an empty posting log (#253)
+
+
+def tearDownModule():
+    posted_isolation.restore()
+
+
 def tree(d):
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(Path(d).iterdir())}
 
