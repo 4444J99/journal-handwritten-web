@@ -373,6 +373,32 @@ the manifest carries the record under `cadence` and HANDOFF.md names its source.
 time set while the record is null and a set, day or time that differs from the record's slot for
 its row. The 09:00 / 12:00 / 15:00 schedule floated in #253 is not confirmed and is not entered.
 
+## Cadence options (`tools/cadence_options.py`, #420)
+
+The cadence and the start are the author's and undecided (`docs/decisions.md`, Left open 7). This
+option sheet lays the current queue out under each option, side by side, with none chosen.
+
+```
+python3 tools/cadence_options.py --out DIR [--sets N] [--start YYYY-MM-DD] [--db EXPORT] [--out-root POSTS]
+```
+
+It writes `DIR/cadence-options.html` and `DIR/cadence-options.json`: for each option, the date and
+wall-clock time (America/New_York, with its UTC offset) of each post in the next N sets of three
+(default 4) with its `vf-NNNN` and page id, the day the last shown set ends, and how many days the
+whole current queue would take. `--start` is day one (default: tomorrow, America/New_York); a bad
+date exits 2. The options are rows of `OPTIONS` at the top of the module: A one set a day at 09:00,
+12:00 and 15:00 (proposed in #253, not confirmed); B one post every three hours from 09:00 on day
+one; C one set every other day at A's times; D one set a week at A's times. A row with `times` and
+`every_days`, or with `every_hours` and `from`, adds an option without code changes.
+
+The queue is decided page by page by `facsimile_post.before_gate`, the test `queue` itself uses:
+notebook order, posted, withdrawn and `POSTED`-marked pages excluded, flagged pages and pages held
+for an uncleared copied passage (#409) skipped. With `--db`, pages the gate's record checks hold (a
+`vis-<page>` decision of `private`, a piece in Reserve or Archive) are skipped too; failures only a
+build finds (identical scan file, metadata, caption, limits) show when `queue` builds. Nothing is
+written to `release/facsimile/` and no cadence file is created; the output is refused under
+`site/`, `studio/`, `studio-cf/` and `release/facsimile/`. Tests: `tests/test_cadence_options.py`.
+
 ## Treatment 9 (option tools only)
 
 No longer used for the post. From the 2026-11-29 record's v6 specification, on a square canvas: page slides have the
