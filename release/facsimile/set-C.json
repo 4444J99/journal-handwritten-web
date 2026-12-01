@@ -22,6 +22,14 @@
     "diary1.jpg": {"scanned": "2015-09-17T21:50", "scanned.basis": "file time"},
     "diary11.jpg": {"scanned": "2015-09-13T17:58", "scanned.basis": "file time"}
   },
+  "scan_provenance": {
+    "_doc": "The set's scan provenance as recorded on 2026-11-29 (#207, 'Scan provenance'). Read into card.json record.scan by tools/card_fields.py.",
+    "archive": "4444J99/etceter4 img/photos/diary/diary_originals.zip",
+    "spread_pixels": "3300 x 2550 px",
+    "resolution": "300 dpi",
+    "time_zone": "unknown",
+    "embedded_metadata": "none: no scanner make, model or capture date embedded; times are file-saved times"
+  },
   "state": {
     "readers": "0",
     "text": "link in bio"
