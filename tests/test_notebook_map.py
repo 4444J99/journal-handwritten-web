@@ -136,6 +136,20 @@ class Fixture(unittest.TestCase):
         (self.root / "site" / "img" / "m" / "a1.jpg").unlink()
         self.assertFalse(rows_by_page(self.root)["a1"]["thumb"])
 
+    def test_release_list_changes_follow(self):
+        # #293: a corrected day is shown; a withdrawn page reads `withdrawn D`, has no thumbnail, is not released
+        _w(self.root / "release" / "facsimile" / "posted.json", {"posted": {"a1": "2026-12-01", "a3": "2026-12-02"}, "changes": [
+            {"op": "date-corrected", "page": "a1", "was": "2026-12-01", "date": "2026-11-30", "recorded": "2026-12-03"},
+            {"op": "withdrawn", "page": "a3", "date": "2026-12-04", "reason": None, "recorded": "2026-12-04"}]})
+        r = rows_by_page(self.root)
+        self.assertEqual(r["a1"]["released"], ["posted 2026-11-30"])
+        self.assertEqual(r["a3"]["released"], ["public: q3"])
+        self.assertEqual(r["a3"]["withdrawn"], "2026-12-04")
+        self.assertIsNone(r["a1"]["withdrawn"])
+        md = nm.build(self.root)["C.md"]
+        self.assertIn("| posted 2026-11-30 |", md)
+        self.assertIn("public: q3; withdrawn 2026-12-04 |", md)
+
     def test_unreleased_and_flagged_pages_carry_no_release_or_image(self):
         md = nm.build(self.root)["C.md"]
         rows = [ln for ln in md.splitlines() if ln.startswith("| ") and "`a" in ln]

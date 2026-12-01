@@ -17,13 +17,16 @@
 //      over the Chrome DevTools Protocol, each cell in its own browser context;
 //   4. per cell records console errors/warnings, exceptions, Log errors, failed requests,
 //      HTTP >= 400, a screenshot (scratch only), and runs an interaction smoke that maps
-//      onto the "Merged piece v4 changes" list in docs/plan.md;
+//      onto the "Merged piece v4 changes" list in docs/plan.md (the zoom-cap and upright-close probes are in
+//      site_v4_probes.mjs);
 //   5. prints a JSON report and a Markdown summary.
 //
 // Exit status is non-zero on: any console error, uncaught exception, Log error, failed
 // request or HTTP >= 400 (browser-initiated /favicon.ico excluded and listed separately),
 // a failed prefers-color-scheme assertion, a page that never gets body.ready, or an
 // interaction check that was exercised and failed. NOT-EXERCISED never fails the run.
+//
+// Running as root (containers, CI) adds --no-sandbox, which Chrome requires there.
 //
 // It only observes. It never edits site/.
 
@@ -36,6 +39,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CDP, withBrowser, writeThenExit } from "./cdp_client.mjs";
+import { zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright } from "./site_v4_probes.mjs";
 import silentBrowser from './silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -55,7 +59,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- static server
 const MIME = {
-  ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".html": "text/html; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
   ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8",
 };
@@ -90,7 +94,7 @@ async function launchChrome() {
   const profile = path.join(SCRATCH, "profile");
   await fsp.mkdir(profile, { recursive: true });
   await fsp.rm(path.join(profile, "DevToolsActivePort"), { force: true }); // stale port file only
-  const args = silentChromeArgs(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--disable-background-networking", "about:blank"]);
+  const args = silentChromeArgs(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--disable-background-networking", ...(process.getuid && process.getuid() === 0 ? ["--no-sandbox"] : []), "about:blank"]); // Chrome refuses to run as root with its sandbox (containers, CI)
   const proc = spawn(CHROME, args, { stdio: ["ignore", "ignore", "pipe"] });
   let stderr = ""; proc.stderr.on("data", d => { stderr += d; });
   const portFile = path.join(profile, "DevToolsActivePort");
@@ -373,13 +377,24 @@ async function runCell(cdp, baseUrl, cell) {
     setCheck(cell, "theme-switch", ok1 && d1 === !d0 && d2 === d0 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `dark(--blend=screen): start=${d0}, after one click=${d1} (data-theme=${th1}), after second click=${d2}`);
   }
 
+  // 9. zoom cap; 10. upright when close (both from the author's screen-recording review: zoom too deep, rotated close-ups)
+  if (hooks) {
+    const z = await ev(`(${zoomCapProbe})()`);
+    const [status, observed] = judgeZoomCap(z);
+    setCheck(cell, "zoom-cap", status, observed);
+    const u = await ev(`(${uprightProbe})()`);
+    const [ustatus, uobserved] = judgeUpright(u);
+    setCheck(cell, "upright-close", ustatus, uobserved);
+  } else {
+    setCheck(cell, "zoom-cap", "NOT-EXERCISED", "test hooks absent; the camera scale and line boxes cannot be read");
+    setCheck(cell, "upright-close", "NOT-EXERCISED", "test hooks absent; the page's hit test cannot be probed");
+  }
+
   // v4 items that need visual or internal inspection this run does not perform
   const no = (k, why) => setCheck(cell, k, "NOT-EXERCISED", why);
   no("unfold-own-lines", "needs a pixel/opacity read of line dimming in Unfold mode; no such measurement is implemented");
   no("canvas-tiles", "needs a comparison of composed vs uncomposed tiles per frame; not implemented");
   no("canvas-theme-frame", "needs frame-by-frame capture across a theme switch; only the end state of the switch is checked");
-  no("zoom-cap", "no measurement of line width against screen width was implemented");
-  no("upright-close", "no measurement of item rotation at close zoom was implemented");
   no("stack-reading", "needs a long multi-version poem opened and scrolled; not implemented");
   no("strip-labels", "the version strip shows in the journal (book) view and on the canvas when a multi-version stack is focused; this run opens neither the book view nor a multi-version stack");
 

@@ -50,7 +50,7 @@ REVIEW = Path("studio") / "data" / "review.json"
 SHORT_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # top-level names a public build already uses (tools/build_public.py); a short link never takes one
 RESERVED = {"index.html", "_headers", "_redirects", "data", "img", "fonts", "feed.xml", "sitemap.xml",
-            INDEX_DIR, "id"}
+            "icons", "sw.js", "manifest.webmanifest", INDEX_DIR, "id"}
 
 
 class LinkError(ValueError):

@@ -226,7 +226,7 @@ class ToolTests(Base):
 
     def test_short_name_from_the_permanent_identifier(self):
         self.assertEqual(short_links.short_name("vf-p001"), "p001")
-        for bad in ("p001", "vf-", "vf-P001", "vf-a/b", "vf-img", "vf-links", "vf-data", "vf-x.html", None):
+        for bad in ("p001", "vf-", "vf-P001", "vf-a/b", "vf-img", "vf-links", "vf-data", "vf-icons", "vf-x.html", None):
             with self.assertRaises(short_links.LinkError, msg=bad):
                 short_links.short_name(bad)
 

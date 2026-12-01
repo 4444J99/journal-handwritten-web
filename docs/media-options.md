@@ -21,7 +21,7 @@ python3 tools/media_options.py diary1 --date 2026-11-30 --db EXPORT \
 
 | Folder | Files |
 |---|---|
-| `reel/` | Silent 1080 x 1920 H.264 reels, one for every movement A to E (slides in time, slow read, line by line, score view, stanza by stanza) x card placement (end, between stanzas, start) x length (15 and 30 seconds by default): 30 reels, each with a six-frame storyboard; `reels.json` gives every reel's frames, poem and card frames, card start and end, and shot list |
+| `reel/` | Silent 1080 x 1920 H.264 reels, one for every movement A to E (slides in time, slow read, line by line, score view, stanza by stanza) and V (versions in sequence) x card placement (end, between stanzas, start) x length (15 and 30 seconds by default): 36 reels for diary1, each with a six-frame storyboard; `reels.json` gives every reel's frames, poem and card frames, card start and end, and shot list |
 | `audio/` | Each loop alone at each tempo: A syllable grid, B line melody, C page as score, D card fields, W words, G hand geometry, F fixity; one stack per tempo (B, C, D over twice the longest loop, ducked and panned by A) |
 | `midi/` | One type 1 file per tempo, 480 PPQ, one loop per track, with program, velocity, CC11 duck, CC10 pan, pitch bend and a marker per card field |
 | `index.html`, `manifest.json` | The sheet, and the sha256 of every file and input |
@@ -39,6 +39,26 @@ every reel is full-frame and the card takes a quarter of the running time:
   that gap); B and D are single movements, paused at the share of their frames equal to the
   share of lines above the gap and resumed after the card.
 - A page with no stanza gap lists its `between` reels as not rendered.
+
+## Movement V: versions in sequence
+
+The 2026-10-31 Reel record (#38) proposed one repeatable shot: the earlier version of a piece
+turning into the newer one. Movement V builds that from the scans alone, so no transcribed line
+is ever drawn:
+
+- The versions are the pages that carry a version of any piece on the page, in the order the
+  piece lists them (`studio/data/review.json`), each page once. For diary1 (p001) that is diary1
+  then diary62a.
+- With k versions over the poem's frames n, each dissolve between neighbours lasts n // (4k)
+  frames and the k holds share the rest (`version_shots`). Every version is its own scan on its
+  own blurred backdrop, framed like the other movements and never enlarged.
+- `between` puts the card after the hold of the middle version ((k - 1) // 2, counted from 0),
+  before the dissolve into the next.
+- A page whose pieces have only one version has no V reels; the sheet lists them as not
+  rendered. Every version's scan is listed in `manifest.json` inputs.
+
+The other page's scan appears in these reels. The facsimile gate (`docs/facsimile.md`) has not
+been run on it for this purpose; before any V reel goes further, that page needs the same gate.
 
 The space split shown in the first sheet (card in the top or bottom quarter of the frame) is
 withdrawn: it contradicts the duration reading.
@@ -59,9 +79,9 @@ were byte-identical across two runs on 2026-11-30.
 
 The reels above are silent and the audio and MIDI options of `tools/poem_audio.py`
 (`docs/audio/poem-audio.md`) are rendered separately. `tools/reel_audio_pairs.py` (#255) puts
-them together so the author can hear and see them at once: every movement A to E at one length
+them together so the author can hear and see them at once: every movement A to E and V at one length
 (30 s by default) and every card placement, with each audio option (1 to 4) at two tempos (30 and
-60 BPM by default). For diary1 that is 15 reels x 4 options x 2 tempos = 120 MP4s. Nothing is
+60 BPM by default). For diary1 that is 18 reels x 4 options x 2 tempos = 144 MP4s. Nothing is
 marked chosen.
 
 ```
