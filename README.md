@@ -34,6 +34,12 @@ The witness register (`source/witnesses.json`, [docs/witnesses.md](docs/witnesse
 scan, photo, note or notebook that dates a piece, and `tools/witnesses.py chronology` states each
 piece's earliest and latest possible date with the witnesses that set them.
 
+`tools/date_range.py` turns all the evidence the repository holds (the set estimate, chronology
+windows, confirmed witnesses) into one range per piece and version, `site/data/dates.json`, with
+the evidence for each bound and explicit open ends. The card, the caption and the reader read
+that one value, and `date_range.py report` lists pieces whose shown date disagrees
+([docs/dates.md](docs/dates.md)).
+
 ## Current engineering state — November 6, 2026
 
 The integration adds a reconstructed canonical source and deterministic data rebuild,
