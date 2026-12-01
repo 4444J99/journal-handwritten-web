@@ -1,5 +1,6 @@
 """Reel, audio and MIDI option sheets (journal-handwritten-web #207): structure, determinism, no poem text."""
 import hashlib
+import json
 import struct
 import sys
 import tempfile
@@ -106,51 +107,139 @@ class Events(unittest.TestCase):
         self.assertLess(pan.min(), 0.3)
 
 
-class Reels(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.page = mo.measure(fp.Inputs(ROOT, DB), "diary1", "2026-11-30")
+class Timing(unittest.TestCase):
+    """The reel timing maths, without a page."""
 
     def test_split(self):
         self.assertEqual(mo.split(10, 3), [4, 3, 3])
         self.assertEqual(sum(mo.split(481, 4)), 481)
+        self.assertEqual(mo.split(2, 4), [1, 1, 0, 0])
+
+    def test_quarter_is_duration(self):
+        self.assertEqual(mo.quarter(15 * 24), (270, 90))
+        self.assertEqual(mo.quarter(30 * 24), (540, 180))
+        self.assertEqual(mo.quarter(30 * 30), (675, 225))
+        self.assertEqual(mo.quarter(10), (8, 2))       # 7.5 rounds half up
+        self.assertEqual(mo.quarter(9), (7, 2))        # 6.75
+        for n in range(1, 2000):
+            poem, card = mo.quarter(n)
+            self.assertEqual(poem + card, n)
+            self.assertLessEqual(abs(4 * poem - 3 * n), 2)
+
+    def test_proportional(self):
+        self.assertEqual(mo.proportional(270, 1, 2), 135)
+        self.assertEqual(mo.proportional(270, 7, 12), 158)   # 157.5 rounds half up
+        self.assertEqual(mo.proportional(540, 5, 13), 208)   # 207.69
+
+    def test_options_cover_every_movement_placement_and_length(self):
+        opts = mo.reel_options()
+        self.assertEqual(len(opts), 5 * 3 * 2)
+        self.assertEqual({(m, pl, s) for _, m, pl, s in opts},
+                         {(m, pl, s) for m in "ABCDE" for pl in ("end", "between", "start") for s in (15, 30)})
+        self.assertEqual(len({stem for stem, *_ in opts}), len(opts))
+        self.assertIn(("C-between-30s", "C", "between", 30), opts)
+
+    def test_cut_segment_continues_the_movement(self):
+        seen = []
+        seg = mo.Segment(10, lambda i, m: seen.append((i, m)), False, "x")
+        head, tail = mo.cut_segment(seg, 4)
+        self.assertEqual((head.frames, tail.frames, head.brk, tail.brk), (4, 6, True, False))
+        for i in range(head.frames):
+            head.render(i, head.frames)
+        for i in range(tail.frames):
+            tail.render(i, tail.frames)
+        self.assertEqual(seen, [(i, 10) for i in range(10)])
+        self.assertEqual(mo.cut_segment(seg, 0), [seg])
+        self.assertEqual(mo.cut_segment(seg, 10), [seg])
+
+    def test_schedule_and_card_span(self):
+        segs = [mo.Segment(6, None, True, "full page"), mo.Segment(2, None, True, "card object"),
+                mo.Segment(2, None, True, "card time"), mo.Segment(6, None, True, "half")]
+        self.assertEqual(mo.schedule(segs, 4), [("full page", 0, 6, 0.0, 1.5), ("card object", 6, 2, 1.5, 2.0),
+                                                ("card time", 8, 2, 2.0, 2.5), ("half", 10, 6, 2.5, 4.0)])
+        self.assertEqual(mo.card_span(segs, 4), {"card_first_frame": 6, "card_frames": 4,
+                                                 "card_from_s": 1.5, "card_to_s": 2.5})
+
+
+class Reels(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = mo.measure(fp.Inputs(ROOT, DB), "diary1", "2026-11-30")
+        cls.before = mo.lines_before_break(cls.page)
+
+    def test_diary1_has_a_stanza_break(self):
+        self.assertIsNotNone(self.page.cut)
+        self.assertTrue(0 < self.before < len(self.page.lines))
 
     def test_every_option_fills_its_frames(self):
-        for stem, move, layout, place in mo.REELS:
-            reel = mo.Reel(self.page, move, layout, place, 96)
-            segs = reel.segments()
-            self.assertEqual(sum(s.frames for s in segs), 96, stem)
-            if layout == "time":
-                meta = sum(s.frames for s in segs if s.label.startswith("card "))
-                self.assertEqual(meta, 24, stem)
+        for fps in (24, 30):
+            for stem, move, place, secs in mo.reel_options():
+                n = secs * fps
+                segs = mo.Reel(self.page, move, place, n).segments()
+                self.assertEqual(sum(s.frames for s in segs), n, stem)
+                span = mo.card_span(segs, fps)
+                poem, card = mo.quarter(n)
+                self.assertEqual(span["card_frames"], card, stem)
+                # the card's quarter is one block of four domains, never interrupted
+                labels = [s.label for s in segs]
+                first = labels.index("card object")
+                self.assertEqual(labels[first:first + 4], ["card " + d for d in fp.DOMAINS], stem)
+                self.assertEqual(sum(1 for x in labels if x.startswith("card ")), 4, stem)
+                want = {"start": 0, "end": poem}.get(place)
+                if want is not None:
+                    self.assertEqual(span["card_first_frame"], want, stem)
+                    self.assertEqual(span["card_from_s"], round(want / fps, 3), stem)
 
-    def test_placement(self):
-        start = mo.Reel(self.page, "A", "time", "start", 96).segments()
-        self.assertTrue(start[0].label.startswith("card "))
-        between = mo.Reel(self.page, "A", "time", "between", 96).segments()
-        self.assertFalse(between[0].label.startswith("card "))
-        self.assertFalse(between[-1].label.startswith("card "))
+    def test_between_sits_at_the_stanza_break(self):
+        n = 15 * 24
+        poem_n, _ = mo.quarter(n)
+        lines = len(self.page.lines)
+        for move in "ABCDE":
+            segs = mo.Reel(self.page, move, "between", n).segments()
+            at = mo.card_span(segs, 24)["card_first_frame"]
+            self.assertTrue(0 < at < poem_n, move)
+            before = [s for s in segs if not s.label.startswith("card ")]
+            poem_before = sum(s.frames for s in segs[:segs.index(next(s for s in segs if s.label == "card object"))])
+            self.assertEqual(poem_before, at)
+            if move in "BD":
+                self.assertEqual(at, mo.proportional(poem_n, self.before, lines), move)
+            self.assertTrue(before, move)
+        a = mo.Reel(self.page, "A", "between", n).segments()
+        self.assertEqual([s.label for s in a[:2]], ["full page", "half"])
+        self.assertEqual(a[2].label, "card object")
+        c = mo.Reel(self.page, "C", "between", n).segments()
+        self.assertEqual(c[[s.label for s in c].index("card object") - 1].label, f"{self.before} lines")
+
+    def test_between_matches_end_order_of_shots(self):
+        for move in "ABCDE":
+            end = mo.Reel(self.page, move, "end", 720).segments()
+            between = mo.Reel(self.page, move, "between", 720).segments()
+            poem = lambda segs: [(s.label) for s in segs if not s.label.startswith("card ")]  # noqa: E731
+            self.assertEqual(sum(s.frames for s in end if not s.label.startswith("card ")),
+                             sum(s.frames for s in between if not s.label.startswith("card ")), move)
+            self.assertEqual(set(poem(end)), set(poem(between)), move)
 
     def test_one_shot_page_skips_between_only(self):
         import copy
         page = copy.copy(self.page)
         page.cut = None
-        with self.assertRaises(mo.Refused):
-            mo.Reel(page, "A", "time", "between", 96).segments()
-        self.assertEqual(sum(s.frames for s in mo.Reel(page, "A", "time", "end", 96).segments()), 96)
+        for move in "ABCDE":
+            with self.assertRaises(mo.Refused):
+                mo.Reel(page, move, "between", 96).segments()
+            for place in ("end", "start"):
+                self.assertEqual(sum(s.frames for s in mo.Reel(page, move, place, 96).segments()), 96)
 
-    def test_long_card_domain_fits_band(self):
-        rows = [("domain", "text")] + [(f"k{i}", "v") for i in range(15)]
-        band = mo.card_band(rows, (mo.FW, mo.SPACE_META_H))
-        self.assertEqual(band.size, (mo.FW, mo.SPACE_META_H))
+    def test_unknown_option_refused(self):
         with self.assertRaises(mo.Refused):
-            mo.card_band([(f"k{i}", "v") for i in range(40)], (mo.FW, mo.SPACE_META_H))
+            mo.Reel(self.page, "F", "end", 96)
+        with self.assertRaises(mo.Refused):
+            mo.Reel(self.page, "A", "top", 96)
 
     def test_degree_stays_in_midi_range(self):
         self.assertTrue(all(0 <= mo.degree(d) <= 127 for d in range(200)))
 
     def test_never_enlarged(self):
-        reel = mo.Reel(self.page, "E", "time", "end", 8)
+        reel = mo.Reel(self.page, "E", "end", 8)
         self.assertLessEqual(reel.full.width, self.page.img.width)
         frame = reel.segments()[0].render(0, 1)
         self.assertEqual(frame.size, (mo.FW, mo.FH))
@@ -161,12 +250,24 @@ class Build(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             a, b = Path(t) / "a", Path(t) / "b"
             for d in (a, b):
-                mo.build(fp.Inputs(ROOT, DB), "diary1", "2026-11-30", d, seconds=4, fps=2, bpms=(120,), video=False)
+                mo.build(fp.Inputs(ROOT, DB), "diary1", "2026-11-30", d, lengths=(4, 8), fps=2, bpms=(120,),
+                         video=False)
             self.assertEqual(tree(a), tree(b))
             names = set(tree(a))
             self.assertIn("index.html", names)
             self.assertIn("midi/vf-0001_loops_120bpm.mid", names)
-            self.assertEqual(len([n for n in names if n.startswith("reel/")]), len(mo.REELS))
+            self.assertEqual(len([n for n in names if n.startswith("reel/") and n.endswith(".jpg")]),
+                             len(mo.reel_options((4, 8))))
+            rows = json.loads((a / "reel" / "reels.json").read_text())
+            self.assertEqual([r["stem"] for r in rows], [o[0] for o in mo.reel_options((4, 8))])
+            for r in rows:
+                self.assertNotIn("skipped", r)
+                self.assertEqual(r["frames"], r["length"] * 2)
+                self.assertEqual(r["poem_frames"] + r["card_frames"], r["frames"])
+                self.assertEqual(sum(x[2] for x in r["shots"]), r["frames"])
+            html_body = (a / "index.html").read_text()
+            for stem, *_ in mo.reel_options((4, 8)):
+                self.assertIn(f'src="reel/{stem}.jpg"', html_body)
             page = mo.measure(fp.Inputs(ROOT, DB), "diary1", "2026-11-30")
             body = (a / "index.html").read_text().lower()
             for line in page.texts:

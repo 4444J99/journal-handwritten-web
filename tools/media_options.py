@@ -10,12 +10,14 @@ audio track never holds a daily facsimile post.
 
     python3 tools/media_options.py diary1 --date 2026-11-30 --db EXPORT \
         --out OUTSIDE_REPO/options/2026-11-30/vf-0001 \
-        [--seconds 20] [--fps 24] [--bpm 40 60 100] [--no-video]
+        [--seconds 15 30] [--fps 24] [--bpm 40 60 100] [--no-video]
 
 The folder it writes (outside the repository; nothing it renders is committed):
     index.html              the option sheet: every reel, storyboard, loop, stack and MIDI file
-    reel/<opt>.mp4          1080 x 1920 reels, silent, H.264 (one per option, see REELS)
-    reel/<opt>.jpg          six-frame storyboard of the same reel
+    reel/<M>-<place>-<N>s.mp4   1080 x 1920 reels, silent, H.264: every movement A-E x card placement
+                            (end, between, start) x length (default 15 and 30 s), see reel_options()
+    reel/<M>-<place>-<N>s.jpg   six-frame storyboard of the same reel
+    reel/reels.json         every reel's parameters: frames, poem and card frames, card start, shots
     audio/loop-<x>-<bpm>.wav   each loop alone (synthesised tones standing in for the author's voice)
     audio/stack-<bpm>.wav   loops B, C, D stacked over a timeline of twice the longest loop,
                             ducked and panned by loop A (the syllable grid), one per tempo
@@ -48,16 +50,15 @@ from pathlib import Path
 
 import numpy as np
 import PIL
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_post as fp  # noqa: E402
 
-TOOL_VERSION = "media-options/1"
+TOOL_VERSION = "media-options/2"
 FW, FH = 1080, 1920                     # reel frame (Instagram reels and stories)
 REEL_MARGIN = 60
-SPACE_META_H = 480                      # the metadata quarter of the frame, for the space-split layouts
 SR = 44100
 SCALE = (0, 3, 5, 7, 10)                # minor pentatonic, as in the record
 BASE_NOTE = 48
@@ -74,22 +75,22 @@ MOVES = {
     "D": "Score view: red playhead crosses the page; passed part lit, rest dimmed",
     "E": "Stanza by stanza: one stanza alone on screen at a time",
 }
-# (file stem, movement, layout, metadata placement). "time": the poem takes three quarters of
-# the running time and the card the last quarter; "space": the poem takes three quarters of the
-# frame and the card the remaining quarter (top or bottom) for the whole reel. The record reads
-# the author's "3/4 poem and 1/4 metadata" as time; the author's "using the tops and bottoms"
-# reads as space; both are shown.
-REELS = [
-    ("A-time-end", "A", "time", "end"),
-    ("B-time-end", "B", "time", "end"),
-    ("C-time-end", "C", "time", "end"),
-    ("D-time-end", "D", "time", "end"),
-    ("E-time-end", "E", "time", "end"),
-    ("A-time-start", "A", "time", "start"),
-    ("A-time-between", "A", "time", "between"),
-    ("A-space-top", "A", "space", "top"),
-    ("A-space-bottom", "A", "space", "bottom"),
-]
+# Where the card's quarter of the running time sits. The author's "3/4 poem and 1/4 metadata" is a
+# ratio of duration, not of frame space (#223): the poem has three quarters of the reel's frames
+# and the card the remaining quarter, placed at the end, at the stanza break, or at the start.
+PLACES = {
+    "end": "card after the poem",
+    "between": "card at the stanza break nearest the middle of the page",
+    "start": "card before the poem",
+}
+LENGTHS = (15, 30)                      # seconds; the record's "about 15 or 30 seconds"
+
+
+def reel_options(lengths=LENGTHS) -> list:
+    """(file stem, movement, placement, seconds) for every reel on the sheet, in sheet order."""
+    return [(f"{m}-{pl}-{s}s", m, pl, s) for s in lengths for m in MOVES for pl in PLACES]
+
+
 # Loops, with what drives each (the record's loop and MIDI tables).
 LOOPS = {
     "A": ("Syllable grid", "one step per syllable; one step rest per line end, three per stanza end; "
@@ -199,6 +200,27 @@ def split(n: int, k: int) -> list:
     return [n // k + (1 if i < n % k else 0) for i in range(k)]
 
 
+def quarter(frames: int) -> tuple:
+    """(poem frames, card frames): three quarters of the running time to the poem, rounded half
+    up, and the rest to the card."""
+    poem = (3 * frames + 2) // 4
+    return poem, frames - poem
+
+
+def proportional(n: int, num: int, den: int) -> int:
+    """round(n * num / den), half up, in integers."""
+    return (2 * n * num + den) // (2 * den)
+
+
+def lines_before_break(page) -> int | None:
+    """How many lines (top to bottom) come before the stanza gap the halves are cut at; None when
+    the page has no stanza gap."""
+    if page.cut is None:
+        return None
+    k = sum(1 for ln in page.lines if (ln.box[1] + ln.box[3]) / 2 < page.cut)
+    return k if 0 < k < len(page.lines) else None
+
+
 def frame_at(sub: Image.Image, fg: Image.Image, colour, sliver=None, pos=None, dy=0, shadow=None):
     """fp.framed inside a region, with an explicit position or vertical offset, and a shadow
     that may be larger than the artwork (the line-by-line reveal)."""
@@ -215,65 +237,43 @@ def frame_at(sub: Image.Image, fg: Image.Image, colour, sliver=None, pos=None, d
     return sub
 
 
-def card_font(px):
-    return ImageFont.truetype(str(fp.FONT), px)
-
-
-def card_band(rows, size):
-    """One domain of the card inside the metadata quarter: black, white text, the card's layout.
-    The type steps down from 22 px (never below 14) until the domain fits the band."""
-    out = []
-    for n, (k, val) in enumerate(rows):
-        for i, w in enumerate(fp.wrap_value(val)):
-            out.append(("%2d" % (n + 1) if i == 0 else "", k if i == 0 else "", w))
-    for font_px in range(22, 13, -1):
-        step = round(font_px * 1.41)
-        text_h = step * (len(out) - 1) + font_px
-        if text_h <= size[1] - 16:
-            break
-    else:
-        raise Refused(f"card of {len(out)} lines does not fit the {size[1]} px metadata quarter")
-    font = card_font(font_px)
-    ch = font.getlength("0")
-    band = Image.new("RGB", size, fp.PANEL_BG)
-    d = ImageDraw.Draw(band)
-    x0 = int((size[0] - 47 * ch) // 2)
-    y0 = (size[1] - text_h) // 2
-    for i, (no, k, val) in enumerate(out):
-        y = y0 + i * step
-        d.text((x0, y), no, font=font, fill=fp.NUM_INK)
-        d.text((x0 + 3 * ch, y), k, font=font, fill=fp.INK)
-        d.text((x0 + 19 * ch, y), val, font=font, fill=fp.INK)
-    return band
-
-
 class Segment:
-    """frames of one shot; render(i, n) gives the full 1080 x 1920 frame; static shots render once."""
+    """frames of one shot; render(i, n) gives the full 1080 x 1920 frame; static shots render once.
+    `brk` marks a shot that ends exactly at the stanza break."""
 
-    def __init__(self, frames, render, static, label):
-        self.frames, self.render, self.static, self.label = frames, render, static, label
+    def __init__(self, frames, render, static, label, brk=False):
+        self.frames, self.render, self.static, self.label, self.brk = frames, render, static, label, brk
+
+
+def cut_segment(seg: Segment, at: int) -> list:
+    """One moving shot as two pieces at frame `at`, the movement continuing across the cut."""
+    if not 0 < at < seg.frames:
+        return [seg]
+    head = Segment(at, lambda i, m: seg.render(i, seg.frames), seg.static, seg.label, True)
+    tail = Segment(seg.frames - at, lambda i, m: seg.render(at + i, seg.frames), seg.static, seg.label)
+    return [head, tail]
+
+
+def break_index(poem: list) -> int:
+    """Index of the first shot after the stanza break (the card goes in front of it)."""
+    for i, seg in enumerate(poem[:-1]):
+        if seg.brk:
+            return i + 1
+    raise Refused("no stanza break on this page to put the card between")
 
 
 class Reel:
-    def __init__(self, page: Page, move: str, layout: str, place: str, frames: int):
-        self.page, self.move, self.layout, self.place, self.frames = page, move, layout, place, frames
+    def __init__(self, page: Page, move: str, place: str, frames: int):
+        if move not in MOVES or place not in PLACES:
+            raise Refused(f"unknown reel option {move} {place}")
+        self.page, self.move, self.place, self.frames = page, move, place, frames
         self.bg = fp.backdrop(page.img, (FW, FH))
-        if layout == "time":
-            self.region = (0, 0, FW, FH)
-        elif place == "top":
-            self.region = (0, SPACE_META_H, FW, FH)
-        else:
-            self.region = (0, 0, FW, FH - SPACE_META_H)
-        rw, rh = self.region[2] - self.region[0], self.region[3] - self.region[1]
-        self.box = (rw - 2 * REEL_MARGIN, rh - 2 * REEL_MARGIN)
+        self.box = (FW - 2 * REEL_MARGIN, FH - 2 * REEL_MARGIN)
         self.full = fp.contain_no_enlarge(page.img, self.box)
 
-    # one poem shot drawn into the region, on the page's own backdrop
     def poem_frame(self, draw):
         frame = self.bg.copy()
-        sub = frame.crop(self.region)
-        draw(sub)
-        frame.paste(sub, self.region[:2])
+        draw(frame)
         return frame
 
     def meta_frame(self, d):
@@ -281,7 +281,10 @@ class Reel:
         return fp.framed(frame, fp.card_panel(self.page.card[fp.DOMAINS[d]]), fp.CYAN, fp.CARD_SLIVERS[d])
 
     def poem_segments(self, n: int) -> list:
+        """The poem's shots over n frames. A shot that ends at the stanza break carries brk=True;
+        a single moving shot is cut there into two pieces (B and D)."""
         p, img = self.page, self.page.img
+        before = lines_before_break(p)
         if self.move == "A":
             arts = [(img, None)]
             if p.cut is not None:
@@ -289,25 +292,45 @@ class Reel:
                 arts += [(img.crop((0, 0, img.width, y)), fp.HALF_SLIVERS[0]),
                          (img.crop((0, y, img.width, img.height)), fp.HALF_SLIVERS[1])]
             out = []
-            for (art, sl), k in zip(arts, split(n, len(arts))):
+            for j, ((art, sl), k) in enumerate(zip(arts, split(n, len(arts)))):
                 fg = fp.contain_no_enlarge(art, self.box)
                 out.append(Segment(k, lambda i, m, fg=fg, sl=sl: self.poem_frame(
-                    lambda s: frame_at(s, fg, fp.RED, sl)), True, "full page" if sl is None else "half"))
+                    lambda s: frame_at(s, fg, fp.RED, sl)), True, "full page" if sl is None else "half",
+                    brk=(j == 1)))
             return out
-        if self.move == "B":
-            rw = self.region[2] - self.region[0]
-            scale = min(1.0, (rw - 48) / img.width)
-            fg = img if scale >= 1.0 else img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
-            drift = 40
+        if self.move in ("B", "D"):
+            if self.move == "B":
+                scale = min(1.0, (FW - 48) / img.width)
+                fg = img if scale >= 1.0 else img.resize((round(img.width * scale), round(img.height * scale)),
+                                                         Image.LANCZOS)
+                drift = 40
 
-            def draw_b(i, m):
-                dy = int(round(drift - 2 * drift * (i / max(1, m - 1))))
-                return self.poem_frame(lambda s: frame_at(s, fg, fp.RED, dy=dy))
-            return [Segment(n, draw_b, False, "slow read")]
+                def draw(i, m):
+                    dy = int(round(drift - 2 * drift * (i / max(1, m - 1))))
+                    return self.poem_frame(lambda s: frame_at(s, fg, fp.RED, dy=dy))
+                label = "slow read"
+            else:
+                lit = self.full
+                dim = ImageEnhance.Brightness(lit).enhance(DIM)
+
+                def draw(i, m):
+                    x = int(round(lit.width * i / max(1, m - 1)))
+                    fg = dim.copy()
+                    if x > 0:
+                        fg.paste(lit.crop((0, 0, x, lit.height)), (0, 0))
+                    ImageDraw.Draw(fg).rectangle((max(0, x - 1), 0, min(lit.width - 1, x + 1), lit.height),
+                                                 fill=fp.RED)
+                    return self.poem_frame(lambda s: frame_at(s, fg, fp.RED))
+                label = "score view"
+            seg = Segment(n, draw, False, label)
+            if before is None:
+                return [seg]
+            # the movement is paused at the share of its frames equal to the share of lines before the break
+            return cut_segment(seg, proportional(n, before, len(p.lines)))
         if self.move == "C":
             fg = self.full
             order = sorted(p.lines, key=lambda ln: (ln.box[1], ln.box[0]))
-            counts = list(range(2, len(order), 4)) + [len(order)]
+            counts = sorted(set(range(2, len(order), 4)) | {len(order)} | ({before} if before else set()))
             out = []
             for c, k in zip(counts, split(n, len(counts))):
                 y = min(fg.height, int(math.ceil(max(ln.box[3] for ln in order[:c]) * fg.height)) + 6)
@@ -316,70 +339,53 @@ class Reel:
                 def draw_c(s, part=part):
                     pos = ((s.width - fg.width) // 2, (s.height - fg.height) // 2)
                     return frame_at(s, part, fp.RED, pos=pos)
-                out.append(Segment(k, lambda i, m, f=draw_c: self.poem_frame(f), True, f"{c} lines"))
+                out.append(Segment(k, lambda i, m, f=draw_c: self.poem_frame(f), True, f"{c} lines",
+                                   brk=(c == before)))
             return out
-        if self.move == "D":
-            lit = self.full
-            dim = ImageEnhance.Brightness(lit).enhance(DIM)
-
-            def draw_d(i, m):
-                x = int(round(lit.width * i / max(1, m - 1)))
-                fg = dim.copy()
-                if x > 0:
-                    fg.paste(lit.crop((0, 0, x, lit.height)), (0, 0))
-                ImageDraw.Draw(fg).rectangle((max(0, x - 1), 0, min(lit.width - 1, x + 1), lit.height), fill=fp.RED)
-                return self.poem_frame(lambda s: frame_at(s, fg, fp.RED))
-            return [Segment(n, draw_d, False, "score view")]
         if self.move == "E":
-            crops = [img.crop(px_box(b, img.size)) for b in stanza_boxes(p)]
+            boxes = stanza_boxes(p)
             out = []
-            for crop, k in zip(crops, split(n, len(crops))):
-                fg = fp.contain_no_enlarge(crop, self.box)
+            for b, k in zip(boxes, split(n, len(boxes))):
+                fg = fp.contain_no_enlarge(img.crop(px_box(b, img.size)), self.box)
                 out.append(Segment(k, lambda i, m, fg=fg: self.poem_frame(
                     lambda s: frame_at(s, fg, fp.RED, fp.HALF_SLIVERS[0])), True, "stanza"))
+            if p.cut is not None:
+                # the card goes in front of the first stanza below the cut
+                for j, b in enumerate(boxes[1:], 1):
+                    if (b[1] + b[3]) / 2 > p.cut:
+                        out[j - 1].brk = True
+                        break
             return out
         raise Refused(f"unknown movement {self.move}")
 
     def segments(self) -> list:
-        if self.layout == "space":
-            poem = self.poem_segments(self.frames)
-            quarters = split(self.frames, len(fp.DOMAINS))
-            bounds = np.cumsum([0] + quarters)
-            bands = [card_band(self.page.card[d], (FW, SPACE_META_H)) for d in fp.DOMAINS]
-            band_y = 0 if self.place == "top" else FH - SPACE_META_H
-            out, start = [], 0
-            # cut the poem shots at the card's quarter boundaries so every piece is one still or one move
-            for seg in poem:
-                for j in range(seg.frames):
-                    g = start + j
-                    q = int(np.searchsorted(bounds, g, side="right") - 1)
-                    if out and out[-1].key == (id(seg), q):
-                        out[-1].frames += 1
-                        continue
-                    piece = Segment(1, None, seg.static, seg.label)
-                    piece.key, piece.offset, piece.parent, piece.q = (id(seg), q), j, seg, q
-
-                    def render(i, m, piece=piece):
-                        fr = piece.parent.render(piece.offset + i, piece.parent.frames)
-                        fr.paste(bands[piece.q], (0, band_y))
-                        return fr
-                    piece.render = render
-                    out.append(piece)
-                start += seg.frames
-            return out
-        poem_n = int(round(self.frames * 3 / 4))
+        poem_n, card_n = quarter(self.frames)
         meta = [Segment(k, lambda i, m, d=d: self.meta_frame(d), True, f"card {fp.DOMAINS[d]}")
-                for d, k in enumerate(split(self.frames - poem_n, len(fp.DOMAINS)))]
+                for d, k in enumerate(split(card_n, len(fp.DOMAINS)))]
         poem = self.poem_segments(poem_n)
         if self.place == "start":
             return meta + poem
         if self.place == "between":
-            if len(poem) < 2:
-                raise Refused("between-stanza placement needs a movement made of shots")
-            cum = np.cumsum([s.frames for s in poem])[:-1]
-            at = int(np.argmin([abs(c - poem_n / 2) for c in cum])) + 1
+            at = break_index(poem)
             return poem[:at] + meta + poem[at:]
         return poem + meta
+
+
+def schedule(segments: list, fps: int) -> list:
+    """Where every shot starts and ends: (label, first frame, frames, start s, end s)."""
+    out, t = [], 0
+    for s in segments:
+        out.append((s.label, t, s.frames, round(t / fps, 3), round((t + s.frames) / fps, 3)))
+        t += s.frames
+    return out
+
+
+def card_span(segments: list, fps: int) -> dict:
+    """The card's quarter: first frame, frame count and seconds (from, to)."""
+    rows = [r for r in schedule(segments, fps) if r[0].startswith("card ")]
+    first, frames = rows[0][1], sum(r[2] for r in rows)
+    return {"card_first_frame": first, "card_frames": frames,
+            "card_from_s": round(first / fps, 3), "card_to_s": round((first + frames) / fps, 3)}
 
 
 def reel_frames(reel: Reel):
@@ -831,7 +837,8 @@ def no_poem_text(page: Page, texts: dict) -> None:
                 raise Refused(f"{name} would carry a line of the poem; nothing written")
 
 
-def sheet_html(page: Page, reels: list, loop_rows: list, stacks: list, midis: list, fps: int, bpms: list) -> str:
+def sheet_html(page: Page, reels: list, loop_rows: list, stacks: list, midis: list, fps: int, bpms: list,
+               lengths=LENGTHS) -> str:
     e = html.escape
     out = [
         "<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
@@ -841,32 +848,42 @@ def sheet_html(page: Page, reels: list, loop_rows: list, stacks: list, midis: li
         "table{border-collapse:collapse;margin:8px 0 24px}td,th{border:1px solid #ccc;padding:6px 8px;"
         "vertical-align:top;text-align:left}video{width:270px;height:480px;background:#000}"
         "img{max-width:100%}audio{width:320px}h2{margin-top:32px}"
-        "@media (prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}}</style>",
+        ".wrap{overflow-x:auto}nav a{margin-right:12px}"
+        "@media (prefers-color-scheme:dark){body{background:#111;color:#eee}td,th{border-color:#444}"
+        "a{color:#8cf}}</style>",
         "</head><body>",
         f"<h1>{e(page.vf)} · reel, audio and MIDI options</h1>",
         f"<p>Page {e(page.page_id)}. Rendered by tools/media_options.py ({TOOL_VERSION}) from the page's "
         "metadata and measurements. Nothing here is chosen. Audio is synthesised tones standing in for the "
         "author's recorded voice. Reels are silent; audio is a separate track.</p>",
         "<h2>Reels</h2>",
-        f"<p>1080 x 1920, {fps} frames a second. Layout <b>time</b>: the poem takes three quarters of the "
-        "running time and the card the last quarter. Layout <b>space</b>: the poem takes three quarters of the "
-        "frame and the card the remaining quarter for the whole reel. Nothing is shown above its true size.</p>",
-        "<table><tr><th>file</th><th>movement</th><th>layout</th><th>card placement</th><th>seconds</th>"
-        "<th>reel</th><th>storyboard (six frames)</th></tr>",
+        f"<p>1080 x 1920, {fps} frames a second, silent. Every reel shows only the page scan and the "
+        "catalogue card. The poem takes three quarters of the running time and the card the remaining "
+        "quarter, placed at the end, at the stanza break, or at the start. Movements B and D pause at the "
+        "share of their frames equal to the share of lines above the stanza break. Nothing is shown above "
+        "its true size.</p>",
+        "<table><tr><th>movement</th><th>what moves</th></tr>",
     ]
-    for r in reels:
-        if r.get("skipped"):
-            out.append(f"<tr><td>{e(r['stem'])}</td><td>{e(r['move'])} · {e(MOVES[r['move']])}</td>"
-                       f"<td>{e(r['layout'])}</td><td>{e(r['place'])}</td><td></td>"
-                       f"<td colspan=\"2\">not rendered for this page: {e(r['skipped'])}</td></tr>")
-            continue
-        vid = (f'<video controls preload="metadata" src="reel/{e(r["stem"])}.mp4"></video>'
-               if r.get("mp4") else "not rendered (--no-video)")
-        out.append(f"<tr><td>{e(r['stem'])}</td><td>{e(r['move'])} · {e(MOVES[r['move']])}</td>"
-                   f"<td>{e(r['layout'])}</td><td>{e(r['place'])}</td><td>{r['seconds']}</td><td>{vid}</td>"
-                   f'<td><img src="reel/{e(r["stem"])}.jpg" alt="storyboard {e(r["stem"])}"></td></tr>')
-    out.append("</table><p>Length options from the record: about 15, 30 or 60 seconds, or one full audio "
-               "cycle; rerender with --seconds N.</p>")
+    out += [f"<tr><td>{k}</td><td>{e(v)}</td></tr>" for k, v in MOVES.items()]
+    out += ["</table><table><tr><th>card placement</th><th>where</th></tr>"]
+    out += [f"<tr><td>{k}</td><td>{e(v)}</td></tr>" for k, v in PLACES.items()]
+    out.append("</table><nav>" + "".join(f'<a href="#reels-{s}s">{s} s</a>' for s in lengths) + "</nav>")
+    for secs in lengths:
+        out += [f'<h3 id="reels-{secs}s">{secs} seconds</h3>', '<div class="wrap"><table><tr><th>file</th>'
+                "<th>movement</th><th>card placement</th><th>frames</th><th>poem</th><th>card</th>"
+                "<th>reel</th><th>storyboard (six frames)</th></tr>"]
+        for r in (r for r in reels if r["length"] == secs):
+            head = f"<tr><td>{e(r['stem'])}</td><td>{e(r['move'])}</td><td>{e(r['place'])}</td>"
+            if r.get("skipped"):
+                out.append(head + f"<td colspan=\"5\">not rendered for this page: {e(r['skipped'])}</td></tr>")
+                continue
+            vid = (f'<video controls muted preload="none" src="reel/{e(r["stem"])}.mp4"></video>'
+                   if r.get("mp4") else "not rendered (--no-video)")
+            out.append(head + f"<td>{r['frames']}</td><td>{r['poem_frames']} frames<br>{r['poem_s']} s</td>"
+                       f"<td>{r['card_frames']} frames<br>{r['card_from_s']}–{r['card_to_s']} s</td><td>{vid}</td>"
+                       f'<td><img loading="lazy" src="reel/{e(r["stem"])}.jpg" alt="storyboard {e(r["stem"])}"></td></tr>')
+        out.append("</table></div>")
+    out.append("<p>Other lengths: rerender with --seconds N [N ...].</p>")
     out += ["<h2>Loops, each alone</h2>",
             "<table><tr><th>loop</th><th>driven by</th>" + "".join(f"<th>{b} BPM</th>" for b in bpms) + "</tr>"]
     for row in loop_rows:
@@ -894,7 +911,7 @@ def sheet_html(page: Page, reels: list, loop_rows: list, stacks: list, midis: li
 
 # ------------------------------------------------------------------ build
 
-def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, seconds: int = 20, fps: int = 24,
+def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, lengths=LENGTHS, fps: int = 24,
           bpms=(40, 60, 100), video: bool = True) -> dict:
     page = measure(inp, page_id, date)
     if video and not shutil.which("ffmpeg"):
@@ -905,20 +922,23 @@ def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, seconds: int =
         if d.is_dir():
             shutil.rmtree(d)
         d.mkdir(parents=True)
-    frames = seconds * fps
 
     reels = []
-    for stem, move, layout, place in REELS:
-        reel = Reel(page, move, layout, place, frames)
+    for stem, move, place, secs in reel_options(lengths):
+        row = {"stem": stem, "move": move, "place": place, "length": secs, "fps": fps, "frames": secs * fps}
+        reel = Reel(page, move, place, secs * fps)
         try:
-            reel.segments()
+            segs = reel.segments()
         except Refused as e:          # e.g. no stanza gap to put the card between: listed, not rendered
-            reels.append({"stem": stem, "move": move, "layout": layout, "place": place, "mp4": False,
-                          "skipped": str(e), "seconds": None})
+            reels.append({**row, "mp4": False, "skipped": str(e)})
             continue
+        poem_n, _ = quarter(reel.frames)
+        row.update(card_span(segs, fps), poem_frames=poem_n, poem_s=round(poem_n / fps, 3),
+                   shots=[list(x) for x in schedule(segs, fps)])
         mp4 = out_dir / "reel" / f"{stem}.mp4" if video else None
         info = render_reel(reel, fps, mp4, out_dir / "reel" / f"{stem}.jpg")
-        reels.append({"stem": stem, "move": move, "layout": layout, "place": place, "mp4": video, **info})
+        reels.append({**row, "mp4": video, **info})
+    (out_dir / "reel" / "reels.json").write_text(json.dumps(reels, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
     lp = loops(page)
     loop_rows = []
@@ -946,8 +966,9 @@ def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, seconds: int =
         (out_dir / "midi" / f).write_bytes(data)
         midis.append({"file": f, "tracks": info["tracks"]})
 
-    index = sheet_html(page, reels, loop_rows, stacks, midis, fps, list(bpms))
-    no_poem_text(page, {"index.html": index})
+    index = sheet_html(page, reels, loop_rows, stacks, midis, fps, list(bpms), list(lengths))
+    no_poem_text(page, {"index.html": index,
+                        "reel/reels.json": (out_dir / "reel" / "reels.json").read_text(encoding="utf-8")})
     (out_dir / "index.html").write_text(index, encoding="utf-8")
 
     rel = lambda p: str(Path(p).relative_to(inp.root))  # noqa: E731
@@ -955,7 +976,7 @@ def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, seconds: int =
     manifest = {
         "tool": TOOL_VERSION, "pillow": PIL.__version__, "numpy": np.__version__,
         "ffmpeg": ffmpeg_version() if video else None, "page": page_id, "id": page.vf, "date": date,
-        "seconds": seconds, "fps": fps, "bpm": list(bpms), "chosen": None,
+        "seconds": list(lengths), "fps": fps, "bpm": list(bpms), "chosen": None,
         "inputs": {rel(scan): sha256_bytes(page.scan_bytes),
                    rel(inp.canon_path): sha256_bytes(inp.canon_path.read_bytes()),
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
@@ -981,7 +1002,7 @@ def main(argv=None) -> int:
     ap.add_argument("--date", required=True, help="the card's entered/rev.date, YYYY-MM-DD")
     ap.add_argument("--db", type=Path, help="Studio export (COLLECTION/ID.json) for the reviewed line readings")
     ap.add_argument("--out", type=Path, required=True, help="output folder (keep it outside the repository)")
-    ap.add_argument("--seconds", type=int, default=20)
+    ap.add_argument("--seconds", type=int, nargs="+", default=list(LENGTHS), help="reel lengths (default 15 30)")
     ap.add_argument("--fps", type=int, default=24)
     ap.add_argument("--bpm", type=int, nargs="+", default=[40, 60, 100])
     ap.add_argument("--no-video", action="store_true", help="storyboards only, no MP4 (no ffmpeg needed)")
@@ -990,12 +1011,12 @@ def main(argv=None) -> int:
     except SystemExit as e:
         return 0 if e.code == 0 else 64
     try:
-        if not 4 <= args.seconds <= 180 or not 1 <= args.fps <= 60 or any(not 20 <= b <= 240 for b in args.bpm):
+        if any(not 4 <= x <= 180 for x in args.seconds) or not 1 <= args.fps <= 60 or any(not 20 <= b <= 240 for b in args.bpm):
             raise Refused("--seconds 4..180, --fps 1..60, --bpm 20..240")
         out = args.out.resolve()
         if ROOT in out.parents or out == ROOT:
             raise Refused("--out must be outside the repository (rendered media is never committed)")
-        res = build(fp.Inputs(ROOT, args.db), args.page, args.date, out, args.seconds, args.fps,
+        res = build(fp.Inputs(ROOT, args.db), args.page, args.date, out, tuple(dict.fromkeys(args.seconds)), args.fps,
                     tuple(args.bpm), not args.no_video)
         print(f"{res['reels']} reels, {res['loops']} loops, {res['stacks']} stacks, {res['midi']} MIDI files")
         print(Path(res["dir"]) / "index.html")
