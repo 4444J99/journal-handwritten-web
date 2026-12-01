@@ -25,7 +25,9 @@ a fixed `001..100` slot list:
 
 `source/chronology.json` is the **Grand Chronology** across all lanes: `physical_codex_order`
 keeps the unbroken notebook sequence and `amalgamated_chronological_order` interleaves confirmed
-witnesses from every lane. Curated arrangements and editions — including any 100-poem selection
+witnesses from every lane. It is written by `tools/build_chronology.py` from
+`source/witness_links.json` (written by `tools/match_witnesses.py`); neither file has been
+generated in this repository yet. Curated arrangements and editions — including any 100-poem selection
 or an Instagram Round 1 schedule — are downstream projections of that chronology, not identities
 baked into the corpus. `digitized_at` is scan provenance only and never a composition-date
 bound. Candidate links stay `pending_review` until the author confirms them.
@@ -40,40 +42,69 @@ the evidence for each bound and explicit open ends. The card, the caption and th
 that one value, and `date_range.py report` lists pieces whose shown date disagrees
 ([docs/dates.md](docs/dates.md)).
 
-## Current engineering state — November 6, 2026
+## Current state — facsimile launch, November 30, 2026
 
-The integration adds a reconstructed canonical source and deterministic data rebuild,
-actual private Studio entry points for notes and artifact previews, shared reader
-lifecycle and version navigation, immutable evidence storage, and exact-output
-release checks. The original missing generators were not recovered. Their bounded
-replacement preserves the current HTML templates, raw transcripts, stable identities
-and image bytes. See the [source contract](docs/contracts/canonical-source.md),
-[integration record](docs/chats/2026-11-06-integration-closeout.md), and
-[release/artifact contract](docs/integration/exact-output-and-private-artifacts.md).
+The release lane the author set (recorded in [docs/decisions.md](docs/decisions.md) and issue
+#207) is the facsimile lane: the tools build one package per notebook page and record what the
+author says was posted. No tool posts anything, changes `release/public.json` or `exports/`,
+confirms or corrects a line, or sorts a piece. `release/public.json` is still empty, so the public
+build (below) carries no pieces yet.
 
-- Source: 123 pages, 126 pieces, 156 versions and 2,190 line IDs. All 38 preserved
-  reviews are applied as overlays: 33 confirmations and five corrections. Raw
-  originals remain available for stale-review checks.
-- Reconstruction: `python3 tools/source_foundation.py validate`, followed by
-  `rebuild` (dry run) or `rebuild --write`. `apply-reviews --help`, `backup --help`,
-  `restore --help` and `ingest-photo --help` document controlled updates and recovery.
-- Studio: the Cloudflare implementation is the tested persistence route. Its nine
-  collections include append-only notes, contributions and artifacts. Local tests
-  exercise save, reload, restart, export, independent restore, forks and unrelated
-  table preservation. New studio links expose private workbenches through the same API.
-- Reader: exact piece/version links, selected-version bounds and cleanup use one
-  lifecycle. Missing line geometry retains page/text fallback; no author mapping is
-  inferred. Audio and realization previews require explicit invocation.
-- Publication: `release/public.json` remains empty. A private packet or passing
-  technical check does not provide author clearance or execution authority.
+Counts as of this state. Each is what the named command prints today, and
+`tests/test_readme_paths.py` reruns every command and fails when a count here no longer matches:
 
-The hosted studio was reported deployed behind Access in the November 5 record.
-This integration's local acceptance does not establish deployed save/reload,
-rejection of a second real identity, current dashboard configuration, or physical
-phone acceptance. Those owner checks remain in #104. The native Claude artifact
-route has an almost-full historical file map and unverified conditional writes;
-it does not inherit the Cloudflare route's guarantees. GitHub runner state and
-local test results are recorded separately; no billing or security setting is changed.
+| Count | Value | Command | Printed as |
+|---|---:|---|---|
+| notebook pages | 123 | `python3 tools/source_foundation.py validate` | `pages` |
+| pieces | 126 | `python3 tools/source_foundation.py validate` | `pieces` |
+| versions | 156 | `python3 tools/source_foundation.py validate` | `versions` |
+| line ids | 2190 | `python3 tools/source_foundation.py validate` | `lines` |
+| preserved author reviews applied | 38 | `python3 tools/source_foundation.py validate` | `reviews` |
+| pages posted | 1 | `python3 tools/facsimile_post.py report` | `Posted (` |
+| pages in the reader's facsimile index | 89 | `python3 tools/build_edition.py` | `facsimile pages:` |
+| typeset edition pages | 1 | `python3 tools/build_edition.py` | `editions:` |
+
+- **Posted.** `release/facsimile/posted.json` records page `diary1` as posted on 2026-11-30;
+  `python3 tools/facsimile_post.py history` lists every posting, withdrawal, re-post and re-date
+  (`tools/release_list.py`).
+- **The lighter facsimile gate.** `tools/facsimile_gate.py` runs four checks per page (no other
+  piece exposed, no visibility-flagged page, file metadata stripped, the caption is the catalogue
+  card); `tools/facsimile_post.py` builds the packages, slates the queue in notebook order and
+  keeps the posting log. Reference: [docs/facsimile.md](docs/facsimile.md).
+- **The daily operator page.** [docs/release-daily.md](docs/release-daily.md):
+  `python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS` runs the posted sweep, the
+  queue, the edition and notebook-map refresh, the posting-log check and the batch check in
+  order, as a dry run unless `--write` is given.
+- **The hand-off batch.** `python3 tools/facsimile_batch.py write` gathers the ready packages into
+  one checkable folder (images, `manifest.json`, `manifest.csv`, `HANDOFF.md`) and
+  `facsimile_batch.py check DIR` verifies it. Posting times come only from
+  `release/facsimile/cadence.json`, which stays null until the author states a cadence.
+- **The edition.** `tools/build_edition.py` writes `site/edition/` (one typeset page per piece
+  whose every line the author has verified) and `site/data/cards.json`, the reader's facsimile
+  index ([docs/edition.md](docs/edition.md)).
+- **The public build's extras** (`tools/build_public.py`, released pieces only): the printable
+  broadside (`tools/broadside.py`, [docs/broadside.md](docs/broadside.md)), the Cite control's
+  data (`tools/cite.py`, [docs/cite.md](docs/cite.md)), short links and the link-in-bio index
+  (`tools/short_links.py`, [docs/short-links.md](docs/short-links.md)) and share cards
+  (`tools/share_cards.py`, [docs/share.md](docs/share.md)).
+- **Studio.** The **Verify** tab (`studio/verify-flow.mjs`, [docs/verify-flow.md](docs/verify-flow.md))
+  walks the lines still to verify, one at a time, and records the same review documents as the
+  Review tab. `studio-cf/backup.py` writes one dated, checksummed backup file of every collection
+  and restores it exactly (operator steps in [docs/release-daily.md](docs/release-daily.md)). The
+  **Waiting** tab reads `studio/data/waiting.json`, built by `tools/author_waiting.py`
+  ([docs/waiting.md](docs/waiting.md)); it is read-only and marks nothing done.
+- **Asks roll-up.** [docs/asks.md](docs/asks.md) lists every ask in the chat-record ledgers with
+  its state, built by `python3 tools/asks.py` from the snapshot `docs/asks/ledgers.json`.
+- **Notebook map.** [docs/notebooks/README.md](docs/notebooks/README.md)
+  (`python3 tools/notebook_map.py --write`) shows every page with its pieces, flags, gate result,
+  package and release state.
+
+Earlier engineering record: the November 6 integration added the reconstructed canonical source
+and deterministic rebuild ([source contract](docs/contracts/canonical-source.md),
+[integration record](docs/chats/2026-11-06-integration-closeout.md),
+[release/artifact contract](docs/integration/exact-output-and-private-artifacts.md)). Its owner
+checks on the hosted studio (deployed save and reload, a second real identity, physical phone
+acceptance) remain in #104.
 
 ## Running the local gate
 
@@ -84,7 +115,7 @@ Python packages in `requirements.txt` (Pillow, fonttools, brotli, Markdown, nump
 ```
 python3 tools/bootstrap_env.py     # once per checkout: creates .venv and installs requirements.txt
 npm install -g wrangler            # once per machine, if `wrangler` is not on PATH (studio-cf suites)
-python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, phone-viewports, speed-budget, studio-cf-py, studio-cf-node
+python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, phone-viewports, speed-budget, studio-cf-py, studio-cf-node, release-gate
 ```
 
 `ci_local.py` uses `.venv/bin/python` automatically, or `--python PATH`; with required packages
@@ -262,8 +293,8 @@ canvas downloads about 2.0 MB in 6 requests.
 | Request | Size | Notes |
 |---|---|---|
 | `index.html` | 225 KB | includes the 40 KB font as base64, re-sent with every page change |
-| `data/j.json` | 209 KB | fetched with `cache: "no-cache"`, so revalidated on every visit |
-| canvas line atlases `k0`, `k1` | 817 + 764 KB | `img/a/`, needed for the first view |
+| `site/data/j.json` | 209 KB | fetched with `cache: "no-cache"`, so revalidated on every visit |
+| canvas line atlases `k0`, `k1` | 817 + 764 KB | `site/img/a/`, needed for the first view |
 | page scans | 4–430 KB each | loaded as they come into view |
 
 Improvements available now that there is a build step (none applied yet):
@@ -295,7 +326,7 @@ documented one (`docs/plan.md`, "Rebuild order"). It cannot be run from the repo
 | 1 | Back up, then apply the studio's reviews to the transcripts | `review_build/apply_reviews.py` (backs up first, `--dry-run`) | export of `reviews`, `decisions`, `versions`, `release`, `batches`, `rconfig` | transcripts and `archive/data/journal.json` | no |
 | 2 | Build the studio data and page | `review_build/build_data.py`, then `review_build/assemble.py` | updated archive | `studio/data/review.json`, `studio/index.html` | no |
 | 3 | Build the merged piece | `app_build/build.py`, then `app_build/assemble.py` | updated archive | `site/` (`index.html`, `data/j.json`, images) | no |
-| 4 | Check and publish | `python3 tools/check.py` (`--write` after an intended change); `tools/studio_files.py` (studio artifact files map); `tools/build_public.py` (public site) | the repository | `MANIFEST.sha256`; the public build | yes |
+| 4 | Check and publish | `python3 tools/check.py` (`--write` after an intended change); `tools/studio_files.py` (studio artifact files map); `tools/build_public.py` (public site) | the repository | the `manifest/` shards; the public build | yes |
 
 New handwritten versions enter before step 1: `app_build/ingest_version.py PHOTO --piece PIECE_ID`
 (or `--piece new`) straightens the photo, cleans it and finds line boxes, staged as
