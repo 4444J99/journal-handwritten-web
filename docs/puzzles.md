@@ -1,4 +1,4 @@
-# Puzzle layer: book cipher, Key Sheet and answer locks
+# Puzzle layer: word book cipher and answer locks
 
 Issues #52 and #53. The author wants a game layer: material that is locked, ciphered or hidden,
 with every clue, hidden sentence and hint written by him (docs/decisions.md, 2026-11-03). This
@@ -7,7 +7,9 @@ a key, a clue or a hint, and no puzzle surface is added to the reader until the 
 his material and decides the open questions below.
 
 Tools: `tools/book_cipher.py` (Python, the author's side) and `site/puzzle-lock.mjs` (the
-reader's side, not yet loaded by any page). Contract: `docs/contracts/key-sheet-cipher.md`.
+reader's side, not yet loaded by any page). The Key Sheet itself (symbols keyed to glyph and word
+atoms of the source-region manifest) is `tools/key_sheet.py`; contract:
+`docs/contracts/key-sheet-cipher.md`. `book_cipher.py` needs no key and no manifest.
 
 ## The book
 
@@ -24,7 +26,7 @@ Addresses are `page:line:word`, all 1-based:
 
 | part | counts |
 |---|---|
-| page | place in notebook order (`diary1` is 1, the same number as its permanent id `vf-0001`) |
+| page | the page id (`diary1`), as `tools/key_sheet.py` writes references |
 | line | every line of every text block on that page, in page order, as it can be counted on the scan |
 | word | words of the author's reading of that line; struck-through passages are left out, inserted words count |
 
@@ -41,21 +43,6 @@ Keep the sentence in a file outside the repository (the tool refuses a path insi
 every missing word; nothing is guessed or swapped. Where a word has several sources, `--seed`
 chooses reproducibly and avoids repeating a coordinate while another is free. `decode` reads a
 cipher back, to check it before use.
-
-## Key Sheet
-
-A key sheet maps each symbol of the author's alphabet to one word position (shape in the
-contract). The sheet, its alphabet and its order are his.
-
-    python3 tools/book_cipher.py keysheet-check  --key ~/private/key.json
-    python3 tools/book_cipher.py keysheet-encode --key ~/private/key.json --plaintext-file ~/private/week.txt
-
-`keysheet-check` enforces the contract: every entry on a settled, shown, unvetoed line; the page
-and word inside it; every symbol covered; a symbol with several entries only with a recorded
-`disambiguation` rule; and no `plaintext`, `solution`, `answer`, `clue`, `hint` or `message`
-field anywhere. `keysheet-encode` turns a sentence into the sequence of entries with each line's
-box on the scan (fractions of the page), which is where the glyphs are cropped from; it stops on
-any letter the sheet lacks.
 
 ## Answer locks
 

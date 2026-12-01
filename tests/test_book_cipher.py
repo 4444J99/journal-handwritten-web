@@ -1,4 +1,4 @@
-"""Book cipher, Key Sheet and answer locks (journal-handwritten-web #52, #53).
+"""Word book cipher and answer locks (journal-handwritten-web #52, #53).
 
 Synthetic fixtures only: invented pages, readings and reviews; no poem text. One test reads the
 real repository data but asserts only counts and round trips, never words.
@@ -77,18 +77,18 @@ class BookIndex(unittest.TestCase):
 
     def test_coordinates(self):
         b = book()
-        # page = notebook order, line = across blocks on the page, word = in the author's reading
-        self.assertEqual(b.word_at(1, 1, 3), "charlie")
-        self.assertEqual(b.word_at(1, 2, 2), "foxtrot")
-        self.assertEqual(b.word_at(1, 3, 2), "quebec")
-        self.assertEqual(b.word_at(2, 2, 2), "alpha")
-        self.assertIsNone(b.word_at(1, 1, 4))
-        self.assertIsNone(b.word_at(3, 1, 1))
-        self.assertEqual(b.sources["alpha"], [(1, 1, 1), (2, 2, 2)])
+        # page = page id, line = across blocks on the page, word = in the author's reading
+        self.assertEqual(b.word_at("pg1", 1, 3), "charlie")
+        self.assertEqual(b.word_at("pg1", 2, 2), "foxtrot")
+        self.assertEqual(b.word_at("pg1", 3, 2), "quebec")
+        self.assertEqual(b.word_at("pg2", 2, 2), "alpha")
+        self.assertIsNone(b.word_at("pg1", 1, 4))
+        self.assertIsNone(b.word_at("pg3", 1, 1))
+        self.assertEqual(b.sources["alpha"], [("pg1", 1, 1), ("pg2", 2, 2)])
 
     def test_veto_removes_line(self):
         b = book(veto={"pg2-0-1"})
-        self.assertEqual(b.sources["alpha"], [(1, 1, 1)])
+        self.assertEqual(b.sources["alpha"], [("pg1", 1, 1)])
         self.assertNotIn("kilo", b.sources)
 
     def test_corrected_line_not_yet_shown_is_left_out(self):
@@ -113,7 +113,7 @@ class BookCipher(unittest.TestCase):
     def test_seed_reproducible_and_spreads(self):
         b = book()
         self.assertEqual(bc.encode(b, "alpha alpha", seed="x"), bc.encode(b, "alpha alpha", seed="x"))
-        self.assertEqual(set(bc.encode(b, "alpha alpha", seed=1)), {(1, 1, 1), (2, 2, 2)})
+        self.assertEqual(set(bc.encode(b, "alpha alpha", seed=1)), {("pg1", 1, 1), ("pg2", 2, 2)})
 
     def test_gap_stops_without_guessing(self):
         with self.assertRaises(bc.Stop) as cm:
@@ -124,59 +124,11 @@ class BookCipher(unittest.TestCase):
 
     def test_decode_bad_coordinate(self):
         with self.assertRaises(bc.Stop):
-            bc.decode(book(), [(9, 9, 9)])
+            bc.decode(book(), [("pg9", 9, 9)])
         with self.assertRaises(bc.Stop):
-            bc.parse_coords("1:2 x")
-
-
-def key(**kw):
-    k = {"key_id": "synthetic-key", "alphabet": ["a", "b"],
-         "entries": [{"symbol": "a", "page_id": "pg1", "line_id": "pg1-0-0", "word_ordinal": 0},
-                     {"symbol": "b", "page_id": "pg1", "line_id": "pg1-0-0", "word_ordinal": 1}]}
-    k.update(kw)
-    return k
-
-
-class KeySheet(unittest.TestCase):
-    def test_sound_key(self):
-        self.assertEqual(bc.check_key(book(), key()), [])
-
-    def test_contract_invariants(self):
-        b = book()
-        bad = key(entries=[{"symbol": "a", "page_id": "pg3", "line_id": "pg3-0-0", "word_ordinal": 0},
-                           {"symbol": "b", "page_id": "pg2", "line_id": "pg1-0-0", "word_ordinal": 5},
-                           {"symbol": "c", "page_id": "pg1", "line_id": "pg1-0-0", "word_ordinal": 0}])
-        errs = "\n".join(bc.check_key(b, bad))
-        self.assertIn("'pg3-0-0' is not a settled", errs)        # Reserve line refused
-        self.assertIn("not 'pg2'", errs)                         # wrong page
-        self.assertIn("word_ordinal 5", errs)                    # outside the line
-        self.assertIn("'c' is not in the alphabet", errs)
-        self.assertIn("no entry for symbol(s): b", "\n".join(bc.check_key(b, key(entries=key()["entries"][:1]))))
-
-    def test_vetoed_line_refused(self):
-        self.assertTrue(bc.check_key(book(veto={"pg1-0-0"}), key()))
-
-    def test_no_solution_fields(self):
-        errs = bc.check_key(book(), key(meta={"Clue": "x"}, plaintext="x"))
-        self.assertEqual(sum("solution or clue" in e for e in errs), 2)
-
-    def test_duplicates_need_rule(self):
-        k = key()
-        k["entries"].append({"symbol": "a", "page_id": "pg2", "line_id": "pg2-0-0", "word_ordinal": 0})
-        self.assertTrue(any("disambiguation" in e for e in bc.check_key(book(), k)))
-        k["disambiguation"] = "first entry"
-        self.assertEqual(bc.check_key(book(), k), [])
-
-    def test_encode_sequence(self):
-        seq = bc.keysheet_encode(book(), key(), "Ab a")
-        self.assertEqual([s["coordinate"] for s in seq], ["1:1:1", "1:1:2", "1:1:1"])
-        self.assertEqual(len(seq[0]["line_box"]), 4)
-
-    def test_encode_gap_stops(self):
+            bc.parse_coords("pg1:2 x")
         with self.assertRaises(bc.Stop):
-            bc.keysheet_encode(book(), key(), "abc")
-        with self.assertRaises(bc.Stop):
-            bc.keysheet_encode(book(), key(alphabet=["a"]), "a")
+            bc.parse_coords("pg1:0:1")
 
 
 class Locks(unittest.TestCase):

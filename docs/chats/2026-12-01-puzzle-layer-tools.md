@@ -1,16 +1,17 @@
-# Puzzle layer: book cipher, Key Sheet and answer locks (JHW #53)
+# Puzzle layer: word book cipher and answer locks (JHW #53)
 
 Cloud worker session for issue #53 (record `2026-11-03-cipher-puzzles-and-handwriting`, exchange 02).
 
 ## Produced
 
-- `tools/book_cipher.py`: `index`, `encode` / `decode` (`page:line:word` book cipher over the
-  author-reviewed lines the reader shows), `keysheet-check` / `keysheet-encode` (the Key Sheet
-  contract's invariants, sequence with each line's box for glyph cropping), `lock` / `unlock`
-  (AES-256-GCM under PBKDF2 of the normalised answer). Sentences, keys, answers and the veto
-  list are read from files outside the repository; the tool refuses a path inside it.
+- `tools/book_cipher.py`: `index`, `encode` / `decode` (keyless `page:line:word` word book cipher
+  over the author-reviewed lines the reader shows, same reference form as `tools/key_sheet.py`),
+  `lock` / `unlock` (AES-256-GCM under PBKDF2 of the normalised answer). Sentences, answers and the
+  veto list are read from files outside the repository; the tool refuses a path inside it.
+- The Key Sheet itself landed from #52 in the same day (`tools/key_sheet.py`, #333); this
+  change was trimmed to not duplicate it, and the contract points to both tools.
 - `site/puzzle-lock.mjs`: the browser side of the lock (WebCrypto), not loaded by any page yet.
-- `docs/puzzles.md`; `docs/contracts/key-sheet-cipher.md` status updated.
+- `docs/puzzles.md`; `docs/contracts/key-sheet-cipher.md` names the companion tool.
 - Tests: `tests/test_book_cipher.py` (synthetic pages, no poem text), `tests/test_puzzle_lock.mjs`
   (opens an envelope the Python tool sealed).
 - `cryptography` added to `requirements.txt` and the gate's module preflight.
