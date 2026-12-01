@@ -175,7 +175,7 @@ class CardUniformity(unittest.TestCase):
             cls.cards[pid] = {d: card[d] for d in fp.DOMAINS}
 
     def lines_of(self, pid):
-        return sum(len(fp.wrap_value(v)) for d in fp.DOMAINS for _, v in self.cards[pid][d])
+        return sum(len(fp.wrap_value(v)) for d in fp.DOMAINS for _, v in fp.slide_rows(d, self.cards[pid][d]))
 
     def nulls_of(self, pid):
         return sum(v == "null" for d in fp.DOMAINS for _, v in self.cards[pid][d])
@@ -211,8 +211,9 @@ class CardUniformity(unittest.TestCase):
         for pid, card in self.cards.items():
             for d in fp.DOMAINS:
                 with self.subTest(page=pid, domain=d):
-                    measure_panel(self, card[d], f"{pid} {d}")
-                    widths.add(fp.card_panel(card[d]).width)
+                    rows = fp.slide_rows(d, card[d])   # the caption-only fields are not drawn (#253)
+                    measure_panel(self, rows, f"{pid} {d}")
+                    widths.add(fp.card_panel(rows).width)
         self.assertEqual(len(widths), 1)
 
     def test_sampled_slides_are_centred_and_uniform(self):
@@ -223,7 +224,7 @@ class CardUniformity(unittest.TestCase):
         for pid in sorted(picks):
             for i, d in enumerate(fp.DOMAINS):
                 with self.subTest(page=pid, domain=d):
-                    x0, _, x1, _ = measure_slide(self, self.cards[pid][d], i + 1, f"{pid} {d}")
+                    x0, _, x1, _ = measure_slide(self, fp.slide_rows(d, self.cards[pid][d]), i + 1, f"{pid} {d}")
                     boxes.add((x0, x1))
         for name, rows in synthetic_cards().items():
             with self.subTest(card=name):

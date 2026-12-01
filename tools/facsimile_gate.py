@@ -23,12 +23,13 @@ checks, each computed from data in this repository and the Studio export:
                rendered from the record, with an honest date range for
                "written" (a year range or a year marked "est.", with a basis
                key present), at most five tags, no #versforms, no URL and at
-               most 2,200 characters.
+               most 2,200 characters. (Five tags are required, #253: the build derives
+               exactly five, facsimile_post.tags_for, and the audit re-derives them.)
 
 Each check returns (ok, detail). report_lines() renders the four-line report.
 
-check_limits() (below, #278) holds the built package to Instagram's carousel limits
-and the square format; limits_lines() renders its report (limits.txt).
+check_limits() (below, #278) holds the built package to Instagram's limits and the
+post format (one 1080 x 1350 image, #253); limits_lines() renders its report (limits.txt).
 No check reads or prints poem text.
 """
 from __future__ import annotations
@@ -160,23 +161,26 @@ def passed(results: dict[str, tuple[bool, str]]) -> bool:
 # ------------------------------------------------------------------ platform limits (#278)
 #
 # A package must post in a minute, so before the author opens it every slide and text is held
-# to Instagram's carousel limits and to the tool's own square format. These checks are separate
+# to Instagram's limits and to the tool's own post format (one 1080 x 1350 image, #253). These checks are separate
 # from the four-check lighter gate above (the author's gate, #207): the gate says whether a page
 # may go out; the limits say whether the package as built can be posted as it is. The report is
 # written to limits.txt, one line per check, in the same `N name PASS|FAIL  detail` form.
 #
-#   size      every slide is the square the tooling targets (SLIDE_SIZE) and a readable JPEG
-#   scale     no slide shows the scan above its true size: the page art and the blurred
-#             backdrop are never enlarged (from the slide geometry the build records)
+#   size      every slide is the size the tooling targets (SLIDE_SIZE) and a readable JPEG
+#   scale     no slide shows the scan above its true size: the page art (and a backdrop made
+#             from it, where a slide has one) is never enlarged (from the slide geometry the build records)
 #   caption   at most CAPTION_MAX characters
-#   tags      at most PLATFORM_TAGS_MAX hashtags, counted in tags.txt and in the caption
+#   tags      at most PLATFORM_TAGS_MAX hashtags, counted in tags.txt and in the caption (five on
+#             posts and reels since December 2025, from web sources; #253 findings)
 #   slides    1 to SLIDES_MAX slides
-#   alt       alt.txt has exactly one non-empty `Slide N: ...` line for each slide, in order
+#   alt       alt.txt has exactly one non-empty `Slide N: ...` line for each slide, in order, each
+#             text at most ALT_MAX characters (about 100 in the composer; #253 findings)
 #   metadata  no slide carries Exif/XMP, ICC, IPTC, another APPn or a comment segment
 
-SLIDE_SIZE = (1080, 1080)
+SLIDE_SIZE = (1080, 1350)
 SLIDES_MAX = 10
-PLATFORM_TAGS_MAX = 30
+PLATFORM_TAGS_MAX = 5
+ALT_MAX = 100
 LIMIT_NAMES = ("size", "scale", "caption", "tags", "slides", "alt", "metadata")
 HASHTAG_RE = re.compile(r"(?<![\w#&])#\w+")
 ALT_LINE_RE = re.compile(r"^Slide (\d+): (.*)$")
@@ -235,7 +239,8 @@ def check_slide_size(paths: list[Path], size: tuple[int, int] = SLIDE_SIZE) -> t
 def check_scale(slide_names: list[str], geometry) -> tuple[bool, str]:
     """geometry: one entry per slide that shows the scan, {"slide", "scan": [w, h] (the scan's true
     size), "source": [w, h] (the part of the scan drawn), "drawn": [w, h] (its size on the slide),
-    "backdrop": [w, h] (the scan's size in the backdrop)}. Any size above the scan's fails."""
+    "backdrop": [w, h] (the scan's size in the backdrop; absent when the slide has none)}. Any size
+    above the scan's fails."""
     if not isinstance(geometry, list) or not geometry:
         return False, "no slide geometry recorded, so the scale cannot be checked"
     problems, seen = [], set()
@@ -250,7 +255,8 @@ def check_scale(slide_names: list[str], geometry) -> tuple[bool, str]:
         if name in seen:
             problems.append(f"{name}: listed twice")
         seen.add(name)
-        scan, src, drawn, back = (_dims(g.get(k)) for k in ("scan", "source", "drawn", "backdrop"))
+        scan, src, drawn = (_dims(g.get(k)) for k in ("scan", "source", "drawn"))
+        back = _dims(g.get("backdrop")) if "backdrop" in g else scan
         if None in (scan, src, drawn, back):
             problems.append(f"{name}: geometry incomplete")
             continue
@@ -301,6 +307,8 @@ def check_alt(alt: list[str], n_slides: int) -> tuple[bool, str]:
         if k in have:
             problems.append(f"slide {k} has two lines")
         have[k] = m.group(2).strip()
+        if len(have[k]) > ALT_MAX:
+            problems.append(f"slide {k}: alt text of {len(have[k])} characters (at most {ALT_MAX})")
     missing = [k for k in range(1, n_slides + 1) if not have.get(k)]
     if missing:
         problems.append("no alt text for slide " + ", ".join(str(k) for k in missing))

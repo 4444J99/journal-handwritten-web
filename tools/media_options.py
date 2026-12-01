@@ -313,7 +313,7 @@ class Reel:
 
     def meta_frame(self, d):
         frame = Image.new("RGB", (FW, FH), fp.CARD_BG)
-        return fp.framed(frame, fp.card_panel(self.page.card[fp.DOMAINS[d]]), fp.CYAN, fp.CARD_SLIVERS[d])
+        return fp.framed(frame, fp.card_panel(fp.slide_rows(fp.DOMAINS[d], self.page.card[fp.DOMAINS[d]])), fp.CYAN, fp.CARD_SLIVERS[d])
 
     def poem_segments(self, n: int) -> list:
         """The poem's shots over n frames. A shot that ends at the stanza break carries brk=True;

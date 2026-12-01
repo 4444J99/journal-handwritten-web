@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Facsimile post: grey single image](2026-12-01-facsimile-grey-single-image.md) | Issue #253: one 1080 x 1350 slide on mid grey with a soft shadow, caption-only card with an opening line, five derived tags, `related` only confirmed links, `judgement.json` (form/mode), limits at 5 tags and 100-character alt. |
 | 2026-12-01 | [Prosody: own text only](2026-12-01-prosody-own-text.md) | Issue #253: `prosody/2` counts the author's own text (marks stripped, copied passages left out, `own: false` lines kept with zero counts); all prosody files and diary1 audio inputs regenerated. |
 | 2026-12-01 | [Facsimile launch decisions](2026-12-01-facsimile-launch-decisions.md) | Issue #253: page 1 (`diary1`) recorded as posted 2026-11-30 in `posted.json`; the grey single-image, caption-only, derived-tag decisions added to `docs/decisions.md`; tool changes in separate PRs. |
 | 2026-12-01 | [Studio Release tab: Reserve dropped](2026-12-01-studio-reserve-dropped.md) | Issue #28: Sort offers Series and Archive only after #207; earlier Reserve pieces stay withheld and labelled until re-sorted; quota and Reserve-count card removed; `tests/test_release_pools.mjs`. |

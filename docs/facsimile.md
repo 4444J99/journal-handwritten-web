@@ -12,6 +12,13 @@ The page-by-page state of the notebook (pieces, flags, gate, package, release) i
 [notebook map](notebooks/README.md), built by `tools/notebook_map.py` (see
 [`docs/release-daily.md`](release-daily.md), "The notebook map").
 
+**Launch format (#253, 2026-11-30 / 12-01).** Page 1 went up on 2026-11-30 as one image with the
+catalogue card as its caption, and the author decided: one image per page (no halves, no card
+slides), flat mid grey `rgb(128,128,128)` with a soft natural shadow (style 6, not treatment 9),
+metadata in the caption only, five tags derived from the record, `piece` provisional and not shown,
+`related` only where he confirmed the link, counts of his own text only. The package below follows
+that; treatment 9 and the colour system remain for the option tools only.
+
 ## Commands
 
 ```
@@ -25,7 +32,8 @@ python3 tools/facsimile_post.py limits DIR
 (below; each failing limit is printed to stderr as `limits FAIL  <check>: <detail>`). `queue` walks the
 notebook order (`source/canonical.json` `order.pages`), skips pages already posted, skips the
 visibility-flagged pages (held until the author rules on them) and any page that fails the
-gate, and slates the rest `--per-day` (1 or 2) per day from `--start`. `--db` is a Studio
+gate, and slates the rest `--per-day` (1, 2, or 3 for one set of three; #253 "release in sets of
+three", cadence undecided) per day from `--start`. `--db` is a Studio
 export (`studio-cf/export_db.py`) and is required for a passing gate: with it the gate reads the Studio sort and the
 author's `vis-<page>` decisions, and the card's `confirmed` count comes from the live reviews.
 
@@ -111,7 +119,7 @@ operations, rebuild what reads the list (`build_edition.py --check` / `--write`,
 
 One record, three views. The record is `posted.json` plus the `POSTED` markers and the dated
 package folders under `--out-root` (default `release/posts/`). `--today` defaults to today in
-America/New_York; `--per-day` is the author's pace (1 or 2, default 2), the number of places a
+America/New_York; `--per-day` is the author's pace (1, 2 or 3 for one set of three, default 2), the number of places a
 day has.
 
 - `report` prints what was posted on which day (a marker not yet swept into `posted.json` is
@@ -159,10 +167,10 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 
 | File | What |
 |---|---|
-| `vf-NNNN_01.jpg` … | 1080 x 1080 slides. 01 is the full page; 02 and 03 are the halves cut at the block gap nearest the middle (a one-block page has none); then one card per domain: object, time, scan, text, prosody, planets, state |
-| `caption.txt` | The catalogue card as `key  value` lines, domain by domain, then the tags |
-| `alt.txt` | One line per slide, generated from the metadata alone, the same wording for every page |
-| `tags.txt` | The page's tag set from its metadata (`tools/tag_set.py`, below), one per line; for `diary1` `#poetry #handwriting #manuscript` |
+| `vf-NNNN_01.jpg` | The one slide, 1080 x 1350: the full page on flat mid grey with a soft shadow (Look, below) |
+| `caption.txt` | One plain opening line, then the catalogue card as `key  value` lines, domain by domain (an optional field only where set), then the five tags |
+| `alt.txt` | One line, `Slide 1: Scan of a handwritten page, <medium>, <n> lines in <n> blocks. <vf-NNNN>.`, from the metadata alone, at most 100 characters |
+| `tags.txt` | Five tags derived from the record (Tags, below) |
 | `card.json` | The card record: the displayed domains, then the computed `record` (below) |
 | `gate.txt` | The four-line gate report |
 | `limits.txt` | The platform-limits report, one line per limit (below) |
@@ -170,9 +178,48 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 
 `vf-NNNN` is the page's permanent identifier from `site/data/ids.json` (`diary1` = `vf-0001`, `diary62a` = `vf-0121`: the numbers first given in notebook order, now frozen; a page added later takes the next free number). See `docs/contracts/permanent-ids.md`. `record.card["object.id"]` names the registry as its source.
 
-## Look (treatment 9)
+## Look (the post, #253)
 
-From the 2026-11-29 record's v6 specification, on a square canvas: page slides have the
+The author approved page 1 as the variant that looked most like a museum display: the full page,
+contained in 900 x 1170 px (90 px margins) and never shown above its true size, centred on a
+1080 x 1350 canvas of flat mid grey `rgb(128,128,128)`, over a soft natural shadow (a black copy of
+the page's rectangle 10 px lower, at 45% opacity, blurred with a Gaussian radius of 18 px). No
+coloured shadow, no sliver, no backdrop made from the scan. Constants: `facsimile_post.POST_*`,
+`SHADOW_*`; the slide is `facsimile_post.post_slide()`.
+
+## Caption
+
+1. One plain opening line from the set's template (`release/facsimile/set-C.json` `caption`),
+   filled from card values only: `{class}, {medium}.`, or `{form}. {class}, {medium}.` where a
+   form is set. The wording is a template of metadata; the author may restate it in that file.
+2. The card, domain by domain, as `key  value` lines. `form` (prosody) and `quoted` (text) appear
+   only where set; every other field appears, unknowns as `null`. `piece`, `readers` and the
+   `link in bio` line are gone; `syllables.total` sits under `syllables`.
+3. The five tags.
+
+## Tags
+
+Five, derived from the record (`facsimile_post.tags_for`): `#manuscript #handwriting #notebook
+#archive`, then `#poetry` where the author has set the page's form, else `#inkonpaper`. The lists
+live in `set-C.json` `tags`. The build refuses a set that does not give five distinct tags; the
+gate still fails more than five and `#versforms`; `public_audit.py` re-derives them.
+
+## Judgement fields and confirmed links
+
+- `release/facsimile/judgement.json` (`versforms.judgement.v1`): per page, `form` and `mode`, each
+  `{"value": text, "by": "author" | "readers"}` or absent (null). The author decided (#253) that
+  judgement fields are assigned by him, by readers, or stay null; entries are written only on his
+  word or from a recorded reader assignment. `card.json` `record.judgement` carries both fields;
+  the caption shows `form` (with `· readers` when readers set it); only an author's form sets
+  `#poetry`. Today the file is empty.
+- `release/facsimile/related.json` (`versforms.related.v1`): links the author confirmed. The card's
+  `related` lists only those (today `diary1` and `diary62a`).
+- `quoted`: the sources of the page's copied passages as transcribed (`[[quoted passage: SOURCE;
+  begins ..]]`, up to the first semicolon), joined with ` · `; never the copied words.
+
+## Treatment 9 (option tools only)
+
+No longer used for the post. From the 2026-11-29 record's v6 specification, on a square canvas: page slides have the
 page itself, scaled to cover the square (never above true size), inverted, dimmed to 0.55 and
 blurred (radius 6) as the backdrop (v6 enlarged the handwriting 3.2x; the author asked for no
 enlargement past true size, so the backdrop is the whole page instead). Card slides: a black panel of one width for every
@@ -235,7 +282,7 @@ the sliver rule, where each colour lands, the option samples and their determini
 
 ## Card layout (issue #248)
 
-Seven domains, one card slide each, 7 to 12 fields a card, one fact a line, unknowns printed as
+Seven domains, shown in the caption (the option tools still draw them as card slides), 5 to 12 fields a domain, one fact a line, unknowns printed as
 `null`. The time, scan, prosody and planets rows are drawn from the computed record (below), so
 the slide, `caption.txt` and `card.json` carry the same values; the record keeps the full form.
 
@@ -244,10 +291,10 @@ the slide, `caption.txt` and `card.json` carry the same values; the record keeps
 | `object` | `domain id source locus class medium frame.page frame.spread original fixity` | set values, measurements; `id` the permanent identifier |
 | `time` | `domain written written.basis written.place earliest earliest.basis latest latest.basis precision weather entered` | set values; `earliest`, `latest`, `precision` from `record.date_estimate`; each `.basis` is the first item of that bound's evidence, shortened (`set estimate`, `chronology <piece> <basis>`), with `+N` when more items set it; `weather` from `record.weather` |
 | `scan` | `domain date time zone precision basis device resolution embedded` | `record.scan` |
-| `text` | `domain piece genre related stanzas lines words characters ink.cover` | Studio items, measurements |
-| `prosody` | `domain shape syllables syllables.basis per.stanza total metre confidence mode mean` | `record.prosody`: shape is the kind then the lines per stanza; syllables one bracket per stanza; metre the guess (and line length when regular); mode `<n> syl · <share>% within 1`; mean `<mean> ± <spread>` |
+| `text` | `domain genre related quoted stanzas lines words characters ink.cover` | Studio item kinds, `related.json`, copied-passage sources, measurements of the own text |
+| `prosody` | `domain form shape syllables syllables.total syllables.basis per.stanza metre confidence mode mean` | `form` from `judgement.json`; the rest from | `record.prosody`: shape is the kind then the lines per stanza; syllables one bracket per stanza; metre the guess (and line length when regular); mode `<n> syl · <share>% within 1`; mean `<mean> ± <spread>` |
 | `planets` | `domain event sun moon moon.lit mercury venus mars jupiter saturn uranus neptune` | `record.planets`: the chart of the writing when it is dated to the day, else of the scan; each body `<sign> <degree in sign>° ±<uncertainty>°`; `moon.lit` the illuminated share |
-| `state` | `domain rev rev.date confirmed open readers text` | the Studio and the set |
+| `state` | `domain rev rev.date confirmed open` | the Studio and the page's reader notes |
 
 The field list stays open for the author (`docs/decisions.md`, "Left open" 4); the keys live in
 `facsimile_post.CARD_FIELDS`, which `public_audit.py` and the tests hold the package to.
@@ -297,9 +344,10 @@ are used for the request and are not stored):
 
 To print a chart: `python3 tools/card_fields.py planets 2015-09-17T21:50`. Tests: `tests/test_card_fields.py`.
 
-## Tags (`tools/tag_set.py`)
+## Piece tag vocabulary (`tools/tag_set.py`)
 
-Each piece's tags come from its metadata only (issue #287, following the record's proposal in #207),
+Since #253 the facsimile post carries the five launch tags (Tags, above), not this set. The
+vocabulary below stays as a per-piece report of what the metadata can give. Each piece's tags come from its metadata only (issue #287, following the record's proposal in #207),
 through the vocabulary `release/facsimile/tags.json`. Facets are read in a fixed order:
 
 | Facet | Value read | Source |
@@ -313,11 +361,9 @@ through the vocabulary `release/facsimile/tags.json`. Facets are read in a fixed
 
 A value with an entry in its facet's map gives that tag; a value with none gives no tag. The result is
 de-duplicated, in facet order, never contains `#versforms` (or anything else in `forbidden`), and is cut
-at `max` (5, Instagram's limit and the gate's). A package carries the tags of every piece on its page
-(`page_tags()`, used by `facsimile_post.py` and `deposit.py`; `public_audit.py` checks `tags.txt` against
-it). The words are the record's proposal (`#manuscript #handwriting #poetry`); `#archive` has no
-metadata facet and is not derived. Which tags to use is still open decision 5 (`docs/decisions.md`):
-change the vocabulary file, not the code. Changing the vocabulary changes the packages built after it.
+at `max` (5, Instagram's limit and the gate's). `page_tags()` gives the tags of every piece on a page; the package and the deposit
+no longer use it (#253). The words are the record's proposal (`#manuscript #handwriting #poetry`); `#archive` has no
+metadata facet and is not derived. Changing the vocabulary changes the reports, not the packages.
 
     python3 tools/tag_set.py piece p001          # one piece's tags
     python3 tools/tag_set.py page diary1         # what the page's package carries
@@ -346,24 +392,24 @@ the package folder, which the posting log reads.
 
 ## Platform limits (`facsimile_gate.check_limits`, issue #278)
 
-The package must post in a minute, so the build holds it to Instagram's carousel limits and the
-tool's square format before the author opens it. These are not part of the author's four-check
+The package must post in a minute, so the build holds it to Instagram's limits and the post
+format (one 1080 x 1350 image, #253) before the author opens it. These are not part of the author's four-check
 gate: the gate says whether a page may go out, the limits whether the package as built can be
 posted as it is. The report is `limits.txt`, `N name PASS|FAIL  detail`, one line per limit:
 
 | # | Limit | Fails when |
 |---|---|---|
-| 1 | `size` | a slide is not 1080 x 1080 (read from the JPEG frame header) or is not a readable JPEG |
-| 2 | `scale` | a slide shows the scan above its true size: the drawn page (or half) is larger than the part of the scan it shows, or the backdrop's scan is larger than the scan; or a page slide has no geometry |
+| 1 | `size` | a slide is not 1080 x 1350 (read from the JPEG frame header) or is not a readable JPEG |
+| 2 | `scale` | a slide shows the scan above its true size: the drawn page is larger than the part of the scan it shows, or (where a slide has one) the backdrop's scan is larger than the scan; or a page slide has no geometry |
 | 3 | `caption` | `caption.txt` is over 2,200 characters |
-| 4 | `tags` | more than 30 hashtags, counted in `tags.txt` and in the caption (the larger count) |
+| 4 | `tags` | more than 5 hashtags, counted in `tags.txt` and in the caption (the larger count); five on posts and reels since December 2025, from web sources (#253 findings) |
 | 5 | `slides` | no slides, or more than 10 |
-| 6 | `alt` | `alt.txt` lacks a non-empty `Slide N: ...` line for a slide, has one for a slide that does not exist, repeats one, or is out of order |
+| 6 | `alt` | `alt.txt` lacks a non-empty `Slide N: ...` line for a slide, has one for a slide that does not exist, repeats one, is out of order, or a text is over 100 characters (the composer's limit, #253 findings) |
 | 7 | `metadata` | a slide carries Exif/XMP, ICC, IPTC, another APPn or a comment segment (the gate's parser) |
 
 The build records each page slide's geometry in `manifest.json` `slides`: `scan` (the scan's true
 size), `source` (the part drawn: the whole page or a half), `drawn` (its size on the slide) and
-`backdrop` (the scan's size in the blurred backdrop). `limits DIR` re-checks a built package from
+`backdrop` (the scan's size in a blurred backdrop; the grey post has none, so the key is absent). `limits DIR` re-checks a built package from
 its files alone, taking the scan's true size from this repository's `site/img/p/<page>.jpg`, never
 from the manifest; it exits 0 when every limit passes, 2 when one fails (each named on stderr),
 64 when the folder is not a package. `queue` skips a page over a limit with the reason
@@ -428,8 +474,8 @@ text (lines are named `page-block-line` and counted).
   `post_poem.audit_strings` for the author to judge.
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
   `facsimile_post.CARD_FIELDS` then a `record` that matches `schemas/card-record.schema.json` and
-  gives the provenance of every displayed field, caption = card + tags, tags = the page's tag set (`tools/tag_set.py`), alt text = the
-  machine template filled from the card, four PASS lines in `gate.txt`, every limit PASS in
+  gives the provenance of every displayed field, caption = opening line + card + tags, tags = the five derived from the record
+  (`facsimile_post.tags_for`), one slide, alt text = the one-line machine template filled from the card, four PASS lines in `gate.txt`, every limit PASS in
   `limits.txt` and the limits re-checked from the files. `_superseded/` is skipped.
   The card's `fixity` must be this repository's scan of the manifest's page. Other card values are
   not re-derived from the record: the audit catches edits after the build, and a package that is

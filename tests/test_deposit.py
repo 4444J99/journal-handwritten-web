@@ -124,8 +124,7 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(meta["related_identifiers"],
                          [{"identifier": f"https://example.org/sub/id/{self.vf}", "relation": "isIdenticalTo",
                            "resource_type": "image"}])
-        # the page's tag set (tools/tag_set.py), without the #
-        self.assertEqual(meta["keywords"], ["poetry", "handwriting", "manuscript"])
+        self.assertEqual(meta["keywords"], ["manuscript", "handwriting", "notebook", "archive", "inkonpaper"])
         self.assertTrue(meta["description"].startswith("<pre>domain  object\n"))
         rows = list(csv.DictReader(io.StringIO(files["internetarchive.csv"].decode())))
         self.assertEqual({r["identifier"] for r in rows}, {f"versforms-{self.vf}"})
@@ -145,9 +144,12 @@ class BundleTest(unittest.TestCase):
             self.assertIn(f"{self.vf}.jpg: listed but missing", D.check(d))
 
     def test_every_tag_reaches_both_deposit_formats(self):
-        # diary16's derived set has five tags (#307 review): the Internet Archive sheet keeps all five
-        import tag_set
-        tags = tag_set.page_tags(self.inp, "diary16", self.inp.tag_vocab)
+        # the five tags derived from the record (#253): the Internet Archive sheet keeps all five
+        from PIL import Image
+        scan = self.inp.scan_path("diary16")
+        with Image.open(scan) as im:
+            card = fp.build_card(self.inp, "diary16", DATE, scan.read_bytes(), im.convert("RGB"))
+        tags = fp.tags_for(self.inp.set, card)
         self.assertEqual(len(tags), 5)
         files = D.bundle_files(self.inp, "diary16", DATE, dict(self.settings, **FILLED))
         words = [t.lstrip("#") for t in tags]

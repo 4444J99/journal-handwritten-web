@@ -229,6 +229,45 @@
     "string",
     "null"
    ]
+  },
+  "judged": {
+   "type": "object",
+   "required": [
+    "value",
+    "provenance"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "provenance": {
+     "$ref": "#/$defs/provenance"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "object",
+       "required": [
+        "value",
+        "by"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "by": {
+         "enum": [
+          "author",
+          "readers"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
   }
  },
  "properties": {
@@ -825,6 +864,22 @@
      "provenance": {
       "$ref": "#/$defs/provenance"
      }
+    }
+   }
+  },
+  "judgement": {
+   "type": "object",
+   "required": [
+    "form",
+    "mode"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "form": {
+     "$ref": "#/$defs/judged"
+    },
+    "mode": {
+     "$ref": "#/$defs/judged"
     }
    }
   }
