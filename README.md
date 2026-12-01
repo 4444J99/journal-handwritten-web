@@ -195,6 +195,7 @@ tools/build_public.py     builds the public site (released pieces only) for 4444
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
 tools/share_cards.py      share/<vf>/ link-preview pages and 1200x630 card images of released pieces (docs/share.md)
 tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
+tools/scan_backup.py      scan inventory (source/scan-inventory.json) and backup-copy verifier, by hash (docs/scan-backup.md)
 tools/short_links.py      a short link per released piece (/p001/) and the link-in-bio index links/ (docs/short-links.md)
 tools/broadside.py        printable Letter/A4 sheet of each released piece: facsimile, text, card (docs/broadside.md)
 tools/cite.py             data/cite.json, what the reader's Cite control cites, for released pieces (docs/cite.md)
