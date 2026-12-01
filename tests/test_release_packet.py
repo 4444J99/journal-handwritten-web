@@ -87,7 +87,15 @@ class PacketDryRun(unittest.TestCase):
             self.assertEqual(first["preview"]["engine_metadata_exposure"]["withheld_page_ids"], [])
             self.assertEqual(first["database_documents"]["release"], 0)
             self.assertEqual(first["preview"]["files"], second["preview"]["files"])
-            self.assertEqual(len(first["preview"]["files"]), 13)  # 10 + translations-layer.mjs (#227) + search-layer.mjs, data/search.json (#258)
+            # 10 + translations-layer.mjs (#227) + search-layer.mjs, data/search.json (#258)
+            # + reader-facsimile.mjs and the released page's data/cards.json (#251)
+            self.assertEqual(len(first["preview"]["files"]), 15)
+            paths = [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]]
+            self.assertIn("reader-facsimile.mjs", paths)
+            self.assertIn("data/cards.json", paths)
+            cards = json.loads((Path(tmp) / "one/preview/data/cards.json").read_text())
+            self.assertTrue(cards["pages"])
+            self.assertTrue(all(e["editions"] == [] for e in cards["pages"].values()))
             self.assertIn("translations-layer.mjs", [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]])
             self.assertIn("site/reader-packages.js", first["code_sha256"])
             self.assertEqual((Path(tmp) / "one/preview/reader-packages.js").read_bytes(),

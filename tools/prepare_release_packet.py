@@ -251,6 +251,8 @@ def expected_files(src, result):
         names.add("data/translations.json")  # written only when public translations of this release exist
     if result.get("search") is not None:
         names.add("data/search.json")  # the search index of the released data (tools/search_index.py, #258)
+    if result.get("cards"):
+        names.add("data/cards.json")  # the released pages' facsimile cards (JHW #251)
     for pid in result["pages"]:
         names.update(f"img/{s}/{pid}.jpg" for s in ("p", "i", "m"))
         page = src.jpages[pid]

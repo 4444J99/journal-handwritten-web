@@ -75,5 +75,6 @@ When reviews or readings change (a new verified piece, a correction), run `--wri
 ## Not in scope
 
 `tools/build_public.py` copies only what the release list names, so `site/edition/` does not reach
-the public site through it; `release/public.json` is unchanged. The reader does not yet link to the
-edition page.
+the public site through it; `release/public.json` is unchanged. The reader reaches the edition through
+its facsimile view (Menu → Pages → Facsimile → reading), from `site/data/cards.json`, which `--write`
+and `--check` also cover; see `docs/integration/reader-facsimile.md` (#251).
