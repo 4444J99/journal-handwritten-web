@@ -67,6 +67,14 @@ test("expectedLines: ids follow the reader (<vid or id>/<block>/<line>), version
   assert.deepEqual(e[0].lines.map(l => l.id), ["pa/0/0", "pa/0/1", "pa/1/0"]);
   assert.deepEqual(e[1].lines.map(l => l.id), ["pb-v2/0/0"]);
   assert.ok(!JSON.stringify(e).includes("three"), "no line text in the result");
+  // a typeset or photo version has no source page: its lines sit on the derived page render-<version id>
+  const typeset = LC.expectedLines({ pages: [], pieces: [{ id: "x3", V: [{ id: "x3-t", P: [], render: "typeset", lines: [{ lineId: "a" }, { lineId: "b" }] }] }] });
+  assert.deepEqual(typeset[0].lines.map(l => l.id), ["render-x3-t/0/0", "render-x3-t/0/1"]);
+  assert.deepEqual(typeset[0].problems, []);
+  // a line with no scan box and no text is marked blank (nothing to draw)
+  const withBlank = LC.expectedLines({ pages: [{ id: "pc", x: [[0, 0, 0, 0, 1, 1]], B: [{ L: ["seen", " "] }] }],
+    pieces: [{ id: "x4", V: [{ id: "x4-a", P: [["pc", [0]]] }] }] });
+  assert.deepEqual(withBlank[0].lines.map(l => l.blank), [false, true]);
   const bad = LC.expectedLines({ pages: [], pieces: [{ id: "x9", V: [{ id: "x9-a", P: [["gone", [0]]] }] }] });
   assert.equal(bad[0].lines.length, 0);
   assert.match(bad[0].problems[0], /page gone/);
@@ -98,6 +106,10 @@ test("compareCounts: an engine with a private line model is compared by total", 
   const short = LC.compareCounts(e, 3);
   assert.ok(short.pieces.every(p => !p.ok && p.rendered === null));
   assert.equal(LC.compareCounts(e, 6).unexpectedLines, 2);
+  // blank lines have no item in the engine, so the fallback does not expect them
+  const blanky = [{ piece: "x5", lines: [{ id: "a", blank: false }, { id: "b", blank: true }], problems: [] }];
+  const r = LC.compareCounts(blanky, 1);
+  assert.deepEqual([r.linesExpected, r.pieces[0].ok, r.pieces[0].rendered, r.pieces[0].blank], [1, true, 1, 1]);
 });
 
 test("verdict: exit 0 when all is present, 1 for anything missing, 2 when unreachable", () => {
