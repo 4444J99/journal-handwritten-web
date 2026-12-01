@@ -8,6 +8,8 @@ Public content audit (WANTED, "show the work alone"; author's rule: no AI-writte
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
 
+Card record (#222; author, #207: card as uniform textual data that will drive audio and visuals, wants meter, prosody, weather and planetary charting, dates estimated "like archaeologists"): `tools/card_fields.py` adds a computed `record` to each package's `card.json` (prosody, scan, planets, weather from a cache only, date estimate with evidence, provenance on every field); no slide shows it. See `docs/facsimile.md`, "The card record".
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;
