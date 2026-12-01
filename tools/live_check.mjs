@@ -109,19 +109,33 @@ export function expectedLines(data) {
   const pages = new Map((data.pages || []).map(p => [p.id, p]));
   return (data.pieces || []).map(pc => {
     const lines = [], problems = [], seen = new Set();
-    for (const v of pc.V || []) for (const [pid, blocks] of v.P || []) {
+    for (const v of pc.V || []) {
+      // a typeset or photo version has no source page; the reader lays its lines out on a derived page
+      // "render-<version id>", one block, one line per entry (prepData in site/index.html); each has a box
+      if (!(v.P || []).length && ["typeset", "photo"].includes(v.render)) {
+        (v.lines || []).forEach((_, l) => {
+          const id = `render-${v.id}/0/${l}`;
+          if (!seen.has(id)) { seen.add(id); lines.push({ id, blank: false }); }
+        });
+        continue;
+      }
+    for (const [pid, blocks] of v.P || []) {
       const p = pages.get(pid);
       if (!p) { problems.push(`version ${v.id} names page ${pid}, which data/j.json does not hold`); continue; }
       for (const b of blocks === "all" ? (p.B || []).map((_, i) => i) : blocks) {
         const B = (p.B || [])[b];
         if (!B) { problems.push(`version ${v.id} names block ${pid}/${b}, which data/j.json does not hold`); continue; }
-        (B.L || []).forEach((_, l) => {
+        const boxes = new Set((p.x || []).map(e => e[0] + "-" + e[1]));
+        (B.L || []).forEach((t, l) => {
           const id = `${p.vid || p.id}/${b}/${l}`;
           if (seen.has(id)) return;
           seen.add(id);
-          lines.push({ id });
+          // likely blank: no scan box and no text, so the reader has nothing to draw (used only by the count fallback;
+          // with the lines() hook the reader says itself)
+          lines.push({ id, blank: !boxes.has(b + "-" + l) && !String(t ?? "").trim() });
         });
       }
+    }
     }
     return { piece: pc.id, lines, problems };
   });
@@ -148,14 +162,17 @@ export function comparePieces(expected, rendered) {
 }
 
 // For an engine that keeps its line model private: only the total number of line items it built can be compared.
-// The site carries released pieces only, so the total must equal the released lines exactly.
+// The site carries released pieces only, so the total must equal the released lines that have something to draw
+// (a scan box or text) exactly.
 export function compareCounts(expected, built) {
-  const total = expected.reduce((n, e) => n + e.lines.length, 0);
+  const drawableOf = e => e.lines.filter(l => !l.blank).length;
+  const total = expected.reduce((n, e) => n + drawableOf(e), 0);
   const allOk = built === total;
   return {
     linesBuilt: built, linesExpected: total, unexpectedLines: built > total ? built - total : 0,
-    pieces: expected.map(e => ({ piece: e.piece, expected: e.lines.length, rendered: allOk ? e.lines.length : null, countOnly: true,
-      ok: allOk && e.lines.length > 0 && !e.problems.length, missing: [], notDrawable: [], problems: e.problems })),
+    pieces: expected.map(e => ({ piece: e.piece, expected: e.lines.length, rendered: allOk ? drawableOf(e) : null,
+      blank: e.lines.length - drawableOf(e), countOnly: true,
+      ok: allOk && drawableOf(e) > 0 && !e.problems.length, missing: [], notDrawable: [], problems: e.problems })),
   };
 }
 
