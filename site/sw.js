@@ -19,7 +19,9 @@ const FONT_URL = 'fonts/handwriting.woff2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.add(FONT_URL)).then(() => self.skipWaiting()),
+    // The public build embeds the font in index.html, so the file may be absent there;
+    // a missing font must not stop the worker installing (JHW #40).
+    caches.open(CACHE_VERSION).then((cache) => cache.add(FONT_URL).catch(() => undefined)).then(() => self.skipWaiting()),
   );
 });
 
