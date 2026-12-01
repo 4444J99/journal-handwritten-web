@@ -130,6 +130,11 @@ test('reader addresses: parse, format and resolve against a built version', () =
   const parts = C.lineParts(ast.lines[2]);
   assert.deepEqual(parts.map(p => p.t === 'word' ? [p.w.id, p.style] : p.s), [['W01', null], ' ', ['W03', 'struck'], ' ', ['W04', null]]);
   assert.deepEqual(C.wordsForSelector(ast.lines[0], {start: 4, end: 10}).map(w => w.id), ['W02', 'W03']);
+  // Selectors count code points: a character outside the BMP before the word
+  // must not shift the match (the word spans count UTF-16 units).
+  const astral = C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: '\u{1F600} a b', sourceLineId: 'e'}]).lines[0];
+  assert.deepEqual(C.wordsForSelector(astral, {start: 2, end: 3}).map(w => w.text), ['a']);
+  assert.deepEqual(C.wordsForSelector(astral, {start: 4, end: 5}).map(w => w.text), ['b']);
   // An illegible passage shows as a gap; a guessed reading keeps its style.
   const unsure = C.buildAst([{stanza_id: 'P01', line_id: 'L01', text: 'a [[?]] b [[? c]] d', sourceLineId: 'u'}]).lines[0];
   assert.deepEqual(C.lineParts(unsure).map(p => p.t === 'word' ? [p.w.text, p.style] : p.t === 'gap' ? 'gap' : p.s),

@@ -37,7 +37,8 @@ const pages = Object.fromEntries(data.pages.map(p => [p.id, p]));
 // First addressable version with a word that has punctuation and three or
 // more characters, and its next word on the same line; and one version the
 // reader cannot address, if the data has one.
-let target = null, refused = null;
+let target = null, refused = null, single = null;
+for (const pc of data.pieces) if (!single && pc.V.length === 1 && C.addressable(pc.V[0], pages, data.acceptedReadings)) single = {piece: pc.id, version: pc.V[0].id};
 for (const pc of data.pieces) for (const v of pc.V) {
   if (!C.addressable(v, pages, data.acceptedReadings)) { refused ||= {piece: pc.id, version: v.id}; continue; }
   if (target) continue;
@@ -55,11 +56,13 @@ const MIME = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/java
 function notesFixture(){
   // One footnote on the target word's line, with a word selector over the
   // target word. Text is a fixed technical label, not writing about a poem.
-  const [start, end] = target.word.span;
+  // Selector offsets are code points, as the studio stores them.
+  const cp = n => Array.from(target.line.text.slice(0, n)).length;
+  const start = cp(target.word.span[0]), end = cp(target.word.span[1]);
   return {format: 'versforms-notes-sidecar', version: 1, records: [{
     id: 'fixture-coords-1', revisionId: 'fixture-coords-1-r1', family: 'note', kind: 'footnote',
     pieceId: target.piece, versionId: target.version, lineId: target.line.sourceLineId,
-    word: {quote: target.line.text.slice(start, end), start, end}, text: 'fixture note', citations: [],
+    word: {quote: target.line.text.slice(...target.word.span), start, end}, text: 'fixture note', citations: [],
     credit: 'test', poemDate: {certainty: 'unknown', value: null}, noteDate: '2026-12-01', fixture: false}]};
 }
 
@@ -191,6 +194,19 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
       await open(versionHash + '/not-an-address', 1280, 900);
       await until('window.__jc.coords()', 'dialog for malformed address');
       assert.equal((await ev('window.__jc.coords()')).address, null);
+
+      // 8b. A single-version piece has no version controls, but its
+      // Coordinates button is still shown (alone in the Versions dock).
+      assert.ok(single, 'a single-version addressable piece exists');
+      await open('#piece/' + single.piece + '/' + single.version, 1280, 900);
+      await until('document.querySelector("#v-coords") && !document.querySelector("#v-coords").hidden', 'single-version button');
+      await ev('window.__jc.ui && window.__jc.ui(true)');
+      assert.equal(await ev('document.body.classList.contains("hascoords")'), true);
+      assert.notEqual(await ev('getComputedStyle(document.querySelector("#dock-ver")).display'), 'none');
+      assert.equal(await ev('getComputedStyle(document.querySelector("#v-old").parentElement).display'), 'none', 'no version controls for one version');
+      await ev('document.querySelector("#v-coords").click()');
+      await until('window.__jc.coords()', 'dialog for single-version piece');
+      await key('Escape');
 
       // 9. A version the reader cannot address gets no button and no dialog.
       if (refused) {

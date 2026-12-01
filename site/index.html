@@ -273,7 +273,8 @@ body.side-book.v-scan [data-only="text"]{display:none!important}
 #strip .ph{width:30px;height:44px}
 #strip .page-label,.chip .chip-label{font-size:11px;line-height:1.2;white-space:nowrap}
 .dock{display:none;width:100%;min-width:0}
-body.side-book.m-rev #dock-rev,body.side-book.m-hf #dock-hf,body.side-canvas.stk #dock-ver,body.side-book.m-journal.hasver #dock-ver{display:flex}
+body.side-book.m-rev #dock-rev,body.side-book.m-hf #dock-hf,body.side-canvas.stk #dock-ver,body.side-book.m-journal.hasver #dock-ver,body.side-book.m-journal.hascoords #dock-ver{display:flex}
+body.side-book.m-journal.hascoords:not(.hasver) #dock-ver>:not(h3):not(#v-coords){display:none}
 .dock .row{flex-wrap:wrap;width:100%;justify-content:flex-start}
 #vdots{overflow-x:auto;min-width:0;max-width:100%;flex-wrap:nowrap;padding:2px}
 #vdots .chip{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
@@ -3450,6 +3451,7 @@ function verUI(){
   const S = side === "canvas" && focus && !focus.out && focus.stk;
   const g = S ? S.g : side === "book" && B.mode === "journal" ? bookPiece() : null;
   body.classList.toggle("stk", !!S); body.classList.toggle("hasver", g !== null && g !== undefined);
+  syncCoordsButton(); // also for single-version pieces, which have no version controls
   if (g === null || g === undefined){ verKey = ""; return; }
   const pc = PIECES[g];
   const cur = S ? pc.st[S.layers[clamp(Math.round(S.pt), 0, S.layers.length - 1)].v] : bookCurVer(g);
@@ -3479,11 +3481,6 @@ function verUI(){
   const vsrc = $("#vsrc"), foldBtn = $("#v-fold-btn"), foldHost = $("#vfold");
   const isDerived = curMethod === 'cut-up' || curMethod === 'erasure';
   if (foldBtn) foldBtn.hidden = !isDerived;
-  const coordsBtn = $("#v-coords");
-  if (coordsBtn){
-    if (COORDS_MOD) coordsBtn.hidden = !canAddress({pieceId:pc.id, versionId:curV.id});
-    else { coordsBtn.hidden = true; loadCoords().then(m => { if (m) verUI(); }); }
-  }
   // The panel is for the focused version; a focus or version change makes
   // its content stale, so it closes here and re-opens on an explicit tap.
   if (foldHost) foldHost.hidden = true;
@@ -3825,6 +3822,21 @@ document.querySelector('#dock-ver').append(foldButton);
 let COORDS_MOD=null,COORDS_LOAD=null,COORDS_TOK=0;
 function loadCoords(){if(!COORDS_LOAD)COORDS_LOAD=import('./reader-coords.js').then(m=>(COORDS_MOD=m),e=>{console.warn('reader-coords unavailable; coordinates off:',e.message);return null;});return COORDS_LOAD;}
 function coordsVersion(source){const pc=source&&PIECES.find(p=>p.id===source.pieceId),version=pc&&pc.V.find(v=>v.id===source.versionId);return version?{pc,version}:null;}
+// The version Coordinates opens on: the focused or page version, or for a
+// single-version piece (which has no version controls) its only version.
+function coordsSource(){
+ const source=variorumSource();if(source)return source;
+ if(side!=="book"||B.mode!=="journal")return null;
+ const pc=PIECES[curPage()?.piece];return pc&&pc.V.length===1?{pieceId:pc.id,versionId:pc.V[0].id}:null;
+}
+// Show the button only for an addressable version. With no version
+// controls (a single-version piece) the Versions dock shows the button alone.
+function syncCoordsButton(){
+ const btn=$("#v-coords");if(!btn)return;
+ const source=coordsSource();
+ if(!COORDS_MOD){btn.hidden=true;body.classList.remove("hascoords");if(source)loadCoords().then(m=>{if(m)verUI();});return;}
+ const ok=!!source&&canAddress(source);btn.hidden=!ok;body.classList.toggle("hascoords",ok);
+}
 function canAddress(source){const hit=COORDS_MOD&&coordsVersion(source);return !!(hit&&COORDS_MOD.addressable(hit.version,BYID,DATA?.acceptedReadings));}
 function closeCoords(quiet){COORDS_TOK++;const c=B.coord;if(!c)return;c.quiet=!!quiet;c.ctl?.close();B.coord=null;}
 async function openCoords(source,address){
@@ -3841,7 +3853,7 @@ async function openCoords(source,address){
  state.ctl=ctl;return true;
 }
 const coordsButton=document.createElement('button');coordsButton.type='button';coordsButton.className='b';coordsButton.textContent='Coordinates';coordsButton.id='v-coords';coordsButton.hidden=true;
-coordsButton.onclick=()=>{const source=variorumSource();if(source)openCoords(source,null);};
+coordsButton.onclick=()=>{const source=coordsSource();if(source)openCoords(source,null);};
 document.querySelector('#dock-ver').append(coordsButton);
 document.addEventListener('keydown',e=>{if(variorumClose||e.repeat)return;if(e.key?.toLowerCase()==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('input,textarea,select,[contenteditable]')){const source=variorumSource();if(source){e.preventDefault();openVariorum(source.pieceId,source.versionId);}}});
 

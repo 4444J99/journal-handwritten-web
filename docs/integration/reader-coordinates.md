@@ -8,7 +8,8 @@ builder and its store are in `variorum-ast-store.md`. This page covers what the 
 ## What it is
 
 - **Coordinates** is a button in the reader's Versions menu (`#v-coords`). It appears only for a
-  version the reader can address (see below). It opens a full-screen dialog with that version's
+  version the reader can address (see below). A single-version piece has no version controls,
+  so for it the Versions menu shows this button alone. It opens a full-screen dialog with that version's
   lines as tappable words, in the handwriting face.
 - **Loupe.** Tapping a word opens a small panel for it. The panel shows the word's address
   (`P01.S02.L02.W03`), its characters (`C01`…), its punctuation (`p1`…), and buttons that select
@@ -16,7 +17,7 @@ builder and its store are in `variorum-ast-store.md`. This page covers what the 
   `….C02` or `….p1`. On phone width (<768px) the loupe docks to the bottom of the screen.
 - **Notes drawer.** **Notes (n)** opens a side panel (a bottom panel on phone width). It lists
   the author's notes on this version from `site/data/notes.json`: line marks with their word
-  selectors, and version-level critical notes. The panel has kind filters (Footnotes, Endnotes,
+  selectors (offsets in code points, as the studio stores them), and version-level critical notes. The panel has kind filters (Footnotes, Endnotes,
   Critical notes) and a **Go to** button that selects the note's word or line. Words that carry
   a note are dotted-underlined, and the note for the selected word is highlighted.
 - **Labels** turns the line numbers on in the gutter. They are off by default, so the work shows

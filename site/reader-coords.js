@@ -310,9 +310,15 @@ export function lineParts(line) {
 }
 
 // Words a notes-sidecar word selector {start, end} covers in its line.
+// Selectors count Unicode code points (studio/notes-model.mjs,
+// tools/notes_sidecar.py); word spans count UTF-16 units, so convert first.
 export function wordsForSelector(line, selector) {
   if (!selector) return [];
-  return line.words.filter(w => w.span[0] < selector.end && w.span[1] > selector.start);
+  const units = [0];
+  for (const ch of line.text) units.push(units[units.length - 1] + ch.length);
+  const at = cp => units[Math.min(Math.max(cp, 0), units.length - 1)];
+  const start = at(selector.start), end = at(selector.end);
+  return line.words.filter(w => w.span[0] < end && w.span[1] > start);
 }
 
 /* ---------- the dialog ---------- */
