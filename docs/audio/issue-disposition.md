@@ -35,7 +35,8 @@ author performance.
 |---|---|---|
 | Nine reserved spec decisions | Expanded into a finite, combined 14-choice sheet; unresolved | D01–D10 retain the original choices; D11–D14 cover the texture/reader questions, with struck/illegible and rights/privacy kept separate |
 | Phase 1: script, prompter, alignment, cutter, minimal engine, 50 prompts | Technical pilot implemented and verified only to the scope of the receipt; author recording/listening open | Reproducible fixture run, packet, explicit interval alignment/cutter and private listening workbench; no claim of a completed forced-aligner run or of an intelligible poem line |
-| Phase 2: full forward bank, 3–4 sessions | Deferred behind real pilot and listening | The historical 2.5–4-hour estimate is not a current recording request; actual coverage/work estimate follows the accepted method |
+| Phase 2: full forward bank, 3–4 sessions | Script ready; recording deferred behind real pilot and listening | [Voice front end](voice-front-end.md) generates the full diphone script (1,680 targets, 953 prompts, `prompts.json` for the existing prompter); carrier D02 and the other recording choices stay with the author |
+| Phase 2 (recording) | Deferred behind real pilot and listening | The historical 2.5–4-hour estimate is not a current recording request; actual coverage/work estimate follows the accepted method |
 | Phase 3: engine v1 | Not complete | Full-corpus pronunciation/coverage, pitch marks, TD-PSOLA/prosody, codec offsets, interop, listening and device performance remain later work |
 | Phase 4: performed Red Room supplement | Deferred, author owned | Software reversal is labeled separately; no performed material was generated or requested |
 | Phase 5: reader and studio integration | Staged owner contracts | [Integration handoff](integration-handoff.md); live reader/studio wiring waits for accepted real sound direction and the respective integrators |
