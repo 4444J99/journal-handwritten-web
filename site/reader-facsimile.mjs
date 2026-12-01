@@ -11,6 +11,45 @@
  */
 
 export const PANELS = ["scan", "reading", "card"];
+
+/* Zoom on the scan (issue #315). The scan opens fitted to the panel width (never wider than its
+ * pixel size). Pinch, double-tap, ctrl+wheel and the + - 0 keys enlarge it up to true size, one scan
+ * pixel per CSS pixel, and never past it. These pure functions hold the arithmetic; attachZoom
+ * below wires them to the panel. */
+export const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_PX = 30;
+export const KEY_STEP = 1.5;
+
+/** The largest zoom for a scan `naturalWidth` px wide shown `fitWidth` CSS px wide: true size, never below 1. */
+export function maxZoom(naturalWidth, fitWidth) {
+  if (!(naturalWidth > 0) || !(fitWidth > 0)) return 1;
+  return Math.max(1, naturalWidth / fitWidth);
+}
+
+/** A zoom held between 1 (fitted) and `max` (true size); anything not a finite number is 1. */
+export function clampZoom(scale, max) {
+  const top = max >= 1 ? max : 1;
+  if (!Number.isFinite(scale)) return 1;
+  return Math.min(Math.max(scale, 1), top);
+}
+
+/** The zoom while pinching: the zoom at the start scaled by how far the fingers have spread. */
+export function pinchZoom(start, startDistance, distance, max) {
+  if (!(startDistance > 0) || !(distance >= 0)) return clampZoom(start, max);
+  return clampZoom(start * distance / startDistance, max);
+}
+
+/** Two taps {t, x, y} make a double tap when the second comes within DOUBLE_TAP_MS and DOUBLE_TAP_PX. */
+export function isDoubleTap(first, second) {
+  if (!first || !second) return false;
+  const dt = second.t - first.t;
+  return dt >= 0 && dt <= DOUBLE_TAP_MS && Math.hypot(second.x - first.x, second.y - first.y) <= DOUBLE_TAP_PX;
+}
+
+/** A double tap toggles: enlarged goes back to fitted, fitted goes to true size. */
+export function doubleTapZoom(current, max) {
+  return current > 1 + 1e-6 ? 1 : clampZoom(max, max);
+}
 const PAGE_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const SAFE_SRC = /^(img\/i\/|edition\/)[A-Za-z0-9_.-]+\.(jpg|html)$/;
 const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -117,15 +156,17 @@ const CSS = `
 .fx-dialog{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;box-sizing:border-box;padding:0;border:0;background:var(--sheet,#f7f4ec);color:var(--ink,#2b2a27);display:flex;flex-direction:column;font:14px -apple-system,BlinkMacSystemFont,sans-serif}
 .fx-dialog:not([open]){display:none}
 .fx-dialog::backdrop{background:var(--desk,#e6e0d2)}
-.fx-bar{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top,0px)) 12px 8px;border-bottom:1px solid var(--rule,#e2dac8);flex-wrap:wrap}
+.fx-bar{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--rule,#e2dac8);flex-wrap:wrap}
 .fx-id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink-2,#7a7262);margin:0 auto 0 0;font-size:13px;font-weight:400}
 .fx-tabs{display:flex;gap:4px}
 .fx-dialog button{font:inherit;min-height:44px;min-width:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--rule,#e2dac8);background:transparent;color:inherit;cursor:pointer}
 .fx-dialog [role=tab][aria-selected=true]{background:var(--ink,#2b2a27);color:var(--sheet,#f7f4ec);border-color:var(--ink,#2b2a27)}
 .fx-dialog button:focus-visible,.fx-dialog a:focus-visible,.fx-panel:focus-visible{outline:2px solid var(--ink-ins,#3d5a94);outline-offset:2px}
-.fx-panel{flex:1;overflow:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
+.fx-panel{flex:1;overflow:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#fx-panel-scan{touch-action:pan-x pan-y}
 .fx-panel[hidden]{display:none}
-.fx-scan{display:block;max-width:100%;height:auto;margin:0 auto}
+.fx-scan{display:block;max-width:100%;height:auto;margin:0 auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fx-zoomed .fx-scan{max-width:none}
 .fx-text{margin:0 auto;width:fit-content;max-width:34em;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:clamp(17px,2.4vw,20px);line-height:1.5}
 .fx-text .stanza{margin:0 0 1.5em}
 .fx-text .line{white-space:pre-wrap;padding-left:2em;text-indent:-2em;overflow-wrap:anywhere}
@@ -148,6 +189,112 @@ function ensureStyle(doc) {
   if (doc.getElementById("fx-style")) return;
   const st = doc.createElement("style"); st.id = "fx-style"; st.textContent = CSS;
   doc.head.append(st);
+}
+
+/** Wire zoom to the scan panel. Returns {scale(), max(), set(scale, x, y), destroy()}; x and y are
+ * the viewport point that stays under the finger (default: the panel's centre). */
+export function attachZoom(doc, panel, img, scan) {
+  const win = doc.defaultView;
+  const abort = new AbortController();
+  const on = (target, type, fn, opts = {}) => target.addEventListener(type, fn, {...opts, signal: abort.signal});
+  let scale = 1;
+
+  // The fitted width: the panel's content box, never wider than the scan's own pixels.
+  function fitWidth() {
+    const cs = win.getComputedStyle(panel);
+    const avail = panel.clientWidth - parseFloat(cs.paddingLeft || "0") - parseFloat(cs.paddingRight || "0");
+    return Math.max(1, Math.min(scan.width, avail));
+  }
+  const max = () => maxZoom(scan.width, fitWidth());
+  function centre() { const r = panel.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+
+  function set(next, x, y) {
+    if (x === undefined || y === undefined) [x, y] = centre();
+    const fit = fitWidth();
+    next = clampZoom(next, maxZoom(scan.width, fit));
+    const before = img.getBoundingClientRect();
+    const fx = before.width ? (x - before.left) / before.width : 0.5;
+    const fy = before.height ? (y - before.top) / before.height : 0.5;
+    scale = next;
+    if (scale > 1 + 1e-6) {
+      panel.classList.add("fx-zoomed");
+      img.style.width = (fit * scale).toFixed(2) + "px";
+    } else {
+      scale = 1;
+      panel.classList.remove("fx-zoomed");
+      img.style.width = "";
+    }
+    img.dataset.zoom = String(Math.round(scale * 1000) / 1000);
+    const after = img.getBoundingClientRect();
+    panel.scrollLeft += after.left + fx * after.width - x;
+    panel.scrollTop += after.top + fy * after.height - y;
+    return scale;
+  }
+
+  // Pinch: two fingers on the scan. The panel allows only panning (touch-action), so the page
+  // itself is never zoomed; while two fingers are down their movement is the pinch, not a scroll.
+  let pinch = null, tap = null, lastTap = null, touchZoomAt = -1e9;
+  const dist = ts => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY);
+  const mid = ts => [(ts[0].clientX + ts[1].clientX) / 2, (ts[0].clientY + ts[1].clientY) / 2];
+  on(panel, "touchstart", e => {
+    if (e.touches.length >= 2) {
+      tap = null; lastTap = null;
+      pinch = {d: dist(e.touches), s: scale};
+      if (e.cancelable) e.preventDefault();
+    } else if (e.touches.length === 1) {
+      const t = e.touches[0];
+      tap = {t: e.timeStamp, x: t.clientX, y: t.clientY, moved: false};
+    }
+  }, {passive: false});
+  on(panel, "touchmove", e => {
+    if (pinch && e.touches.length >= 2) {
+      if (e.cancelable) e.preventDefault();
+      const [x, y] = mid(e.touches);
+      set(pinchZoom(pinch.s, pinch.d, dist(e.touches), max()), x, y);
+    } else if (tap && e.touches.length === 1) {
+      const t = e.touches[0];
+      if (Math.hypot(t.clientX - tap.x, t.clientY - tap.y) > 10) tap.moved = true;
+    }
+  }, {passive: false});
+  const touchEnd = e => {
+    if (pinch) { if (e.touches.length < 2) pinch = null; tap = null; return; }
+    if (e.type !== "touchend" || !tap || tap.moved || e.touches.length || e.timeStamp - tap.t > DOUBLE_TAP_MS) { tap = null; return; }
+    const now = {t: e.timeStamp, x: tap.x, y: tap.y};
+    tap = null;
+    if (isDoubleTap(lastTap, now)) {
+      lastTap = null; touchZoomAt = e.timeStamp;
+      if (e.cancelable) e.preventDefault();
+      set(doubleTapZoom(scale, max()), now.x, now.y);
+    } else lastTap = now;
+  };
+  on(panel, "touchend", touchEnd, {passive: false});
+  on(panel, "touchcancel", touchEnd, {passive: false});
+  // Mouse: double click; a touch double tap that already zoomed is not counted twice.
+  on(img, "dblclick", e => {
+    if (e.timeStamp - touchZoomAt < 600) return;
+    e.preventDefault();
+    set(doubleTapZoom(scale, max()), e.clientX, e.clientY);
+  });
+  // Trackpad pinch arrives as ctrl+wheel.
+  on(panel, "wheel", e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    set(scale * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+  }, {passive: false});
+  on(panel, "keydown", e => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    let next = null;
+    if (e.key === "+" || e.key === "=") next = scale * KEY_STEP;
+    else if (e.key === "-" || e.key === "_") next = scale / KEY_STEP;
+    else if (e.key === "0") next = 1;
+    if (next === null) return;
+    e.preventDefault();
+    set(next);
+  });
+  // A rotation or resize changes the fitted width: keep the zoom, held to the new true-size limit.
+  on(win, "resize", () => { if (scale > 1) set(scale); });
+  img.dataset.zoom = "1";
+  return {scale: () => scale, max, set, destroy: () => abort.abort()};
 }
 
 /**
@@ -195,6 +342,7 @@ export function openFacsimile(options) {
   img.className = "fx-scan"; img.src = entry.scan.src; img.alt = entry.alt;
   img.width = entry.scan.width; img.height = entry.scan.height; img.decoding = "async";
   panelEls.scan.append(img);
+  const zoom = attachZoom(doc, panelEls.scan, img, entry.scan);
 
   // card: text, never an image
   panelEls.card.append(renderCard(doc, entry));
@@ -262,6 +410,7 @@ export function openFacsimile(options) {
   function close() {
     if (closed) return;
     closed = true;
+    zoom.destroy();
     try { dialog.close(); } catch (_) {}
     dialog.remove();
     options.onClose?.();
@@ -272,5 +421,6 @@ export function openFacsimile(options) {
   select(current, false);
   if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
   tabEls[current].focus();
-  return {close, select: p => select(p, true), state: () => ({open: !closed, panel: current, panels: [...panels], id: entry.id})};
+  return {close, select: p => select(p, true), state: () => ({open: !closed, panel: current, panels: [...panels], id: entry.id,
+    zoom: Math.round(zoom.scale() * 1000) / 1000, zoomMax: Math.round(zoom.max() * 1000) / 1000})};
 }

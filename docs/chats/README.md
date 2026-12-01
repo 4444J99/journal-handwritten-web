@@ -164,6 +164,7 @@ Conventions
 | 2026-12-01 | [Relaunch-plan ledgers: #41, #43, #64](2026-12-01-relaunch-plan-ledgers-41-43-64.md) | #41 already built (#179); #43 press handoff refreshed against #207 and #253 (#329); #64 contribution records already built. |
 | 2026-12-01 | [Alive prototype: every visit different](2026-12-01-alive-visit-variation.md) | `proto/alive/visit.mjs`: fresh seed, time of day, season, return visits, dwell and opt-in tilt drive the reading animation's parameters; a tap on a word releases its own crops beside the column; seeded loads unchanged (#32). |
 | 2026-12-01 | [Goal of 100 full poems: progress report and new-poem ingest](2026-12-01-hundred-goal-and-new-poems.md) | `tools/hundred_goal.py`: full poems against the goal of 100, fragments under revision, new poems, and a check that journal versions stay below later ones; `ingest-photo` can start a new piece for a new poem (#63). |
+| 2026-12-01 | [The reader on a phone](2026-12-01-reader-phone.md) | Issue #315: facsimile scan zoom by pinch, double tap and keys up to true size; safe areas on all sides; 44 px targets; note panel and coordinates bar and notes drawer within thumb reach; `phone-viewports` suite in `tools/ci_local.py` at 360, 390 and 430 px, portrait and landscape. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
