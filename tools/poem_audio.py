@@ -23,6 +23,12 @@ Author decisions this follows (#207, "Audio"):
   - MIDI carries pitch, duration, velocity and every other parameter (channel, release velocity,
     program, bank, volume, pan, expression, reverb and chorus sends, pitch-bend range and bend).
 
+Variorum (#204, "the metadata / logistics of the poetry collection pieces variorum ... to create
+generative scores of audio"): `measure` also counts, per line, the passages the transcription marks
+as struck, inserted, illegible or uncertain (docs/uncertain-readings.md) and, per piece on the page,
+how many versions it has and on how many pages. Counts only; the `revisions` and `witnesses`
+layers sound them (OPTION 5).
+
 Every OPTION is a proposal, labelled as one; none is chosen. Deterministic: the same
 measurements file gives byte-identical outputs.
 
@@ -75,7 +81,89 @@ def clamp(v, lo, hi):
 
 # ------------------------------------------------------------------ measure (reads the repo once)
 
+VARIORUM_LINE_FIELDS = ("struck", "inserted", "illegible", "uncertain", "struck_chars", "inserted_chars")
+VARIORUM_DEFINITIONS = {
+    "struck": "[[struck: ...]] passages on the line, the short form [[struck: ?]] included",
+    "inserted": "[[ins: ...]] passages on the line, the short form [[ins: ?]] included",
+    "illegible": "[[?]] marks, plus each [[struck: ?]] / [[ins: ?]] short form",
+    "uncertain": "[[? reading]] marks",
+    "struck_chars": "non-space characters inside struck passages, markup removed",
+    "inserted_chars": "non-space characters inside inserted passages, markup removed",
+    "pieces": "each piece or item on the page (source/canonical.json): its id, kind, number of versions "
+              "and number of distinct pages those versions are on",
+    "source": "the line's current reading (tools/facsimile_post.py line_text), the same text tools/prosody.py counts",
+}
+_MARKUP = re.compile(r"\[\[\?\]\]|\[\[[a-z]+: \?\]\]|\[\[[a-z]+:\s?|\[\[\? |\]\]")
+
+
+def _close(s: str, i: int) -> int:
+    """Index of the ]] closing the [[ at i (nesting counted), or -1 (as tools/uncertain_readings.py)."""
+    j, d = i + 2, 1
+    while j < len(s):
+        if s.startswith("[[", j):
+            d, j = d + 1, j + 2
+        elif s.startswith("]]", j):
+            d -= 1
+            if d == 0:
+                return j
+            j += 2
+        else:
+            j += 1
+    return -1
+
+
+def plain_chars(s: str) -> int:
+    return sum(1 for ch in _MARKUP.sub("", s) if not ch.isspace())
+
+
+def revision_counts(text: str, out: dict | None = None) -> dict:
+    """Counts of the revision and uncertainty marks in one line's text (docs/uncertain-readings.md).
+    Nested marks are counted too; an unclosed mark ends the count."""
+    out = out if out is not None else dict.fromkeys(VARIORUM_LINE_FIELDS, 0)
+    i = 0
+    while i < len(text):
+        if not text.startswith("[[", i):
+            i += 1
+            continue
+        j = _close(text, i)
+        if j < 0:
+            break
+        inner = text[i + 2:j]
+        kind = re.match(r"^(struck|ins):\s?", inner)
+        if inner == "?":
+            out["illegible"] += 1
+        elif inner.startswith("? "):
+            out["uncertain"] += 1
+            revision_counts(inner[2:], out)
+        elif kind:
+            name = "struck" if kind.group(1) == "struck" else "inserted"
+            body = inner[kind.end():]
+            out[name] += 1
+            if body == "?":
+                out["illegible"] += 1
+            else:
+                out[name + "_chars"] += plain_chars(body)
+                revision_counts(body, out)
+        i = j + 2
+    return out
+
+
+def piece_witnesses(item: dict) -> dict:
+    pages = []
+    for v in item.get("versions") or []:
+        if v.get("page") not in pages:
+            pages.append(v.get("page"))
+    return {"id": item["id"], "kind": item.get("kind") or "", "versions": len(item.get("versions") or []),
+            "pages": len(pages)}
+
+
 def measure(page_id: str, root: Path = ROOT) -> dict:
+    return measure_with_ids(page_id, root)[0]
+
+
+def measure_with_ids(page_id: str, root: Path = ROOT) -> tuple:
+    """(measurements, line ids): the ids are in the order of the measurements' lines and are kept
+    out of the file itself (tools/translation_audio.py aligns a translation's lines by them)."""
     sys.path.insert(0, str(root / "tools"))
     import facsimile_post as fp
     from PIL import Image
@@ -102,14 +190,15 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
         n = crop.width * crop.height
         return sum(crop.histogram()[:INK_THRESHOLD]) / n if n else 0.0
 
-    lines, status = [], {}
+    lines, status, ids, revisions = [], {}, [], []
     for s, ls in enumerate(fp.page_blocks(inp, page_id)):
         for ln in ls:
             box = (ln.get("geometry") or {}).get("studioBox")
             if not box:
                 continue
             cnt = counted[ln["id"]]
-            st = fp.line_text(inp, ln)[1]
+            text, st = fp.line_text(inp, ln)[:2]
+            revisions.append(revision_counts(text or ""))
             status[st] = status.get(st, 0) + 1
             x1, y1 = max(0, int(box[0] * w)), max(0, int(box[1] * h))
             x2, y2 = min(w, int(math.ceil(box[2] * w))), min(h, int(math.ceil(box[3] * h)))
@@ -118,6 +207,7 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
                 cx1 = x1 + (x2 - x1) * c // PROFILE_COLUMNS
                 cx2 = x1 + (x2 - x1) * (c + 1) // PROFILE_COLUMNS
                 profile.append(round(dark_share((cx1, y1, max(cx1 + 1, cx2), y2)), 4))
+            ids.append(ln["id"])
             lines.append({
                 "stanza": s,
                 "syllables": cnt["syllables"],
@@ -135,7 +225,7 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
     for ln in lines:
         ln["stanza"] = remap[ln["stanza"]]
     hist = gray.histogram()
-    return {
+    return ({
         "schema": MEASUREMENTS_SCHEMA,
         "tool": TOOL_VERSION,
         "page": page_id,
@@ -167,7 +257,13 @@ def measure(page_id: str, root: Path = ROOT) -> dict:
         "syllables_by_stanza": [[ln["syllables"] for ln in lines if ln["stanza"] == s] for s in range(len(stanzas))],
         "scan_sha256": sha256_bytes(scan_bytes),
         "lines": lines,
-    }
+        "variorum": {
+            "definitions": VARIORUM_DEFINITIONS,
+            "lines": revisions,
+            "totals": {k: sum(r[k] for r in revisions) for k in VARIORUM_LINE_FIELDS},
+            "pieces": [piece_witnesses(it) for it in inp.items_on(page_id)],
+        },
+    }, ids)
 
 
 def check_measurements(m: dict) -> None:
@@ -188,6 +284,32 @@ def check_measurements(m: dict) -> None:
         raise Refused("scan_sha256 missing")
     if [[ln["syllables"] for ln in lines if ln["stanza"] == s] for s in range(m["totals"]["stanzas"])] != m["syllables_by_stanza"]:
         raise Refused("syllables_by_stanza does not match the lines")
+    if "variorum" in m:
+        check_variorum(m)
+
+
+def check_variorum(m: dict) -> None:
+    v = m["variorum"]
+    if not isinstance(v, dict) or set(v) != {"definitions", "lines", "totals", "pieces"}:
+        raise Refused("variorum block malformed")
+    rows = v["lines"]
+    if not isinstance(rows, list) or len(rows) != len(m["lines"]):
+        raise Refused("variorum lines must match the measured lines one for one")
+    for r in rows:
+        if not isinstance(r, dict) or set(r) != set(VARIORUM_LINE_FIELDS):
+            raise Refused("unexpected variorum line field (counts only)")
+        if any(not isinstance(r[k], int) or isinstance(r[k], bool) or r[k] < 0 for k in VARIORUM_LINE_FIELDS):
+            raise Refused("variorum counts must be non-negative integers")
+    if v["totals"] != {k: sum(r[k] for r in rows) for k in VARIORUM_LINE_FIELDS}:
+        raise Refused("variorum totals do not match the lines")
+    for p in v["pieces"] if isinstance(v["pieces"], list) else [None]:
+        if not isinstance(p, dict) or set(p) != {"id", "kind", "versions", "pages"}:
+            raise Refused("variorum piece malformed")
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", str(p["id"])) or not re.fullmatch(r"[a-z-]{0,20}", str(p["kind"])):
+            raise Refused("variorum piece id or kind malformed (ids only)")
+        if any(not isinstance(p[k], int) or isinstance(p[k], bool) or p[k] < 1 for k in ("versions", "pages")) \
+                or p["pages"] > p["versions"]:
+            raise Refused("variorum piece counts malformed")
 
 
 # ------------------------------------------------------------------ loops (one cycle each, in ticks)
@@ -326,6 +448,43 @@ def loop_fixity(m):
     return out, t
 
 
+def variorum(m):
+    if "variorum" not in m:
+        raise Refused("these measurements carry no variorum counts: re-run `measure`")
+    return m["variorum"]
+
+
+def loop_revisions(m):
+    """The variorum on the pulse grid: each line's span is the pulse's span for that line, so the
+    layer stays in phase with the syllables. A line with no marks is silent."""
+    rows, ends = variorum(m)["lines"], stanza_ends(m)
+    most = {k: max([r[k] for r in rows] + [1]) for k in ("struck_chars", "inserted_chars")}
+    out, t = [], 0
+    for i, (ln, r) in enumerate(zip(m["lines"], rows)):
+        span = ln["syllables"] + 1 + (3 if i in ends else 0)
+        marks = ([("struck", degree(9 - k, 45), vel(r["struck_chars"] / most["struck_chars"]))
+                  for k in range(r["struck"])]
+                 + [("inserted", degree(k, 52), vel(r["inserted_chars"] / most["inserted_chars"]))
+                    for k in range(r["inserted"])]
+                 + [("illegible", degree(5 + k, 69), 40) for k in range(r["illegible"])]
+                 + [("uncertain", degree(k, 69), 64) for k in range(r["uncertain"])])
+        for step, (kind, pitch, v) in enumerate(marks[:span]):
+            out.append(note(t + step * STEP, STEP, pitch, v, line=i, mark=kind))
+        t += span * STEP
+    return out, t
+
+
+def loop_witnesses(m):
+    pieces = variorum(m)["pieces"]
+    most = max([p["pages"] for p in pieces] + [1])
+    out, t = [], 0
+    for p in pieces:
+        d = p["versions"] * 4 * STEP
+        out.append(note(t, d, degree(p["versions"] - 1, 57), vel(p["pages"] / most), piece=p["id"]))
+        t += d + 4 * STEP
+    return out, max(t, 4 * STEP)
+
+
 # name: (builder, channel 0-based, GM program 0-based, timbre, gain, what drives it)
 LAYERS = {
     "line": (loop_line, 1, 88, "pad", 0.9,
@@ -353,6 +512,18 @@ LAYERS = {
     "fixity": (loop_fixity, 7, 8, "square", 0.4,
                "the 32 bytes of the scan's SHA-256: pitch = scale degree (high nibble mod 10) from D4; "
                "duration = (low two bits + 1) sixteenths; velocity = 40 + 5 x low nibble"),
+    "revisions": (loop_revisions, 8, 108, "pluck", 0.6,
+                  "the variorum marks of each line, on the pulse grid (a line's span = its syllables + 1 "
+                  "steps, + 3 at a stanza end): one sixteenth per mark from the line's start, at most one "
+                  "per step; struck passages first, falling from scale degree 9 above A2, velocity = struck "
+                  "characters scaled to the line with most; then inserted passages, rising from E3, "
+                  "velocity = inserted characters scaled likewise; then illegible marks from scale degree 5 "
+                  "above A4 at velocity 40 and uncertain readings from A4 at velocity 64; a line with no "
+                  "marks is silent"),
+    "witnesses": (loop_witnesses, 10, 52, "bell", 0.5,
+                  "one note per piece on the page, in page order: duration = versions x quarter note, "
+                  "pitch = scale degree (versions - 1) from A3, velocity = pages the versions are on, "
+                  "scaled to the piece on most pages; a quarter rest between pieces"),
 }
 PULSE_DOC = ("the syllable grid: one step (a sixteenth) per syllable, one step rest per line end, three "
              "more per stanza end; accent on a line's first syllable. It makes no sound.")
@@ -371,6 +542,7 @@ OPTIONS = {
     "3": {"layers": ("geometry", "score", "fixity"), "pulse": "pan", "wav_bpm": (60,)},
     "4": {"layers": ("stanza", "line", "chars", "score", "geometry", "totals", "fixity"), "pulse": "duck-pan",
           "wav_bpm": (60,)},
+    "5": {"layers": ("line", "revisions", "witnesses"), "pulse": "duck-pan", "wav_bpm": (60,)},
 }
 
 

@@ -105,6 +105,72 @@ class CutUpModelTests(unittest.TestCase):
                          cut_up.cut_up_record("p001", ["pg2-0-0"], [None]))
 
 
+# Shared vectors: the same seeds and expected orders are pinned in
+# tests/test_cut_up.mjs, so the studio's Shuffle and this module can never
+# drift into two generators.
+SHUFFLE_VECTORS = [
+    (17, [2, 5, 7, 9, 3, 0, 8, 4, 1, 6]),
+    (4294967295, [3, 0, 9, 4, 2, 7, 6, 5, 1, 8]),
+]
+SRC_LINES = ["pg2-0-0", "pg2-0-1", "pg2-0-2"]
+
+
+class CutUpOrderTests(unittest.TestCase):
+    """#54: the record says whether the order came from chance or the hand."""
+
+    def test_shuffle_matches_the_shared_vectors(self):
+        for seed, expected in SHUFFLE_VECTORS:
+            self.assertEqual(cut_up.shuffle_order(range(10), seed), expected)
+        self.assertEqual(cut_up.shuffle_order(["a", "b", "c"], 0), ["b", "c", "a"])
+
+    def test_shuffle_rejects_bad_seeds(self):
+        for seed in (-1, 2 ** 32, 1.5, True, "17", None):
+            with self.assertRaises(ValueError):
+                cut_up.shuffle_order([1, 2], seed)
+
+    def test_mode_for_each_kind_of_order(self):
+        self.assertEqual(cut_up.order_mode([]), "as-written")
+        self.assertEqual(cut_up.order_mode([{"op": "shuffle", "seed": 1}]), "chance")
+        self.assertEqual(cut_up.order_mode([{"op": "move", "from": 0, "to": 1}]), "hand")
+        self.assertEqual(cut_up.order_mode([{"op": "shuffle", "seed": 1},
+                                            {"op": "move", "from": 0, "to": 1}]), "mixed")
+
+    def test_replay_moves_and_rejects_bad_steps(self):
+        self.assertEqual(cut_up.replay_order(SRC_LINES, [{"op": "move", "from": 2, "to": 0}]),
+                         ["pg2-0-2", "pg2-0-0", "pg2-0-1"])
+        for bad in ({"op": "move", "from": 3, "to": 0}, {"op": "move", "from": 0},
+                    {"op": "move", "from": True, "to": 0}, {"op": "shuffle"},
+                    {"op": "shuffle", "seed": 1, "extra": 2}, {"op": "remix"}, "shuffle"):
+            with self.assertRaises(ValueError):
+                cut_up.replay_order(SRC_LINES, [bad])
+
+    def test_record_carries_a_replayable_order_with_struck_lines_dropped(self):
+        steps = [{"op": "shuffle", "seed": 0}, {"op": "move", "from": 0, "to": 2}]
+        full = cut_up.replay_order(SRC_LINES, steps)
+        kept = [x for x in full if x != "pg2-0-1"]  # one line struck
+        rec = cut_up.cut_up_record("p001", kept, [None] * len(kept),
+                                   order={"source": SRC_LINES, "steps": steps})
+        self.assertEqual(rec["order"], {"mode": "mixed", "source": SRC_LINES, "steps": steps})
+        self.assertEqual(cut_up.check_order(rec), "mixed")
+        self.assertIsNot(rec["order"]["steps"][0], steps[0])
+
+    def test_record_refuses_an_order_that_does_not_replay(self):
+        with self.assertRaises(ValueError):
+            cut_up.cut_up_record("p001", ["pg2-0-1", "pg2-0-0"], [None, None],
+                                 order={"source": SRC_LINES, "steps": []})
+
+    def test_check_order_on_saved_records(self):
+        self.assertIsNone(cut_up.check_order({"lines": SRC_LINES}))
+        good = {"lines": SRC_LINES, "order": {"mode": "as-written", "source": SRC_LINES, "steps": []}}
+        self.assertEqual(cut_up.check_order(good), "as-written")
+        for order in ({"mode": "chance", "source": SRC_LINES, "steps": []},
+                      {"mode": "luck", "source": SRC_LINES, "steps": []},
+                      {"mode": "as-written", "source": SRC_LINES},
+                      "chance"):
+            with self.assertRaises(ValueError):
+                cut_up.check_order({"lines": SRC_LINES, "order": order})
+
+
 class CrossPieceSourceTests(unittest.TestCase):
     """A Cut-tab save that draws lines in from another piece."""
 
@@ -122,6 +188,23 @@ class CrossPieceSourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "erasure keeps only"):
             cut_up.sources_for(["pg2-0-0", "pg3-0-0"], "p001", self.OWNERS.get, "erasure")
         self.assertEqual(cut_up.sources_for(["pg2-0-1"], "p001", self.OWNERS.get, "erasure"), [None])
+
+    def test_draw_and_remove_steps_replay_and_check(self):
+        src_lines = ["pg2-0-0", "pg2-0-1", "pg2-0-2"]
+        steps = [{"op": "draw", "line": "pg3-0-0"}, {"op": "move", "from": 3, "to": 0},
+                 {"op": "draw", "line": "pg3-0-1"}, {"op": "remove", "at": 4}]
+        self.assertEqual(cut_up.replay_order(src_lines, steps),
+                         ["pg3-0-0", "pg2-0-0", "pg2-0-1", "pg2-0-2"])
+        self.assertEqual(cut_up.order_mode(steps), "hand")
+        self.assertEqual(cut_up.order_mode([{"op": "draw", "line": "x"}]), "as-written")
+        kept = ["pg3-0-0", "pg2-0-0", "pg2-0-2"]
+        rec = cut_up.cut_up_record("p001", kept, cut_up.sources_for(kept, "p001", lambda i: self.OWNERS.get(i, "p001")),
+                                   order=cut_up.order_record(src_lines, steps, kept))
+        self.assertEqual(cut_up.check_order(rec), "hand")
+        for bad in ({"op": "draw", "line": "pg2-0-0"}, {"op": "draw", "line": ""}, {"op": "draw"},
+                    {"op": "remove", "at": 3}, {"op": "remove", "at": -1}):
+            with self.assertRaises(ValueError):
+                cut_up.replay_order(src_lines, [bad])
 
     def test_drawn_record_validates_and_feeds_the_reserve_check(self):
         lines = ["pg2-0-0", "pg3-0-0"]
