@@ -86,6 +86,7 @@ import json
 import os
 import re
 import shutil
+import string
 import sys
 import tempfile
 import textwrap
@@ -723,8 +724,43 @@ def caption_from_files(out_dir: Path, set_doc: dict | None = None) -> str:
     return caption_text({d: list(rec[d].items()) for d in DOMAINS}, tags, set_doc)
 
 
-def opening_line(card: dict, set_doc: dict) -> str:
-    """The caption's one plain opening line (#253), filled from card values by the set's template."""
+class MissingField(Refused):
+    """An opening-line template names a card field that has no value for this page."""
+
+
+def opening_fields(card: dict) -> dict:
+    """The card values an opening-line template may use, by placeholder name (#253, #427). Every value is
+    a card field or a card field cut at its own separator; nothing is worded here. None where unset.
+
+      class, medium  object.class, object.medium
+      form           prosody.form (the author's or the readers' judgement)
+      id             object.id, the permanent id (vf-NNNN)
+      place          the first part of object.locus ("p.N"): the page's place in the notebook order,
+                     the same number as the notebook map's # column
+      earliest, latest   time.earliest, time.latest (the computed range, site/data/dates.json)
+      range          earliest and latest joined by an en dash, or the one date when they are equal"""
+    unset = (None, "", "null")
+    obj, pros, tim = dict(card["object"]), dict(card["prosody"]), dict(card["time"])
+    v = lambda x: None if x in unset else x  # noqa: E731
+    lo, hi = v(tim.get("earliest")), v(tim.get("latest"))
+    locus = v(obj.get("locus"))
+    return {"class": v(obj.get("class")), "medium": v(obj.get("medium")), "form": v(pros.get("form")),
+            "id": v(obj.get("id")), "place": locus.split(" · ")[0] if locus else None,
+            "earliest": lo, "latest": hi,
+            "range": None if not (lo and hi) else lo if lo == hi else f"{lo}\u2013{hi}"}
+
+
+def opening_line(card: dict, set_doc: dict, template: str | None = None) -> str:
+    """The caption's one plain opening line (#253), filled from card values by the set's template, or by
+    `template` when one is given (tools/caption_options.py, #427): a template that names a field this
+    page does not have raises MissingField; the empty template gives no opening line."""
+    if template is not None:
+        fields = opening_fields(card)
+        names = [n for _, n, _, _ in string.Formatter().parse(template) if n is not None]
+        missing = [n for n in names if fields.get(n) is None]
+        if missing:
+            raise MissingField("no value for " + ", ".join(missing))
+        return template.format(**fields)
     tpl = set_doc.get("caption") or {}
     obj, pros = dict(card["object"]), dict(card["prosody"])
     form = pros.get("form")
@@ -740,10 +776,13 @@ def shown_rows(card: dict, d: str) -> list[tuple[str, str]]:
     return [(k, v) for k, v in card[d] if not ((d, k) in OPTIONAL_FIELDS and v in (None, "", "null"))]
 
 
-def caption_text(card: dict, tags: list[str], set_doc: dict | None = None) -> str:
+def caption_text(card: dict, tags: list[str], set_doc: dict | None = None, opening: str | None = None) -> str:
+    """caption.txt: the opening line, the card as text, the tags. `opening` replaces the set's template
+    (option sheets only, tools/caption_options.py); an empty opening line is left out."""
     if set_doc is None:
         set_doc = json.loads(SET_FILE.read_text(encoding="utf-8"))
-    parts = [opening_line(card, set_doc)] + ["\n".join(f"{k}  {val}" for k, val in shown_rows(card, d))
+    first = opening_line(card, set_doc, opening)
+    parts = ([first] if opening is None or first else []) + ["\n".join(f"{k}  {val}" for k, val in shown_rows(card, d))
                                              for d in DOMAINS]
     return "\n\n".join(parts) + "\n\n" + " ".join(tags) + "\n"
 
@@ -1152,6 +1191,24 @@ def posted_pages(root: Path = ROOT) -> dict:
     return release_list.recorded(doc)
 
 
+def before_gate(inp: Inputs, pid: str, posted: dict, out_root: Path | None = None) -> tuple[str, str | None] | None:
+    """Why the queue passes over a page before building it, or None when it would build it:
+    ("posted", its posted.json entry), ("marked", None) for a POSTED marker under out_root, or
+    ("held", reason) for a flagged page or one with a copied passage the author has not cleared.
+    The queue and tools/caption_options.py both walk the notebook order with this."""
+    if pid in posted:
+        return "posted", posted[pid]
+    if out_root is not None and (any(Path(out_root).glob(f"*/{inp.vf(pid)}/POSTED")) or any(
+            Path(out_root).glob(f"_superseded/*/*/{inp.vf(pid)}*/POSTED"))):
+        return "marked", None
+    if pid in inp.flagged:
+        return "held", "flagged page, held until the author rules on it"
+    held = quoted_hold(inp, pid)
+    if held is not None:
+        return "held", quoted_reason(held)
+    return None
+
+
 def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> dict:
     if count < 1:
         raise ValueError("--count must be at least 1")
@@ -1164,20 +1221,16 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
     for pid in inp.order:
         if len(slots) >= count:
             break
-        if pid in posted:
-            if str(posted[pid]).startswith("withdrawn "):
-                withdrawn.append({"page": pid, "id": inp.vf(pid), "since": posted[pid].split(" ", 1)[1]})
-            continue
-        if any(out_root.glob(f"*/{inp.vf(pid)}/POSTED")) or any(
-                out_root.glob(f"_superseded/*/*/{inp.vf(pid)}*/POSTED")):
-            posted[pid] = "marked posted in its package folder"
-            continue
-        if pid in inp.flagged:
-            skipped.append({"page": pid, "id": inp.vf(pid), "reason": "flagged page, held until the author rules on it"})
-            continue
-        held = quoted_hold(inp, pid)
-        if held is not None:
-            skipped.append({"page": pid, "id": inp.vf(pid), "reason": quoted_reason(held)})
+        passed_over = before_gate(inp, pid, posted, out_root)
+        if passed_over is not None:
+            kind, why = passed_over
+            if kind == "posted":
+                if str(why).startswith("withdrawn "):
+                    withdrawn.append({"page": pid, "id": inp.vf(pid), "since": why.split(" ", 1)[1]})
+            elif kind == "marked":
+                posted[pid] = "marked posted in its package folder"
+            else:
+                skipped.append({"page": pid, "id": inp.vf(pid), "reason": why})
             continue
         res = build(inp, pid, day.isoformat(), out_root / day.isoformat() / inp.vf(pid))
         if not gate.passed(res["gate"]):

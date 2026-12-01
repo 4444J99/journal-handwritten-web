@@ -52,3 +52,4 @@ production/tools/.build/
 
 # Typeset post option samples (tools/typeset_post_options.py): carry poem text, never committed
 /release/typeset-options/
+/release/caption-options/

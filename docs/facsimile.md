@@ -202,6 +202,34 @@ coloured shadow, no sliver, no backdrop made from the scan. Constants: `facsimil
    `link in bio` line are gone; `syllables.total` sits under `syllables`.
 3. The five tags.
 
+### Opening-line options (`tools/caption_options.py`, #427)
+
+```
+python3 tools/caption_options.py --out OUTSIDE_REPO/caption-options [--count 3] [--date YYYY-MM-DD]
+```
+
+Renders the full `caption.txt` of page 1 (posted; for comparison) and of the next `--count` pages
+the queue would build (the queue's own `before_gate` rule; the lighter gate is not run) under each
+opening-line template, and writes `index.html` and `options.json` (`"chosen": null`). Nothing
+writes `set-C.json`; the current choice is unchanged.
+
+| option | template | fields |
+|---|---|---|
+| `current` | the set's own (`caption.opening` / `caption.opening_with_form`) | class, medium, form |
+| `none` | no opening line; the card comes first | |
+| `id` | `{id}` | `object.id` (permanent id) |
+| `place` | `{place}` | first part of `object.locus` (`p.N`, the notebook map's `#`) |
+| `written` | `{range}` | `time.earliest`–`time.latest` (from `site/data/dates.json`; one date when equal) |
+| `class-written` | `{class}, {range}.` | `object.class`, the range |
+
+Templates hold placeholders and punctuation only, never a word (the wording is the author's). The
+one table is `OPTIONS` in the tool; the fields are `facsimile_post.opening_fields()`. Each caption
+is shown in full with its character count against the 2,200-character limit. An option that names
+a field a page has no value for is shown as unavailable for that page. To adopt one, the author
+restates `caption.opening` (and `caption.opening_with_form`) in `set-C.json`; the tool never does.
+`--out` inside the repository is refused except under `release/caption-options/` (git-ignored).
+Tests: `tests/test_caption_options.py`.
+
 ## Tags
 
 Five, derived from the record (`facsimile_post.tags_for`): `#manuscript #handwriting #notebook
