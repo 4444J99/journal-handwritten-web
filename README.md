@@ -193,6 +193,7 @@ tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
 tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
+tools/short_links.py      a short link per released piece (/p001/) and the link-in-bio index links/ (docs/short-links.md)
 release/public.json       the released pieces — the only content that leaves this repository
 exports/                  studio database exports, one JSON file per document (rebuild input)
 docs/chats/               one plan record per Project chat
@@ -375,7 +376,9 @@ python3 tools/build_public.py ../versforms/site     # then commit and push versf
 ```
 
 The same build writes `feed.xml` (Atom) and `sitemap.xml` listing the released pieces with their
-reader addresses, release dates and catalogue cards ([docs/feeds.md](docs/feeds.md)).
+reader addresses, release dates and catalogue cards ([docs/feeds.md](docs/feeds.md)), a short
+link per released piece (`/p001/`, opening it in the reader) and `links/`, one page listing the
+released pieces newest first for the account's profile link ([docs/short-links.md](docs/short-links.md)).
 
 The build copies only the pages those pieces sit on, a fresh atlas holding only those pages,
 and data for those pieces. Other pieces' text on a shared page is withheld, but the page scan

@@ -55,4 +55,6 @@ The reader is one page that is addressed by its hash. Crawlers may treat every `
 in the sitemap as the site root. Path addresses (`/id/<ID>`) would need the resolver and a filtered
 registry in the public build, which that build does not ship yet (see permanent-ids.md, "Public build").
 
+The short links and the link-in-bio index are made from the same records: [short-links.md](short-links.md).
+
 Tests: `tests/test_feeds.py`.
