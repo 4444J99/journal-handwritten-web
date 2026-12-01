@@ -686,7 +686,8 @@ def piece_pools(inp: Inputs, page_id: str) -> dict[str, str]:
 def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     if page_id not in inp.pages:
         raise Refused(f"unknown page {page_id}")
-    dt.date.fromisoformat(date)
+    if _iso_day(date) is None:   # names the folder and the card: a real YYYY-MM-DD only
+        raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
     if (Path(out_dir) / "POSTED").exists():
         raise Refused(f"{out_dir} is marked POSTED: a posted package is never rebuilt")
     scan = inp.scan_path(page_id)
@@ -777,6 +778,8 @@ def posted_pages(root: Path = ROOT) -> dict:
 def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> dict:
     if count < 1:
         raise ValueError("--count must be at least 1")
+    if _iso_day(start) is None:
+        raise ValueError(f"{start!r} is not a date written YYYY-MM-DD")
     posted = posted_pages(inp.root)
     out_root = Path(out_root)
     day = dt.date.fromisoformat(start)

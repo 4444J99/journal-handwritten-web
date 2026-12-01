@@ -232,10 +232,18 @@ To print a chart: `python3 tools/card_fields.py planets 2015-09-17T21:50`. Tests
 1. **exposure**: the slide image is this page's own crop (not a whole spread, not byte-identical to another page's scan), and no piece on the page is in Reserve, Archive or an unreadable pool in the Studio export.
    Without `--db` the exposure check fails.
 2. **people**: the page is not visibility-flagged in `studio/data/review.json` unless the author's Studio decision `vis-<page>` is `public`; `private` fails. A record check, not a visual one.
-3. **metadata**: every slide JPEG is parsed; Exif/XMP (APP1), ICC (APP2), IPTC (APP13), other APPn and comment segments fail it.
+3. **metadata**: every slide JPEG is parsed; Exif/XMP (APP1), ICC (APP2), IPTC (APP13), other APPn and comment segments fail it, and so does a file that is not a JPEG or whose header ends before the start of scan (no image data).
 4. **caption**: byte-identical to the caption rendered from `card.json` and `tags.txt` as written to disk, `written` a year range or an estimate with a `written.basis` key, at most five tags, no `#versforms`, no URL, at most 2,200 characters.
 
-Tests: `tests/test_facsimile_post.py` (builds `diary1` twice and compares every byte).
+Tests: `tests/test_facsimile_post.py` (builds `diary1` twice and compares every byte) and
+`tests/test_facsimile_branches.py` (every branch of `facsimile_post.py` and `facsimile_gate.py`: each
+check failing alone and all four together, in the checker and in a built package; a held page; a
+posted page never rebuilt; a queue built twice and rebuilt in place, byte for byte; every command).
+To measure: `.venv/bin/pip install coverage`, then
+`.venv/bin/python -m coverage run --branch --include='tools/facsimile_post.py,tools/facsimile_gate.py' -m unittest tests.test_facsimile_post tests.test_facsimile_palette tests.test_facsimile_branches`
+and `.venv/bin/python -m coverage report -m` (100% of statements and branches on 2026-12-01).
+`page --date` and `queue --start` take a real calendar date written YYYY-MM-DD only; the date names
+the package folder, which the posting log reads.
 
 ## Flagged pages (`tools/flagged_review.py`)
 
