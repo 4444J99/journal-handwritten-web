@@ -18,8 +18,8 @@
 //      over the Chrome DevTools Protocol, each cell in its own browser context;
 //   4. per cell records console errors/warnings, exceptions, Log errors, failed requests,
 //      HTTP >= 400, a screenshot (scratch only), and runs an interaction smoke that maps
-//      onto the "Merged piece v4 changes" list in docs/plan.md (the zoom-cap and upright-close probes are in
-//      site_v4_probes.mjs);
+//      onto the "Merged piece v4 changes" list in docs/plan.md (the zoom-cap and upright-close probes and the
+//      stack-reading verdict are in site_v4_probes.mjs);
 //   5. prints a JSON report and a Markdown summary.
 //
 // Exit status is non-zero on: any console error, uncaught exception, Log error, failed
@@ -40,7 +40,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CDP, withBrowser, writeThenExit } from "./cdp_client.mjs";
-import { zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright } from "./site_v4_probes.mjs";
+import { zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright, judgeStackReading } from "./site_v4_probes.mjs";
 import silentBrowser from './silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -388,7 +388,12 @@ async function runCell(cdp, baseUrl, cell) {
   no("unfold-own-lines", "needs a pixel/opacity read of line dimming in Unfold mode; no such measurement is implemented");
   no("canvas-tiles", "needs a comparison of composed vs uncomposed tiles per frame; not implemented");
   no("canvas-theme-frame", "needs frame-by-frame capture across a theme switch; only the end state of the switch is checked");
-  no("stack-reading", "needs a long multi-version poem opened and scrolled; not implemented");
+  // version stack: a long poem opens at reading size on its first lines; wheel, arrows and drag scroll it, clamped;
+  // a vertical drag on a tall poem scrolls instead of peeling (judged in site_v4_probes.mjs)
+  if (hooks) {
+    const [status, observed] = judgeStackReading(await stackReadingRun());
+    setCheck(cell, "stack-reading", status, observed);
+  } else no("stack-reading", "test hooks absent; the camera and stack cannot be read");
   // version strip in the journal view: each chip shows the version's date, or n/N (n = place in order, 1 = earliest)
   if (hooks && itemKey) {
     if (!isClosed(await menuState())) { await key("Escape", "Escape", 27); await sleep(400); }
@@ -401,6 +406,57 @@ async function runCell(cdp, baseUrl, cell) {
   } else no("strip-labels", "test hooks absent or no item key found");
 
   return finish();
+
+  // Opens the tallest multi-version stack with a real tap and scrolls it with real input. Between steps the camera is
+  // put back on the poem's first lines through the page's cam hook, so each step is measured from the opened view.
+  async function stackReadingRun() {
+    if (!isClosed(await menuState())) { await key("Escape", "Escape", 27); await sleep(400); }
+    const k = await ev(`window.__jc.tallest("s")||window.__jc.tallest("f")`);
+    const r = { key: k, vw: vp.width, vh: vp.height };
+    if (!k) return r;
+    // stanza stacks are drawn (and tapped) in the Lines content, typeface stacks in Type; switch there and back afterwards
+    const prior = await ev(`window.__jc.state`), want = (k[0] === "s" ? "lines" : "type") + "-" + prior.split("-")[1];
+    const settle = async st => { for (let i = 0; i < 100; i++) { if (await ev(`window.__jc.settled&&window.__jc.state===${JSON.stringify(st)}`)) return; await sleep(50); } };
+    if (prior !== want) { await ev(`window.__jc.setState(${JSON.stringify(want.split("-")[0])},${JSON.stringify(want.split("-")[1])})`); await settle(want); }
+    try { return await stackReadingSteps(k, r); }
+    finally { if (prior !== want) { await ev(`window.__jc.setState(${JSON.stringify(prior.split("-")[0])},${JSON.stringify(prior.split("-")[1])})`); await settle(prior); } }
+  }
+  async function stackReadingSteps(k, r) {
+    await ev(`window.__jc.centerOn(${JSON.stringify(k)})`); await ev(`window.__jc.zoom(4)`); await sleep(700);
+    const q = await ev(`window.__jc.quad(${JSON.stringify(k)})`);
+    if (!q) return r;
+    await tap(q.cx, q.cy); await sleep(1500);
+    const read = () => ev(`(()=>{const j=window.__jc;return{focus:j.focusKey(),state:j.state,stack:j.stack(),bounds:j.stackBounds(),cam:{x:j.cam.x,y:j.cam.y,s:j.cam.s},ui:document.body.classList.contains("ui")}})()`);
+    r.open = await read();
+    if (!r.open.stack || !r.open.bounds || !r.open.bounds.tall) { await key("Escape", "Escape", 27); await sleep(800); return r; }
+    let ui = false;
+    const y = async () => { const v = await read(); ui = ui || v.ui; return v.cam.y; };
+    const home = async () => { await ev(`(()=>{const j=window.__jc;j.cam.y=${r.open.cam.y};j.drawNow()})()`); await sleep(150); };
+    const cx = vp.width / 2, cy = vp.height / 2;
+    const wheel = dy => S("Input.dispatchMouseEvent", { type: "mouseWheel", x: cx, y: cy, deltaX: 0, deltaY: dy });
+    await wheel(120); await sleep(300); r.wheelY = await y(); await home();
+    await key("ArrowDown", "ArrowDown", 40); await sleep(700); r.arrowY = await y(); await home();
+    // an upward drag of a third of the screen, from below the middle
+    const y0 = vp.height * 0.7, y1 = vp.height * 0.37, steps = 12;
+    if (vp.touch) {
+      await S("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: cx, y: y0 }] });
+      for (let i = 1; i <= steps; i++) { await sleep(16); await S("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: cx, y: y0 + (y1 - y0) * i / steps }] }); }
+      await sleep(16); await S("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await mouse("mouseMoved", cx, y0); await mouse("mousePressed", cx, y0, { button: "left", buttons: 1, clickCount: 1 });
+      for (let i = 1; i <= steps; i++) { await sleep(16); await mouse("mouseMoved", cx, y0 + (y1 - y0) * i / steps, { button: "left", buttons: 1 }); }
+      await sleep(16); await mouse("mouseReleased", cx, y1, { button: "left", buttons: 0, clickCount: 1 });
+    }
+    await sleep(1500);
+    { const v = await read(); ui = ui || v.ui; r.dragY = v.cam.y; r.dragPt = v.stack ? v.stack.pt : null; r.dragFront = v.stack ? v.stack.front : null; }
+    for (let i = 0; i < 60; i++) await wheel(400);
+    await sleep(300); r.maxY = await y();
+    for (let i = 0; i < 60; i++) await wheel(-400);
+    await sleep(300); r.minY = await y();
+    r.uiDuring = ui;
+    await key("Escape", "Escape", 27); await sleep(800);
+    return r;
+  }
 
   async function finish() {
     await S("Page.close").catch(() => {});

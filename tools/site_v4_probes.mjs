@@ -152,3 +152,49 @@ export function judgeUpright(u) {
   if (n("fail")) return ["EXERCISED-FAIL", observed];
   return [n("pass") ? "EXERCISED-PASS" : "NOT-EXERCISED", observed];
 }
+
+// ------------------------------------------------------------------ stack-reading
+// "Reading a version stack: a poem too long to read whole opens at reading size on its first lines; wheel, drag or
+// arrows scroll it (clamped to the poem). On a tall poem a vertical drag scrolls instead of peeling; versions stay on
+// the strip and [ ] keys." (docs/plan.md, Merged piece v4 changes)
+//
+// tools/verify_site.mjs opens the tallest multi-version stack with a real tap, then scrolls it with real input
+// (a mouse wheel, the down arrow, a vertical drag, then the wheel far past each end), reading the camera and the
+// stack through the page's hooks (cam, stack(), stackBounds()) after each step. This judges what it read.
+//
+// Tolerance for "at the first lines" / "at an end": one screen pixel, in world units 1 / scale.
+export const STACK_END_PX = 1;
+// The smallest scroll, in screen pixels, that counts as the poem having moved.
+export const STACK_MOVE_PX = 8;
+
+export function judgeStackReading(r) {
+  if (!r || !r.key) return ["NOT-EXERCISED", "no stack key found through the page's tallest() hook"];
+  if (!r.open || !r.open.stack) return ["NOT-EXERCISED", `tapping ${r.key} did not open a version stack` + (r.open ? ` (focused: ${r.open.focus}; content-arrangement ${r.open.state}; controls ${r.open.ui ? "showing" : "hidden"})` : "")];
+  const { stack, bounds, cam } = r.open;
+  const head = `${r.key} (piece ${stack.piece}, ${stack.n} version(s), front ${stack.front})`;
+  if (stack.n < 2) return ["NOT-EXERCISED", `${head}: a single version; the clause is about version stacks`];
+  if (!bounds.tall) return ["NOT-EXERCISED", `${head}: not too tall to read whole at this screen size`];
+  const s = cam.s, px = v => Math.round(v * s), tol = STACK_END_PX / s, moved = STACK_MOVE_PX / s;
+  // the scale at which the whole sheet would fit (frameStack() in site/index.html); reading size is larger
+  const fit = Math.min(r.vw * 0.88 / (bounds.width + 60), r.vh * 0.8 / (bounds.height + 60));
+  const fails = [];
+  const atTop = Math.abs(cam.y - bounds.top) <= tol;
+  if (!atTop) fails.push(`opened ${px(cam.y - bounds.top)}px from its first lines`);
+  if (!(s > fit)) fails.push(`opened at scale ${s.toFixed(4)}, not above the whole-sheet fit ${fit.toFixed(4)}`);
+  if (bounds.width * s > r.vw + 1) fails.push(`the sheet (${Math.round(bounds.width * s)}px) is wider than the screen`);
+  const step = (name, y) => { if (!(y - cam.y >= moved)) fails.push(`${name} moved the poem ${px(y - cam.y)}px down (needs >= ${STACK_MOVE_PX})`); };
+  step("one wheel notch", r.wheelY);
+  step("the down arrow", r.arrowY);
+  step("an upward drag", r.dragY);
+  if (r.dragPt !== stack.pt || r.dragFront !== stack.front) fails.push(`the drag peeled the stack (front ${stack.front} -> ${r.dragFront}, pt ${stack.pt} -> ${r.dragPt})`);
+  if (Math.abs(r.maxY - bounds.bottom) > tol) fails.push(`wheeling far down stopped ${px(r.maxY - bounds.bottom)}px from the poem's end`);
+  if (Math.abs(r.minY - bounds.top) > tol) fails.push(`wheeling far up stopped ${px(r.minY - bounds.top)}px from the poem's first lines`);
+  if (r.uiDuring) fails.push("the controls were showing while scrolling");
+  const observed = `${head}, opened by a tap: sheet ${Math.round(bounds.width * s)}x${Math.round(bounds.height * s)}px at scale ${s.toFixed(4)} ` +
+    `(whole-sheet fit would be ${fit.toFixed(4)}), ${atTop ? "on its first lines" : "not on its first lines"}. ` +
+    `Scrolled down by one wheel notch ${px(r.wheelY - cam.y)}px, by the down arrow ${px(r.arrowY - cam.y)}px, by an upward drag ` +
+    `${px(r.dragY - cam.y)}px (front version after the drag: ${r.dragFront}); wheeling far down stopped ${px(r.maxY - bounds.bottom)}px ` +
+    `from the end of a ${px(bounds.bottom - bounds.top)}px scroll range, far up ${px(r.minY - bounds.top)}px from the first lines` +
+    (fails.length ? `. Failed: ${fails.join("; ")}` : "");
+  return [fails.length ? "EXERCISED-FAIL" : "EXERCISED-PASS", observed];
+}
