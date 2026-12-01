@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.variorum-dialog{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);box-sizing:border-box;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:16px;overflow:auto}.variorum-dialog::backdrop{background:var(--desk)}.variorum-dialog button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:8px}.vf-grid{display:grid;overflow:visible;gap:0 20px;font-family:var(--f-hand);align-items:stretch}.vf-cell{padding:12px;border-bottom:1px solid var(--rule);white-space:pre-wrap;min-width:260px}.vf-cell p{margin:0;font-size:1.3rem;line-height:1.8}.vf-column-label,.vf-part-label{visibility:hidden;font-family:var(--f-ui);font-size:.75rem}.vf-labels .vf-column-label,.vf-labels .vf-part-label{visibility:visible}.vf-cell[data-state]{color:var(--ink-2)}.vf-comparison{background:var(--hl-soft)}body.hastrans #dock-ver{display:flex}body.hastrans:not(.stk):not(.hasver) #dock-ver>:not(h3):not(#v-trans-btn){display:none}.tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-grid .vf-cell{min-width:0}.tr-meta{font-family:var(--f-ui);font-size:.75rem;color:var(--ink-2);margin:8px 0}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.variorum-dialog{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);box-sizing:border-box;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:16px;overflow:auto}.variorum-dialog::backdrop{background:var(--desk)}.variorum-dialog button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:8px}.vf-grid{display:grid;overflow:visible;gap:0 20px;font-family:var(--f-hand);align-items:stretch}.vf-cell{padding:12px;border-bottom:1px solid var(--rule);white-space:pre-wrap;min-width:260px}.vf-cell p{margin:0;font-size:1.3rem;line-height:1.8}.vf-column-label,.vf-part-label{visibility:hidden;font-family:var(--f-ui);font-size:.75rem}.vf-labels .vf-column-label,.vf-labels .vf-part-label{visibility:visible}.vf-cell[data-state]{color:var(--ink-2)}.vf-comparison{background:var(--hl-soft)}body.hastrans #dock-ver{display:flex}body.hastrans:not(.stk):not(.hasver) #dock-ver>:not(h3):not(#v-trans-btn):not(#v-coords){display:none}.tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-grid .vf-cell{min-width:0}.tr-meta{font-family:var(--f-ui);font-size:.75rem;color:var(--ink-2);margin:8px 0}</style></head><body>
 <title>Journal, 2014–2015</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -273,7 +273,8 @@ body.side-book.v-scan [data-only="text"]{display:none!important}
 #strip .ph{width:30px;height:44px}
 #strip .page-label,.chip .chip-label{font-size:11px;line-height:1.2;white-space:nowrap}
 .dock{display:none;width:100%;min-width:0}
-body.side-book.m-rev #dock-rev,body.side-book.m-hf #dock-hf,body.side-canvas.stk #dock-ver,body.side-book.m-journal.hasver #dock-ver{display:flex}
+body.side-book.m-rev #dock-rev,body.side-book.m-hf #dock-hf,body.side-canvas.stk #dock-ver,body.side-book.m-journal.hasver #dock-ver,body.side-book.m-journal.hascoords #dock-ver{display:flex}
+body.side-book.m-journal.hascoords:not(.hasver) #dock-ver>:not(h3):not(#v-coords):not(#v-trans-btn){display:none}
 .dock .row{flex-wrap:wrap;width:100%;justify-content:flex-start}
 #vdots{overflow-x:auto;min-width:0;max-width:100%;flex-wrap:nowrap;padding:2px}
 #vdots .chip{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
@@ -3483,6 +3484,7 @@ function verUI(){
   const S = side === "canvas" && focus && !focus.out && focus.stk;
   const g = S ? S.g : side === "book" && B.mode === "journal" ? bookPiece() : null;
   body.classList.toggle("stk", !!S); body.classList.toggle("hasver", g !== null && g !== undefined);
+  syncCoordsButton(); // also for single-version pieces, which have no version controls
   if (g === null || g === undefined){ verKey = ""; updateTranslationControl(); return; }
   const pc = PIECES[g];
   const cur = S ? pc.st[S.layers[clamp(Math.round(S.pt), 0, S.layers.length - 1)].v] : bookCurVer(g);
@@ -3910,6 +3912,61 @@ function openTranslation(pieceId, versionId){
 const translationButton=document.createElement('button');translationButton.type='button';translationButton.className='b';translationButton.textContent='Translation';translationButton.id='v-trans-btn';translationButton.hidden=true;
 translationButton.onclick=()=>{const source=translationSource();if(source)openTranslation(source.pieceId,source.versionId);};
 document.querySelector('#dock-ver').append(translationButton);
+// Coordinates (JHW #216; design in #200): the Sub-Word Loupe and notes
+// drawer for the focused version, from site/reader-coords.js. Every word,
+// part of a word, line, stanza, sentence and variorum part of an addressable
+// version has a stable address: #piece/<piece>/<version>/<address>. The
+// open dialog's state lives on B.coord so setHash can write the address.
+// Docs: docs/integration/reader-coordinates.md.
+let COORDS_MOD=null,COORDS_LOAD=null,COORDS_TOK=0;
+function loadCoords(){if(!COORDS_LOAD)COORDS_LOAD=import('./reader-coords.js').then(m=>(COORDS_MOD=m),e=>{console.warn('reader-coords unavailable; coordinates off:',e.message);return null;});return COORDS_LOAD;}
+function coordsVersion(source){const pc=source&&PIECES.find(p=>p.id===source.pieceId),version=pc&&pc.V.find(v=>v.id===source.versionId);return version?{pc,version}:null;}
+// The version Coordinates opens on: the focused or page version, or for a
+// single-version piece (which has no version controls) its only version.
+function coordsSource(){
+ const source=variorumSource();if(source)return source;
+ if(side!=="book"||B.mode!=="journal")return null;
+ const pc=PIECES[curPage()?.piece];return pc&&pc.V.length===1?{pieceId:pc.id,versionId:pc.V[0].id}:null;
+}
+// Show the button only for an addressable version. With no version
+// controls (a single-version piece) the Versions dock shows the button alone.
+function syncCoordsButton(){
+ const btn=$("#v-coords");if(!btn)return;
+ const source=coordsSource();
+ if(!COORDS_MOD){btn.hidden=true;body.classList.remove("hascoords");if(source)loadCoords().then(m=>{if(m)verUI();});return;}
+ const ok=!!source&&canAddress(source);btn.hidden=!ok;body.classList.toggle("hascoords",ok);
+}
+function canAddress(source){const hit=COORDS_MOD&&coordsVersion(source);return !!(hit&&COORDS_MOD.addressable(hit.version,BYID,DATA?.acceptedReadings));}
+function closeCoords(quiet){COORDS_TOK++;const c=B.coord;if(!c)return;c.quiet=!!quiet;c.ctl?.close();B.coord=null;}
+async function openCoords(source,address){
+ // A navigation while the module loads cancels this open: a hash change
+ // (closeCoords bumps the token), or a page, mode or focused-block change
+ // (a different source on the same page), which go through replaceState
+ // and never fire hashchange.
+ const where=()=>side+"|"+B.mode+"|"+B.pid+"|"+(B.focus?B.focus.pid+":"+B.focus.k:"");
+ // Any reader input while the module is still loading (a tap, a click or a
+ // key, even one that later returns to the same line) also cancels it:
+ // only an open nobody has interacted with since it was asked for proceeds.
+ const tok=++COORDS_TOK,at=where();let touched=false;
+ const touch=()=>{touched=true;},evs=["pointerdown","click","keydown"];
+ if(!COORDS_MOD)for(const t of evs)document.addEventListener(t,touch,true);
+ let M;try{M=await loadCoords();}finally{for(const t of evs)document.removeEventListener(t,touch,true);}
+ if(touched||tok!==COORDS_TOK||where()!==at)return false;
+ const hit=M&&coordsVersion(source);if(!hit)return false;
+ closeCoords(true);if(variorumClose)variorumClose();
+ const origin=document.activeElement,state={pieceId:hit.pc.id,versionId:hit.version.id,address:null,quiet:false,ctl:null};B.coord=state;
+ let ctl=null;
+ try{ctl=M.openCoordinates({piece:hit.pc,version:hit.version,pages:BYID,acceptedReadings:DATA?.acceptedReadings,address:address||null,
+  notes:NOTES.index&&NOTES_LAYER?{index:NOTES.index,numbers:NOTES.numbers,layer:NOTES_LAYER}:null,
+  onAddress(text){if(state.quiet||B.coord!==state)return;state.address=text||null;setHash();},
+  onClose(){if(B.coord===state)B.coord=null;if(state.quiet)return;setHash();(origin&&origin!==document.body&&origin.isConnected?origin:coordsButton).focus?.();}});}
+ catch(e){console.warn('coordinates failed to open:',e.message);}
+ if(!ctl){if(B.coord===state)B.coord=null;return false;}
+ state.ctl=ctl;return true;
+}
+const coordsButton=document.createElement('button');coordsButton.type='button';coordsButton.className='b';coordsButton.textContent='Coordinates';coordsButton.id='v-coords';coordsButton.hidden=true;
+coordsButton.onclick=()=>{const source=coordsSource();if(source)openCoords(source,null);};
+document.querySelector('#dock-ver').append(coordsButton);
 document.addEventListener('keydown',e=>{if(variorumClose||e.repeat)return;if(e.key?.toLowerCase()==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('input,textarea,select,[contenteditable]')){const source=variorumSource();if(source){e.preventDefault();openVariorum(source.pieceId,source.versionId);}}});
 
 function selectedSourceBinding(){
@@ -3929,7 +3986,8 @@ function renderUnavailable(){
 function setHash(){
   let h;
   const source = selectedSource() || (side === "book" && B.mode === "journal" && BYID[B.pid]?.derivedRender ? variorumSource() : null);
-  if (B.unavailableHash && side === "book") h = B.unavailableHash;
+  if (B.coord) h = sourceHash(B.coord) + (B.coord.address ? "/" + encodeURIComponent(B.coord.address).replace(/%3A/gi, ":") : "");
+  else if (B.unavailableHash && side === "book") h = B.unavailableHash;
   else if (source && (side === "canvas" || B.mode === "journal")) h = sourceHash(source);
   else if (side === "canvas") h = content + "-" + arr + (arr === "spiral" ? "" : "-" + seed);
   else if (B.mode === "rev") h = B.palId || "rev-unavailable";
@@ -3942,12 +4000,15 @@ function readHash(){
   const raw = (location.hash || "").slice(1);
   if (raw.startsWith("piece/")){
     let parts; try { parts = raw.split("/").map(decodeURIComponent); } catch (_) { return {unavailable:true, requested:raw}; }
-    const pc = parts.length === 3 && PIECES.find(p => p.id === parts[1]);
+    // #piece/<piece>/<version>/<address> (JHW #216) opens the version and
+    // its Coordinates dialog at that address (site/reader-coords.js).
+    const pc = (parts.length === 3 || parts.length === 4) && PIECES.find(p => p.id === parts[1]);
     const vi = pc ? pc.V.findIndex(v => v.id === parts[2]) : -1;
     if (!pc || vi < 0) return {unavailable:true, requested:raw};
     const V = pc.V[vi], pid = V.s === "j" ? V.P[0]?.[0] : V.pg, b = V.s === "j" ? V.P[0]?.[1]?.[0] : 0;
     if (!BYID[pid] || !BYID[pid].B[b]) return {unavailable:true, requested:raw};
-    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0"};
+    const coord = parts.length === 4 ? {pieceId:pc.id, versionId:V.id, address:parts[3]} : null;
+    return {side:"book", mode:"journal", view:BYID[pid].sourceStatus === "staged-untranscribed" || (BYID[pid].derivedRender === "photo" && !V.lines?.some(line=>line.text.trim())) ? "scan" : "words", pid, k:b + "-0", coord};
   }
   // Deep links (JHW #30 step 2): #p<nnn> opens that poem. The number is the
   // one the piece is stamped with (pieceNum: the release number from the
@@ -3991,6 +4052,7 @@ function readHash(){
   return {side:"canvas", c:"lines", a:"poem", seed:null};
 }
 function applyHash(h, animate){
+  closeCoords(true); // a new address replaces an open Coordinates dialog
   sourceChanged();
   if (h.unavailable){
     ++stTok; releaseFocus(false); stopPlay(); stopHF(); B.focus = null; B.hf = null;
@@ -4007,6 +4069,7 @@ function applyHash(h, animate){
     if (h.mode === "journal"){ B.view = h.view; if (side === "canvas"){ if (h.it){ const k = mapKey(h.it), t = k && targetPos(k); if (t) animCam({x:t.x, y:t.y, s:focusScale(h.it)}, animate ? 1000 : 0); } openBook({pid:h.pid, k:h.k, it:h.it}, {view:h.view}); } else { B.pid = h.pid; B.focus = h.k ? {pid:h.pid, k:h.k} : null; if (B.mode !== "journal") setMode("journal"); else renderBook(0); syncControls(); } }
     else if (h.mode === "rev"){ B.palId = h.pal; if (side === "canvas") openBook({pid:B.pid || P[0].id, k:null}, {mode:"rev"}); else setMode("rev"); }
     else if (h.mode === "hf"){ B.hfId = h.hf; if (side === "canvas") openBook({pid:B.pid || P[0].id, k:null}, {mode:"hf"}); else setMode("hf"); }
+    if (h.coord) openCoords(h.coord, h.coord.address);
   }
 }
 addEventListener("hashchange", () => applyHash(readHash(), true));
@@ -4049,7 +4112,7 @@ $("#b-retry").addEventListener("click", () => { $("#err").hidden = true; boot();
 rmq.addEventListener && rmq.addEventListener("change", () => { MOTION = !rmq.matches; applyMotion(); if (!MOTION){ drift.on = false; vel.on = false; } });
 
 /* test hooks (no visible effect) */
-window.__jc = {openVariorum, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; },
+window.__jc = {openVariorum, openCoords, coords(){ return B.coord && B.coord.ctl ? B.coord.ctl.state() : null; }, stats, cam, get state(){ return content + "-" + arr; }, get seed(){ return seed; }, get side(){ return side; }, get settled(){ return settled; },
   source: selectedSource, sourceBinding:selectedSourceBinding, sourceLink(source = selectedSource()){ return source ? "#" + sourceHash(source) : null; },
   mountFeatures:mountPrivateFeatures,
   selectVersion(vi){ peelToVersion(vi); }, setState, setMode,
