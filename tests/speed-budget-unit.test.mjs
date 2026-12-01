@@ -1,0 +1,84 @@
+// Speed budget logic (JHW #391): budget validation, comparison and the report table.
+// No browser; the measurement itself is tests/speed-budget.test.mjs (ci_local.py suite "speed-budget").
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { validateBudget, compare, table, loadBudget, BudgetError, METRICS, SCENARIOS, BUDGET_FILE } from "../tools/speed_budget.mjs";
+
+const limits = over => Object.fromEntries(Object.keys(METRICS).map(m => [m, 100, ...[]]).map(([m, v]) => [m, over?.[m] ?? v]));
+const budgetOf = (targets = { reader: { page: "diary1", scenarios: Object.fromEntries(SCENARIOS.map(s => [s, limits()])) } }) =>
+  ({ format: "jhw-speed-budget", version: 1, targets });
+const summary = over => ({ firstPaintMs: 50, readableMs: 50, bytesToReadable: 50, bytesTotal: 50, requests: 5, largestImage: { path: "/img/a.jpg", bytes: 50 },
+  cls: 0, failed: [], upscaled: [], ...over });
+const measuredAll = over => ({ reader: Object.fromEntries(SCENARIOS.map(s => [s, summary(over)])) });
+
+test("the repository's budget is valid and covers both targets", async () => {
+  const b = await loadBudget();
+  assert.deepEqual(Object.keys(b.targets).sort(), ["public", "reader"]);
+  assert.ok(b.targets.public.pieces.length > 0);
+  for (const t of Object.values(b.targets)) {
+    assert.deepEqual(Object.keys(t.scenarios).sort(), [...SCENARIOS].sort());
+    for (const l of Object.values(t.scenarios)) {
+      assert.equal(l.upscaledImages, 0, "a scan drawn above true size is never budgeted");
+      assert.ok(l.cls <= 0.1, "layout shift stays within the 'good' threshold");
+    }
+  }
+  assert.ok(fs.readFileSync(BUDGET_FILE, "utf8").endsWith("\n"));
+});
+
+test("a malformed budget is refused with a reason", () => {
+  assert.throws(() => validateBudget({}), BudgetError);
+  assert.throws(() => validateBudget(budgetOf({})), /no targets/);
+  assert.throws(() => validateBudget(budgetOf({ other: { page: "x", scenarios: {} } })), /unknown target/);
+  const missing = budgetOf(); delete missing.targets.reader.scenarios["page-scan"];
+  assert.throws(() => validateBudget(missing), /scenarios must be exactly/);
+  const noMetric = budgetOf(); delete noMetric.targets.reader.scenarios.constellation.cls;
+  assert.throws(() => validateBudget(noMetric), /limits must be exactly/);
+  const neg = budgetOf(); neg.targets.reader.scenarios.constellation.requests = -1;
+  assert.throws(() => validateBudget(neg), /not a limit/);
+  const pub = budgetOf({ public: { page: "diary1", pieces: [], scenarios: budgetOf().targets.reader.scenarios } });
+  assert.throws(() => validateBudget(pub), /pieces must list/);
+  const badPiece = budgetOf({ public: { page: "diary1", pieces: ["../x"], scenarios: budgetOf().targets.reader.scenarios } });
+  assert.throws(() => validateBudget(badPiece), /pieces must list/);
+  assert.doesNotThrow(() => validateBudget(budgetOf()));
+});
+
+test("within budget: every row ok", () => {
+  const rows = compare(budgetOf(), measuredAll());
+  assert.equal(rows.length, SCENARIOS.length * Object.keys(METRICS).length);
+  assert.ok(rows.every(r => r.ok));
+});
+
+test("a value over its limit fails that row only; equal to the limit passes", () => {
+  const rows = compare(budgetOf(), measuredAll({ bytesTotal: 101, requests: 100 }));
+  const bad = rows.filter(r => !r.ok);
+  assert.deepEqual([...new Set(bad.map(r => r.metric))], ["bytesTotal"]);
+  assert.equal(bad.length, SCENARIOS.length);
+  assert.equal(bad[0].value, 101);
+});
+
+test("failed requests, upscaled images and the largest image are counted from the summary", () => {
+  const rows = compare(budgetOf(), measuredAll({ failed: Array(101).fill({ path: "/x" }), upscaled: [], largestImage: { path: "/a", bytes: 101 } }));
+  const bad = new Set(rows.filter(r => !r.ok).map(r => r.metric));
+  assert.deepEqual([...bad].sort(), ["failedRequests", "largestImageBytes"]);
+  const none = compare(budgetOf(), measuredAll({ largestImage: null }));
+  assert.equal(none.find(r => r.metric === "largestImageBytes").value, 0);
+});
+
+test("a scenario that never became readable, or was not measured, fails", () => {
+  const never = compare(budgetOf(), measuredAll({ readableMs: null }));
+  assert.ok(never.filter(r => r.metric === "readableMs").every(r => !r.ok && r.value === null));
+  const absent = compare(budgetOf(), { reader: {} });
+  assert.ok(absent.every(r => !r.ok));
+  assert.ok(compare(budgetOf(), {}).every(r => !r.ok));
+});
+
+test("the table marks rows over budget and is the same for the same rows", () => {
+  const rows = compare(budgetOf(), measuredAll({ readableMs: 150, bytesTotal: 2048 }));
+  const t = table(rows);
+  assert.equal(t, table(rows));
+  assert.match(t, /\| reader \| constellation \| readable \| 0\.15 s \| 0\.10 s \| OVER \|/);
+  assert.match(t, /\| reader \| constellation \| bytes total \| 2 KB \| 0 KB \| OVER \|/);
+  assert.match(t, /\| reader \| constellation \| requests \| 5 \| 100 \| ok \|/);
+  assert.match(table(compare(budgetOf(), measuredAll({ readableMs: null }))), /\| readable \| never \|/);
+});
