@@ -744,8 +744,9 @@ function parse(s){
       if (d !== 0){ buf += s.slice(i); break; }
       if (buf){ out.push({t:"x", s:buf}); buf = ""; }
       const inner = s.slice(i + 2, j); let m;
-      if ((m = inner.match(/^struck:\s?([\s\S]*)$/))) out.push({t:"st", c:parse(m[1])});
-      else if ((m = inner.match(/^ins:\s?([\s\S]*)$/))) out.push({t:"in", c:parse(m[1])});
+      // [[struck: ?]] / [[ins: ?]] is an illegible struck or inserted passage (docs/uncertain-readings.md)
+      if ((m = inner.match(/^struck:\s?([\s\S]*)$/))) out.push({t:"st", c:m[1] === "?" ? [{t:"ill"}] : parse(m[1])});
+      else if ((m = inner.match(/^ins:\s?([\s\S]*)$/))) out.push({t:"in", c:m[1] === "?" ? [{t:"ill"}] : parse(m[1])});
       else if (inner.trim() === "?") out.push({t:"ill"});
       else if ((m = inner.match(/^\?\s+([\s\S]*)$/))) out.push({t:"gs", c:parse(m[1])});
       else if (/^quoted passage:/.test(inner)) out.push({t:"q"});

@@ -282,7 +282,8 @@ export function markup(text) {
         fill(i, i + 2, true, hide); fill(j, j + 2, true, hide);
         const inner = text.slice(i + 2, j);
         let m;
-        if ((m = /^struck:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'struck')); }
+        if ((m = /^(struck|ins):\s?/.exec(inner)) && inner.slice(m[0].length) === '?') { fill(i + 2, j, true, hide); gaps.push(i); } // [[struck: ?]] / [[ins: ?]]: illegible
+        else if ((m = /^struck:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'struck')); }
         else if ((m = /^ins:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'ins')); }
         else if (inner.trim() === '?') { fill(i + 2, j, true, hide); gaps.push(i); }
         else if ((m = /^\?\s+/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'guess')); }

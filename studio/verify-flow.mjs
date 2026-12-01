@@ -238,7 +238,8 @@ export function scanMarks(s, insideUncertain = false) {
       } else problems.push('malformed uncertainty mark: use [[?]] or [[? reading]]'); // never echo the text
     } else {
       const m = /^(struck|ins):\s?/.exec(inner);
-      if (m) { const sub = scanMarks(inner.slice(m[0].length), insideUncertain); marks.push(...sub.marks); problems.push(...sub.problems); }
+      if (m && inner.slice(m[0].length) === '?') marks.push({ kind: 'illegible', reading: null }); // [[struck: ?]] / [[ins: ?]]: the short form
+      else if (m) { const sub = scanMarks(inner.slice(m[0].length), insideUncertain); marks.push(...sub.marks); problems.push(...sub.problems); }
     }
     i = j + 2;
   }

@@ -10,7 +10,8 @@ one of two forms (docs/uncertain-readings.md):
 Exactly one space follows the ``?`` of an uncertain reading, and the reading has no
 leading or trailing space and is not empty. An uncertain reading may hold struck or
 inserted text (``[[struck: ..]]``, ``[[ins: ..]]``) but never another ``[[?``. A
-``[[?]]`` may sit inside struck or inserted text.
+``[[?]]`` may sit inside struck or inserted text; ``[[struck: ?]]`` and ``[[ins: ?]]`` are its
+short form there (an illegible struck or inserted passage) and count as illegible.
 
 Anything else that looks like an uncertainty mark is refused by ``python3 tools/check.py``:
 ``[[?x]]`` (no space), ``[[?  x]]``, ``[[? ]]``, ``[[? x ]]``, ``[[ ?]]``, an unclosed
@@ -93,7 +94,10 @@ def scan(s: str, inside_uncertain: bool = False):
                 problems.append("malformed uncertainty mark: use [[?]] or [[? reading]]")
         else:
             m = re.match(r"^(struck|ins):\s?", inner)
-            if m:
+            if m and inner[m.end():] == "?":
+                # [[struck: ?]] / [[ins: ?]]: an illegible struck or inserted passage (the short form)
+                marks.append({"kind": "illegible", "reading": None})
+            elif m:
                 sub_marks, sub_problems = scan(inner[m.end():], inside_uncertain)
                 marks += sub_marks
                 problems += sub_problems

@@ -16,6 +16,11 @@ Rules: exactly one space after the `?` of an uncertain reading; the reading is n
 no space at either end; an uncertain reading may hold struck or inserted text but never another
 `[[?`; `[[?]]` may sit inside struck or inserted text.
 
+Short form inside revision marks: `[[struck: ?]]` and `[[ins: ?]]` mean an illegible struck or
+inserted passage, the same as `[[struck: [[?]]]]` and `[[ins: [[?]]]]`, and count as illegible.
+The machine transcription wrote it that way on about 50 lines; writing it out in full would
+rewrite those readings and make their reviews stale (see below), so the short form stays valid.
+
 This is the form the docs and tools already used: the Studio editor's buttons and help line
 (`[[?]] illegible · [[? x]] uncertain`), the edition's refusal of unresolved marks
 (`docs/edition.md`), the search index's exclusion of unsettled lines (`docs/search.md`), and the
@@ -32,6 +37,7 @@ A survey of every place the repository records an uncertain or illegible reading
 | `site/data/j.json` blocks | inline | 43 / 32 |
 | `studio/data/poem-records.json` | inline, copied from review lines | 43 / 34 |
 | per-page `u` notes (`j.json` `u`, `review.json` `uncertain`, canonical `uncertainty`) | prose beside the text naming a word and what its letters resemble | 312 notes on 109 pages |
+| `[[struck: ?]]` / `[[ins: ?]]` in `studio/data/review.json` | short form of an illegible struck or inserted passage | 51 (about 50 lines; 6 of them have canonical reviews) |
 | other conventions (`[?]`, `[illegible]`, `[unclear]`, `[[illegible`, `[[?x]]`, `[[ ?]]`) | none | 0 |
 
 What differed was how the marking was read and named:
@@ -40,6 +46,9 @@ What differed was how the marking was read and named:
   plain text. Now both read only `[[? x]]`, and the check refuses `[[?x]]`.
 - The reader gave the illegible gap a name for assistive technology (`illegible`) but not the
   uncertain reading; the coordinates view the same. Both now name it `uncertain reading`.
+- `[[struck: ?]]` and `[[ins: ?]]` were an illegible gap in the Studio but a struck or inserted
+  question mark in the reader, the coordinates view and the edition, and the counts missed them.
+  All now treat them as illegible (found in review of #297).
 - The edition called an uncertain reading "a guessed reading"; it is now "an uncertain reading".
 - Neither editor refused a malformed mark. The Review tab and the Verify tab now refuse to save
   one (`Write [[?]] for illegible, [[? reading]] for uncertain — not saved`).
