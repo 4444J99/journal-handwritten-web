@@ -3899,7 +3899,7 @@ function verUI(){
   const g = S ? S.g : side === "book" && B.mode === "journal" ? bookPiece() : null;
   body.classList.toggle("stk", !!S); body.classList.toggle("hasver", g !== null && g !== undefined);
   syncCoordsButton(); // also for single-version pieces, which have no version controls
-  if (g === null || g === undefined){ verKey = ""; updateTranslationControl(); syncErasure(); return; }
+  if (g === null || g === undefined){ verKey = ""; updateTranslationControl(); return; }
   const pc = PIECES[g];
   const cur = S ? pc.st[S.layers[clamp(Math.round(S.pt), 0, S.layers.length - 1)].v] : bookCurVer(g);
   const curV = pc.V[cur], curMethod = curV.method === undefined ? 'original' : curV.method;
@@ -3929,7 +3929,6 @@ function verUI(){
   const isDerived = curMethod === 'cut-up' || curMethod === 'erasure';
   if (foldBtn) foldBtn.hidden = !isDerived;
   updateTranslationControl();
-  syncErasure();
   // The panel is for the focused version; a focus or version change makes
   // its content stale, so it closes here and re-opens on an explicit tap.
   if (foldHost) foldHost.hidden = true;
@@ -4366,6 +4365,7 @@ function updateTranslationControl(){
   updateWitnessControl(source);
   updateDatesControl(source);
   updateCiteControl(source);
+  syncErasure(); // the erasure masks follow the version in view (JHW #416)
 }
 // Shows the Cite control only when the version in view is released (listed in data/cite.json).
 function updateCiteControl(source){
