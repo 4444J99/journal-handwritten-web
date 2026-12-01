@@ -109,6 +109,32 @@ Review the pull request in `4444J99/versforms`, check the Cloudflare Pages previ
 
 In the public repository: `git revert -m 1 MERGE_COMMIT` (or `git revert COMMIT` for a squash or rebase merge) on a new branch, and open a pull request. History is never rewritten or force-pushed. Also take the piece id out of `release/public.json` (and `all_versions`) in the private repository, or the next post will bring it back.
 
+## Edition queue behind the facsimile
+
+Facsimile packages do not wait on the three Edition gates. When the facsimile
+queue is already fourteen deep, prepare the Edition for the same pages with:
+
+```
+python3 tools/edition_queue_report.py --db EXPORT --pages diary1 diary2 … \
+    --workdir /path/outside/repo/edition-dry --out /path/outside/repo/edition-report.txt
+```
+
+The report keeps gate and hard-stop lines only. A piece that fails gate (b) still
+needs the author's confirmation in the Studio; an agent never marks a line.
+
+If a newer Studio export is missing reviews that an older export still holds as
+`confirmed` or `corrected`, restore the author's own documents (never invent a
+new confirmation):
+
+```
+python3 tools/restore_missing_reviews.py PRIOR_EXPORT CURRENT_EXPORT --out RESTORE_DIR
+python3 studio-cf/import_export.py RESTORE_DIR --sql-out restore.sql --remote
+# then run the printed wrangler command; keep RESTORE_DIR outside the repository
+```
+
+`restore_missing_reviews.py` prints only review ids and statuses. Re-export with
+`studio-cf/export_db.py` after the apply, then re-run the Edition dry-run.
+
 ## Tests
 
 For the posting regressions, run `python3 -m unittest discover -s tests -p 'test_post_poem*.py' -v`; the broader Python suite is `python3 -m unittest discover -s tests -v`. The posting tests use synthetic fixtures and disposable local repositories; set `TMPDIR` if scratch files must stay on the external drive. Without the font venv a run on the standard fixture page is refused (its font is known to carry the old name and cannot be renamed), so a test that expected a different outcome is skipped, with a message, when the run it just made was refused for that reason; tests that stop earlier (a failing gate, an unknown piece) and tests that set `NO_VENV` on purpose run either way.
