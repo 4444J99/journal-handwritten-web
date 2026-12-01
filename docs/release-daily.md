@@ -253,3 +253,9 @@ python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.j
 `python3 tools/check.py` and `python3 tools/ci_local.py`; after a content change under `site/`
 or `studio/`, `python3 tools/check.py --write` to refresh the manifest shards
 (`docs/manifest.md`).
+
+## Hand-off batch
+
+To hand a set to a posting agent: `python3 tools/facsimile_batch.py write --out-root POSTS`, then
+`python3 tools/facsimile_batch.py check POSTS/batch-<day>`. The batch carries no posting times; the
+author gives them. See `docs/facsimile.md`, "Hand-off batch".
