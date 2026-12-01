@@ -32,7 +32,7 @@
   "mapping": "the syllable grid: one step (a sixteenth) per syllable, one step rest per line end, three more per stanza end; accent on a line's first syllable. It makes no sound.",
   "mode": "lfo",
   "mode_mapping": "a raised-cosine LFO, one cycle per step, ducks the layers (depth 0.85 on an accent, 0.5 otherwise); pan sweeps as a sine, one cycle per line",
-  "midi": "CC11 expression at 0, 1/4, 1/2 and 3/4 of each step; CC10 pan (once per line, or four times per step for lfo) on every layer channel except a layer that sets its own pan",
+  "midi": "CC11 expression at 0, 1/4, 1/2 and 3/4 of each step and back to 127 at its end; CC10 pan (once per line, or four times per step for lfo) on every layer channel except a layer that sets its own pan",
   "length_ticks": 17160,
   "completions": 2.972,
   "steps": [

@@ -55,8 +55,10 @@ SAMPLE_RATE = 11025
 TAIL_SECONDS = 2.0
 PEAK = 0.89
 RELEASE_VELOCITY = 64
+BEND_RANGE = 2                      # semitones, set by RPN 0,0 in the MIDI
 PAN_AMOUNT = 0.63                   # pulse pan: CC10 24 (left) and 104 (right), as in #207
 MIDI_TEMPOS = (20, 30, 40, 60, 100)
+MIDI_MIN_BPM = 4                    # 60,000,000 / BPM must fit the 3-byte MIDI tempo field
 
 
 class Refused(Exception):
@@ -458,7 +460,7 @@ def build_score(m: dict, key: str) -> dict:
         "tempo": {"decided": False, "note": "the tempo is the author's decision; MIDI is written at each listed BPM",
                   "midi_bpm": list(MIDI_TEMPOS), "wav_bpm": list(opt["wav_bpm"])},
         "pulse": {"mapping": PULSE_DOC, "mode": opt["pulse"], "mode_mapping": PULSE_MODES[opt["pulse"]],
-                  "midi": "CC11 expression at 0, 1/4, 1/2 and 3/4 of each step; CC10 pan (once per line, or four "
+                  "midi": "CC11 expression at 0, 1/4, 1/2 and 3/4 of each step and back to 127 at its end; CC10 pan (once per line, or four "
                           "times per step for lfo) on every layer channel except a layer that sets its own pan",
                   "length_ticks": pulse_len, "completions": round(timeline / pulse_len, 3), "steps": pulse},
         "channel_setup": {
@@ -513,7 +515,8 @@ def tiled(events, length, timeline):
 
 
 def pulse_points(score: dict):
-    """(tick, gain, pan or None) over the timeline, four points per step, from the shared curves."""
+    """(tick, gain, pan or None, reset) over the timeline: four points per step from the shared curves,
+    then (when the pulse ducks) a reset to full expression at the end of the step, so rests are undocked."""
     p, mode, timeline = score["pulse"], score["pulse"]["mode"], score["timeline"]["ticks"]
     line_start, line_len = {}, {}
     for st in p["steps"]:
@@ -534,7 +537,9 @@ def pulse_points(score: dict):
                 elif mode in ("duck-pan", "pan") and q == 0 and (st["line"], k) != last_line:
                     pan = pulse_pan(mode, st["line"], 0.0)
                     last_line = (st["line"], k)
-                pts.append((s + q * STEP // 4, pulse_gain(mode, st["accent"], ph), pan))
+                pts.append((s + q * STEP // 4, pulse_gain(mode, st["accent"], ph), pan, False))
+            if mode != "pan" and s + STEP <= timeline:
+                pts.append((s + STEP, 1.0, None, True))   # full expression again at the end of the step
         k += 1
     return pts
 
@@ -570,6 +575,8 @@ def cc(ch, num, val):
 def midi_file(score: dict, bpm: int) -> bytes:
     timeline = score["timeline"]["ticks"]
     tempo = int(round(60_000_000 / bpm))
+    if not MIDI_MIN_BPM <= bpm or tempo > 0xFFFFFF:
+        raise Refused(f"MIDI tempo must be at least {MIDI_MIN_BPM} BPM")
     head = [(0, 0, meta(0x03, f"{score['vf']} OPTION {score['option']} {bpm} BPM".encode())),
             (0, 1, meta(0x51, tempo.to_bytes(3, "big"))),
             (0, 2, meta(0x58, bytes([4, 2, 24, 8]))),
@@ -583,7 +590,7 @@ def midi_file(score: dict, bpm: int) -> bytes:
         ch = ly["channel"] - 1
         ev = [(0, 0, meta(0x03, f"{name} (ch{ly['channel']})".encode())),
               (0, 1, cc(ch, 0, 0)), (0, 1, cc(ch, 32, 0)), (0, 2, bytes([0xC0 | ch, ly["program"] - 1])),
-              (0, 3, cc(ch, 101, 0)), (0, 3, cc(ch, 100, 0)), (0, 3, cc(ch, 6, 2)), (0, 3, cc(ch, 38, 0)),
+              (0, 3, cc(ch, 101, 0)), (0, 3, cc(ch, 100, 0)), (0, 3, cc(ch, 6, BEND_RANGE)), (0, 3, cc(ch, 38, 0)),
               (0, 3, cc(ch, 101, 127)), (0, 3, cc(ch, 100, 127)),
               (0, 4, cc(ch, 7, round(127 * ly["gain"]))), (0, 4, cc(ch, 10, 64)), (0, 4, cc(ch, 11, 127)),
               (0, 4, cc(ch, 91, 40)), (0, 4, cc(ch, 93, 0)), (0, 4, bytes([0xE0 | ch, 0x00, 0x40]))]
@@ -600,10 +607,11 @@ def midi_file(score: dict, bpm: int) -> bytes:
         tracks.append(track_chunk(ev, timeline))
     chans = [ly["channel"] - 1 for ly in score["layers"].values()]
     ev = [(0, 0, meta(0x03, f"pulse ({score['pulse']['mode']}): CC11 expression, CC10 pan".encode()))]
-    for tick, gain, pan in pulse_points(score):
+    for tick, gain, pan, reset in pulse_points(score):
         for ch in chans:
             if score["pulse"]["mode"] != "pan":
-                ev.append((tick, 2, cc(ch, 11, round(127 * gain))))
+                # a reset sorts before a new step's duck at the same tick
+                ev.append((tick, 0 if reset else 2, cc(ch, 11, round(127 * gain))))
             if pan is not None and ch not in self_pan:
                 ev.append((tick, 1, cc(ch, 10, pan_cc(pan))))
     tracks.append(track_chunk(ev, timeline))
@@ -678,12 +686,13 @@ TIMBRES = {
 }
 
 
-def render_note(timbre: str, pitch: int, seconds: float, cache: dict) -> array:
-    key = (timbre, pitch, round(seconds * SAMPLE_RATE))
+def render_note(timbre: str, pitch: int, seconds: float, cache: dict, bend: int = 0) -> array:
+    """One note; `bend` is a MIDI pitch-bend offset (-8192..8191) over the 2-semitone bend range."""
+    key = (timbre, pitch, round(seconds * SAMPLE_RATE), bend)
     if key in cache:
         return cache[key]
     harm, att, rel, dec = TIMBRES[timbre]
-    f = 440.0 * 2 ** ((pitch - 69) / 12.0)
+    f = 440.0 * 2 ** ((pitch - 69 + BEND_RANGE * bend / 8192.0) / 12.0)
     n_on = max(1, key[2])
     n = n_on + int(rel * SAMPLE_RATE)
     parts = [(h, k + 1) for k, h in enumerate(harm) if h and f * (k + 1) < SAMPLE_RATE / 2]
@@ -719,7 +728,7 @@ def render_wav(score: dict, bpm: int) -> bytes:
     cache = {}
     for ly in score["layers"].values():
         for e in tiled(ly["events"], ly["length_ticks"], timeline):
-            x = render_note(ly["timbre"], e["pitch"], e["duration"] * spt, cache)
+            x = render_note(ly["timbre"], e["pitch"], e["duration"] * spt, cache, e.get("bend", 0))
             a = int(round(e["start"] * spt * SAMPLE_RATE))
             g = ly["gain"] * e["velocity"] / 127.0
             m = min(len(x), n - a)
@@ -807,6 +816,12 @@ def write_option(m: dict, key: str, out: Path, midi_bpm=MIDI_TEMPOS, wav_bpm=Non
     score = build_score(m, key)
     if wav_bpm is None:
         wav_bpm = OPTIONS[key]["wav_bpm"]
+    for b in midi_bpm:
+        if not MIDI_MIN_BPM <= b <= 400:
+            raise Refused(f"MIDI tempo must be {MIDI_MIN_BPM}-400 BPM")
+    for b in wav_bpm:
+        if not 1 <= b <= 400:
+            raise Refused("WAV tempo must be 1-400 BPM")
     score["tempo"]["midi_bpm"] = list(midi_bpm)
     score["tempo"]["wav_bpm"] = list(wav_bpm)
     score["timeline"]["seconds_by_bpm"] = {str(b): round(score["timeline"]["ticks"] / PPQ * 60.0 / b, 3)
@@ -878,9 +893,6 @@ def main(argv=None) -> int:
             args.out.write_bytes(dump(m))
             print(f"wrote {args.out}: {m['totals']}")
         elif args.cmd == "render":
-            for t in args.bpm + (args.wav_bpm or []):
-                if not 1 <= t <= 400:
-                    raise Refused("tempo must be 1-400 BPM")
             r = write_option(load_measurements(args.measurements), args.option, args.out, args.bpm, args.wav_bpm)
             print(json.dumps(r, indent=1))
         else:

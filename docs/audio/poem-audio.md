@@ -20,7 +20,8 @@ python3 tools/poem_audio.py render audio_build/measurements/diary1.json --option
 - `options` and `render` read only the measurements file and use only the Python standard
   library (`wave`, `struct`, `math`, `array`). No numpy, no ffmpeg, no MIDI package.
 - Exit codes: 0 written, 64 usage error or refused (unknown page, malformed measurements, a
-  measurements line carrying any field other than the numeric ones, tempo outside 1–400).
+  measurements line carrying any field other than the numeric ones, a MIDI tempo outside 4–400
+  BPM (below 4 the tempo does not fit the MIDI tempo field), a WAV tempo outside 1–400).
 - Deterministic: the same measurements file gives byte-identical score, MIDI and WAV.
 
 ## Author decisions applied (#207)
@@ -76,7 +77,8 @@ It makes no sound.
 | `lfo` | raised cosine, one cycle per step: `1 - d x (1 + cos 2π phase) / 2`, same d | sine, one cycle per line, amplitude 0.63 |
 | `pan` | none | as `duck-pan` |
 
-MIDI: one track with no notes, CC11 at 0, 1/4, 1/2 and 3/4 of each step and CC10 at each line
+MIDI: one track with no notes, CC11 at 0, 1/4, 1/2 and 3/4 of each step and back to 127 at the
+end of the step (so rests are not ducked, as in the WAV), and CC10 at each line
 (or four per step for `lfo`), sent to every layer channel except one whose own events set pan
 (`geometry`). WAV: the same functions evaluated per sample; gain edges smoothed over 4 ms.
 
@@ -123,8 +125,8 @@ voice. Timbres: `pad` harmonics 1, 0.5, 0.25, 0.1, attack 0.08 s, release 0.6 s;
 0.03 s, 0.3 s; `drone` 1, 0.6, 0.3, 0.15, 0.6 s, 1.2 s; `pluck` 1, 0.5, 0.33, 0.25, 0.005 s,
 decay time constant 0.25 s, release 0.2 s; `bell` 1, 0, 0.4, 0, 0.2, 0.005 s, decay 0.6 s,
 release 0.4 s; `square` 1, 0, 0.33, 0, 0.2, 0.01 s, 0.1 s. Layer gain x velocity / 127 per
-note; `geometry` notes are equal-power panned by their own CC10 value, all other layers by the
-pulse. A 2 s tail lets the last notes release. The mix is normalised to a peak of 0.89.
+note; `geometry` notes are equal-power panned by their own CC10 value and carry their pitch
+bend (2-semitone range, as in the MIDI); all other layers are panned by the pulse. A 2 s tail lets the last notes release. The mix is normalised to a peak of 0.89.
 
 ## Tests
 

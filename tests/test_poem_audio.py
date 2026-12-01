@@ -167,6 +167,30 @@ class Midi(unittest.TestCase):
         expect = sum(len(pa.tiled(v["events"], v["length_ticks"], s["timeline"]["ticks"])) for v in s["layers"].values())
         self.assertEqual(notes, expect)
 
+    def test_expression_returns_to_full_after_each_step(self):
+        for key in ("1", "2", "4"):
+            s = pa.build_score(load(), key)
+            pts = pa.pulse_points(s)
+            resets = [p for p in pts if p[3]]
+            self.assertTrue(resets and all(p[1] == 1.0 for p in resets), key)
+            # the first step's points end with a full-expression point one step after its start
+            first = s["pulse"]["steps"][0]["start"]
+            self.assertIn((first + pa.STEP, 1.0, None, True), pts)
+            p = pa.parse_midi(pa.midi_file(s, 40))
+            self.assertIn(127, p["tracks"][-1]["cc"][11])
+
+    def test_midi_tempo_floor(self):
+        s = pa.build_score(load(), "3")
+        with self.assertRaises(pa.Refused):
+            pa.midi_file(s, 3)
+        pa.midi_file(s, pa.MIDI_MIN_BPM)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(pa.Refused):
+                pa.write_option(load(), "3", Path(d), midi_bpm=(3,), wav_bpm=())
+            self.assertEqual(list(Path(d).iterdir()), [])
+            self.assertEqual(pa.main(["render", str(MEAS), "--option", "3", "--bpm", "3", "--wav-bpm",
+                                      "--out", str(Path(d) / "o")]), 64)
+
     def test_tiled_stays_inside_the_timeline(self):
         ev = [pa.note(0, 100, 60, 64), pa.note(100, 100, 62, 64)]
         t = pa.tiled(ev, 200, 450)
@@ -211,6 +235,19 @@ class Outputs(unittest.TestCase):
                 frames = w.readframes(w.getnframes())
             peak = max(abs(v) for v in struct.unpack("<%dh" % (len(frames) // 2), frames))
             self.assertEqual(peak, round(pa.PEAK * 32767))
+
+    def test_wav_applies_pitch_bend(self):
+        cache = {}
+        a = pa.render_note("pad", 60, 0.2, cache)
+        b = pa.render_note("pad", 60, 0.2, cache, 4096)
+        self.assertNotEqual(a.tobytes(), b.tobytes())
+        self.assertEqual(a.tobytes(), pa.render_note("pad", 60, 0.2, {}, 0).tobytes())
+        up = pa.render_note("soft", 60, 0.5, {}, 8191)
+        tone = pa.render_note("soft", 62, 0.5, {})
+        flat = pa.render_note("soft", 60, 0.5, {})
+        # a full bend (8191 of 8192) is two semitones up: close to the note two semitones higher
+        self.assertLess(max(abs(x - y) for x, y in zip(up, tone)), 0.05)
+        self.assertGreater(max(abs(x - y) for x, y in zip(up, flat)), 0.5)
 
     def test_render_uses_only_the_standard_library(self):
         code = ("import sys; sys.path.insert(0, 'tools'); import poem_audio as pa, json; "
