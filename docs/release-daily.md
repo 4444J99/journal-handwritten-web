@@ -25,15 +25,20 @@ python3 tools/facsimile_post.py posted --page diary1 --date 2026-12-01     # or:
 python3 tools/facsimile_post.py queue --start TODAY --per-day 2 --count 16 \
     --db EXPORT_DIR --out-root POSTS --json POSTS/queue-TODAY.json
 
-# 3. If step 1 changed release/facsimile/posted.json: refresh the edition cards, then commit
+# 3. If step 1 changed release/facsimile/posted.json: refresh the edition cards and the notebook map, then commit
 python3 tools/build_edition.py --check || python3 tools/build_edition.py --write
+python3 tools/notebook_map.py --check || python3 tools/notebook_map.py --write
 python3 tools/check.py --write && python3 tools/check.py
-git add release/facsimile/posted.json site/edition manifest && git commit
+git add release/facsimile/posted.json site/edition docs/notebooks manifest && git commit
 ```
 
 The edition's hidden catalogue card takes `entered` and `rev.date` from `posted.json`, so recording
 a page that is in an edition changes that edition page (`docs/edition.md`). When `--check` exits 0
 nothing under `site/` changed and `check.py --write` leaves the shards as they are.
+
+The [notebook map](notebooks/README.md) (`docs/notebooks/`) lists every page of the notebook in
+notebook order with its pieces, flags, gate result, package and release state; its `released`
+column reads `posted.json`, so it changes with step 1 as well. See "The notebook map" below.
 
 `POSTS` defaults to `release/posts/` (git-ignored). A folder outside the repository works the
 same way; use the same `--out-root` for `posted` and `queue`. `TODAY` is the date in
@@ -93,8 +98,9 @@ holds a file named `POSTED`. Either is enough for `queue` to move past it.
 - `posted --out-root POSTS` copies every marker (including those in `_superseded/`) into
   `posted.json`. `posted --page P --date D` records one page on the author's word; the page must
   be in the notebook order and the date a real `YYYY-MM-DD`.
-- Existing entries are never overwritten. A wrong entry is corrected by editing `posted.json`
-  in a reviewed commit, on the author's word only.
+- Existing entries are never overwritten. A wrong posting date is corrected with
+  `redate --page P --was D0 --date D`, on the author's word only; it appends a dated record and
+  leaves the entry as it was (`docs/facsimile.md`, "Withdrawing, re-posting and correcting a date").
 - `posted.json` is the record that survives the container; package folders do not. Commit it
   after every run that added to it (`tools/check.py` before committing).
 
@@ -125,6 +131,8 @@ records the gate reads, all of them the author's:
 | Release a flagged page | Studio decision `vis-<page>` = `public` | `people` passes; the page is slated in its notebook place |
 | Hold a page because of a piece on it | The piece's Studio sort (Reserve or Archive) | `exposure` fails |
 | Mark a page done out of order | `posted --page P --date D` | Passed over; only when the author did post it |
+| Record that the author took a posted page down | `withdraw --page P --date D [--reason TEXT]` | Stays passed over; it leaves the reader's facsimile index and the search index; the reason is the author's words or none |
+| Record that the author put it up again | `repost --page P --date D` | Passed over as posted; the re-post takes a place on day D |
 
 The 32 flagged pages stay held until the author rules on them (issue #207, open decision:
 post, withhold, or remove from the public repository). `tools/flagged_review.py sheet` builds
@@ -163,6 +171,31 @@ A posted package is never rebuilt, cleaned or moved, so it keeps the card and lo
 with. To check one after the fact, build it again with `page P --date D --db EXPORT_DIR --out
 NEW_DIR` (a new folder) and compare it byte for byte with the original.
 
+## The notebook map
+
+[`docs/notebooks/`](notebooks/README.md): an index and one page per notebook (today one, set `C`),
+each page of the notebook in notebook order with its permanent id, the pieces on it, its
+visibility flags, the lighter-gate result as far as the repository knows it, whether it has a
+facsimile package and whether it is released. Built by one command from the repository's own
+records; no poem text, no new images (a released page links the reader's own small scan).
+
+```
+python3 tools/notebook_map.py                          # counts per notebook
+python3 tools/notebook_map.py --write                  # rewrite docs/notebooks/
+python3 tools/notebook_map.py --check                  # exit 1 when docs/notebooks/ is stale
+python3 tools/notebook_map.py --out DIR --posts POSTS  # a local copy that reads the built packages
+```
+
+The committed map's `gate` column holds the record checks that need no Studio export and no
+package (`exposure` from the scan and the reader's pools, `people` from the flag list), the same
+reading the reader's facsimile index uses; `package` is `yes` for the pages in
+`site/data/cards.json`. The `--posts` copy instead reads each page's newest dated package folder:
+its four-line `gate.txt` and its date, and a `POSTED` marker not yet recorded. It must be written
+outside `docs/notebooks/` (exit 64 otherwise), since package folders are local state.
+`tools/check.py` fails (`notebook map:` line) when the committed map is stale; run `--write`
+after any change to the records it reads (the order, flags, pools, posted list or release list).
+Tests: `tests/test_notebook_map.py`.
+
 ## The other tracks
 
 | Track | Tool | Gate | Relation to the daily facsimile |
@@ -173,7 +206,8 @@ NEW_DIR` (a new folder) and compare it byte for byte with the original.
 | Audio and MIDI | `tools/poem_audio.py`, `docs/audio/poem-audio.md` | None: options from the page's measurements | Built from measurements only; never holds a facsimile post. |
 
 The facsimile queue reads none of their outputs. Of these tools only `build_edition.py` reads
-`posted.json` (for the card dates under each edition page; see step 3 of the daily run).
+`posted.json` (for the card dates under each edition page; see step 3 of the daily run); the
+notebook map reads it too (its `released` column).
 
 ## Gate for changes to this lane
 

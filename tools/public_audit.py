@@ -34,6 +34,7 @@ data/j.json only):
     for the author with post_poem.audit_strings, the same list a post dry run prints.
 Facsimile packages (--posts, every vf-NNNN folder below it except _superseded):
   * each file's sha256 against manifest.json (nothing edited after the build), no stray files;
+  * no file names the music project, a different work (#4; facsimile_post.names_music_project);
   * card.json carries exactly facsimile_post.CARD_FIELDS, in order, then the computed `record`,
     which must match schemas/card-record.schema.json (every field with its provenance);
   * caption.txt is the card rendered from card.json plus tags.txt;
@@ -275,6 +276,9 @@ def audit_package(d):
             out.append(f"{name}: in the manifest but missing")
         elif _sha(p) != digest:
             out.append(f"{name}: changed since the build (sha256 differs from the manifest)")
+    for p in sorted(d.iterdir()):
+        if p.is_file() and p.name != ".DS_Store" and fp.names_music_project(p.read_bytes()):
+            out.append(f"{p.name}: names the music project, a different work (#4)")
     try:
         rec = json.loads((d / "card.json").read_text(encoding="utf-8"))
         tags = (d / "tags.txt").read_text(encoding="utf-8").split()
