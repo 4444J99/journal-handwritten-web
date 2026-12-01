@@ -16,6 +16,7 @@ python3 tools/pronunciation.py check                    # also run by tools/chec
 python3 tools/pronunciation.py queue --out NEW.json     # the Sound review queue (local file)
 python3 tools/pronunciation.py lexicon --out NEW.json   # the renderer's lexicon (local file)
 python3 tools/pronunciation.py lexicon --policy dictionary-first --out NEW.json
+python3 tools/pronunciation.py lexicon --stressed --out NEW.json   # vowels with stress digits, for voice_build/engine.py
 python3 tools/pronunciation.py author WORD --phones "M IH1 N AH0 T AO2 R" --source "where he said it"
 python3 tools/pronunciation.py author WORD --silent --source "..."
 python3 tools/pronunciation.py author WORD --respelling "MIN-uh-tor" --source "..."
@@ -31,7 +32,7 @@ Text is the author's correction where a review holds one, else the machine readi
 | `audio_build/pronunciation/summary.json` | yes, generated | Counts per state, phone and diphone inventories (phone symbols only), the text hash and the author-file hash. No word of any poem. |
 | `audio_build/pronunciation/author.json` | yes, the author's | Only what the author said: one entry per word with `phones`, `silent: true` or `respelling`, and the `source` of his statement. |
 | the `queue` output | no | Every open item with its token, state, dictionary variants, line ids and review status. |
-| the `lexicon` output | no | The map `{word: [phones]}` that `audio_build/render.py` takes as a session manifest's `lexicon`. |
+| the `lexicon` output | no | The map `{word: [phones]}` that `audio_build/render.py` takes as a session manifest's `lexicon`. With `--stressed`, vowels keep their stress digits (`IH1`) and the file is marked `"stressed": true`; `voice_build/lexicon.py` loads that form for the voice engine and refuses the bare one. |
 
 `queue` and `lexicon` refuse an existing output path, like the renderer. Their files contain words
 from the transcription, so they stay on the operator's machine.

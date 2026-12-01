@@ -101,9 +101,14 @@ def resolve(ast, text):
     else:
         node = word
     if coord["C"] is not None:
-        if coord["C"] < 1 or coord["C"] > len(word["chars"]):
+        # A .C after .m / .s counts inside that morpheme / syllable; a bare
+        # .C counts the characters of the whole word (frozen grammar).
+        chars = (word["chars"] if node is word else
+                 [{"id": f"C{i + 1:02d}", "g": g}
+                  for i, g in enumerate(variorum_ast.word_chars(node.get("text") or ""))])
+        if coord["C"] < 1 or coord["C"] > len(chars):
             raise ValueError(f"character C{coord['C']:02d} out of range in {text!r}")
-        node = word["chars"][coord["C"] - 1]
+        node = chars[coord["C"] - 1]
     if coord["p"] is not None:
         if coord["p"] < 1 or coord["p"] > len(word["punct"]):
             raise ValueError(f"punct {coord['p']} out of range in {text!r}")
@@ -191,8 +196,11 @@ def validate_ast(ast):
                 pass  # same sentence continuing within the line: fine
             last_S = max(last_S, s_no)
             seen_S.add(s_no)
-            if len(word["chars"]) != len(word["text"]):
-                errors.append(f"word {word['text']!r}: chars {len(word['chars'])} != text length {len(word['text'])}")
+            if "".join(c["g"] for c in word["chars"]) != word["text"]:
+                errors.append(f"word {word['text']!r}: chars do not join back to the word")
+            for j, c in enumerate(word["chars"], start=1):
+                if c["id"] != f"C{j:02d}":
+                    errors.append(f"word {word['text']!r}: char id {c['id']!r} != C{j:02d}")
             errors += subword_span_errors(word)
             for j, p in enumerate(word["punct"], start=1):
                 if p["id"] != f"p{j}":
