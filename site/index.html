@@ -4675,7 +4675,8 @@ window.__jc = {openVariorum, openCoords, openFacsimile:openFacs, facsimile(){ re
   stackBounds(){ const S = focus && !focus.out && focus.stk; return S ? {width:selectedLayer(S).w, height:selectedLayer(S).h, top:stkTop(S, cam.s), bottom:stkBottom(S, cam.s), tall:!!stkTall()} : null; },
   zoom(f){ zoomAt(VW / 2, VH / 2, f); }, tapAt(x, y){ singleTap(x, y); }, perf(){ stats.n = 0; stats.sum = 0; stats.max = 0; stats.tileRenders = 0; },
   centerOn(k){ const it = BY[k]; if (it){ cam.x = it.tg.a > 0 ? it.tg.x : it.dx; cam.y = it.tg.a > 0 ? it.tg.y : it.dy; setDirty(); } },
-  items(){ return ITEMS.filter(i => i.da > .5).length; }, quad(k){ const it = BY[k]; return it ? itemQuad(it) : null; },
+  items(){ return ITEMS.filter(i => i.da > .5).length; }, lines(){ return LN.map(L => ({piece:PIECES[L.piece] ? PIECES[L.piece].id : null, id:L.id, box:!!L.box, text:!!L.text, drawable:[L.scan, L.font].some(it => it && it.w > 0 && it.h > 0 && !it.hide)})); }, // live check (#413): ids and flags only, never text
+  quad(k){ const it = BY[k]; return it ? itemQuad(it) : null; },
   focusKey(){ return focus && !focus.out ? focus.it.k : null; }, book(){ return {mode:B.mode, view:B.view, pid:B.pid, focus:B.focus}; },
   pool(id){ return poolOfId(id); }, stamp(id){ return pieceStamp(id); }, ghosts(){ return GHOSTS.map(g => g.ghost); },
   loupe(){ return LOUPE_IT ? LOUPE_IT.k : null; }, longPressAt(x, y){ longPress(x, y); }, reel(){ return exportReel(); }, reelBytes(){ return REEL_BYTES; },

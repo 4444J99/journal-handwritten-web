@@ -153,6 +153,37 @@ class PhoneViewportsSuite(unittest.TestCase):
         self.assertTrue((TOOLS.parent / "tests" / ci_local.PHONE_TESTS).exists())
 
 
+class SpeedBudgetSuite(unittest.TestCase):
+    """Issue #391: the speed budget runs as its own suite, after phone-viewports, not also inside node-tests."""
+
+    def test_speed_budget_is_its_own_suite(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            (root / "tests").mkdir()
+            (root / "tests" / "other.test.mjs").write_text("")
+            (root / "tests" / ci_local.PHONE_TESTS).write_text("")
+            (root / "tests" / ci_local.SPEED_TESTS).write_text("")
+            plan = {name: cmd for name, cmd, _ in ci_local.plan(root, sys.executable)}
+            self.assertIn("speed-budget", ci_local.SUITES)
+            self.assertEqual(plan["speed-budget"][-1], str(root / "tests" / ci_local.SPEED_TESTS))
+            self.assertNotIn(str(root / "tests" / ci_local.SPEED_TESTS), plan["node-tests"])
+            names = [name for name, _, _ in ci_local.plan(root, sys.executable)]
+            self.assertEqual(names.index("speed-budget"), names.index("phone-viewports") + 1)
+
+    def test_no_speed_suite_without_the_file(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            self.assertNotIn("speed-budget", [name for name, _, _ in ci_local.plan(root, sys.executable)])
+
+    def test_the_repository_has_the_speed_suite(self):
+        self.assertTrue((TOOLS.parent / "tests" / ci_local.SPEED_TESTS).exists())
+        self.assertTrue((TOOLS / "speed-budget.json").exists())
+
+
 class SkippedCoverageIsVisible(unittest.TestCase):
     def test_successful_suites_report_skips_in_console_and_receipt(self):
         with tempfile.TemporaryDirectory() as base:

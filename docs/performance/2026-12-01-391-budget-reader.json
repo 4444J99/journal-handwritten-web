@@ -1,0 +1,599 @@
+{
+  "profile": {
+    "name": "slow phone",
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 3,
+    "mobile": true,
+    "cpuSlowdown": 4,
+    "latencyMs": 150,
+    "downKbps": 1600,
+    "upKbps": 750
+  },
+  "page": "diary1",
+  "summary": {
+    "constellation": {
+      "runs": 3,
+      "firstPaintMs": 316,
+      "readableMs": 11302,
+      "bytesToReadable": 1838322,
+      "bytesTotal": 1838322,
+      "requests": 22,
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 694,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 97983,
+        "script": 23588,
+        "image": 1581455
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    "page-scan": {
+      "runs": 3,
+      "firstPaintMs": 328,
+      "readableMs": 3943,
+      "bytesToReadable": 492182,
+      "bytesTotal": 2073637,
+      "requests": 26,
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 688,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1781836
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    "page-words": {
+      "runs": 3,
+      "firstPaintMs": 296,
+      "readableMs": 2791,
+      "bytesToReadable": 256867,
+      "bytesTotal": 1873256,
+      "requests": 25,
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 685,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1581455
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    "page-study": {
+      "runs": 3,
+      "firstPaintMs": 304,
+      "readableMs": 3875,
+      "bytesToReadable": 454202,
+      "bytesTotal": 2035657,
+      "requests": 27,
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "cls": 0,
+      "fontDisplay": "swap",
+      "fontLoadedMs": 685,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1743856
+      },
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    }
+  },
+  "runs": [
+    {
+      "scenario": "constellation",
+      "hash": "",
+      "readableMs": 11283,
+      "bytesToReadable": 1838465,
+      "bytesTotal": 1838465,
+      "requests": 23,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 97983,
+        "script": 23588,
+        "other": 143,
+        "image": 1581455
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        }
+      ],
+      "firstPaintMs": 316,
+      "cls": 0,
+      "lcpMs": 316,
+      "fontLoadedMs": 694,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-scan",
+      "hash": "#read-diary1",
+      "readableMs": 3753,
+      "bytesToReadable": 492182,
+      "bytesTotal": 2073637,
+      "requests": 26,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1781836
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        },
+        {
+          "path": "/img/p/diary1.jpg",
+          "bytes": 200381
+        }
+      ],
+      "firstPaintMs": 328,
+      "cls": 0,
+      "lcpMs": 3772,
+      "fontLoadedMs": 707,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-words",
+      "hash": "#words-diary1",
+      "readableMs": 2791,
+      "bytesToReadable": 256867,
+      "bytesTotal": 1873256,
+      "requests": 25,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1581455
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        }
+      ],
+      "firstPaintMs": 296,
+      "cls": 0,
+      "lcpMs": 2816,
+      "fontLoadedMs": 685,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-study",
+      "hash": "#study-diary1",
+      "readableMs": 3875,
+      "bytesToReadable": 454202,
+      "bytesTotal": 2035657,
+      "requests": 27,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1743856
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        },
+        {
+          "path": "/img/p800/diary1.jpg",
+          "bytes": 124845
+        },
+        {
+          "path": "/img/m/diary62a.jpg",
+          "bytes": 37556
+        }
+      ],
+      "firstPaintMs": 336,
+      "cls": 0,
+      "lcpMs": 3880,
+      "fontLoadedMs": 709,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "constellation",
+      "hash": "",
+      "readableMs": 11554,
+      "bytesToReadable": 1838322,
+      "bytesTotal": 1838322,
+      "requests": 22,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 97983,
+        "script": 23588,
+        "image": 1581455
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        }
+      ],
+      "firstPaintMs": 340,
+      "cls": 0,
+      "lcpMs": 340,
+      "fontLoadedMs": 697,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-scan",
+      "hash": "#read-diary1",
+      "readableMs": 3981,
+      "bytesToReadable": 492182,
+      "bytesTotal": 2073637,
+      "requests": 26,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1781836
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        },
+        {
+          "path": "/img/p/diary1.jpg",
+          "bytes": 200381
+        }
+      ],
+      "firstPaintMs": 328,
+      "cls": 0,
+      "lcpMs": 4012,
+      "fontLoadedMs": 670,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-words",
+      "hash": "#words-diary1",
+      "readableMs": 3359,
+      "bytesToReadable": 256867,
+      "bytesTotal": 1873256,
+      "requests": 25,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1581455
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        }
+      ],
+      "firstPaintMs": 340,
+      "cls": 0,
+      "lcpMs": 3372,
+      "fontLoadedMs": 699,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-study",
+      "hash": "#study-diary1",
+      "readableMs": 4016,
+      "bytesToReadable": 454202,
+      "bytesTotal": 2035657,
+      "requests": 27,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1743856
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        },
+        {
+          "path": "/img/p800/diary1.jpg",
+          "bytes": 124845
+        },
+        {
+          "path": "/img/m/diary62a.jpg",
+          "bytes": 37556
+        }
+      ],
+      "firstPaintMs": 304,
+      "cls": 0,
+      "lcpMs": 4028,
+      "fontLoadedMs": 684,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "constellation",
+      "hash": "",
+      "readableMs": 11302,
+      "bytesToReadable": 1838322,
+      "bytesTotal": 1838322,
+      "requests": 22,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 97983,
+        "script": 23588,
+        "image": 1581455
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        }
+      ],
+      "firstPaintMs": 316,
+      "cls": 0,
+      "lcpMs": 316,
+      "fontLoadedMs": 679,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-scan",
+      "hash": "#read-diary1",
+      "readableMs": 3943,
+      "bytesToReadable": 492182,
+      "bytesTotal": 2073637,
+      "requests": 26,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1781836
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        },
+        {
+          "path": "/img/p/diary1.jpg",
+          "bytes": 200381
+        }
+      ],
+      "firstPaintMs": 296,
+      "cls": 0,
+      "lcpMs": 3952,
+      "fontLoadedMs": 688,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-words",
+      "hash": "#words-diary1",
+      "readableMs": 2716,
+      "bytesToReadable": 256867,
+      "bytesTotal": 1873256,
+      "requests": 25,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1581455
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        }
+      ],
+      "firstPaintMs": 296,
+      "cls": 0,
+      "lcpMs": 2728,
+      "fontLoadedMs": 678,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    },
+    {
+      "scenario": "page-study",
+      "hash": "#study-diary1",
+      "readableMs": 3869,
+      "bytesToReadable": 454202,
+      "bytesTotal": 2035657,
+      "requests": 27,
+      "byKind": {
+        "document": 104571,
+        "font": 30725,
+        "data": 111969,
+        "script": 44536,
+        "image": 1743856
+      },
+      "largestImage": {
+        "path": "/img/a/k0.jpg",
+        "bytes": 817118
+      },
+      "images": [
+        {
+          "path": "/img/a/k0.jpg",
+          "bytes": 817118
+        },
+        {
+          "path": "/img/a/k1.jpg",
+          "bytes": 764337
+        },
+        {
+          "path": "/img/p800/diary1.jpg",
+          "bytes": 124845
+        },
+        {
+          "path": "/img/m/diary62a.jpg",
+          "bytes": 37556
+        }
+      ],
+      "firstPaintMs": 288,
+      "cls": 0,
+      "lcpMs": 3880,
+      "fontLoadedMs": 685,
+      "fontDisplay": "swap",
+      "upscaled": [],
+      "errors": [],
+      "failed": []
+    }
+  ]
+}

@@ -142,7 +142,7 @@ class Batch(unittest.TestCase):
             res = fb.write(ROOT, self.posts, out, db=db)
             doc = json.loads((out / "manifest.json").read_text())
             self.assertEqual([p["page"] for p in doc["posts"]], [PLAIN])
-            self.assertEqual(res["problems"] if db is not None else fb.check(out, DB), [])
+            self.assertEqual(res["problems"] if db is not None else fb.check(out, db=DB), [])
 
     def test_write_takes_a_cleared_page_and_check_reads_the_decision(self):
         out = Path(self.tmp.name) / "cleared-batch"
@@ -150,9 +150,9 @@ class Batch(unittest.TestCase):
         doc = json.loads((out / "manifest.json").read_text())
         self.assertEqual([p["page"] for p in doc["posts"]], [QUOTED, PLAIN])
         self.assertEqual(res["problems"], [])
-        self.assertEqual(fb.check(out, self.cleared), [])
+        self.assertEqual(fb.check(out, db=self.cleared), [])
         for db in (None, DB):        # no export, or one without his decision: the row fails
-            problems = fb.check(out, db)
+            problems = fb.check(out, db=db)
             self.assertEqual(len(problems), 1, problems)
             self.assertTrue(problems[0].startswith(f"post 1: {QUOTED}: copied passage, held"))
             self.assertEqual("--db" in problems[0], db is None)
@@ -164,7 +164,7 @@ class Batch(unittest.TestCase):
     def test_no_copied_words_in_a_problem(self):
         out = Path(self.tmp.name) / "words-batch"
         fb.write(ROOT, self.posts, out, db=self.cleared)
-        text = "\n".join(fb.check(out, None))
+        text = "\n".join(fb.check(out, db=None))
         for words in copied_words(fp.Inputs(ROOT, None), QUOTED):
             self.assertNotIn(words, text)
 

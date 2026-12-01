@@ -11,7 +11,56 @@ Nothing here posts anything. The tools build packages and record what the author
 posted; the post itself is made by the author. No step changes `release/public.json` or
 `exports/`, confirms or corrects a line, or sorts a piece.
 
-## The daily run
+## The one command
+
+```
+python3 studio-cf/export_db.py --from-json D1_DUMP.json --out EXPORT_DIR   # a current Studio export
+python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS              # dry run: what would change
+python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write      # do it; then the printed git add
+```
+
+`tools/release_day.py [--today D] [--per-day N] --db EXPORT [--out-root POSTS] [--write]` (issue
+#415) runs the steps below in their order, so none is skipped or done out of turn:
+
+1. the posted sweep (`facsimile_post.py posted --out-root POSTS`);
+2. the queue for today (`queue --start D --per-day N --count 16 --db EXPORT --out-root POSTS
+   --json POSTS/queue-D.json`). Without `--db` the gate cannot pass: the step is not run,
+   nothing is slated, and the run exits 2;
+3. when step 1 changed `posted.json`: `build_edition.py` and `notebook_map.py`, `--check` then
+   `--write`. Otherwise both are only checked, and a stale one is reported as failing;
+4. the posting log check (`facsimile_post.py check --out-root POSTS --per-day N`);
+5. the hand-off batch check (`facsimile_batch.py check`) for each `POSTS/batch-*` folder.
+
+It is a dry run by default: nothing in the repository or under `POSTS` is written. The sweep runs
+on a scratch copy of `posted.json`, the queue builds into a scratch copy of `POSTS`, and the
+edition and map are built into scratch folders and compared with the files on disk; each step
+prints what it would change. With `--write` the steps that write files do so, and the run ends
+with the exact `git add` list (preceded by `python3 tools/check.py --write && python3
+tools/check.py` when a file under `site/` changed). It never commits. Steps 4 and 5 are read-only
+and in a dry run read the folders as they are before the run.
+
+`--per-day` is 1, 2 or 3 (default 2; anything else exits 64); `--today` defaults to the date in
+America/New_York; `--out-root` defaults to `release/posts/`. The run ends with a summary:
+
+```
+summary
+  recorded       1
+    vf-NNNN  PAGE  YYYY-MM-DD
+  slated today   2
+    vf-NNNN  PAGE  POSTS/YYYY-MM-DD/vf-NNNN
+  held           N
+    vf-NNNN  PAGE  flagged page, held until the author rules on it
+  failing        0
+  check.py --write  needed (files under site/ changed)
+```
+
+Exit 0 when every step passed, 2 when one failed or the run had no export, 64 on a usage error.
+Like the steps it runs, it posts nothing, edits no package, and never changes
+`release/public.json` or `exports/` or confirms a line. Tests: `tests/test_release_day.py`.
+
+## The daily run, step by step (reference)
+
+What `tools/release_day.py` runs, for doing a single step by hand or reading what it does:
 
 ```
 # 0. A current Studio export (needed for a passing gate)
@@ -259,6 +308,38 @@ python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.j
 - Tests: `studio-cf/tests/test_backup.py` (round trip of a realistic dataset, determinism,
   identity and damage refusals; a local D1 round trip when `wrangler` is installed).
 
+## Checking the live site after a deploy
+
+`tools/live_check.mjs` (#413) opens the public site in headless Chromium and confirms the released
+work is what it shows:
+
+```
+node tools/live_check.mjs --url https://versforms.pages.dev --json-out OUTSIDE_REPO/live-check.json
+```
+
+It waits for the reader to be ready, reads the site's own `data/j.json`, and reports for each
+released piece how many of its lines the reader built and can draw, compared by count and line id
+(`<page>/<block>/<line>`), never by text. The ids come from the reader's read-only
+`window.__jc.lines()` hook (ids and flags only). A line with neither a scan box nor readable text
+has nothing to draw and is counted as `blank`, not as missing. It also reports line images the
+reader failed to load, HTTP errors, failed requests, console errors and exceptions, the `noindex`
+robots tag (and any `X-Robots-Tag` header), and whether the title is exactly `versforms`. A 404 for
+a file the reader does without and the public build leaves out on purpose (`data/pools.json`,
+`data/redirects.json`, `data/translations.json`, the notes, dates and witnesses layers,
+`read-progress.mjs`) is listed as an optional file, not counted as an error.
+
+| Exit | Meaning |
+|---|---|
+| 0 | every released piece's lines render; no errors; `noindex` present; title `versforms` |
+| 1 | the site answered but something is missing or wrong; the findings list says what |
+| 2 | the site could not be reached (DNS, connection, or a proxy refusing the host, reported as a network refusal and not as a fault of the site), or no browser could be started |
+
+The browser is `--chrome PATH`, else `$CHROME_BIN`, else `/opt/pw-browsers/chromium`. Behind an
+egress proxy the browser uses `HTTPS_PROXY`. An older engine without the `lines()` hook (the one live on
+2026-12-01) is compared by the total number of line items it built, shown as `count only`. It only reads the site; nothing is posted or changed. The offline test
+(`tests/live-check.test.mjs`) builds a fixture release with `tools/build_public.py`, serves it on
+127.0.0.1 and runs the check against it.
+
 ## Gate for changes to this lane
 
 `python3 tools/check.py` and `python3 tools/ci_local.py`; after a content change under `site/`
@@ -270,5 +351,7 @@ or `studio/`, `python3 tools/check.py --write` to refresh the manifest shards
 To hand a set to a posting agent: `python3 tools/facsimile_batch.py write --out-root POSTS --db EXPORT`,
 then `python3 tools/facsimile_batch.py check POSTS/batch-<day> --db EXPORT`. A page holding a copied
 passage the author has not cleared is never taken, and `check` fails a row that holds one (without
-`--db` every such row fails). The batch carries no posting times; the
-author gives them. See `docs/facsimile.md`, "Hand-off batch".
+`--db` every such row fails). The batch carries posting times only
+once the author has stated a cadence and it is recorded in `release/facsimile/cadence.json` (with
+the issue or comment where they said it); until then every value there is null and `time` stays
+null. `python3 tools/facsimile_batch.py cadence` says which. See `docs/facsimile.md`, "Hand-off batch".
