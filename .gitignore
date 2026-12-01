@@ -40,3 +40,6 @@ production/tools/.build/
 /source/corrections/.add.lock
 # Copyright deposit copies (release/copyright/make_deposit.py): carry poem text, never committed
 /release/copyright/out/
+
+# Avatar option sheets (tools/avatar_options.py): previews of candidates kept outside git
+/release/avatar/
