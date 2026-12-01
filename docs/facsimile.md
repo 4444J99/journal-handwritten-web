@@ -123,9 +123,14 @@ page itself, scaled to cover the square (never above true size), inverted, dimme
 blurred (radius 6) as the backdrop (v6 enlarged the handwriting 3.2x; the author asked for no
 enlargement past true size, so the backdrop is the whole page instead). Card slides: a black panel of one width for every
 card (the text grid of row number, key and a 25-character value, with 60 px on each side, so the
-margins are equal), its height fitted to the rows with the same 60 px above and below, DejaVu Sans
+margins are equal), its height fitted to the rows with the same 60 px above the first line box and
+below the last (a line box is the font's ascent plus descent; lines 46 px apart), DejaVu Sans
 Mono 29 px (vendored in `tools/fonts/` with its licence), white text, grey row numbers. A value longer than 25 characters continues on the next
-line with no row number of its own (`syllables` is one numbered row). The page itself is the
+line with no row number of its own (`syllables` is one numbered row); a stanza's group wider than
+25 characters starts its own line and is cut after a comma, so no value crosses the right margin.
+`tests/test_card_uniformity.py` (#292) renders the card for every page and for synthetic short,
+missing and long cards and measures the pixels: margins, field order and numbering, line slots,
+the value column, and the panel's box and centring on the slide. The page itself is the
 repository scan `site/img/p/<page>.jpg` and is never scaled above its true size.
 
 ## Colour system (`release/facsimile/palette.json`, #249)
