@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>versforms</title><style>:root{color-scheme:light dark}html,body{margin:0;height:100%;background:Canvas}</style></head><body>
+<script type="module">
+// Resolver for permanent identifiers: /id/<ID> (or /id/?<ID>, /id/#<ID>) -> the object's current address.
+// Shows nothing; it only replaces itself. See docs/contracts/permanent-ids.md.
+// The module and the registry are found from the reader root, not from the identifier's URL,
+// so /id/<ID>/ (trailing slash, under a host rewrite) loads them from the right place.
+const {pathname, search, hash} = location;
+const at = pathname.lastIndexOf('/id/');
+const base = at >= 0 ? pathname.slice(0, at + 1) : '/';
+const {target} = await import(base + 'id/resolve.mjs');
+let registry = null;
+try {
+  const r = await fetch(base + 'data/ids.json', {cache: 'no-cache'});
+  if (r.ok) registry = await r.json();
+} catch {}
+location.replace(target(registry, pathname, search, hash));
+</script>
+</body></html>
