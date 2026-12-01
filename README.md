@@ -84,7 +84,7 @@ Python packages in `requirements.txt` (Pillow, fonttools, brotli, Markdown, nump
 ```
 python3 tools/bootstrap_env.py     # once per checkout: creates .venv and installs requirements.txt
 npm install -g wrangler            # once per machine, if `wrangler` is not on PATH (studio-cf suites)
-python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, studio-cf-py, studio-cf-node
+python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, phone-viewports, studio-cf-py, studio-cf-node, release-gate
 ```
 
 `ci_local.py` uses `.venv/bin/python` automatically, or `--python PATH`; with required packages
@@ -100,6 +100,11 @@ In a clean container (no author volume, no Homebrew) the gate still runs:
 - Studio-cf scratch files go to `STUDIO_CF_SCRATCH`, else the author's archive volume when it is
   mounted, else the system temporary directory.
 - WebKit and Chrome tests skip when those browsers are not installed.
+
+The `phone-viewports` suite (`tests/phone/`, issue #315) runs the reader in headless Chrome at 360, 390
+and 430 px wide, portrait and landscape, with notch and home-bar insets: nothing under the insets, tap
+areas of 44 px, no sideways scroll, the notes drawer in thumb reach, and facsimile pinch and double-tap
+zoom that stops at true size. See [docs/integration/reader-phone.md](docs/integration/reader-phone.md).
 
 The `public-guard` suite (`tools/public_guard.py`, issue #299) fails a change that adds image files
 carrying metadata, raw photos, notes or OCR exports, local filesystem paths, text of an unreleased or

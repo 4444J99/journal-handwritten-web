@@ -64,13 +64,15 @@ body.xfer #cv{visibility:visible}
 
 /* ---------- menu: reading section (JHW #30 step 4, reveal-only controls) ---------- */
 #ov .rd-note{font-size:13px;line-height:1.45;margin:6px 0;color:var(--ui-2)}
-#ov input[type="email"]{flex:1;min-width:0;padding:8px;border:1px solid var(--ui-line);border-radius:8px;background:var(--sheet);color:var(--ui)}
+#ov input[type="email"]{flex:1;min-width:0;min-height:44px;box-sizing:border-box;padding:8px;border:1px solid var(--ui-line);border-radius:8px;background:var(--sheet);color:var(--ui)}
 #ov .rd-row{display:flex;gap:8px;align-items:center}
 #ov label.rd-email{display:block;font-size:13px;margin:10px 0 6px;color:var(--ui-2)}
 
 /* ---------- book side ---------- */
 #book{position:fixed;inset:0;height:100svh;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;background:var(--desk)}
 #book[hidden]{display:none!important}
+/* The journal is laid out inside the safe area, clear of the notch, the rounded corners and the home bar (JHW #315); the desk colour still fills the whole screen. */
+#bstage{position:absolute;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px)}
 .view{position:absolute;inset:0;transition:opacity .38s var(--ease),transform .38s var(--ease)}
 .view.enter{opacity:0}
 .view.enter.from-r{transform:translateX(18px)}
@@ -157,6 +159,8 @@ del{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration
    panel only. The sidecar is empty until the author clears a note, so
    these rules change nothing visible until then. */
 .note-mark{display:inline-block;min-width:1.15em;height:1.15em;padding:0 .18em;margin-left:.25em;border:1px solid var(--mark);border-radius:999px;background:transparent;color:var(--ink-2);font-family:var(--f-ui);font-size:.62em;line-height:1.15;vertical-align:super;cursor:pointer}
+.note-mark{position:relative}
+.note-mark::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
 .note-mark:hover,.note-mark:focus-visible{color:var(--ink);border-color:var(--ink)}
 .note-mark-svg{cursor:pointer}
 .note-mark-svg circle{fill:var(--sheet);stroke:var(--mark);stroke-width:2}
@@ -313,6 +317,9 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .panel{position:fixed;z-index:30;background:var(--chrome-solid);color:var(--ui);box-shadow:0 18px 50px -12px var(--sh-2),0 0 0 .5px var(--ui-line);border-radius:14px;overflow:auto;overscroll-behavior:contain;scroll-padding-top:80px;scroll-padding-bottom:12px;
   top:calc(max(10px,env(safe-area-inset-top)) + 4px);right:max(8px,env(safe-area-inset-right));left:max(8px,env(safe-area-inset-left));max-height:calc(100svh - max(16px,env(safe-area-inset-top)) - max(84px,calc(env(safe-area-inset-bottom) + 72px)));touch-action:pan-y}
 @media (min-width:760px){.panel{left:max(16px,env(safe-area-inset-left));width:min(30rem,calc(100vw - 32px));right:auto;top:max(16px,env(safe-area-inset-top))}}
+/* The notes drawer on a phone, upright or turned: a sheet on the bottom edge above the home bar, so its
+   close control is in reach of the thumb (JHW #315). */
+@media (max-width:759px),(max-height:540px){#notes-panel{top:auto;bottom:max(8px,env(safe-area-inset-bottom,0px));left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));width:auto;max-width:40rem;margin:0 auto;max-height:min(55svh,calc(100svh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px))))}}
 #searchp{padding:6px}
 .sbox{display:flex;align-items:center;gap:6px;padding:0 0 0 10px;color:var(--ui-2)}
 .sbox input{flex:1;min-width:0;border:0;background:none;outline:0;font-size:16px;color:var(--ui);padding:10px 0;font-family:var(--f-hand);font-size:1.3rem}
@@ -2603,7 +2610,7 @@ function releaseFocus(animate){
   focus.f0 = focus.f; focus.out = true; focus.t0 = performance.now(); verUI(); setHash(); setDirty();
 }
 // iOS / Android: no page zoom, no pull-to-refresh, no double-tap zoom
-for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => { e.preventDefault(); if (ev === "gesturechange" && side === "book" && e.scale < .72) pinchClose(); }, {passive:false});
+for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => { e.preventDefault(); if (ev === "gesturechange" && side === "book" && e.scale < .72 && !document.getElementById("fx-dialog")) pinchClose(); }, {passive:false});
 document.addEventListener("touchmove", e => { if (e.touches.length > 1 || e.target === cv) e.preventDefault(); }, {passive:false});
 let lastTouchEnd = 0;
 document.addEventListener("touchend", e => { const now = Date.now(); if (now - lastTouchEnd < 320 && e.target === cv) e.preventDefault(); lastTouchEnd = now; }, {passive:false});
@@ -2666,7 +2673,9 @@ function cropOf(p){
   if (sp.cb) return sp.cb;
   return [0, 0, p.iw * 2, p.ih * 2];
 }
-function pads(){ const W = innerWidth, H = innerHeight; return {W, H, px:Math.max(16, Math.round(W * (B.wide ? .05 : .04))), py:Math.max(22, Math.round(H * (B.wide ? .065 : .045)))}; }
+// The stage is the safe area (see #bstage); before the book is shown it has no size, so the window stands in.
+const stageSize = () => ({W:bst.clientWidth || innerWidth, H:bst.clientHeight || innerHeight});
+function pads(){ const {W, H} = stageSize(); return {W, H, px:Math.max(16, Math.round(W * (B.wide ? .05 : .04))), py:Math.max(22, Math.round(H * (B.wide ? .065 : .045)))}; }
 function geom(v){
   const {W, H, px, py} = pads();
   let fr, boxes;
@@ -3194,7 +3203,7 @@ function layoutHF(){
   bst.innerHTML = `<div class="hfstage view" id="hfstage" style="inset:auto"></div>`;
   const st = $("#hfstage");
   const W = p.iw, H = p.ih, ink = p.pl || "#2a2c33";
-  const vw = innerWidth, vh = innerHeight, dockH = 40;
+  const {W:vw, H:vh} = stageSize(), dockH = 40;
   const top = Math.max(20, vh * .05), avW = vw - 2 * Math.max(12, vw * .05), avH = vh - top - Math.max(40, Math.min(dockH, vh * .3)) - 12;
   const s = Math.min(avW / W, avH / H);
   st.style.cssText = `width:${W * s}px;height:${H * s}px;left:${(vw - W * s) / 2}px;top:${top + (avH - H * s) / 2}px`;
@@ -4327,7 +4336,9 @@ window.__jc = {openVariorum, openCoords, openFacsimile:openFacs, facsimile(){ re
   zoom(f){ zoomAt(VW / 2, VH / 2, f); }, tapAt(x, y){ singleTap(x, y); }, perf(){ stats.n = 0; stats.sum = 0; stats.max = 0; stats.tileRenders = 0; },
   centerOn(k){ const it = BY[k]; if (it){ cam.x = it.tg.a > 0 ? it.tg.x : it.dx; cam.y = it.tg.a > 0 ? it.tg.y : it.dy; setDirty(); } },
   items(){ return ITEMS.filter(i => i.da > .5).length; }, quad(k){ const it = BY[k]; return it ? itemQuad(it) : null; },
-  focusKey(){ return focus && !focus.out ? focus.it.k : null; }, book(){ return {mode:B.mode, view:B.view, pid:B.pid, focus:B.focus}; },
+  focusKey(){ return focus && !focus.out ? focus.it.k : null; },
+  noteAnchor(pid, k){ const L = LNK[pid + ":" + k], p = BYID[pid], [b, l] = String(k).split("-").map(Number); return L && p && PIECES[L.piece] && L.vid ? {pieceId:PIECES[L.piece].id, versionId:L.vid, lineId:p.B[b]?.lineIds?.[l] || `${pid}-${b}-${l}`} : null; },
+  book(){ return {mode:B.mode, view:B.view, pid:B.pid, focus:B.focus}; },
   pool(id){ return poolOfId(id); }, stamp(id){ return pieceStamp(id); }, ghosts(){ return GHOSTS.map(g => g.ghost); },
   loupe(){ return LOUPE_IT ? LOUPE_IT.k : null; }, longPressAt(x, y){ longPress(x, y); }, reel(){ return exportReel(); }, reelBytes(){ return REEL_BYTES; },
   nextPoem(){ return nextPoemId(); }, readCount(){ return READ ? READ.readCount() : 0; },

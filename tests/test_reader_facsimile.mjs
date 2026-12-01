@@ -58,3 +58,38 @@ test('loadIndex fetches data/cards.json and refuses a failed response', async ()
   assert.deepEqual(Object.keys(ok), ['diary1']);
   await assert.rejects(F.loadIndex(async () => ({ok: false, status: 404})));
 });
+
+// Scan zoom (JHW #315): from the fitted page to true size, one scan pixel per CSS pixel, never past it.
+test('zoomLimits: from fitted to true size, and no zoom for a scan already at or above true size', () => {
+  assert.deepEqual(F.zoomLimits(851, 328), {min: 1, max: 851 / 328});
+  assert.deepEqual(F.zoomLimits(851, 851), {min: 1, max: 1});
+  assert.deepEqual(F.zoomLimits(851, 900), {min: 1, max: 1});
+  for (const bad of [[0, 100], [851, 0], [NaN, 100], [851, -1], [undefined, undefined]]) assert.deepEqual(F.zoomLimits(...bad), {min: 1, max: 1});
+});
+
+test('clampZoom holds a scale inside [1, max]', () => {
+  assert.equal(F.clampZoom(2, 3), 2);
+  assert.equal(F.clampZoom(9, 3), 3);
+  assert.equal(F.clampZoom(0.2, 3), 1);
+  assert.equal(F.clampZoom(NaN, 3), 1);
+  assert.equal(F.clampZoom(Infinity, 3), 1);
+  assert.equal(F.clampZoom(2, 0.5), 1, 'a limit below 1 is read as 1');
+});
+
+test('fitSize puts the whole scan in the box and never above true size', () => {
+  const near = (got, want) => { for (const k of ['width', 'height']) assert.ok(Math.abs(got[k] - want[k]) < 1e-9, `${k} ${got[k]} vs ${want[k]}`); };
+  near(F.fitSize(851, 1200, 328, 680), {width: 328, height: 1200 * 328 / 851});
+  near(F.fitSize(851, 1200, 748, 267), {width: 851 * 267 / 1200, height: 267});
+  assert.deepEqual(F.fitSize(851, 1200, 4000, 4000), {width: 851, height: 1200});
+  assert.deepEqual(F.fitSize(851, 1200, 0, 680), {width: 0, height: 0});
+  // the fitted width and the limit together reach true size exactly
+  const f = F.fitSize(851, 1200, 328, 680);
+  assert.ok(Math.abs(f.width * F.zoomLimits(851, f.width).max - 851) < 1e-9);
+});
+
+test('doubleTapZoom: below the limit goes to the limit, at the limit returns to the whole page', () => {
+  assert.equal(F.doubleTapZoom(1, 2.5), 2.5);
+  assert.equal(F.doubleTapZoom(1.7, 2.5), 2.5);
+  assert.equal(F.doubleTapZoom(2.5, 2.5), 1);
+  assert.equal(F.doubleTapZoom(1, 1), 1, 'a scan that cannot zoom stays fitted');
+});

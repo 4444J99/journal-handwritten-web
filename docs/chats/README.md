@@ -139,6 +139,7 @@ Conventions
 | 2026-11-15 | [versforms D1 write: Series orders p006-p010](2026-11-15-versforms-d1-write-p006-p010.md) | Release docs p006-p010 written to D1 as Series 5-9 in one batch; read-back and checksums match; inverse SQL kept; no deploy |
 | 2026-12-01 | [Feeds: Atom feed and sitemap](2026-12-01-feeds.md) | `tools/feeds.py` writes `feed.xml` and `sitemap.xml` into every non-empty public build from its own data: released pieces only, each with its reader address, permanent identifier, recorded release date and catalogue card; fixture with unreleased, flagged and dated-but-unreleased pieces (#281). |
 | 2026-12-01 | [Font fill-in sheet ingest](2026-12-01-font-fillin-ingest.md) | Issue #15: `tools/fillin_font.py` reads photographs of `claude/fillin_sheet.pdf` (marks, perspective, page recognition, ink tracing) into a separate test font, optionally over the base font; `--pick` per character; manifest and proof; replaces the lost `ingest_fillin.py`. |
+| 2026-12-01 | [Reader on a phone](2026-12-01-reader-phone.md) | Issue #315: journal inside the safe area, 44 px note marks and email field, notes drawer as a bottom sheet in thumb reach, facsimile pinch / double-tap zoom capped at true size; `phone-viewports` suite in `tools/ci_local.py` (360/390/430 px, portrait and landscape, emulated insets and touch). |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.

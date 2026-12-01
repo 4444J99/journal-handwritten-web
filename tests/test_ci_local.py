@@ -123,6 +123,35 @@ class StatusNeedsAnUnchangedCheckout(unittest.TestCase):
         self.assertNotIn("changed while the suites ran", p.stderr)
 
 
+class PhoneViewportSuite(unittest.TestCase):
+    """The phone viewport tests (tests/phone/, issue #315) run as their own suite, after node-tests,
+    and are not also swept into node-tests (whose glob is tests/*.mjs only)."""
+
+    def test_plan_runs_tests_phone_as_its_own_suite(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            (root / "tests" / "phone").mkdir(parents=True)
+            (root / "tests" / "unit.mjs").write_text("")
+            (root / "tests" / "phone" / "b.test.mjs").write_text("")
+            (root / "tests" / "phone" / "a.test.mjs").write_text("")
+            (root / "tests" / "phone" / "helper.mjs").write_text("")
+            plan = {name: cmd for name, cmd, _ in ci_local.plan(root, sys.executable)}
+            names = [name for name, _, _ in ci_local.plan(root, sys.executable)]
+            self.assertEqual(names, ["check", "node-tests", "phone-viewports"])
+            self.assertEqual(plan["phone-viewports"][-2:], [str(root / "tests" / "phone" / "a.test.mjs"), str(root / "tests" / "phone" / "b.test.mjs")])
+            self.assertFalse(any("phone" in part for part in plan["node-tests"]))
+            self.assertIn("phone-viewports", ci_local.SUITES)
+
+    def test_plan_without_tests_phone_has_no_phone_suite(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            self.assertNotIn("phone-viewports", [name for name, _, _ in ci_local.plan(root, sys.executable)])
+
+
 class SkippedCoverageIsVisible(unittest.TestCase):
     def test_successful_suites_report_skips_in_console_and_receipt(self):
         with tempfile.TemporaryDirectory() as base:

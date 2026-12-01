@@ -8,6 +8,10 @@
  * Data: site/data/cards.json, written by tools/build_edition.py --write. Nothing here adds
  * text of its own beyond the plain panel labels; every value comes from that file or from
  * the edition page it names. Docs: docs/integration/reader-facsimile.md.
+ *
+ * The scan opens fitted (the whole page in view) and zooms by pinch, by double tap and by
+ * ctrl + wheel (a trackpad pinch), never past true size: one scan pixel per CSS pixel
+ * (journal-handwritten-web #315). A double tap at true size returns to the whole page.
  */
 
 export const PANELS = ["scan", "reading", "card"];
@@ -57,6 +61,32 @@ export async function loadIndex(fetchImpl = fetch, url = "data/cards.json") {
   const r = await fetchImpl(url, {cache: "no-cache"});
   if (!r.ok) throw new Error("cards.json " + r.status);
   return readIndex(await r.json());
+}
+
+/** Zoom limits for a scan `natural` px wide shown fitted at `fitted` CSS px: from the fitted
+ * size (scale 1) to true size, one scan pixel per CSS pixel. A scan already shown at or above
+ * true size does not zoom (max 1). */
+export function zoomLimits(natural, fitted) {
+  if (!(natural > 0) || !(fitted > 0)) return {min: 1, max: 1};
+  return {min: 1, max: Math.max(1, natural / fitted)};
+}
+
+/** A requested scale held inside [1, max]. */
+export function clampZoom(scale, max) {
+  if (!Number.isFinite(scale)) return 1;
+  return Math.min(Math.max(1, max), Math.max(1, scale));
+}
+
+/** Fitted size of a scan in a box: the whole page in view, never above true size. */
+export function fitSize(natW, natH, boxW, boxH) {
+  if (!(natW > 0) || !(natH > 0) || !(boxW > 0) || !(boxH > 0)) return {width: 0, height: 0};
+  const f = Math.min(1, boxW / natW, boxH / natH);
+  return {width: natW * f, height: natH * f};
+}
+
+/** The double-tap target: from any zoom below the limit, the limit; at the limit, the fitted page. */
+export function doubleTapZoom(scale, max) {
+  return scale < max - 1e-6 ? max : 1;
 }
 
 /** The panels a page offers, in order: reading only where an edition exists. */
@@ -117,15 +147,17 @@ const CSS = `
 .fx-dialog{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;box-sizing:border-box;padding:0;border:0;background:var(--sheet,#f7f4ec);color:var(--ink,#2b2a27);display:flex;flex-direction:column;font:14px -apple-system,BlinkMacSystemFont,sans-serif}
 .fx-dialog:not([open]){display:none}
 .fx-dialog::backdrop{background:var(--desk,#e6e0d2)}
-.fx-bar{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top,0px)) 12px 8px;border-bottom:1px solid var(--rule,#e2dac8);flex-wrap:wrap}
+.fx-bar{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--rule,#e2dac8);flex-wrap:wrap}
 .fx-id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink-2,#7a7262);margin:0 auto 0 0;font-size:13px;font-weight:400}
 .fx-tabs{display:flex;gap:4px}
 .fx-dialog button{font:inherit;min-height:44px;min-width:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--rule,#e2dac8);background:transparent;color:inherit;cursor:pointer}
 .fx-dialog [role=tab][aria-selected=true]{background:var(--ink,#2b2a27);color:var(--sheet,#f7f4ec);border-color:var(--ink,#2b2a27)}
 .fx-dialog button:focus-visible,.fx-dialog a:focus-visible,.fx-panel:focus-visible{outline:2px solid var(--ink-ins,#3d5a94);outline-offset:2px}
-.fx-panel{flex:1;overflow:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
+.fx-panel{flex:1;overflow:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));-webkit-overflow-scrolling:touch}
+.fx-panel.fx-scanpanel{display:flex;touch-action:none;overscroll-behavior:contain}
 .fx-panel[hidden]{display:none}
-.fx-scan{display:block;max-width:100%;height:auto;margin:0 auto}
+.fx-scan{display:block;flex:0 0 auto;max-width:none;margin:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fx-scanpanel.fx-zoomed{cursor:grab}
 .fx-text{margin:0 auto;width:fit-content;max-width:34em;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:clamp(17px,2.4vw,20px);line-height:1.5}
 .fx-text .stanza{margin:0 0 1.5em}
 .fx-text .line{white-space:pre-wrap;padding-left:2em;text-indent:-2em;overflow-wrap:anywhere}
@@ -185,7 +217,7 @@ export function openFacsimile(options) {
     t.dataset.panel = p;
     tabs.append(t); tabEls[p] = t;
     const el = doc.createElement("div");
-    el.className = "fx-panel"; el.id = "fx-panel-" + p;
+    el.className = p === "scan" ? "fx-panel fx-scanpanel" : "fx-panel"; el.id = "fx-panel-" + p;
     el.setAttribute("role", "tabpanel"); el.setAttribute("aria-labelledby", t.id); el.tabIndex = 0;
     dialog.append(el); panelEls[p] = el;
   }
@@ -193,8 +225,9 @@ export function openFacsimile(options) {
   // scan
   const img = doc.createElement("img");
   img.className = "fx-scan"; img.src = entry.scan.src; img.alt = entry.alt;
-  img.width = entry.scan.width; img.height = entry.scan.height; img.decoding = "async";
+  img.width = entry.scan.width; img.height = entry.scan.height; img.decoding = "async"; img.draggable = false;
   panelEls.scan.append(img);
+  const zoom = scanZoom(doc, panelEls.scan, img, entry.scan.width, entry.scan.height);
 
   // card: text, never an image
   panelEls.card.append(renderCard(doc, entry));
@@ -237,6 +270,7 @@ export function openFacsimile(options) {
       panelEls[q].hidden = !on;
     }
     if (p === "reading") loadReading();
+    if (p === "scan") zoom.layout();
     if (focusTab) tabEls[p].focus();
     options.onChange?.(p);
   }
@@ -262,6 +296,7 @@ export function openFacsimile(options) {
   function close() {
     if (closed) return;
     closed = true;
+    zoom.destroy();
     try { dialog.close(); } catch (_) {}
     dialog.remove();
     options.onClose?.();
@@ -272,5 +307,104 @@ export function openFacsimile(options) {
   select(current, false);
   if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
   tabEls[current].focus();
-  return {close, select: p => select(p, true), state: () => ({open: !closed, panel: current, panels: [...panels], id: entry.id})};
+  return {close, select: p => select(p, true), state: () => ({open: !closed, panel: current, panels: [...panels], id: entry.id, zoom: zoom.state()})};
+}
+
+/* Zoom on the scan panel. The panel scrolls (overflow:auto); the image is sized fitted x scale and
+ * centred by auto margins in a flex box, so it scrolls from its true edges once it is larger. Every
+ * touch on the scan is handled here (touch-action:none): one finger pans, two pinch, two quick taps
+ * toggle between the whole page and true size. The page itself never zooms. */
+function scanZoom(doc, panel, img, natW, natH) {
+  const win = doc.defaultView || globalThis;
+  let fitted = {width: 0, height: 0}, max = 1, scale = 1;
+  const ptrs = new Map();
+  let pinch = null, lastTap = null;
+
+  function box() {
+    const cs = win.getComputedStyle ? win.getComputedStyle(panel) : null;
+    const px = cs ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) : 0;
+    const py = cs ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 0;
+    return {w: panel.clientWidth - (px || 0), h: panel.clientHeight - (py || 0)};
+  }
+  function apply() {
+    img.style.width = (fitted.width * scale) + "px";
+    img.style.height = (fitted.height * scale) + "px";
+    panel.classList.toggle("fx-zoomed", scale > 1);
+  }
+  // Recompute the fitted size (on show, image load, resize or turn) and keep the scale inside the new limits.
+  function layout() {
+    if (panel.hidden) return;
+    const b = box();
+    if (!(b.w > 0) || !(b.h > 0)) return;
+    fitted = fitSize(natW, natH, b.w, b.h);
+    max = zoomLimits(natW, fitted.width).max;
+    scale = clampZoom(scale, max);
+    apply();
+  }
+  // Set a scale keeping the scan point under (cx, cy) (client coordinates) under (tx, ty).
+  function zoomTo(next, cx, cy, tx = cx, ty = cy) {
+    const r0 = img.getBoundingClientRect();
+    const fx = r0.width ? (cx - r0.left) / r0.width : .5, fy = r0.height ? (cy - r0.top) / r0.height : .5;
+    scale = clampZoom(next, max);
+    apply();
+    const r1 = img.getBoundingClientRect();
+    panel.scrollLeft += r1.left + fx * r1.width - tx;
+    panel.scrollTop += r1.top + fy * r1.height - ty;
+  }
+  const mid = () => { const [a, b] = [...ptrs.values()]; return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y)}; };
+
+  function down(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp});
+    try { panel.setPointerCapture(e.pointerId); } catch (_) {}
+    if (ptrs.size === 2) { const m = mid(); pinch = {d0: m.d, s0: scale, x: m.x, y: m.y}; lastTap = null; }
+    if (e.pointerType !== "mouse") e.preventDefault();
+  }
+  function move(e) {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size >= 2 && pinch) {
+      const m = mid();
+      if (pinch.d0 > 8 && m.d > 8) zoomTo(pinch.s0 * m.d / pinch.d0, pinch.x, pinch.y, m.x, m.y);
+      pinch.x = m.x; pinch.y = m.y; pinch.s0 = scale; pinch.d0 = m.d;
+    } else if (ptrs.size === 1) {
+      panel.scrollLeft -= dx; panel.scrollTop -= dy;
+    }
+  }
+  function up(e) {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    ptrs.delete(e.pointerId);
+    try { panel.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (ptrs.size < 2) pinch = null;
+    if (e.type !== "pointerup" || ptrs.size) { lastTap = null; return; } // a cancelled touch or the end of a pinch is not a tap
+    const still = Math.hypot(p.x - p.x0, p.y - p.y0) < 12 && e.timeStamp - p.t < 350;
+    if (!still) { lastTap = null; return; }
+    if (lastTap && e.timeStamp - lastTap.t < 350 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 32) {
+      lastTap = null;
+      zoomTo(doubleTapZoom(scale, max), p.x, p.y);
+      return;
+    }
+    lastTap = {t: e.timeStamp, x: p.x, y: p.y};
+  }
+  function wheel(e) {
+    if (!e.ctrlKey) return; // a trackpad pinch arrives as ctrl + wheel; plain wheel scrolls
+    e.preventDefault();
+    zoomTo(scale * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+  }
+  const onLoad = () => layout();
+  panel.addEventListener("pointerdown", down);
+  panel.addEventListener("pointermove", move);
+  panel.addEventListener("pointerup", up);
+  panel.addEventListener("pointercancel", up);
+  panel.addEventListener("wheel", wheel, {passive: false});
+  img.addEventListener("load", onLoad);
+  const ro = typeof win.ResizeObserver === "function" ? new win.ResizeObserver(() => layout()) : null;
+  if (ro) ro.observe(panel); else win.addEventListener?.("resize", onLoad);
+
+  return {
+    layout,
+    state: () => ({scale, max, fitted: fitted.width}),
+    destroy() { if (ro) ro.disconnect(); else win.removeEventListener?.("resize", onLoad); img.removeEventListener("load", onLoad); ptrs.clear(); },
+  };
 }

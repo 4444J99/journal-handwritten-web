@@ -19,6 +19,10 @@ Suites (each runs only if its files exist):
     site-addresses  python3 tools/check_site_addresses.py (links and stable addresses of the built site, issue #286)
     py-tests        python3 -m unittest discover -s tests -p "test_*.py"
     node-tests      node --test tests/*.mjs
+    phone-viewports node --test tests/phone/*.test.mjs  (the reader in headless Chrome at 360, 390 and 430 px,
+                    portrait and landscape, with notch and home-bar insets: insets, 44 px tap areas, no
+                    sideways scroll, the notes drawer in thumb reach, facsimile zoom capped at true size;
+                    issue #315. Skips with the reason when Chrome is not installed.)
     studio-cf-py    python3 -m unittest discover -s studio-cf/tests -p "test_*.py"
     studio-cf-node  node --test --test-concurrency=1 studio-cf/tests/*.test.mjs   (starts wrangler dev)
 
@@ -47,7 +51,7 @@ import sys
 import time
 from pathlib import Path
 
-SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "studio-cf-py", "studio-cf-node", "release-gate"]
+SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "studio-cf-py", "studio-cf-node", "release-gate"]
 # import name -> pip name; keep in step with requirements.txt and tools/bootstrap_env.py.
 # The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is deliberately
 # NOT preflighted here: tools/variorum_ast.py degrades gracefully without it
@@ -177,6 +181,9 @@ def plan(root, python=None):
     node_files = sorted(glob.glob(str(root / "tests" / "*.mjs")))
     if node_files:
         out.append(("node-tests", ["node", "--test", "--test-reporter=tap", *node_files], "node"))
+    phone_files = sorted(glob.glob(str(root / "tests" / "phone" / "*.test.mjs")))
+    if phone_files:
+        out.append(("phone-viewports", ["node", "--test", "--test-reporter=tap", *phone_files], "node"))
     if glob.glob(str(root / "studio-cf" / "tests" / "test_*.py")):
         out.append(("studio-cf-py", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "studio-cf" / "tests"), "-p", "test_*.py"], "unittest"))
     cf_node = sorted(glob.glob(str(root / "studio-cf" / "tests" / "*.test.mjs")))

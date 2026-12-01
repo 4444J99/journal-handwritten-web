@@ -63,11 +63,29 @@ when the build reports cards written.
   sideways, and every button is at least 44 px. Safe-area insets are respected.
 - Light and dark follow the reader's own colour tokens; the card keeps its black ground.
 
+## Zoom
+
+The scan opens fitted: the whole page in view, never larger than true size. True size is one scan
+pixel per CSS pixel, the scan's `width` in `site/data/cards.json`. From there (JHW #315):
+
+- a two-finger pinch zooms about the fingers, between the fitted page and true size;
+- one finger pans the enlarged scan;
+- a double tap goes to true size at the tapped point, and a double tap at true size returns to the
+  fitted page;
+- ctrl + wheel (a trackpad pinch) zooms about the pointer; a plain wheel scrolls.
+
+All touches on the scan are handled by the module (`touch-action: none` on the scan panel), so the
+page itself never zooms. The fitted size is recomputed when the panel is shown, when the image
+loads and when the panel changes size (a phone turned on its side), keeping the zoom within the
+new limits. `zoomLimits`, `clampZoom`, `fitSize` and `doubleTapZoom` are the pure parts; the
+controller's `state().zoom` is `{scale, max, fitted}`.
+
 ## Code and tests
 
 - `site/reader-facsimile.mjs`: `readIndex`/`validEntry` (a malformed entry is dropped, never
   repaired; only `img/i/` and `edition/` paths are accepted), `panelsFor`, `cardText`, `renderCard`,
-  `importReading` (keeps only stanza and line divs, `del`, `ins` and text), `openFacsimile`.
+  `importReading` (keeps only stanza and line divs, `del`, `ins` and text), `zoomLimits`,
+  `clampZoom`, `fitSize`, `doubleTapZoom`, `openFacsimile`.
 - `site/index.html`: `loadFacs`, `syncFacsButton` (called from `syncControls`), `openFacs`,
   `closeFacs` (also on every address change); test hooks `__jc.openFacsimile`, `__jc.facsimile`,
   `__jc.facsReady`, `__jc.facsPages`.
@@ -75,7 +93,8 @@ when the build reports cards written.
   index is a fresh build, page selection, card rows equal `build_card`, edition card equals the
   index, public build filtering), `tests/test_reader_facsimile.mjs` and
   `tests/reader-facsimile.test.mjs` (node-tests: module checks; the live page in headless Chrome at
-  1280 and 390 px wide).
+  1280 and 390 px wide), and `tests/phone/reader-phone.test.mjs` (phone-viewports: pinch and
+  double-tap zoom at six phone viewports; see [reader-phone.md](reader-phone.md)).
 
 When reviews, readings, pools, posted dates or scans change, run
 `python3 tools/build_edition.py --write` and then `python3 tools/check.py --write`.
