@@ -84,7 +84,7 @@ Python packages in `requirements.txt` (Pillow, fonttools, brotli, Markdown, nump
 ```
 python3 tools/bootstrap_env.py     # once per checkout: creates .venv and installs requirements.txt
 npm install -g wrangler            # once per machine, if `wrangler` is not on PATH (studio-cf suites)
-python3 tools/ci_local.py          # runs check, py-tests, node-tests, studio-cf-py, studio-cf-node
+python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, studio-cf-py, studio-cf-node
 ```
 
 `ci_local.py` uses `.venv/bin/python` automatically, or `--python PATH`; with required packages
@@ -100,6 +100,11 @@ In a clean container (no author volume, no Homebrew) the gate still runs:
 - Studio-cf scratch files go to `STUDIO_CF_SCRATCH`, else the author's archive volume when it is
   mounted, else the system temporary directory.
 - WebKit and Chrome tests skip when those browsers are not installed.
+
+The `public-guard` suite (`tools/public_guard.py`, issue #299) fails a change that adds image files
+carrying metadata, raw photos, notes or OCR exports, local filesystem paths, text of an unreleased or
+flagged piece outside the corpus data folders, or a personal name outside the author's recorded credit;
+each failure names the file, the line and the rule. See [docs/facsimile.md](docs/facsimile.md#the-public-content-guard-toolspublic_guardpy).
 
 After the receipt, `ci_local.py` lists every skipped test grouped by the reason it gave, so a pass
 with skips states what it did not cover.

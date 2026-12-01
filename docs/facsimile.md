@@ -386,3 +386,32 @@ text (lines are named `page-block-line` and counted).
   in doubt is rebuilt with `facsimile_post.py page` and compared byte for byte.
 
 Exit codes: 0 no findings, 2 findings, 3 inputs unreadable, 64 usage. Tests: `tests/test_public_audit.py`.
+
+## The public-content guard (`tools/public_guard.py`)
+
+The audit above reads what a reader sees; the guard (issue #299) reads what a change adds to this
+public repository, and `tools/ci_local.py` runs it as the `public-guard` suite, so a change that fails
+it fails the gate.
+
+    python3 tools/public_guard.py                 # merge-base with origin/main .. the working tree
+    python3 tools/public_guard.py --base REF      # REF .. the working tree, and the commits REF..HEAD
+
+It checks the files added or changed since the base (committed, staged, unstaged and untracked files
+that are not ignored), the lines each one adds, and the commit messages since the base. A line that
+already sits unchanged in the base version of the same file is not new and is not checked. Rules:
+
+| rule | fails |
+|---|---|
+| `image-metadata` | an added or changed JPEG, PNG, WebP or GIF carrying metadata (JPEG segments as `facsimile_gate.jpeg_metadata_segments` names them; PNG eXIf, iCCP, tEXt, zTXt, iTXt, tIME; WebP EXIF, XMP, ICCP; GIF comment or application extensions), or one that cannot be parsed |
+| `raw-photo` | a camera original: a raw, HEIC or TIFF file, or an image still named as a camera names it (IMG_1234, DSC_1234, PXL_...) |
+| `private-export` | a raw intake file (`match_witnesses.INTAKE_FILES`), an hOCR or Evernote export, a notes backup envelope, or a JSON line adding a key from `match_witnesses.FORBIDDEN_PUBLIC_KEYS` (less `title`, `text`, `lines`, `keywords`, which the corpus uses as ordinary field names) |
+| `local-path` | a local filesystem path (a macOS volume or home folder, a Linux home folder, a scratch workspace, a Windows user folder, a file URL); a path already present in the base tree passes |
+| `unreleased-text` | a line of an unreleased piece, or of a piece on a flagged page, outside the corpus data folders (`public_guard.TEXT_HOMES`: `source/`, `site/`, `studio/`, `studio-cf/`, `exports/`, `playground/`, `proto/`, `release/packets/`, `release/posts/`) or in a commit message. Released means listed in `release/public.json` or its page in `release/facsimile/posted.json`; flagged means listed in `studio/data/review.json`. Lines come from `source/canonical.json` (machine and reader text, and the author's corrections) and are compared case- and punctuation-blind; lines under four words or twenty characters are not compared |
+| `personal-name` | an e-mail address (no-reply and example.com addresses pass), the surname of the author's recorded credit (the Studio's credit field in `studio/notes.html`) outside the full credit, or an author, credit, creator, artist, copyright or owner field, or a © line, naming anyone but that credit |
+
+Each failure is one line, `<file>:<line>: <rule>: <what>`; line 0 means the whole file and commit
+messages are named `commit:<sha12>:<line>`. The guard never quotes what it found (it may be poem
+text, a path or a name), and its output is sorted, so the same change gives the same bytes. A test
+fixture that needs a path, an address or a name assembles it at run time (see
+`tests/test_public_guard.py`) rather than writing it out. Exit codes: 0 clean, 1 findings, 3 inputs
+unreadable, 64 usage. Tests: `tests/test_public_guard.py`.
