@@ -626,6 +626,17 @@ def _text_files(out):
             yield p
 
 
+# A mark with no reading of its own: [[?]], [[struck: ?]], [[ins: ?]] (docs/uncertain-readings.md, #280).
+BARE_MARK_RE = re.compile(r"\[\[\s*(?:[a-z]+\s*:\s*)?\?\s*\]\]")
+
+
+def carries_words(line: str) -> bool:
+    """True when the line holds a letter or digit outside its bare marks. A line that is only marks such as
+    `[[struck: ?]]` has no text to leak, and the same mark is named in the page code (#280), so the text test
+    skips it; the structural test still requires its block to be empty in the output."""
+    return bool(re.search(r"\w", BARE_MARK_RE.sub(" ", line)))
+
+
 def leak_check(src, out, published, texts_ok):
     """Nothing written on an unpublished block, and no page reading note, may be in the output.
     `published` is the set of (page, block) published; `texts_ok` the strings that may appear.
@@ -650,7 +661,8 @@ def leak_check(src, out, published, texts_ok):
             if (p["id"], bi) not in published:
                 secrets.update(b["L"])
         secrets.update(p.get("u") or [])
-    secrets = {s for s in secrets if len(s) >= 12 and re.search(r"\s", s) and s != PLACEHOLDER} - texts_ok
+    secrets = {s for s in secrets if len(s) >= 12 and re.search(r"\s", s) and s != PLACEHOLDER
+               and carries_words(s)} - texts_ok
     blob = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in _text_files(out))
     # An unpublished line can be a fragment of a longer line that IS published (the same words occur in both).
     # Such a hit is not a leak: it is excused only where it lies inside an authorised published line, so the

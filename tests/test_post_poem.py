@@ -915,6 +915,25 @@ class BuildTests(Base):
         (out / "data" / "extra.txt").write_text("before " + self.FRAGMENT + " after " + self.FRAGMENT)
         self.assertEqual(post_poem.leak_check(src, out, published, texts_ok), [self.FRAGMENT])
 
+    def test_carries_words(self):
+        for bare in ("[[struck: ?]]", "[[ins: ?]]", "[[?]]", "[[struck: ?]] [[ins: ?]]", "  [[ struck : ? ]]  "):
+            self.assertFalse(post_poem.carries_words(bare), bare)
+        for worded in ("[[struck: ?]] two words", "[[? a reading]] here", "[[struck: some words]]", "plain words here"):
+            self.assertTrue(post_poem.carries_words(worded), worded)
+
+    def test_an_unpublished_line_of_bare_marks_is_not_a_text_leak_but_a_worded_one_is(self):
+        """#280 names `[[struck: ?]]` in the page code; an unpublished line that is only that mark holds no text."""
+        self.fragment_case()
+        src, out, published, texts_ok = self.built_output()
+        bare, worded = "[[struck: ?]] [[ins: ?]]", "[[struck: ?]] secret words"
+        pg1 = src.jpages["pg1"]
+        pg1["B"][0]["L"][0] = bare
+        pg1["B"][0]["L"][1] = worded
+        (out / "data" / "extra.txt").write_text("x " + bare + " y")
+        self.assertEqual(post_poem.leak_check(src, out, published, texts_ok), [])
+        (out / "data" / "extra.txt").write_text("x " + worded + " y")
+        self.assertEqual(post_poem.leak_check(src, out, published, texts_ok), [worded])
+
     def test_an_unpublished_line_that_is_in_no_published_line_is_a_leak_in_plain_and_in_json_escaped_form(self):
         self.fragment_case()
         src, out, published, texts_ok = self.built_output()
