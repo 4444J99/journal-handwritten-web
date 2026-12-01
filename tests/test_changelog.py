@@ -1,0 +1,183 @@
+"""tools/changelog.py against a fixture git repository (issue #425)."""
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import changelog  # noqa: E402
+import ci_local  # noqa: E402
+
+HAND = ("## v2026.11.05 — merged piece v4\n\n- hand-written  line with two spaces\t and a tab.\n\n"
+        "## v2026.10.27 — repository seeded\n\n- older line, no final newline")
+TITLE = "# Changelog\n\n"
+
+
+class FixtureRepo:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "commit.gpgsign", "false")
+        (self.path / "CHANGELOG.md").write_text(TITLE + HAND)
+        self.base = self.commit("site: hand-written base", "2026-11-05T11:00:00-05:00")
+
+    def git(self, *args, env=None):
+        e = dict(os.environ, **(env or {}))
+        p = subprocess.run(["git", "-C", str(self.path), *args], capture_output=True, text=True, env=e)
+        if p.returncode:
+            raise RuntimeError(p.stderr)
+        return p.stdout.strip()
+
+    def commit(self, message, when):
+        (self.path / "f.txt").write_text(message + when)
+        self.git("add", "-A")
+        env = {"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+        self.git("commit", "-q", "-m", message, env=env)
+        return self.git("rev-parse", "HEAD")
+
+    def merge_pr(self, number, branch, title, when):
+        """A GitHub-style merge commit: branch work merged with --no-ff, title in the body."""
+        env = {"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+        self.git("checkout", "-q", "-b", branch)
+        self.commit("branch work that must not appear", when)
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", branch, "-m", f"Merge pull request #{number} from owner/{branch}",
+                 "-m", title, env=env)
+
+    def run(self, *args):
+        sha = hashlib.sha256(HAND.encode()).hexdigest()
+        return changelog.main(["--root", str(self.path), "--ref", "main", "--base", self.base,
+                               "--hand-sha256", sha, *args])
+
+    @property
+    def text(self):
+        return (self.path / "CHANGELOG.md").read_text()
+
+
+class Quiet:
+    def __enter__(self):
+        self.out, sys.stdout = sys.stdout, open(os.devnull, "w")
+
+    def __exit__(self, *exc):
+        sys.stdout.close()
+        sys.stdout = self.out
+
+
+class ChangelogTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = FixtureRepo(self.tmp.name)
+        r = self.repo
+        # Sunday 2026-11-29 22:30 New York is 03:30 UTC Monday: it belongs to the week of 2026-11-23.
+        r.commit("Studio: the author's waiting list (#396) (#405)", "2026-11-30T03:30:00+00:00")
+        r.commit("Reader: facsimile view with scan (#251) (#267)", "2026-11-30T05:30:00+00:00")
+        r.commit("docs(chats): planner run filed #420-#427 (#419) (#428)", "2026-12-01T10:00:00-05:00")
+        r.commit("Variorum publication test: a real JPEG (#378)", "2026-12-01T11:00:00-05:00")
+        r.commit("Speed budget for the reader and the public site, in the gate (#391) (#406)", "2026-12-01T12:00:00-05:00")
+        r.commit("Thesis committee: prompts filed, seats (#361)", "2026-12-01T13:00:00-05:00")
+        r.merge_pr(215, "feature", "feat(audio): MIDI options from a page", "2026-12-01T14:00:00-05:00")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_areas_from_the_fixed_table(self):
+        a = changelog.area_of
+        self.assertEqual(a("Studio: the author's waiting list (#396) (#405)"), "Studio")
+        self.assertEqual(a("feat(reader): search over verified readings (#258) (#260)"), "Reader")
+        self.assertEqual(a("Facsimile post: grey single image (#253) (#403)"), "Facsimile")
+        self.assertEqual(a("Variorum publication test: a real JPEG (#378)"), "Variorum")  # earliest keyword wins
+        self.assertEqual(a("Voice engine: each diphone half (#24) (#388)"), "Audio")
+        self.assertEqual(a("docs(chats): planner run (#419) (#428)"), "Docs")
+        self.assertEqual(a("Ecosystem test: a poet's name is not a repository (#379)"), "Tests and gate")
+        self.assertEqual(a("Speed budget for the reader and the public site, in the gate (#391) (#406)"), "Tests and gate")
+        self.assertEqual(a("Thesis committee: prompts filed, seats (#361)"), "Other")
+
+    def test_write_groups_by_new_york_week_and_area(self):
+        with Quiet():
+            self.assertEqual(self.repo.run("--write"), 0)
+        text = self.repo.text
+        new, old = text.index("## Week of 2026-11-30 to 2026-12-06"), text.index("## Week of 2026-11-23 to 2026-11-29")
+        self.assertLess(new, old)  # newest week first
+        older = text[old:text.index(changelog.END)]
+        self.assertIn("### Studio\n\n- 2026-11-29 Studio: the author's waiting list (#396) (#405)\n", older)
+        self.assertNotIn("Reader", older)
+        week = text[new:old]
+        order = [week.index(f"### {a}\n") for a in ("Reader", "Variorum", "Audio", "Docs", "Tests and gate", "Other")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("- 2026-11-30 Reader: facsimile view with scan (#251) (#267)", week)
+        # A GitHub merge commit shows the pull request title from its body, with its number; branch work does not appear.
+        self.assertIn("### Audio\n\n- 2026-12-01 feat(audio): MIDI options from a page (#215)\n", week)
+        self.assertNotIn("Merge pull request", text)
+        self.assertNotIn("branch work", text)
+        self.assertNotIn("hand-written base", text)  # the base commit itself is the hand-written section
+
+    def test_older_sections_kept_byte_for_byte_and_write_is_idempotent(self):
+        with Quiet():
+            self.repo.run("--write")
+        first = self.repo.text
+        self.assertTrue(first.startswith(TITLE + changelog.BEGIN))
+        self.assertTrue(first.endswith(changelog.END + "\n\n" + HAND))
+        with Quiet():
+            self.repo.run("--write")
+        self.assertEqual(self.repo.text, first)
+
+    def test_check_fails_on_a_missing_subject_and_passes_after_write(self):
+        with Quiet():
+            self.assertEqual(self.repo.run("--check"), 1)
+            self.repo.run("--write")
+            self.assertEqual(self.repo.run("--check"), 0)
+            self.repo.commit("Broadside: printable sheet (#343) (#383)", "2026-12-02T09:00:00-05:00")
+            self.assertEqual(self.repo.run("--check"), 1)
+            self.repo.run("--write")
+            self.assertEqual(self.repo.run("--check"), 0)
+
+    def test_check_fails_when_an_older_section_is_edited(self):
+        with Quiet():
+            self.repo.run("--write")
+        path = self.repo.path / "CHANGELOG.md"
+        path.write_text(self.repo.text.replace("older line", "older line edited"))
+        with Quiet():
+            self.assertEqual(self.repo.run("--check"), 1)
+
+    def test_refuses_without_the_hand_written_section_or_the_base(self):
+        (self.repo.path / "CHANGELOG.md").write_text("# Changelog\n")
+        with Quiet():
+            self.assertEqual(self.repo.run("--write"), 2)
+        (self.repo.path / "CHANGELOG.md").write_text(TITLE + HAND)
+        with Quiet():
+            self.assertEqual(changelog.main(["--root", str(self.repo.path), "--ref", "main", "--base", "0" * 40]), 2)
+
+    def test_ci_local_reports_a_stale_changelog_as_a_warning_only(self):
+        # A root without tools/changelog.py gives no note.
+        self.assertIsNone(ci_local.changelog_warning(self.repo.path, sys.executable, dict(os.environ)))
+        # With the tool present and a changelog that cannot pass, the result is a note, not a failed suite.
+        (self.repo.path / "tools").mkdir()
+        (self.repo.path / "tools" / "changelog.py").write_text((ROOT / "tools" / "changelog.py").read_text())
+        note = ci_local.changelog_warning(self.repo.path, sys.executable, dict(os.environ))
+        self.assertTrue(note.startswith("warning (not a failure): changelog --check exit"), note)
+        self.assertNotIn("changelog", ci_local.SUITES)
+
+
+class RepositoryChangelogTest(unittest.TestCase):
+    def test_the_hand_written_sections_are_unchanged(self):
+        text = (ROOT / "CHANGELOG.md").read_text()
+        _, tail = changelog.split(text)
+        self.assertEqual(hashlib.sha256(tail.encode()).hexdigest(), changelog.HAND_SHA256)
+
+    def test_the_base_commit_is_where_the_hand_written_section_was_added(self):
+        rc, _, _ = changelog.git(ROOT, "cat-file", "-e", changelog.BASE_COMMIT + "^{commit}")
+        if rc:
+            self.skipTest("history does not reach the base commit (shallow clone)")
+        rc, out, _ = changelog.git(ROOT, "show", f"{changelog.BASE_COMMIT}:CHANGELOG.md")
+        self.assertEqual(rc, 0)
+        self.assertIn(changelog.HAND_HEADING, out)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,5 +1,346 @@
 # Changelog
 
+<!-- changelog.py: generated from the first-parent history of main; edit with tools/changelog.py --write -->
+
+## Week of 2026-11-30 to 2026-12-06
+
+### Studio
+
+- 2026-12-01 Studio: the author records each page's form and mode (#410) (#439)
+- 2026-12-01 Playground: Facsimile room with release list, packages, notebook map, Waiting list and option sheets (#423) (#436)
+- 2026-12-01 Studio: the author's waiting list (#396) (#405)
+- 2026-12-01 Studio backup: one dated file of every collection, exact restore (#317) (#367)
+- 2026-12-01 Studio Release tab: Sort offers Series and Archive after the Reserve was dropped (#28, #207) (#314)
+- 2026-12-01 Cut tab: draw lines in from another piece, with per-line source provenance (#55) (#364)
+- 2026-12-01 ingest-photo: a new poem starts a piece of its own (#63) (#362)
+- 2026-12-01 Cut tab records chance or hand order per version, replayable seeds (#54) (#350)
+- 2026-12-01 Verify tab: session summary when the author stops (#275) (#282)
+- 2026-12-01 Studio: Verify tab for fast line verification (#237)
+
+### Reader
+
+- 2026-12-01 Broadside: --out keeps image paths working; non-JSON release list exits 2 (#401) (#407)
+- 2026-12-01 Cite: a copyable reference for a released piece, version, line or span (#394) (#402)
+- 2026-12-01 verify_site: read a long version stack - first lines, reading size, wheel/arrow/drag scroll without peeling, clamped (#390) (#400)
+- 2026-12-01 Broadside: an empty manuscript line keeps one row's height (#398)
+- 2026-12-01 Broadside: printable Letter and A4 sheet of each released piece (#343) (#383)
+- 2026-12-01 verify_site: check the version strip labels; run the verifier in node-tests (#21) (#376)
+- 2026-12-01 Share images: link previews with the catalogue card per released piece (#342) (#387)
+- 2026-12-01 Reader on a slow phone: scan sizes, held atlases, lazy thumbnails (#274) (#380)
+- 2026-12-01 switch probe: keep the baseline frame so a stall at the start of a switch is counted (#13) (#385)
+- 2026-12-01 Measure arrangement switches (lab + real iPhone); fix boot after an early switch (#13) (#320)
+- 2026-12-01 Short links per released piece and the link-in-bio index (#316) (#373)
+- 2026-12-01 feat(reader): move between released pieces in notebook order by keyboard, swipe and controls (#294) (#372)
+- 2026-12-01 Scan tier: a JPEG Pillow cannot decode stays JPEG-only instead of failing the build (#29) (#371)
+- 2026-12-01 Reader on a phone: safe areas, 44 px targets, scan zoom, thumb reach (#315) (#368)
+- 2026-12-01 Scan tier: keep the boot load order the notes test pins; headers test allows the tier rule (#29) (#357)
+- 2026-12-01 verify_site: check the menu that replaced the v4 bar (#19) (#351)
+- 2026-12-01 Public build: content-hashed WebP scan tier (#29) (#327)
+- 2026-12-01 Alive prototype: every visit different, and a tap on a word blooms its own crops (#32) (#344)
+- 2026-12-01 verify_site: exercise the zoom cap and upright close views (#19) (#334)
+- 2026-12-01 Reader phone acceptance: emulated iPhone test and hands-on checklist (#14) (#313)
+- 2026-12-01 Public site installs as an app: manifest, icons, service worker (#40) (#328)
+- 2026-12-01 Fix main: reader comment matched an unpublished line; reader-search request race (#280) (#318)
+- 2026-12-01 Notebook map: every page in notebook order with pieces, flags, gate, package and release (#285) (#310)
+- 2026-12-01 Feeds: Atom feed and sitemap of released pieces from every public build (#281) (#306)
+- 2026-12-01 Edition readiness report for every piece (#276) (#302)
+- 2026-12-01 Links and stable addresses: checker for the built site (#286) (#295)
+- 2026-12-01 Reader: facsimile view with scan, reading and card as text (#251) (#267)
+- 2026-12-01 feat(reader): search over verified readings and posted cards only (#258) (#260)
+- 2026-12-01 Public audit fixes: no empty scans source line, uniform alt text (#231)
+- 2026-12-01 Permanent identifiers, append-only redirect map and /id/ resolver (#224) (#246)
+- 2026-12-01 fix(reader): non-word text keeps its markup style in Coordinates (#229) (#247)
+- 2026-12-01 feat(edition): typeset edition page for fully verified pieces (#220) (#234)
+- 2026-12-01 Reader: coordinates loupe, notes drawer and stable addresses (#216) (#229)
+- 2026-12-01 feat(audit): read-only audit of what readers see (site lines, facsimile packages) (#215)
+- 2026-11-30 Edition queue dry-run report and missing-review restore (#213)
+
+### Facsimile
+
+- 2026-12-01 Facsimile: keep each as-posted caption and report drift since (#412) (#440)
+- 2026-12-01 Facsimile: hold pages with copied passages until the author clears each (#409) (#434)
+- 2026-12-01 Release day: one command for the operator's daily facsimile run (#415) (#432)
+- 2026-12-01 Hand-off batch: posting times from the author's stated cadence, and none before (#411) (#433)
+- 2026-12-01 Typeset post option samples, none chosen (#414) (#430)
+- 2026-12-01 Facsimile hand-off batch: one checkable folder of ready posts (#253) (#404)
+- 2026-12-01 Facsimile post: grey single image, caption-only card, derived tags (#253) (#403)
+- 2026-12-01 Grid preview: withdrawn pages left out, newest posts kept, palette recorded (#47) (#392)
+- 2026-12-01 Profile grid preview: next posts as the profile grid, per frame option (#47) (#366)
+- 2026-12-01 Press readiness test: fixture credit no longer trips the public guard (#43) (#355)
+- 2026-12-01 Press packet readiness check: author copy, assets, outlets; fills nothing (#43) (#348)
+- 2026-12-01 Reel option V: versions of a piece in sequence, from the scans (#38) (#340)
+- 2026-12-01 production kit: author clips fill the 9:16 story's photo and background layers (#68) (#341)
+- 2026-12-01 Avatar options: review sheet for the arm-treatment decision (#70) (#346)
+- 2026-12-01 Release list: withdraw, re-post and correct a posting date (#293) (#319)
+- 2026-12-01 Facsimile packages never name the music project (#4) (#308)
+- 2026-12-01 load_palette: refuse a malformed card_set.options; require non-empty option lists (#288) (#304)
+- 2026-12-01 Tags: the tag set per piece from its metadata, validated (#287) (#307)
+- 2026-12-01 Release packages: hold each facsimile package to Instagram's limits (#278) (#289)
+- 2026-12-01 Facsimile tooling: test every branch; fix two gate bugs (#273) (#290)
+- 2026-12-01 Facsimile colour system as data; open card colours as option samples (#249) (#266)
+- 2026-12-01 Posting log: report, private dashboard and slot/rebuild check (#250) (#265)
+- 2026-12-01 feat(media): pair reel options with audio options for the author (#255) (#262)
+- 2026-12-01 feat(facsimile): computed card record in every package's card layout; --rebuild-queue (#248) (#259)
+- 2026-12-01 feat(sharpness): option samples for the three sharpness approaches (#226) (#244)
+- 2026-12-01 feat(media): reel options A-E x card placement x 15/30 s, all playable (#223) (#236)
+- 2026-12-01 Catalogue card: computed record with provenance on every field (#222) (#233)
+- 2026-12-01 facsimile: record posts and retire slipped packages (#214)
+- 2026-11-30 feat(media): reel, audio and MIDI option sheets (#207) (#212)
+- 2026-11-30 feat(release): facsimile post packages and the lighter four-check gate (#207) (#211)
+
+### Variorum
+
+- 2026-12-01 Variorum tokenizer and coordinates: property tests (#395) (#399)
+- 2026-12-01 Variorum publication test: a real JPEG for the composite photo (#378)
+- 2026-12-01 Variorum: export-only TEI P5 emitter with apparatus and facsimile (#198 step 5) (#365)
+- 2026-12-01 Variorum: deterministic inter-strata diff (diff_from_parent_json) (#198 step 4) (#360)
+- 2026-12-01 Variorum sub-word spans: syllables partition the word; validator rule R4 (#200) (#352)
+- 2026-12-01 corrections: missing reader data and incomplete packages are reported (#279) (#345)
+- 2026-12-01 Corrections log: author's fixes recorded once, carried everywhere (#279) (#296)
+- 2026-12-01 Date ranges: one computed range per piece, version and page with its evidence (#284) (#300)
+- 2026-12-01 Uncertain readings: one marking, checked and named the same everywhere (#280) (#297)
+- 2026-12-01 Witnesses: refuse missing required keys and a non-object register (#268) (#283)
+- 2026-12-01 Witness model: schema, validation, chronology bounds, reader view (#268) (#277)
+- 2026-12-01 feat(translations): structure for literal and creative self-translations (#227) (#242)
+- 2026-11-30 JHW #198 (steps 0–2): canonical variorum tokenizer + AST builder and coordinate validator (#208)
+
+### Audio
+
+- 2026-12-01 Voice banks: performed Red Room scripts A and B; stressed lexicon for the engine (#24) (#397)
+- 2026-12-01 Prosody: count the author's own text only (#253) (#393)
+- 2026-12-01 Voice engine: each diphone half takes its phone's planned duration; keep every pause (#24) (#388)
+- 2026-12-01 Voice banks reference engine: pitch marks, TD-PSOLA, joins, prosody, render (#24) (#374)
+- 2026-12-01 Poem audio: variorum counts, revisions and witnesses layers, OPTION 5 (#204) (#363)
+- 2026-12-01 Audio from a translation: measured by writing system for poem_audio (#201) (#356)
+- 2026-12-01 Voice banks front end: phone set, Red Room reverser, .vmk markup, diphone script (#24) (#358)
+- 2026-12-01 Pronunciation pipeline: CMU lexicon, Sound review queue, diphone needs (#35) (#330)
+- 2026-12-01 Prosody: one measurements file per page, read by the card and the audio tools (#256) (#264)
+- 2026-12-01 feat(audio): MIDI, JSON score and WAV options from a page's measurements (#219) (#230)
+
+### Docs
+
+- 2026-12-01 docs(chats): planner run filed #420-#427 (#419) (#428)
+- 2026-12-01 Asks roll-up: every ledger ask on one page, docs/asks.md (#389) (#418)
+- 2026-12-01 docs(chats): planner run filed #409-#416 (#408) (#417)
+- 2026-12-01 Record page 1 posted (2026-11-30) and the #253 launch decisions (#382)
+- 2026-12-01 Docs: #55 cut-up worker record; cut-workflow as-built status (#377)
+- 2026-12-01 docs: lineage and precedents reference with path-checked mechanisms (#202) (#354)
+- 2026-12-01 Record of #15: deposit generator built, gate results (#338)
+- 2026-12-01 docs(chats): record the cloud-worker ledgers for #41, #43 and #64 (#332)
+- 2026-12-01 docs: plan points to the business-model report; Reserve marked superseded (#27) (#323)
+- 2026-12-01 docs(audience): refresh the press handoff against #207 and #253 (#43) (#329)
+- 2026-12-01 Docs: one operator page for the daily release (#257) (#261)
+- 2026-12-01 docs(chats): finish #193 notebook export index; close out stale draft PRs (#228) (#243)
+- 2026-12-01 docs(chats): records for chat issues #198-#207 and the author-decisions digest (#232)
+- 2026-11-30 docs(chats): record finish of PR #192 variorum chat-record externalization (#210)
+- 2026-11-30 docs(chats): externalize notebook chat 01 (variorum 7-layer coordinates & schema) (#192)
+
+### Tests and gate
+
+- 2026-12-01 live_check: expect typeset/photo version lines; keep blank lines out of the count fallback (#435)
+- 2026-12-01 Live check: confirm in headless Chromium that the public site shows the released work (#413) (#431)
+- 2026-12-01 Speed budget: count HTTP errors as failed requests (#391) (#429)
+- 2026-12-01 Speed budget for the reader and the public site, in the gate (#391) (#406)
+- 2026-12-01 Ecosystem test: a poet's name is not a repository (#206, #203) (#379)
+- 2026-12-01 Goal of 100 full poems: progress report and layer check (#63) (#353)
+- 2026-12-01 Leak check: a line of editorial marks only is not a leak (#335)
+- 2026-12-01 Font fill-in sheet: photographs to a separate test font (#15) (#324)
+- 2026-12-01 Public-content guard: fail a change that adds metadata, raw exports, paths, unreleased text or names (#299) (#311)
+- 2026-12-01 Cards: a uniformity test measured on the pixels; fix wide stanzas and the bottom margin (#292) (#312)
+- 2026-12-01 Accessibility: offline reader and Studio check in the gate; contrast and focus fixes (#252) (#303)
+- 2026-12-01 Tests: expect the platform-limits output in test_facsimile_branches (#278 follow-up) (#301)
+- 2026-12-01 ci_local.py passes in a clean container; skips listed with reasons (#240) (#254)
+- 2026-12-01 check: shard the content manifest so independent PRs stop conflicting (#241) (#245)
+- 2026-11-30 check: validate variorum coordinates for every canonical version (#198) (#209)
+
+### Other
+
+- 2026-12-01 Thesis committee: prompts filed, seats, operator-profile schema and checks (#203) (#361)
+- 2026-12-01 Archive bundle rebuilt from the repository (#8) (#349)
+- 2026-12-01 Repository seams map: what connects each related repository to this one (#206) (#359)
+- 2026-12-01 Puzzle layer tools: page:line:word book cipher, Key Sheet checks, answer locks (#53) (#347)
+- 2026-12-01 Font sheet: coverage report and private blank sheet (#9) (#321)
+- 2026-12-01 Audience register: note later author decisions (#207) against D07, D09, D10 (#61) (#339)
+- 2026-12-01 Key Sheet book cipher tool: validate, encipher, resolve (#52) (#333)
+- 2026-12-01 Release packet: expect the installable-app files in the preview whitelist (#337)
+- 2026-12-01 Copyright deposit copies for a GRUW batch (#15) (#325)
+- 2026-12-01 Piece census: the catalog counted by kind and status (#10) (#326)
+- 2026-12-01 Linguistic packet: journal side of the roots-and-glyphs adapter (#12) (#309)
+- 2026-12-01 Discourse track: labelled scaffold for machine-generated commentary (#269) (#272)
+- 2026-12-01 feat(release): deposit packages for Zenodo and the Internet Archive (#270) (#271)
+- 2026-12-01 feat(review): flagged-page facts and a private review sheet (#225) (#238)
+
+## Week of 2026-11-23 to 2026-11-29
+
+### Studio
+
+- 2026-11-24 feat(studio): rewrite Release calendar around weekly lanes (journal-handwritten-web #41) (#179)
+- 2026-11-24 feat(studio): 100-row release tracker on the Release tab (journal-handwritten-web #62) (#176)
+
+### Reader
+
+- 2026-11-28 fix(site): fix broken internal links and missing image alt text (#197)
+- 2026-11-27 feat(scans): page scan frame and 4:5 covers (journal-handwritten-web #48) (#191)
+- 2026-11-27 feat(notes): personal reflection notes and dual dating (journal-handwritten-web #18) (#190)
+- 2026-11-27 feat(notes): footnotes, endnotes and critical apparatus layers (journal-handwritten-web #17) (#189)
+- 2026-11-27 feat(tools): count the journal vocabulary; add reader-cut-pool guard (journal-handwritten-web #56) (#188)
+- 2026-11-26 feat(reader): #pNNN deep links, ghost slots, loupe, tap-reveal, Director Mode reel (journal-handwritten-web #30) (#182)
+- 2026-11-24 feat(reader): separate font file + offline service worker (journal-handwritten-web #29) (#181)
+- 2026-11-24 feat(images): deterministic image tiers — cleaned tier + trial (journal-handwritten-web #25) (#180)
+- 2026-11-24 fix(reader): route spiral layouts through the layout worker (journal-handwritten-web #13) (#178)
+- 2026-11-24 feat(reader): read-progress tracking and next/previous navigation (journal-handwritten-web #16) (#177)
+
+### Variorum
+
+- 2026-11-26 feat(cut-up): cut-up methods in tools, studio, and web piece (journal-handwritten-web #55) (#184)
+- 2026-11-25 feat(witness): matcher, chronology, and Round 1 projection tools
+
+### Docs
+
+- 2026-11-28 docs: runbook for the first post (p001), refs #113 (#196)
+- 2026-11-26 feat(release): per-poem record, scheduled publishing, release gate (journal-handwritten-web #31) (#183)
+- 2026-11-25 docs: public-by-design model and multi-lane Grand Chronology
+
+### Tests and gate
+
+- 2026-11-25 test: opaque-box 4-tier witness E2E suite
+
+## Week of 2026-11-16 to 2026-11-22
+
+### Reader
+
+- 2026-11-21 Reserve exclusion in the public-site builder (issue #65) (#174)
+
+### Facsimile
+
+- 2026-11-22 Run the #39 web-scan sharpness check at phone scale (#175)
+
+### Docs
+
+- 2026-11-18 docs(plans): PR/issue evolution report 2026-11-17 (#173)
+
+## Week of 2026-11-09 to 2026-11-15
+
+### Studio
+
+- 2026-11-14 studio-cf: measure the pre-rendered release at full-release scale; --accept on the CPU harness (#158)
+- 2026-11-14 studio-cf: build-time pre-render of a release into static Pages assets (no Worker CPU) (#157)
+- 2026-11-13 tools: release_readiness.mjs reports what blocks each piece, using the Studio's own publish gates (#155)
+- 2026-11-13 perf(studio): poll every 15 s instead of 4 s (#153)
+
+### Facsimile
+
+- 2026-11-15 Silent launch: Firefox media.volume_scale=0.0 pref (issue 171) (#172)
+
+### Docs
+
+- 2026-11-15 docs: D1 write of Series orders p006-p010, snapshot and inverse SQL (issue 105) (#164)
+- 2026-11-15 docs: p006-p010 Series decisions with evidence and per-line confidence (issue 105) (#163)
+- 2026-11-15 docs: move the chats index rows back inside the table (misplaced since #159/#161) (#162)
+- 2026-11-15 docs: D1 write of Series orders p002-p005, snapshot and inverse SQL (#161)
+- 2026-11-15 docs: record local-green status; hosted checks cannot start (#160)
+- 2026-11-15 docs: p002-p005 decisions with evidence, per-line confidence, live D1 delta export (#159)
+- 2026-11-10 docs: record verified offsite copy of journal scan originals (#152)
+- 2026-11-10 docs(launch): reconcile launch ledger against GitHub, Cloudflare and disk evidence (#151)
+
+### Tests and gate
+
+- 2026-11-15 Make browser check silence permanent: silent launch helper, init script, lint in check.py (#166)
+- 2026-11-13 tools: bootstrap_env.py and ci_local venv/preflight so the local gate runs anywhere (#154)
+
+### Other
+
+- 2026-11-15 Silent init script: nested shadow roots and MediaElementAudioSourceNode constructor (#168)
+- 2026-11-13 tools: release_report.mjs, private HTML page for release readiness (#156)
+
+## Week of 2026-11-02 to 2026-11-08
+
+### Studio
+
+- 2026-11-08 fix(studio-cf): bind studio-documents-prod and isolated studio-documents-preview D1 databases (#150)
+- 2026-11-07 playground: guard --out against deleting non-empty directories (#141)
+- 2026-11-07 Merge playground: private companion at /playground in the Studio (#140)
+- 2026-11-06 Publish confirmed snapshots directly from the Studio (#137)
+- 2026-11-05 studio-cf: run the workbench locally with one command; fix a smoke-test race; README state (#100)
+- 2026-11-05 Review studio on Cloudflare: Pages Functions, D1 (vf_ tables), R2, Access-verified API, browser adapter (#96)
+- 2026-11-05 Release tab: Mark posted defaults, post URL, and Exposure log site/Instagram choices (Step 5) (#89)
+- 2026-11-05 Export review studio database (2026-11-05) (#73)
+
+### Reader
+
+- 2026-11-07 Merge fully verified reader transitions, source entry and stanza fixes (#146)
+- 2026-11-07 Merge verified supplemental reader rendering and navigation fixes (#145)
+- 2026-11-06 Merge author-drawn reader navigation and About structure (#139)
+- 2026-11-06 Complete private source, reader, persistence and release-contract integration (#134)
+- 2026-11-06 T05: private versioned notes and contribution review (#126)
+- 2026-11-05 verify_site: cleanup waits for the browser to exit (SIGTERM, then SIGKILL, bounded); handshake test no longer assumes one TCP connection (#118)
+- 2026-11-05 Headless-Chrome verification of the merged piece v4 (site/ unchanged): verifier and run record (#97)
+- 2026-11-05 tools: build the public site from released pieces only
+
+### Facsimile
+
+- 2026-11-06 Finish launch posting races and Release verification (#133)
+- 2026-11-06 Complete #123 posting isolation, cleanup and privacy hardening (#132)
+- 2026-11-06 T07: media production kit (private) (#129)
+- 2026-11-06 Add #123 posting hardening regression tests (ported from WIP)
+- 2026-11-06 Finish #123 posting hardening (#131)
+- 2026-11-05 Posting script: gates, hard stops and a public build for posting one poem (title versforms, font ajp-scribbles) (#101)
+- 2026-11-05 exports: derived decisions (numbering as-posted, participation around), labelled as derived (#98)
+
+### Variorum
+
+- 2026-11-07 Merge verified derived bookmarks and comparison theme corrections (#147)
+- 2026-11-07 Merge verified Variorum and author Builder integration (#144)
+
+### Audio
+
+- 2026-11-06 T09: reproducible private voice/audio pilot (fixture only) (#127)
+
+### Docs
+
+- 2026-11-06 docs(integration): add issue ledger and author decision packet for 2026-11-06 closeout
+- 2026-11-06 docs: update integration execution record
+- 2026-11-06 T06: sourced identity record and weekly audience workflow (#125)
+- 2026-11-06 docs: record 2026-11-06 integration execution (partial)
+- 2026-11-05 docs(chats): record the posting script's post-merge findings (issue #123) and the public-repo read-back (#124)
+- 2026-11-05 docs(chats): final close-out - #101 merged after four independent checks, #117/#118 recorded, prototype WIP branch and owner issues named (#122)
+- 2026-11-05 docs(chats): record of the versforms launch lanes session (2026-11-05) (#117)
+- 2026-11-05 docs(chats): close out the 2026-11-05 local session record (studio deployed behind Access, archive placement, owner items filed) (#116)
+- 2026-11-05 docs: claude/ - the claude.ai Project's text documents (plan, 12 research reports, 5 PDFs) (#103)
+- 2026-11-05 docs(chats): mark PR #73 merged in versforms-dashboard record (#91)
+- 2026-11-05 docs(chats): local session record - finish and launch (2026-11-05) (#95)
+- 2026-11-05 docs: noindex - where it lives and what removing it involves (#99)
+- 2026-11-05 docs: README rebuild path (Step 6), with the missing scripts stated as missing (#92)
+- 2026-11-05 docs(chats): 2026-11-05-local-claude-code-handoff — PR #73 merged on author's yes
+- 2026-11-05 docs(chats): 2026-11-05-local-claude-code-handoff — exchanges, plan, issues
+- 2026-11-05 docs: handoff to a local Claude Code session; launch-day record exchanges 10-11
+- 2026-11-05 docs(chats): issues for this chat and the Versforms dashboard chat; 24 chats logged
+- 2026-11-05 docs(chats): this chat's exchange documents; record for the Versforms dashboard chat
+- 2026-11-05 docs(chats): per-exchange documents and issues for all 22 chats
+- 2026-11-05 docs(chats): per-chat prompts and process for exchange documents, plans and issues
+- 2026-11-05 docs: launch-day record — public repo versforms, Cloudflare pending
+
+### Tests and gate
+
+- 2026-11-07 Merge repository housekeeping and portable CI repairs (#143)
+- 2026-11-07 ci: run tools/check.py inside the Cloudflare Pages build (#142)
+- 2026-11-05 check: fail when a content file is missing from MANIFEST.sha256 (fixes #1) (#114)
+- 2026-11-05 tools: ci_local.py - run the checks locally and post a local-ci status (GitHub Actions is billing-blocked) (#94)
+- 2026-11-05 ci: require explicit confirmation to run the GitHub Pages workflow (#93)
+
+### Other
+
+- 2026-11-07 Merge repository lifecycle closeout and recovery evidence (#149)
+- 2026-11-07 Merge verified derived layout availability and comparison keyboard fixes (#148)
+- 2026-11-06 Block accidental Pages publication of raw private source (#138)
+- 2026-11-06 Fix public metadata and diary1 line mapping (#136)
+- 2026-11-06 Complete verified private realization and source-region consumers (#135)
+- 2026-11-06 T03: private first-release packet and repeatable clearance procedure (#119)
+- 2026-11-06 T08: shared source-region contract and one private pilot (#32, #52-#56) (#130)
+- 2026-11-06 T10: private script realization fixture and author-glyph workflow (#128)
+
+<!-- changelog.py: end of generated sections; older sections below are hand-written -->
+
 ## v2026.11.05 — merged piece v4
 
 - `site/index.html` replaced with merged-piece artifact `1Pcbgrvp7BqfmcYhzZLEss` version `1793184934-ad80` (v4 interaction fixes, listed in `docs/plan.md`). Data and images unchanged.
