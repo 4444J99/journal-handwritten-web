@@ -163,6 +163,7 @@ source/translations/      contributor translation files, one per version/languag
 tools/translations.py     validates them and builds site/data/translations.json (docs/translations.md)
 tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
+tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
 release/public.json       the released pieces — the only content that leaves this repository
 exports/                  studio database exports, one JSON file per document (rebuild input)
 docs/chats/               one plan record per Project chat
@@ -322,6 +323,9 @@ pieces listed in `release/public.json` go there:
 ```
 python3 tools/build_public.py ../versforms/site     # then commit and push versforms
 ```
+
+The same build writes `feed.xml` (Atom) and `sitemap.xml` listing the released pieces with their
+reader addresses, release dates and catalogue cards ([docs/feeds.md](docs/feeds.md)).
 
 The build copies only the pages those pieces sit on, a fresh atlas holding only those pages,
 and data for those pieces. Other pieces' text on a shared page is withheld, but the page scan
