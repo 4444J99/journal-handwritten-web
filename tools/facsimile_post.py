@@ -1307,7 +1307,7 @@ def before_gate(inp: Inputs, pid: str, posted: dict, out_root: Path | None = Non
     """Why the queue passes over a page before building it, or None when it would build it:
     ("posted", its posted.json entry), ("marked", None) for a POSTED marker under out_root, or
     ("held", reason) for a flagged page or one with a copied passage the author has not cleared.
-    The queue and tools/caption_options.py both walk the notebook order with this."""
+    The queue, tools/caption_options.py and tools/cadence_options.py walk the notebook order with this."""
     if pid in posted:
         return "posted", posted[pid]
     if out_root is not None and (any(Path(out_root).glob(f"*/{inp.vf(pid)}/POSTED")) or any(

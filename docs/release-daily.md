@@ -376,3 +376,9 @@ passage the author has not cleared is never taken, and `check` fails a row that 
 once the author has stated a cadence and it is recorded in `release/facsimile/cadence.json` (with
 the issue or comment where they said it); until then every value there is null and `time` stays
 null. `python3 tools/facsimile_batch.py cadence` says which. See `docs/facsimile.md`, "Hand-off batch".
+
+## Cadence options
+
+The posting cadence is the author's to state. To show the options for the current queue (none
+chosen): `python3 tools/cadence_options.py --out DIR`. See `docs/facsimile.md`, "Cadence options".
+The sheet never writes `release/facsimile/cadence.json`; that records the cadence the author states.
