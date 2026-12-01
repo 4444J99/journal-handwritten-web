@@ -389,6 +389,16 @@ def verify_discourse(root: Path) -> list[str]:
     return discourse.check(root)
 
 
+def verify_witnesses(root: Path) -> list[str]:
+    """The witness register (source/witnesses.json) is valid and the reader sidecar
+    (site/data/witnesses.json) is generated from exactly its confirmed records (JHW #268)."""
+    if not (root / "tools" / "witnesses.py").is_file() or not (root / "source" / "witnesses.json").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import witnesses
+    return witnesses.check(root)
+
+
 def verify_posting_log(root: Path) -> list[str]:
     """The facsimile posting record (release/facsimile/posted.json) and, where the git-ignored
     package folder release/posts/ exists, no two packages in one slot and no posted package
@@ -486,6 +496,12 @@ def main() -> int:
         print(f"DISCOURSE {p}")
     problems += len(discourse_problems)
     print(f"discourse: {len(discourse_problems)} problem(s)")
+
+    witness_problems = verify_witnesses(ROOT)
+    for p in witness_problems:
+        print(f"WITNESS {p}")
+    problems += len(witness_problems)
+    print(f"witnesses: {len(witness_problems)} problem(s)")
 
     log_problems = verify_posting_log(ROOT)
     for p in log_problems:

@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Witness model](2026-12-01-witness-model.md) | Issue #268: witness record schema, `tools/witnesses.py` (validate, chronology with earliest/latest bounds and evidence, sidecar), reader Witnesses view; register empty, nothing confirmed by code. |
 | 2026-12-01 | [Daily release operator page](2026-12-01-release-daily-doc.md) | `docs/release-daily.md` (#257): daily run, the four lighter-gate checks and their failures, recording posts, queue advance, holding a page, rebuild after a card or look change, the other tracks; linked from README and CLAUDE.md. |
 | 2026-12-01 | [Stale draft pull requests #195, #193, #192](2026-12-01-stale-draft-prs.md) | #192 already merged; #195 closed (content on `main`); #193 notebook export index finished in PR #243, unmerged because `ci_local.py` fails (on `main` too) (issue #228). |
 | 2026-11-29 | [Archive model, facsimile gate, catalogue card, reel options, metadata audio and MIDI for vf-0001](2026-11-29-archive-facsimile-card-reel-audio.md) | Record of issue #207; its decisions were built as the 2026-11-30 facsimile tooling; reel, tempo and MIDI choices open; nothing posted. |
