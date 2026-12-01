@@ -34,10 +34,11 @@ data/j.json only):
     for the author with post_poem.audit_strings, the same list a post dry run prints.
 Facsimile packages (--posts, every vf-NNNN folder below it except _superseded):
   * each file's sha256 against manifest.json (nothing edited after the build), no stray files;
+  * no file names the music project, a different work (#4; facsimile_post.names_music_project);
   * card.json carries exactly facsimile_post.CARD_FIELDS, in order, then the computed `record`,
     which must match schemas/card-record.schema.json (every field with its provenance);
   * caption.txt is the card rendered from card.json plus tags.txt;
-  * tags.txt is the set's tag list; alt.txt is the machine template filled from card.json;
+  * tags.txt is the page's tag set from its metadata (tools/tag_set.py); alt.txt is the machine template filled from card.json;
   * gate.txt has four PASS lines;
   * limits.txt has a PASS line for every platform limit (facsimile_gate.LIMIT_NAMES), and the
     limits re-checked from the files now (facsimile_post.package_limits) still pass.
@@ -239,6 +240,21 @@ def _sha(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 
+_TAG_INPUTS = {}
+
+
+def _page_tags(page):
+    """The tag set a package for `page` carries (tools/tag_set.py), or None for an unknown page."""
+    import facsimile_post as fp
+    import tag_set
+    if "inp" not in _TAG_INPUTS:
+        _TAG_INPUTS["inp"] = fp.Inputs(ROOT, None)
+    inp = _TAG_INPUTS["inp"]
+    if not isinstance(page, str) or page not in inp.pages:
+        return None
+    return tag_set.page_tags(inp, page, inp.tag_vocab)
+
+
 def audit_package(d):
     """-> findings for one package folder (an empty list when it is clean)."""
     import facsimile_post as fp  # Pillow; only needed when packages are audited
@@ -260,6 +276,9 @@ def audit_package(d):
             out.append(f"{name}: in the manifest but missing")
         elif _sha(p) != digest:
             out.append(f"{name}: changed since the build (sha256 differs from the manifest)")
+    for p in sorted(d.iterdir()):
+        if p.is_file() and p.name != ".DS_Store" and fp.names_music_project(p.read_bytes()):
+            out.append(f"{p.name}: names the music project, a different work (#4)")
     try:
         rec = json.loads((d / "card.json").read_text(encoding="utf-8"))
         tags = (d / "tags.txt").read_text(encoding="utf-8").split()
@@ -286,9 +305,8 @@ def audit_package(d):
     rows = {dom: list(rec[dom].items()) for dom in fp.DOMAINS}
     if caption != fp.caption_text(rows, tags):
         out.append("caption.txt: not the card text plus the tags")
-    set_tags = json.loads(fp.SET_FILE.read_text(encoding="utf-8")).get("tags")
-    if tags != set_tags:
-        out.append("tags.txt: not the set's tag list")
+    if tags != _page_tags(man.get("page")):
+        out.append("tags.txt: not the page's tag set (tools/tag_set.py)")
     # the card names this repository's scan of the page the manifest says it was built from
     page = man.get("page")
     scan = fp.ROOT / "site" / "img" / "p" / f"{page}.jpg" if isinstance(page, str) and re.fullmatch(r"[\w-]+", page) else None

@@ -51,6 +51,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_post as fp  # noqa: E402
+import tag_set  # noqa: E402
 
 TOOL_VERSION = "deposit/1"
 SETTINGS = Path("release") / "deposit" / "settings.json"
@@ -61,7 +62,8 @@ ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 # Settings the author states; every one is null in the committed file until he does.
 AUTHOR_FIELDS = ("creator", "license", "license_url", "site_url")
 IA_COLUMNS = ("identifier", "file", "title", "mediatype", "collection", "creator", "date",
-              "subject[0]", "subject[1]", "subject[2]", "subject[3]", "description", "licenseurl", "source")
+              "subject[0]", "subject[1]", "subject[2]", "subject[3]", "subject[4]", "description", "licenseurl",
+              "source")   # one subject column per tag: tag_set allows at most five (facsimile_gate.TAGS_MAX)
 
 
 class Refused(Exception):
@@ -123,7 +125,9 @@ def zenodo_metadata(vf: str, date: str, card: dict, settings: dict, tags: list[s
 def ia_sheet(vf: str, date: str, card: dict, settings: dict, tags: list[str], files: list[str]) -> str:
     ia = settings.get("internet_archive") or {}
     ident = f"{ia.get('identifier_prefix') or 'versforms'}-{vf}"
-    subjects = [t.lstrip("#") for t in tags][:4]
+    subjects = [t.lstrip("#") for t in tags]
+    if len(subjects) > 5:
+        raise Refused(f"{len(subjects)} tags; the Internet Archive sheet holds five subjects")
     first = {
         "identifier": ident, "title": title_of(vf, card), "mediatype": ia.get("mediatype", "image"),
         "collection": ia.get("collection") or "", "creator": settings.get("creator") or "", "date": date,
@@ -183,7 +187,7 @@ def bundle_files(inp: fp.Inputs, page_id: str, date: str, settings: dict) -> dic
         img = im.convert("RGB")
     card = fp.build_card(inp, page_id, date, scan_bytes, img)
     vf = inp.vf(page_id)
-    tags = list(inp.set.get("tags") or [])
+    tags = tag_set.page_tags(inp, page_id, inp.tag_vocab)
     scan_name = f"{vf}.jpg"
     out = {
         scan_name: scan_bytes,
@@ -218,14 +222,11 @@ def zip_bytes(vf: str, files: dict[str, bytes]) -> bytes:
 
 
 def released(root: Path) -> dict[str, str]:
-    """{page id: date} from release/facsimile/posted.json (the author's record of what was posted)."""
-    p = Path(root) / "release" / "facsimile" / "posted.json"
-    posted = (json.loads(p.read_text(encoding="utf-8")).get("posted") or {}) if p.is_file() else {}
-    out = {}
-    for pid, v in posted.items():
-        date = v.get("date") if isinstance(v, dict) else v
-        out[pid] = date
-    return out
+    """{page id: date} from release/facsimile/posted.json (the author's record of what was posted):
+    the day each page was first published, as corrected (tools/release_list.py). A page withdrawn
+    since is still a page that was published, so it stays."""
+    import release_list
+    return release_list.first_posted(release_list.load(root))
 
 
 def build(root: Path, out: Path, pages: dict[str, str]) -> list[dict]:

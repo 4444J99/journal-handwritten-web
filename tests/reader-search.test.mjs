@@ -55,11 +55,14 @@ test('reader search: verified index only, keyboard, addresses, offline, missing 
   const state = {offline: false, noIndex: false, served: 0};
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
+    // Counted on arrival: a request already in flight when the test goes offline (a page image from the
+    // step before) must not look like a fetch made while searching.
     if (state.offline) { res.writeHead(503); res.end(); return; }
+    state.served++;
     if (state.noIndex && url.pathname === '/data/search.json') { res.writeHead(404); res.end(); return; }
     const file = path.normalize(path.join(siteDir, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
     if (!file.startsWith(siteDir)) { res.writeHead(403); res.end(); return; }
-    try { const body = await fs.readFile(file); state.served++; res.setHeader('content-type', MIME[path.extname(file)] || 'application/octet-stream'); res.end(body); }
+    try { const body = await fs.readFile(file); res.setHeader('content-type', MIME[path.extname(file)] || 'application/octet-stream'); res.end(body); }
     catch { res.writeHead(404); res.end(); }
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -144,6 +147,9 @@ test('reader search: verified index only, keyboard, addresses, offline, missing 
         assert.equal(await ev('window.__jc.side'), 'book');
 
         // 4. With the network gone, search still works from the loaded index.
+        // Let loads the navigation above started (the facsimile index, data/cards.json, is fetched
+        // lazily) finish first: one in flight when the count is taken lands after it (seen on main).
+        for (let last = -1; last !== state.served;) { last = state.served; await new Promise(r => setTimeout(r, 300)); }
         state.offline = true;
         const before = state.served;
         await openSearch();
@@ -178,6 +184,6 @@ test('reader search: verified index only, keyboard, addresses, offline, missing 
     });
   } finally {
     server.close();
-    await fs.rm(profile, {recursive: true, force: true});
+    await fs.rm(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 100}); // Chrome helpers can still be writing just after the browser exits
   }
 });

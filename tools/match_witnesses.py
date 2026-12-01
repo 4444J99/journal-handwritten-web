@@ -34,6 +34,10 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INTAKE_DIR = Path("/Volumes/Archive4T/Media/intake/versforms-witnesses")
 SCHEMA_VERSION = "versforms.witness-links.v1"
+# The raw intake files read from --intake-dir. They stay outside every git working tree
+# (tools/public_guard.py fails a change that adds one).
+PHOTO_WITNESSES_FILE, IOS_NOTES_FILE, OCR_CACHE_FILE = "photo_witnesses.json", "ios_notes.json", "ocr_cache.json"
+INTAKE_FILES = (PHOTO_WITNESSES_FILE, IOS_NOTES_FILE, OCR_CACHE_FILE)
 
 HIGH_CONFIDENCE_MIN = 0.72
 HIGH_CONFIDENCE_MARGIN = 0.10
@@ -1001,9 +1005,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    photo_witnesses_path = intake_dir / "photo_witnesses.json"
-    ios_notes_path = intake_dir / "ios_notes.json"
-    ocr_cache_path = intake_dir / "ocr_cache.json"
+    photo_witnesses_path = intake_dir / PHOTO_WITNESSES_FILE
+    ios_notes_path = intake_dir / IOS_NOTES_FILE
+    ocr_cache_path = intake_dir / OCR_CACHE_FILE
 
     if not photo_witnesses_path.is_file() and not ios_notes_path.is_file():
         print(
