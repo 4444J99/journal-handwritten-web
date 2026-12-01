@@ -69,9 +69,14 @@ class Committed(unittest.TestCase):
             self.assertIsNotNone(pid.kind_of(ident), ident)
 
     def test_page_numbers_are_the_card_numbers_already_given_out(self):
-        # Before the registry, cards numbered pages by codex order (vf-0001 = diary1, vf-0121 = diary62a).
+        # Before the registry, cards numbered pages by codex order. That numbering is a fixed
+        # baseline (the 123 pages of 2026-12-01: diary1, then diary2/2a ... diary63/63a without 6),
+        # not the current order, so a page inserted later takes a new number without failing here.
+        baseline = ["diary1"] + [f"diary{n}{s}" for n in range(2, 64) if n != 6 for s in ("", "a")]
+        self.assertEqual(len(baseline), 123)
+        self.assertEqual((baseline[0], baseline[120]), ("diary1", "diary62a"))
         ids = self.registry["ids"]
-        for n, page in enumerate(self.data.page_order, 1):
+        for n, page in enumerate(baseline, 1):
             self.assertEqual(ids["vf-%04d" % n]["native"], page)
 
     def test_versions_belong_to_their_piece(self):
