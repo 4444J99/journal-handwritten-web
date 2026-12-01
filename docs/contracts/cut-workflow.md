@@ -9,7 +9,12 @@ and reorders a piece's own lines, and a cut-up can draw single lines in from ano
 drawn line records `{piece, line}` in the version's `src` list (`cutUpSources` in
 `studio/index.html`, `sources_for` in `tools/cut_up.py`). An erasure refuses drawn-in lines. A line
 drawn from a non-Series pool is flagged in the tab and refuses Mark posted in the Release tab; the
-public build refuses it outright. The replayable step log below is not built.
+public build refuses it outright. Order provenance is recorded per version (PR #350, issue #54):
+seeded shuffles, hand moves, and (PR #364) `draw` / `remove` steps for drawn-in lines replay
+exactly from the piece's source lines (`replay_order` in `tools/cut_up.py`). Drawing and removing
+are selection, not ordering, so they do not change the order mode. The atom-level steps
+(`select`, `keep`, `fold-in`, `stop`) and the `author-cut-private` session record below are not
+built.
 
 ## Why this shape
 
