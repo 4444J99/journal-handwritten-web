@@ -1,0 +1,422 @@
+{
+ "schema_version": 1,
+ "id": "arpabet-41-v1",
+ "source": "claude/Voice Banks Buildout Spec.pdf, section 'Phone set v1'",
+ "notes": [
+  "39 CMUdict phonemes plus pau (silence) and dx (flap).",
+  "Lexical stress (0/1/2) is a prosody tag on vowels, not a separate unit; a stressed/unstressed split (decision D04) would be a v2 phone set.",
+  "Respellings are provisional reading aids until the author chooses a pronunciation authority (D03)."
+ ],
+ "phones": [
+  {
+   "arpabet": "AA",
+   "ipa": "ɑ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "back",
+   "manner": "monophthong",
+   "respelling": "ah",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "AE",
+   "ipa": "æ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "front",
+   "manner": "monophthong",
+   "respelling": "a",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "AH",
+   "ipa": "ʌ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "central",
+   "manner": "monophthong",
+   "respelling": "uh",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "AO",
+   "ipa": "ɔ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "back",
+   "manner": "monophthong",
+   "respelling": "aw",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "AW",
+   "ipa": "aʊ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "back",
+   "manner": "diphthong",
+   "respelling": "ow",
+   "reversal": "split_diphthong"
+  },
+  {
+   "arpabet": "AY",
+   "ipa": "aɪ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "front",
+   "manner": "diphthong",
+   "respelling": "eye",
+   "reversal": "split_diphthong"
+  },
+  {
+   "arpabet": "EH",
+   "ipa": "ɛ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "front",
+   "manner": "monophthong",
+   "respelling": "eh",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "ER",
+   "ipa": "ɝ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "central",
+   "manner": "rhotic",
+   "respelling": "ur",
+   "reversal": "keep_flag"
+  },
+  {
+   "arpabet": "EY",
+   "ipa": "eɪ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "front",
+   "manner": "diphthong",
+   "respelling": "ay",
+   "reversal": "split_diphthong"
+  },
+  {
+   "arpabet": "IH",
+   "ipa": "ɪ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "front",
+   "manner": "monophthong",
+   "respelling": "ih",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "IY",
+   "ipa": "i",
+   "class": "vowel",
+   "voiced": true,
+   "place": "front",
+   "manner": "monophthong",
+   "respelling": "ee",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "OW",
+   "ipa": "oʊ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "back",
+   "manner": "diphthong",
+   "respelling": "oh",
+   "reversal": "split_diphthong"
+  },
+  {
+   "arpabet": "OY",
+   "ipa": "ɔɪ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "back",
+   "manner": "diphthong",
+   "respelling": "oy",
+   "reversal": "split_diphthong"
+  },
+  {
+   "arpabet": "UH",
+   "ipa": "ʊ",
+   "class": "vowel",
+   "voiced": true,
+   "place": "back",
+   "manner": "monophthong",
+   "respelling": "uu",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "UW",
+   "ipa": "u",
+   "class": "vowel",
+   "voiced": true,
+   "place": "back",
+   "manner": "monophthong",
+   "respelling": "oo",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "B",
+   "ipa": "b",
+   "class": "stop",
+   "voiced": true,
+   "place": "bilabial",
+   "manner": "plosive",
+   "respelling": "b",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "CH",
+   "ipa": "tʃ",
+   "class": "affricate",
+   "voiced": false,
+   "place": "postalveolar",
+   "manner": "affricate",
+   "respelling": "ch",
+   "reversal": "split_affricate"
+  },
+  {
+   "arpabet": "D",
+   "ipa": "d",
+   "class": "stop",
+   "voiced": true,
+   "place": "alveolar",
+   "manner": "plosive",
+   "respelling": "d",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "DH",
+   "ipa": "ð",
+   "class": "fricative",
+   "voiced": true,
+   "place": "dental",
+   "manner": "fricative",
+   "respelling": "dh",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "F",
+   "ipa": "f",
+   "class": "fricative",
+   "voiced": false,
+   "place": "labiodental",
+   "manner": "fricative",
+   "respelling": "f",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "G",
+   "ipa": "ɡ",
+   "class": "stop",
+   "voiced": true,
+   "place": "velar",
+   "manner": "plosive",
+   "respelling": "g",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "HH",
+   "ipa": "h",
+   "class": "fricative",
+   "voiced": false,
+   "place": "glottal",
+   "manner": "fricative",
+   "respelling": "h",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "JH",
+   "ipa": "dʒ",
+   "class": "affricate",
+   "voiced": true,
+   "place": "postalveolar",
+   "manner": "affricate",
+   "respelling": "j",
+   "reversal": "split_affricate"
+  },
+  {
+   "arpabet": "K",
+   "ipa": "k",
+   "class": "stop",
+   "voiced": false,
+   "place": "velar",
+   "manner": "plosive",
+   "respelling": "k",
+   "reversal": "aspiration"
+  },
+  {
+   "arpabet": "L",
+   "ipa": "l",
+   "class": "liquid",
+   "voiced": true,
+   "place": "alveolar",
+   "manner": "lateral approximant",
+   "respelling": "l",
+   "reversal": "syllabic_check"
+  },
+  {
+   "arpabet": "M",
+   "ipa": "m",
+   "class": "nasal",
+   "voiced": true,
+   "place": "bilabial",
+   "manner": "nasal",
+   "respelling": "m",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "N",
+   "ipa": "n",
+   "class": "nasal",
+   "voiced": true,
+   "place": "alveolar",
+   "manner": "nasal",
+   "respelling": "n",
+   "reversal": "syllabic_check"
+  },
+  {
+   "arpabet": "NG",
+   "ipa": "ŋ",
+   "class": "nasal",
+   "voiced": true,
+   "place": "velar",
+   "manner": "nasal",
+   "respelling": "ng",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "P",
+   "ipa": "p",
+   "class": "stop",
+   "voiced": false,
+   "place": "bilabial",
+   "manner": "plosive",
+   "respelling": "p",
+   "reversal": "aspiration"
+  },
+  {
+   "arpabet": "R",
+   "ipa": "ɹ",
+   "class": "liquid",
+   "voiced": true,
+   "place": "postalveolar",
+   "manner": "approximant",
+   "respelling": "r",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "S",
+   "ipa": "s",
+   "class": "fricative",
+   "voiced": false,
+   "place": "alveolar",
+   "manner": "fricative",
+   "respelling": "s",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "SH",
+   "ipa": "ʃ",
+   "class": "fricative",
+   "voiced": false,
+   "place": "postalveolar",
+   "manner": "fricative",
+   "respelling": "sh",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "T",
+   "ipa": "t",
+   "class": "stop",
+   "voiced": false,
+   "place": "alveolar",
+   "manner": "plosive",
+   "respelling": "t",
+   "reversal": "aspiration"
+  },
+  {
+   "arpabet": "TH",
+   "ipa": "θ",
+   "class": "fricative",
+   "voiced": false,
+   "place": "dental",
+   "manner": "fricative",
+   "respelling": "th",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "V",
+   "ipa": "v",
+   "class": "fricative",
+   "voiced": true,
+   "place": "labiodental",
+   "manner": "fricative",
+   "respelling": "v",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "W",
+   "ipa": "w",
+   "class": "glide",
+   "voiced": true,
+   "place": "labial-velar",
+   "manner": "approximant",
+   "respelling": "w",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "Y",
+   "ipa": "j",
+   "class": "glide",
+   "voiced": true,
+   "place": "palatal",
+   "manner": "approximant",
+   "respelling": "y",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "Z",
+   "ipa": "z",
+   "class": "fricative",
+   "voiced": true,
+   "place": "alveolar",
+   "manner": "fricative",
+   "respelling": "z",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "ZH",
+   "ipa": "ʒ",
+   "class": "fricative",
+   "voiced": true,
+   "place": "postalveolar",
+   "manner": "fricative",
+   "respelling": "zh",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "dx",
+   "ipa": "ɾ",
+   "class": "stop",
+   "voiced": true,
+   "place": "alveolar",
+   "manner": "flap",
+   "respelling": "dd",
+   "reversal": "plain"
+  },
+  {
+   "arpabet": "pau",
+   "ipa": "",
+   "class": "silence",
+   "voiced": false,
+   "place": null,
+   "manner": "pause",
+   "respelling": "(pause)",
+   "reversal": "plain"
+  }
+ ]
+}

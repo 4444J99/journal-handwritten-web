@@ -60,7 +60,13 @@ when the build reports cards written.
   the first and last. Escape or `close` closes it, and focus returns to the menu button.
 - While it is open the reader's own keys (page turns, search) do not act behind it.
 - It fills the viewport on every width; on a phone the card's key and value stack, nothing scrolls
-  sideways, and every button is at least 44 px. Safe-area insets are respected.
+  sideways, and every button is at least 44 px. Safe-area insets are respected on all four sides, so in
+  landscape nothing sits under the notch.
+- **Zoom on the scan** (issue #315). The scan opens fitted to the panel width. Pinch, double-tap,
+  ctrl+wheel (a trackpad pinch) and the + − 0 keys enlarge it, centred where the fingers are, up to
+  true size: one scan pixel per CSS pixel, never more (`maxZoom` = scan width ÷ fitted width, at least
+  1). A double tap on an enlarged scan, a closing pinch or 0 returns to fitted. The panel allows only
+  panning, so the page itself never zooms. `state()` reports `zoom` and `zoomMax`.
 - Light and dark follow the reader's own colour tokens; the card keeps its black ground.
 
 ## Code and tests
@@ -75,7 +81,8 @@ when the build reports cards written.
   index is a fresh build, page selection, card rows equal `build_card`, edition card equals the
   index, public build filtering), `tests/test_reader_facsimile.mjs` and
   `tests/reader-facsimile.test.mjs` (node-tests: module checks; the live page in headless Chrome at
-  1280 and 390 px wide).
+  1280 and 390 px wide), and `tests/reader-phone-viewports.test.mjs` (the phone-viewports suite: zoom by touch
+  and keys, at 360, 390 and 430 px, portrait and landscape; see `docs/reader-phone.md`).
 
 When reviews, readings, pools, posted dates or scans change, run
 `python3 tools/build_edition.py --write` and then `python3 tools/check.py --write`.
