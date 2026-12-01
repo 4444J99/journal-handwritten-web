@@ -348,6 +348,19 @@ egress proxy the browser uses `HTTPS_PROXY`. An older engine without the `lines(
 (`tests/live-check.test.mjs`) builds a fixture release with `tools/build_public.py`, serves it on
 127.0.0.1 and runs the check against it.
 
+## Backing up the scans
+
+`tools/scan_backup.py` checks that a copy of the scans (an external disk, a cloud-synced folder,
+an archive) holds every original page scan and spread with identical bytes, and records which
+labelled copies have verified clean and when. It copies nothing. See
+[`docs/scan-backup.md`](scan-backup.md).
+
+```
+python3 tools/scan_backup.py verify COPY_DIR --label "archive disk"
+python3 tools/scan_backup.py record --label "archive disk" --date TODAY
+python3 tools/scan_backup.py status
+```
+
 ## Gate for changes to this lane
 
 `python3 tools/check.py` and `python3 tools/ci_local.py`; after a content change under `site/`

@@ -1,0 +1,6 @@
+{
+ "format": "jhw-scan-backups",
+ "version": 1,
+ "note": "Appended by tools/scan_backup.py record after `verify` reported a copy clean. Labels and dates only; no paths.",
+ "records": []
+}
