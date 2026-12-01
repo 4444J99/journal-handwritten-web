@@ -11,6 +11,18 @@ sys.path.insert(0, str(ROOT / "tools"))
 import facsimile_post as fp  # noqa: E402
 import posting_log as log  # noqa: E402
 
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import posted_isolation  # noqa: E402
+
+
+def setUpModule():
+    posted_isolation.isolate()   # these tests were written for an empty posting log (#253)
+
+
+def tearDownModule():
+    posted_isolation.restore()
+
 DB = ROOT / "exports" / "studio-db-delta-2026-11-14"
 
 

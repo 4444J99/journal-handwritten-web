@@ -14,6 +14,14 @@ NAMED = ("versforms", "narratological-algorithmic-lenses", "atomic-substrata", "
 PATH_RE = re.compile(r"`((?:tools|docs|source|release|studio|studio-cf|audio_build|tests)/[^`\s]*|README\.md)`")
 
 
+def repo_reference(repo: str) -> "re.Pattern":
+    """How a tool would name the repository: a hyphenated name anywhere, a one-word name (`chaucer`, also a
+    poet the thesis committee seats, #203) only as an owner/repo pair, a URL or a path segment."""
+    if "-" in repo:
+        return re.compile(r"(?<![\w-])" + re.escape(repo) + r"(?![\w-])")
+    return re.compile(r"(?:[\w.-]+/|\.\./|~/[\w./-]*?)" + re.escape(repo) + r"(?:\.git)?(?![\w-])")
+
+
 class EcosystemDoc(unittest.TestCase):
     def setUp(self):
         self.text = DOC.read_text(encoding="utf-8")
@@ -46,7 +54,16 @@ class EcosystemDoc(unittest.TestCase):
         tools = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (ROOT / "tools").glob("*.py"))
         for repo in ("narratological-algorithmic-lenses", "atomic-substrata", "chaucer", "hand-script",
                      "discourse-of-course"):
-            self.assertNotIn(repo, tools, repo)
+            self.assertIsNone(repo_reference(repo).search(tools), repo)
+
+    def test_repo_reference(self):
+        # a poet's name is not the repository: tools/committee.py seats Chaucer by the slug "chaucer" (#203)
+        for text in ('("chaucer", "Canterbury", "Geoffrey Chaucer")', "chaucer-canterbury", "a chaucer seat"):
+            self.assertIsNone(repo_reference("chaucer").search(text), text)
+        for text in ("4444J99/chaucer", "https://github.com/someone/chaucer.git", "../chaucer/x", "~/Workspace/chaucer"):
+            self.assertIsNotNone(repo_reference("chaucer").search(text), text)
+        # a hyphenated repository name is distinctive enough to count wherever it appears
+        self.assertIsNotNone(repo_reference("hand-script").search('"hand-script"'))
 
     def test_never_names_the_music_project(self):
         import facsimile_post

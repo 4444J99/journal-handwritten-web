@@ -126,6 +126,16 @@ class VmkTests(unittest.TestCase):
         items = vmk.parse("Two words{W ER1 D Z} two more")
         self.assertEqual(vmk.unknown_words(items, {"more": ["M", "AO1", "R"]}), ["two"])
 
+    def test_typographic_quotes_match_the_pronunciation_keys(self):
+        words = vmk.words(vmk.parse("“Hello,” don’t ‘go’"))
+        self.assertEqual([w["key"] for w in words], ["hello", "don't", "go"])
+        self.assertEqual(words[0]["punct"], ",”")
+
+    def test_edge_set_matches_the_pronunciation_pipeline(self):
+        source = (ROOT / "tools" / "pronunciation.py").read_text(encoding="utf-8")
+        line = next(l for l in source.splitlines() if l.startswith("EDGE = "))
+        self.assertEqual(eval(line.split("=", 1)[1]), vmk.EDGE)
+
     def test_leading_punctuation_only(self):
         items = vmk.parse("— word")
         self.assertEqual(items[0], {"type": "punct", "text": "—", "offset": 0})

@@ -466,6 +466,8 @@ class ApplyAndReport(unittest.TestCase):
         import facsimile_post as fp
         db = self.root / "export"
         posts = self.root / "release" / "posts"
+        # written for an empty posting log: the copy carries the repository's real one (#253)
+        (self.root / "release" / "facsimile" / "posted.json").write_text('{"posted": {}}\n', encoding="utf-8")
         inp = fp.Inputs(self.root, db)
         open_dir = posts / "2026-12-02" / inp.vf(PAGE)
         quiet(fp.build, inp, PAGE, "2026-12-02", open_dir)

@@ -55,3 +55,53 @@ The recording decisions are in [author-decisions.md](author-decisions.md):
 - **Vowel split (D04).** The generator builds the spec's v1 inventory, with no split. A split
   would need a v2 phone set and a new script version.
 - **Respellings.** These are reading aids only. They are checked against D03 before use.
+
+## Reference engine (`voice_build/engine.py`)
+
+This is an offline Python reference for the spec's build steps and its per-line pipeline. It needs
+NumPy and takes NumPy arrays in and out, with no file I/O. The browser engine for the reader is
+part of Phase 5. Phase 5 waits on the author's listening decision and integration work, so this
+module only fixes and tests the method.
+
+| Spec step | Function | Behaviour |
+|---|---|---|
+| `pitchmarks.py` | `pitch_marks`, `mean_f0` | Finds F0 by normalised autocorrelation (60–400 Hz). Voiced regions get one mark per period, at the largest-magnitude sample. Unvoiced regions get a mark every 10 ms. Uses no GPL tools. |
+| `cut_diphones.py` | `cut_diphones`, `build_bank` | Cuts each unit from the middle of phone 1, through the boundary, to the middle of phone 2. A stop's cut point is 35% into the stop, inside the closure. Each unit stores its marks, voiced flags, F0 and source take. The first occurrence of a unit wins. |
+| Engine step 7 | `td_psola` | Uses two-period Hann grains centred on the analysis marks. Synthesis marks are spaced at the target period. Grains repeat or drop to reach the target duration. |
+| Engine step 8 | `join` | Equal-power crossfade. The overlap starts at 10 ms and moves within one pitch period, held to 5–20 ms, to where the two signals correlate best. |
+| Engine step 6 | `plan` | Prosody, listed after this table. |
+| Engine steps 1–5, 9, 11 | `Voice.render` | Runs the steps listed under "How a line is rendered". Returns the buffer, the timing map and any warnings. |
+
+`plan` builds the prosody for a phrase:
+
+- **Durations.** Each phone starts from a base duration for its class. The markup `<rate>` scales
+  it, and a seeded ±3% jitter varies it.
+- **Final lengthening.** The phrase's last syllable is 1.4 times longer.
+- **Declination.** F0 falls 15% across the phrase.
+- **Accent.** Primary-stressed vowels are raised 8%, or 20% on a `^` word.
+- **Final contour.** The last vowel falls 15% after `. ! ; :` and rises 20% after `?`.
+- **Markup.** `<f0>` sets the base F0 for the words it covers.
+
+### How a line is rendered
+
+`Voice.render` takes one line of `.vmk` text and:
+
+1. Parses the `.vmk` markup.
+2. Refuses any unknown word. It never guesses a pronunciation.
+3. Splits the line into phrases at pauses, and into runs of one mode inside each phrase.
+4. In Red Room runs, applies the reverser rules, including lexicon `rev` overrides.
+5. Builds each run as `pau`–first … last–`pau`.
+6. Resolves the units. Mirror is `reverse(forward[Y-X])`, with the pitch marks reflected.
+7. Refuses if a unit is missing. Nothing is substituted.
+8. Runs PSOLA on each unit and joins the units.
+9. Reverses Red Room runs as whole buffers.
+10. Returns the buffer and the timing map (word and phone start times).
+
+`<perf>` words render from the derived units with a `no_performed_units` warning until a performed
+bank exists. The same text, mode and seed give bit-identical buffers.
+
+The tests (`tests/test_voice_engine.py`) use synthetic pulse-train and noise signals, never a
+voice. They cover the spec's Red Room acceptance test: a Red Room line reversed again equals the
+forward render of the reversed phone order. They also cover the determinism test and a join
+click check, plus PSOLA pitch accuracy within 5%. The coverage, lexicon, intelligibility, size,
+speed and interop acceptance tests need the real bank. Intelligibility also needs listeners.
