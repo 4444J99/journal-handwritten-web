@@ -564,7 +564,9 @@ def scans_line_unguarded(plain):
     any occurrence that is not a template literal opened directly as the branch of a condition."""
     for m in re.finditer(r"Scans: ", plain):
         before = plain[max(0, m.start() - 80):m.start()]
-        if not before.endswith("`") or not SCANS_GUARD_RE.search(before[:-1]):
+        g = SCANS_GUARD_RE.search(before[:-1]) if before.endswith("`") else None
+        # a negated condition (`!`, with or without spaces or a parenthesis after it) renders the clause when empty
+        if g is None or re.search(r"!\s*\(?\s*$", before[:g.start()]):
             return True
     return False
 

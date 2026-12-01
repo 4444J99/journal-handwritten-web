@@ -149,7 +149,7 @@ class Site(unittest.TestCase):
             self.assertFalse(pa.post_poem.scans_line_unguarded(guarded), guarded)
         self.assertTrue(pa.post_poem.scans_line_unguarded("a = (src.length ? `Scans: x` : ''); b = `Scans: ${repoLink}`"))
         # a condition that renders the clause when the parts are absent is not a guard
-        for wrong in ("x = src.length === 0 ? `Scans: ${a}` : ''", "x = !src.length ? `Scans: ${a}` : ''",
+        for wrong in ("x = src.length === 0 ? `Scans: ${a}` : ''", "x = !src.length ? `Scans: ${a}` : ''", "x = ! src.length ? `Scans: ${a}` : ''", "x = !( src.length) ? `Scans: ${a}` : ''",
                       "x = true ? `Scans: ${a}` : ''"):
             self.assertTrue(pa.post_poem.scans_line_unguarded(wrong), wrong)
 
