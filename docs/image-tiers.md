@@ -118,3 +118,41 @@ python3 tools/check.py                        # full integrity check incl. manif
 Requires Pillow, numpy, scipy (local tooling only). `tools/check.py`
 verifies the manifest with the standard library alone, so CI needs no new
 dependencies.
+
+## Size tier (JHW #274)
+
+Narrower copies of every page scan for slow phones, written by
+`python3 tools/image_tiers.py sizes` and checked by `verify-sizes` and
+`tools/check.py` (standard library only).
+
+| Width | Location | Written when |
+|---|---|---|
+| 480 px | `site/img/p480/<page>.jpg` | the `p/` scan is wider than 480 px (every page today) |
+| 800 px | `site/img/p800/<page>.jpg` | the `p/` scan is wider than 800 px (all but 3 pages) |
+
+- Source: the `p/` scan, read only. Lanczos resize, aspect kept (height
+  rounded), JPEG quality 78 with 4:2:0 chroma, which is what the `p/` scans
+  measure (luminance quantization table `[0][0] == 7` on all 123), so a copy
+  differs from its scan only in pixel count. Re-running gives byte-identical
+  files.
+- Rule shared by the tool (`SIZE_WIDTHS`), `tools/check.py` (`SIZE_WIDTHS`)
+  and the reader (`SIZE_W` in `site/index.html`): a width exists for a page
+  exactly when it is narrower than the scan. A copy is never as wide as or
+  wider than its scan; the checker refuses one.
+- `images-sizes.json` records per page the scan's hash and size and each
+  copy's file, hash and size. A changed scan fails the check until `sizes`
+  is re-run.
+- Use: the reader's book, study and revision views offer the copies and the
+  scan through `srcset` with the drawn width in `sizes`, so the browser takes
+  the smallest file that still covers the drawn size in device pixels. The
+  canvas's 800 px-high page sprite is cut from a copy only when the copy's
+  crop is itself at least 800 px high. No scan is shown above true size.
+- Public builds: `tools/build_public.py` copies a released page's size
+  copies with its `p/`, `i/` and `m/` files (`page_image_subdirs`); the
+  release packet's whitelist and `post_poem.py`'s "every image the data asks
+  for" check list them the same way. The WebP tier (`tools/scan_tier.py`,
+  #29) re-encodes them like any other JPEG at the same pixel size, and the
+  reader passes every `srcset` URL through `scanURL`, so the width
+  descriptors still hold. The copies live in `img/p480/` and `img/p800/`,
+  apart from the WebP tier's `img/w/`.
+  Measurements: [`performance.md`](performance.md).

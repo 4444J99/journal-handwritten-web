@@ -117,6 +117,8 @@
         obs = new w.PerformanceObserver(list => { for (const e of list.getEntries()) longest = Math.max(longest, e.duration); });
         obs.observe({entryTypes: ['longtask']});
       }
+      // The baseline frame (the last one painted before the request) is always kept: a
+      // stall at the start of the switch is the gap from it to the next frame.
       await new Promise(r => raf(t => { frames.push(t); raf(tick); r(); }));
       const t0 = w.performance.now();
       if (op.kind === 'content') jc.setState(op.c, op.a);
@@ -133,7 +135,7 @@
       const after = counters();
       const rec = {pass: op.pass, kind: op.kind, from: op.from, to: op.to};
       if (applied === null) { rec.error = 'not applied within ' + o.timeoutMs + ' ms'; records.push(rec); continue; }
-      Object.assign(rec, {applyMs: round(applied)}, frameGaps(frames.filter(t => t >= t0 - 20), o.slowFrameMs),
+      Object.assign(rec, {applyMs: round(applied)}, frameGaps(frames, o.slowFrameMs),
         {longestTaskMs: round(longest), syncLayouts: after.sync - before.sync, workerFallbacks: after.fb - before.fb});
       records.push(rec);
     }
