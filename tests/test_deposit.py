@@ -132,6 +132,19 @@ class BundleTest(unittest.TestCase):
             (d / f"{self.vf}.jpg").unlink()
             self.assertIn(f"{self.vf}.jpg: listed but missing", D.check(d))
 
+    def test_every_tag_reaches_both_deposit_formats(self):
+        # diary16's derived set has five tags (#307 review): the Internet Archive sheet keeps all five
+        import tag_set
+        tags = tag_set.page_tags(self.inp, "diary16", self.inp.tag_vocab)
+        self.assertEqual(len(tags), 5)
+        files = D.bundle_files(self.inp, "diary16", DATE, dict(self.settings, **FILLED))
+        words = [t.lstrip("#") for t in tags]
+        self.assertEqual(json.loads(files["zenodo.json"])["metadata"]["keywords"], words)
+        row = next(csv.DictReader(io.StringIO(files["internetarchive.csv"].decode())))
+        self.assertEqual([row[f"subject[{i}]"] for i in range(5)], words)
+        with self.assertRaises(D.Refused):
+            D.ia_sheet(self.vf, DATE, {}, self.settings, ["#a"] * 6, [])
+
     def test_readme_is_plain_technical_text(self):
         text = self.files["README.txt"].decode()
         self.assertTrue(text.startswith(self.vf + "\n"))

@@ -62,7 +62,8 @@ ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 # Settings the author states; every one is null in the committed file until he does.
 AUTHOR_FIELDS = ("creator", "license", "license_url", "site_url")
 IA_COLUMNS = ("identifier", "file", "title", "mediatype", "collection", "creator", "date",
-              "subject[0]", "subject[1]", "subject[2]", "subject[3]", "description", "licenseurl", "source")
+              "subject[0]", "subject[1]", "subject[2]", "subject[3]", "subject[4]", "description", "licenseurl",
+              "source")   # one subject column per tag: tag_set allows at most five (facsimile_gate.TAGS_MAX)
 
 
 class Refused(Exception):
@@ -124,7 +125,9 @@ def zenodo_metadata(vf: str, date: str, card: dict, settings: dict, tags: list[s
 def ia_sheet(vf: str, date: str, card: dict, settings: dict, tags: list[str], files: list[str]) -> str:
     ia = settings.get("internet_archive") or {}
     ident = f"{ia.get('identifier_prefix') or 'versforms'}-{vf}"
-    subjects = [t.lstrip("#") for t in tags][:4]
+    subjects = [t.lstrip("#") for t in tags]
+    if len(subjects) > 5:
+        raise Refused(f"{len(subjects)} tags; the Internet Archive sheet holds five subjects")
     first = {
         "identifier": ident, "title": title_of(vf, card), "mediatype": ia.get("mediatype", "image"),
         "collection": ia.get("collection") or "", "creator": settings.get("creator") or "", "date": date,
