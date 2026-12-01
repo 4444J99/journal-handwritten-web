@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Asks across the chat records](2026-12-01-asks-rollup.md) | Issue #389: `tools/asks.py` rolls the `worked` ledgers into `docs/asks.md` (each ask once, newest record wins, waiting-on-the-author first), snapshot in `docs/asks/ledgers.json`; `tests/test_asks.py`. |
 | 2026-12-01 | [Facsimile hand-off batch](2026-12-01-facsimile-handoff-batch.md) | Issue #253: `tools/facsimile_batch.py` writes and checks one folder of ready posts (images, manifest JSON/CSV, HANDOFF.md) in sets of three; times left null for the author. |
 | 2026-12-01 | [Facsimile post: grey single image](2026-12-01-facsimile-grey-single-image.md) | Issue #253: one 1080 x 1350 slide on mid grey with a soft shadow, caption-only card with an opening line, five derived tags, `related` only confirmed links, `judgement.json` (form/mode), limits at 5 tags and 100-character alt. |
 | 2026-12-01 | [Variorum property tests](2026-12-01-variorum-property-tests.md) | Issue #395: seeded property tests for the tokenizer, AST and coordinates (Python and the reader port); fixed dropped non-ASCII letters and `_`, split combining marks, a skipped sentence id, `.s`/`.m` + `.C` resolution and a whitespace mismatch in the port; corpus coordinates unchanged. |
@@ -186,6 +187,7 @@ Conventions
 | 2026-12-01 | [Verifier: reading a long version stack](2026-12-01-verify-stack-reading.md) | Issue #390: `tools/verify_site.mjs` opens the tallest multi-version stack and checks it opens on its first lines at reading size, scrolls by wheel, arrow and drag without peeling, and stops at both ends; fails on a page without the v4 fix. |
 | 2026-12-01 | [Cite: a copyable reference for a released piece](2026-12-01-cite.md) | Issue #394: the reader's Cite control gives a prose and a BibLaTeX reference from metadata only (recorded credit, permanent identifier, version, computed range of writing, stable address, access date, and the Coordinates line or sub-word span), with Copy and a fallback; `tools/cite.py` writes `data/cite.json` (released pieces only) into every public build. |
 | 2026-12-01 | [Studio: the author's waiting list](2026-12-01-studio-waiting-list.md) | Issue #396: a read-only Waiting tab in the Studio lists what the ledgers say waits on the author, each with what is needed and a control to the place it is done (Verify, a Decisions card, a Release section, an options sheet, a command, the issue); `tools/author_waiting.py` bakes `studio/data/waiting.json`. |
+| 2026-12-01 | [Broadside: --out image paths, non-JSON release list](2026-12-01-broadside-out-json.md) | Issue #401: `tools/broadside.py --out DIR` links the scans by the relative path from DIR to `site/img/p/`, so images load wherever the sheets are written on the same drive (another drive is refused, exit 2); a release list that is not valid JSON exits 2 with a message instead of a traceback. |
 | 2026-12-01 | [Speed budget for the reader and the public site](2026-12-01-speed-budget.md) | Issue #391: `tools/speed_budget.mjs` holds the reader and a public build to per-scenario limits in the gate (`ci_local.py` suite `speed-budget`); public first paint 0.47 s to 0.30 s by moving the embedded font rule after the markup; no preload of an unshipped font; `perf_reader.mjs` no longer hangs on worker blobs. |
 
 ## Repository state (checked 2026-11-05)
@@ -206,3 +208,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
+| 2026-12-01 | [Planner run: eight new workforce issues](2026-12-01-planner-queue-refill.md) | Issue #408: filed #409 to #416 (copied-passage hold, form and mode in the Studio, batch times from a stated cadence, as-posted caption drift, live-site check, typeset post options, one-command daily run, erasure masking on scans). |
