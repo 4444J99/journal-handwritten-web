@@ -50,6 +50,8 @@ See [`PROVENANCE.md`](2026-11-22-versforms-notebook-externalization/PROVENANCE.m
 
 ## 2. Locked Architectural Decisions (Read Before Coding)
 
+> **Superseded in part (note of 2026-12-01).** This list is the notebook session's, not the author's decisions of record. `docs/plan.md` now records a multi-lane, unbounded corpus (`C` the physical notebook, `N` standalone original-era Apple Notes, `P` unmatched photo witnesses, further lanes possible); curated 100-piece arrangements are downstream projections, not a fixed `001..100` ceiling, so the "100-poem Century" framing below no longer holds. The repository is public by design, not a private source of record. Where this list differs from `docs/plan.md` or issue #207, those take precedence.
+
 1. **Genesis Sigla Are Locked to `C` / `S`:** `C` = Codex (original lost physical notebook), `S` = Supplementum (interpolations written to complete the 100-poem Century). `A`/`I` is retired. Original-era iOS Notes require an explicit author decision on whether standalone contemporary notes use a third siglum (`N`) or `S` tagged with `source_medium = 'ios_note'` and historical `epoch_year`.
 2. **Two Clocks Must Never Be Mixed:**
    * **Digitization Clock (`digitized_at`):** All diary scans were captured on a single batch day after the notebook was completed. Never use the scan timestamp as a drafting bound or caption "photographed" date.
@@ -69,7 +71,7 @@ See [`PROVENANCE.md`](2026-11-22-versforms-notebook-externalization/PROVENANCE.m
 
 ### Track A — Local macOS Witness Intake & Chronology (`journal-handwritten-web`)
 1. Implement `tools/harvest_macos_witnesses.py` (read-only `osxphotos` + Apple Notes JXA) targeting `archive/intake/` (spec in Chat 05).
-2. Implement `tools/match_witnesses.py` using macOS Vision (`VNRecognizeTextRequest`) + fuzzy match against the 126 verified transcripts in `site/data/j.json`, emitting `source/witness_links.json` (`pending_review`).
+2. Implement `tools/match_witnesses.py` using macOS Vision (`VNRecognizeTextRequest`) + fuzzy match against the 126 verified transcripts in `site/data/j.json`, emitting `source/witness_links.json` (`pending_review`). *(Note of 2026-12-01: as read on 2026-11-29, `site/data/j.json` holds machine transcriptions of 123 pages and only `diary1` has author-verified lines; match against what is verified at the time of running, not a count of 126.)*
 3. Implement `tools/build_chronology.py` computing dual sort orders (**Physical Codex Order** + **Amalgamated Chronological Order**) into `source/chronology.json`.
 4. Update social projection tooling so Round 1 Instagram posts pair **Slide 1 (Codex scan, cropped/masked, amalgamated date window)** with **Slide 2+ (paired earlier phone photo, EXIF-scrubbed, exact `witnessed_at` date)**.
 
