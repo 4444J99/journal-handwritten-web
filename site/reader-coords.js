@@ -282,7 +282,7 @@ export function markup(text) {
         fill(i, i + 2, true, hide); fill(j, j + 2, true, hide);
         const inner = text.slice(i + 2, j);
         let m;
-        if ((m = /^(struck|ins):\s?/.exec(inner)) && inner.slice(m[0].length) === '?') { fill(i + 2, j, true, hide); gaps.push(i); } // [[struck: ?]] / [[ins: ?]]: illegible
+        if ((m = /^(struck|ins):\s?/.exec(inner)) && inner.slice(m[0].length) === '?') { fill(i + 2, j, true, hide); gaps.push(i); } // struck or inserted '?' alone: illegible (short form)
         else if ((m = /^struck:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'struck')); }
         else if ((m = /^ins:\s?/.exec(inner))) { fill(i + 2, i + 2 + m[0].length, true, hide); scan(i + 2 + m[0].length, j, add(st, 'ins')); }
         else if (inner.trim() === '?') { fill(i + 2, j, true, hide); gaps.push(i); }
@@ -352,7 +352,7 @@ const CSS = `
 .vc-dialog{width:calc(100vw - 24px);max-width:1100px;height:calc(100dvh - 24px);box-sizing:border-box;margin:auto;padding:0;background:var(--sheet,#fff);color:var(--ink,#000);border:1px solid var(--rule,#ccc);overflow:hidden}
 .vc-dialog[open]{display:flex;flex-direction:column}
 .vc-dialog::backdrop{background:var(--desk,rgba(0,0,0,.4))}
-.vc-dialog button{font:13px var(--f-ui,system-ui,sans-serif);background:var(--sheet,#fff);color:var(--ink,#000);border:1px solid var(--rule,#ccc);border-radius:6px;padding:8px 10px;min-height:40px;cursor:pointer}
+.vc-dialog button{font:13px var(--f-ui,system-ui,sans-serif);background:var(--sheet,#fff);color:var(--ink,#000);border:1px solid var(--rule,#ccc);border-radius:6px;padding:8px 10px;min-height:44px;min-width:44px;cursor:pointer;touch-action:manipulation}
 .vc-dialog button[aria-pressed="true"]{background:var(--ink,#000);color:var(--sheet,#fff)}
 .vc-dialog button:focus-visible{outline:2px solid var(--amber,#b67f14);outline-offset:2px}
 .vc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--rule,#ccc)}
@@ -366,7 +366,7 @@ const CSS = `
 .vc-num{visibility:hidden;font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--ink-2,#555);overflow:hidden}
 .vc-labels .vc-num{visibility:visible}
 .vc-text{font-size:1.3rem;line-height:1.9;overflow-wrap:anywhere}
-.vc-dialog .vc-w{font:inherit;color:inherit;background:none;border:0;border-radius:3px;padding:0 1px;min-height:0;margin:0;cursor:pointer}
+.vc-dialog .vc-w{font:inherit;color:inherit;background:none;border:0;border-radius:3px;padding:0 1px;min-height:0;min-width:0;margin:0;cursor:pointer}
 /* Markings combine: struck = line-through, guess = dotted border, noted =
    a dotted background line, so a noted deleted word keeps its strikethrough. */
 .vc-dialog .vc-w.vc-struck,.vc-dialog .vc-t.vc-struck{text-decoration:line-through}
@@ -385,7 +385,7 @@ const CSS = `
 .vc-row{display:grid;grid-template-columns:6.5rem minmax(0,1fr);gap:6px;align-items:start;margin:6px 0}
 .vc-key{color:var(--ink-2,#555);padding-top:10px}
 .vc-chips{display:flex;flex-wrap:wrap;gap:4px}
-.vc-dialog .vc-chip{display:inline-flex;flex-direction:column;align-items:center;font:13px ui-monospace,Menlo,Consolas,monospace;padding:4px 7px;min-width:40px}
+.vc-dialog .vc-chip{display:inline-flex;flex-direction:column;align-items:center;font:13px ui-monospace,Menlo,Consolas,monospace;padding:4px 7px;min-width:44px}
 .vc-chip small{font-size:10px;opacity:.75}
 .vc-drawer{border-left:1px solid var(--rule,#ccc);overflow:auto;padding:10px 12px;font:13px var(--f-ui,system-ui,sans-serif)}
 .vc-drawer h2{font-size:13px;margin:0 0 8px;color:var(--ink-2,#555)}
@@ -394,12 +394,25 @@ const CSS = `
 .vc-note p{margin:4px 0;font-size:1rem;line-height:1.45;white-space:pre-wrap}
 .vc-meta{color:var(--ink-2,#555);font-size:11px}
 .vc-status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (max-width:767px){
- .vc-dialog{width:100vw;height:100dvh;max-height:none;margin:0;border:0}
+/* Phones (issue #315), portrait and landscape: the dialog fills the screen inside the safe area,
+   and the bar (Close, Labels, Notes, Copy link) sits at the bottom where a thumb reaches it. The
+   notes drawer opens as a bottom sheet above the bar in portrait and as a column on the right in
+   landscape; the loupe rises from the bottom, above the bar. */
+@media (max-width:767px),(max-height:500px){
+ .vc-dialog{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+ .vc-bar{order:2;border-bottom:0;border-top:1px solid var(--rule,#ccc)}
+ .vc-body{order:1}
+ .vc-plate{padding-bottom:24px}
+ .vc-loupe{left:calc(env(safe-area-inset-left,0px))!important;right:env(safe-area-inset-right,0px);bottom:calc(var(--vc-bar,60px) + env(safe-area-inset-bottom,0px));top:auto!important;width:auto;max-width:none;max-height:min(60dvh,calc(100dvh - var(--vc-bar,60px) - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px)));border-radius:12px 12px 0 0}
+ .vc-row{grid-template-columns:5rem minmax(0,1fr)}
+}
+@media (max-width:767px) and (min-height:501px){
  .vc-body.vc-has-drawer{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,45%)}
  .vc-drawer{border-left:0;border-top:1px solid var(--rule,#ccc)}
- .vc-loupe{left:0!important;right:0;bottom:0;top:auto!important;width:100%;max-width:none;border-radius:12px 12px 0 0}
- .vc-row{grid-template-columns:5rem minmax(0,1fr)}
+}
+@media (max-height:500px){
+ .vc-body.vc-has-drawer{grid-template-columns:minmax(0,1fr) min(320px,45%)}
 }
 `;
 
@@ -410,6 +423,9 @@ function ensureStyle(doc) {
   style.textContent = CSS;
   doc.head.append(style);
 }
+
+// The layout the CSS above calls a phone; the loupe is then a bottom sheet, not placed by the word.
+export const PHONE_QUERY = '(max-width: 767px), (max-height: 500px)';
 
 const KIND_FILTERS = [['all', 'All'], ['footnote', 'Footnotes'], ['endnote', 'Endnotes'], ['critical-note', 'Critical notes']];
 
@@ -571,7 +587,7 @@ export function openCoordinates(opts) {
     const el = wordEls.get(word);
     const view = doc.defaultView;
     if (!el || !view) return;
-    if (view.matchMedia?.('(max-width: 767px)').matches) { loupe.style.left = ''; loupe.style.top = ''; return; }
+    if (view.matchMedia?.(PHONE_QUERY).matches) { loupe.style.left = ''; loupe.style.top = ''; return; }
     const r = el.getBoundingClientRect(), w = loupe.offsetWidth || 340, h = loupe.offsetHeight || 220;
     const left = Math.max(12, Math.min(r.left, view.innerWidth - w - 12));
     const below = r.bottom + 8, top = below + h > view.innerHeight - 12 ? Math.max(12, r.top - h - 8) : below;
@@ -692,8 +708,12 @@ export function openCoordinates(opts) {
     }
   };
   doc.defaultView?.addEventListener('resize', () => { if (!loupe.hidden && current?.hit.word) place(current.hit.word); }, { signal: abort.signal });
+  // The loupe's bottom sheet sits just above the bar, whose height changes as its text wraps.
+  const barHeight = () => dialog.style.setProperty('--vc-bar', bar.offsetHeight + 'px');
+  if (doc.defaultView?.ResizeObserver) { const ro = new doc.defaultView.ResizeObserver(barHeight); ro.observe(bar); abort.signal.addEventListener('abort', () => ro.disconnect()); }
 
   doc.body.append(dialog);
+  barHeight();
   dialog.showModal?.();
   if (!dialog.open) dialog.setAttribute('open', '');
   let ok = false;

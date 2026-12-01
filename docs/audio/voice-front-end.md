@@ -2,7 +2,7 @@
 
 Code for the parts of the voice-bank spec (`claude/Voice Banks Buildout Spec.pdf`) that need no
 recording and no author choice. It lives in `voice_build/` and uses only the Python standard library.
-No audio is made here. The pilot renderer and prompter are in `audio_build/` and `audio_pilot/`
+No audio is made here. The lexicon, its review queue and the diphones the corpus needs come from the [pronunciation pipeline](pronunciation.md). The pilot renderer and prompter are in `audio_build/` and `audio_pilot/`
 (see [README](README.md)).
 
 | Spec section | File | What it does |

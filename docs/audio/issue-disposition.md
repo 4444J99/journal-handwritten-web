@@ -59,7 +59,7 @@ current T09 request explicitly reverses that dependency: prepare and test the to
 | iPhone silent-switch choice | Open, author owned and device dependent | D14; no forced `playback` session policy or silent-media bypass; no real iPhone acceptance claimed |
 | Raw-library privacy | Private hold during this task; long-term choice open | D09 separate from voice reuse D08 and release of a rendered poem |
 | Struck/illegible treatment | Open; separate choices | D12/D13; no ghost-layer default, inferred pronunciation or silently omitted unknown word |
-| Phases 1–5: full session, `audio.js`, pronunciation/Sound review, versions, weekly workflow | Staged beyond listening gate | Acquisition/identity/lifecycle/release contracts prepared; no live `audio.js`, bank or studio collection is claimed delivered |
+| Phases 1–5: full session, `audio.js`, pronunciation/Sound review, versions, weekly workflow | Pronunciation pipeline built (2026-12-01); the rest staged beyond listening gate | Acquisition/identity/lifecycle/release contracts prepared; no live `audio.js`, bank or studio collection is claimed delivered |
 | Add the plan to both plan copies | Dated T09 addenda | `docs/plan.md` and `claude/plan.md` retain their earlier text and add this current bounded plan |
 
 ## What unblocks the next milestone

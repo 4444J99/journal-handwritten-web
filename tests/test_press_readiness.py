@@ -1,0 +1,172 @@
+"""tools/press_readiness.py: completeness of a press packet, never copy or contact (#43)."""
+import copy
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import press_readiness as pr  # noqa: E402
+
+SHA = "a" * 64
+
+
+def slot():
+    return {"text": "TEST AUTHOR TEXT", "author_source": "test:fixture", "decided_at": "2026-12-01"}
+
+
+def target(**over):
+    t = {"outlet": "Test Outlet", "beat": "test beat",
+         "coverage_evidence": [{"url": "https://example.org/a", "checked": "2026-12-01"}],
+         "route": {"url": "https://example.org/pitch", "checked": "2026-12-01"},
+         "fee_status": "none", "coverage_form": "process story", "author_priority": "normal"}
+    t.update(over)
+    return t
+
+
+def complete():
+    p = pr.template()
+    p["is_template"] = False
+    for name in pr.REQUIRED_COPY:
+        p["author_copy"][name] = slot()
+    p["public_url"] = "https://example.org/"
+    p["release_receipts"] = ["release/packets/test/receipt.json"]
+    # keyword form: a quoted "credit" key with a value would be read as a personal-name credit by public_guard
+    p["assets"] = [dict(path="a.png", sha256=SHA, approval="test:approval", credit="test-fixture-credit",
+                        alt_text_author="test alt", permitted_uses=["press"])]
+    p["targets"] = [target()]
+    return p
+
+
+class PressReadiness(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "release/facsimile").mkdir(parents=True)
+        (self.root / "release/facsimile/posted.json").write_text(json.dumps({"posted": {"pg-1": "2026-11-30"}}))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ev(self, packet, assets_root=None):
+        return pr.evaluate(packet, assets_root, root=self.root)
+
+    def test_template_is_committed_and_empty(self):
+        committed = json.loads((ROOT / "release/press/press-packet.template.json").read_text())
+        self.assertEqual(committed, pr.template())
+        for s in committed["author_copy"].values():
+            self.assertEqual(set(s.values()), {None})
+
+    def test_template_is_incomplete_and_fills_nothing(self):
+        t = pr.template()
+        r = self.ev(t)
+        self.assertFalse(r["complete_for_author_review"])
+        for name in pr.REQUIRED_COPY:
+            self.assertIn(f"author-copy-missing:{name}", r["reasons"])
+        self.assertIn("unfilled-template", r["reasons"])
+        self.assertIn("no-targets", r["reasons"])
+        self.assertIn("no-cleared-assets", r["reasons"])
+        self.assertEqual(t, pr.template())  # evaluation never writes into the packet
+        self.assertFalse(r["may_contact"])
+
+    def test_complete_packet_passes_and_still_may_not_contact(self):
+        r = self.ev(complete())
+        self.assertTrue(r["complete_for_author_review"], r["reasons"])
+        self.assertEqual(r["eligible_targets"], [{"outlet": "Test Outlet"}])
+        self.assertFalse(r["may_contact"])
+        self.assertEqual(r["facsimiles_posted"], 1)
+
+    def test_posted_count_is_not_a_gate(self):
+        (self.root / "release/facsimile/posted.json").write_text(json.dumps({"posted": {}}))
+        r = self.ev(complete())
+        self.assertTrue(r["complete_for_author_review"])
+        self.assertEqual(r["facsimiles_posted"], 0)
+
+    def test_copy_without_source_is_unsourced(self):
+        p = complete()
+        p["author_copy"]["bio"]["author_source"] = None
+        r = self.ev(p)
+        self.assertEqual(r["author_copy"]["bio"], "unsourced")
+        self.assertIn("author-copy-unsourced:bio", r["reasons"])
+
+    def test_optional_copy_missing_does_not_block(self):
+        r = self.ev(complete())
+        self.assertEqual(r["author_copy"]["press_note"], "missing")
+        self.assertTrue(r["complete_for_author_review"])
+
+    def test_target_criteria_hold(self):
+        cases = {
+            "coverage-evidence": target(coverage_evidence=[{"url": "http://example.org", "checked": "2026-12-01"}]),
+            "official-route": target(route={"url": "https://example.org"}),
+            "fee-required": target(fee_status="required"),
+            "fee-unknown": target(fee_status="unknown"),
+            "author-priority": target(author_priority=None),
+            "author-hold": target(author_priority="hold"),
+            "coverage-form": target(coverage_form=""),
+        }
+        for reason, t in cases.items():
+            p = complete()
+            p["targets"] = [t]
+            r = self.ev(p)
+            self.assertIn(reason, r["held_targets"][0]["held"], reason)
+            self.assertIn("no-eligible-targets", r["reasons"])
+
+    def test_one_eligible_target_is_enough(self):
+        p = complete()
+        p["targets"].append(target(outlet="Other", fee_status="required"))
+        r = self.ev(p)
+        self.assertTrue(r["complete_for_author_review"])
+        self.assertEqual(len(r["held_targets"]), 1)
+
+    def test_public_url_and_receipt_required(self):
+        p = complete()
+        p["public_url"] = "http://example.org"
+        p["release_receipts"] = []
+        r = self.ev(p)
+        self.assertIn("no-stable-public-url", r["reasons"])
+        self.assertIn("no-cleared-release-receipt", r["reasons"])
+
+    def test_asset_fields_and_hash(self):
+        p = complete()
+        bad = copy.deepcopy(p["assets"][0])
+        bad.update(sha256="xyz", alt_text_author=None, permitted_uses=[])
+        p["assets"] = [bad]
+        r = self.ev(p)
+        for f in ("sha256", "alt_text_author", "permitted_uses"):
+            self.assertIn(f"asset-{f}:a.png", r["reasons"])
+        with tempfile.TemporaryDirectory() as d:
+            data = b"test bytes"
+            Path(d, "a.png").write_bytes(data)
+            good = complete()
+            good["assets"][0]["sha256"] = hashlib.sha256(data).hexdigest()
+            r = self.ev(good, Path(d))
+            self.assertTrue(r["assets"][0]["hash_verified"])
+            self.assertTrue(r["complete_for_author_review"])
+            r = self.ev(complete(), Path(d))
+            self.assertIn("asset-sha256-mismatch:a.png", r["reasons"])
+            escape = complete()
+            escape["assets"][0]["path"] = "../outside.png"
+            self.assertIn("asset-file-not-found:../outside.png", self.ev(escape, Path(d))["reasons"])
+
+    def test_wrong_schema(self):
+        self.assertIn("unsupported-packet", self.ev({"schema": "other"})["reasons"])
+        self.assertIn("unsupported-packet", self.ev([])["reasons"])
+
+    def test_cli_exit_codes(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "p.json")
+            path.write_text(json.dumps(pr.template()))
+            out = Path(d, "r.json")
+            self.assertEqual(pr.main(["--packet", str(path), "--json", str(out)]), 3)
+            self.assertFalse(json.loads(out.read_text())["may_contact"])
+            self.assertEqual(pr.main(["--packet", str(Path(d, "missing.json"))]), 2)
+
+    def test_packet_is_git_ignored(self):
+        self.assertIn("/release/press/press-packet.json", (ROOT / ".gitignore").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -409,6 +409,16 @@ def verify_witnesses(root: Path) -> list[str]:
     return witnesses.check(root)
 
 
+def verify_corrections(root: Path) -> list[str]:
+    """The author's corrections log (source/corrections/) is valid and append-only, and the source, reader
+    data, card measurements, card index, editions and search index all show its readings (JHW #279)."""
+    if not (root / "tools" / "corrections.py").is_file() or not (root / "source" / "canonical.json").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import corrections
+    return corrections.check(root)
+
+
 def verify_uncertain_readings(root: Path) -> list[str]:
     """Every uncertain or illegible reading in the transcriptions uses the one marking,
     [[?]] or [[? reading]] (docs/uncertain-readings.md, JHW #280)."""
@@ -417,6 +427,15 @@ def verify_uncertain_readings(root: Path) -> list[str]:
     sys.path.insert(0, str(root / "tools"))
     import uncertain_readings
     return uncertain_readings.check(root)
+
+
+def verify_notebook_map(root: Path) -> list[str]:
+    """The notebook map (docs/notebooks/) equals a fresh build from the repository's records (JHW #285)."""
+    if not (root / "tools" / "notebook_map.py").is_file() or not (root / "docs" / "notebooks").is_dir():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import notebook_map
+    return notebook_map.check(root)
 
 
 def verify_posting_log(root: Path) -> list[str]:
@@ -523,6 +542,12 @@ def main() -> int:
     problems += len(witness_problems)
     print(f"witnesses: {len(witness_problems)} problem(s)")
 
+    correction_problems = verify_corrections(ROOT)
+    for p in correction_problems:
+        print(f"CORRECT {p}")
+    problems += len(correction_problems)
+    print(f"corrections: {len(correction_problems)} problem(s)")
+
     date_problems = verify_dates(ROOT)
     for p in date_problems:
         print(f"DATES   {p}")
@@ -534,6 +559,12 @@ def main() -> int:
         print(f"MARK    {p}")
     problems += len(mark_problems)
     print(f"uncertain readings: {len(mark_problems)} problem(s)")
+
+    map_problems = verify_notebook_map(ROOT)
+    for p in map_problems:
+        print(f"NBMAP   {p}")
+    problems += len(map_problems)
+    print(f"notebook map: {len(map_problems)} problem(s)")
 
     log_problems = verify_posting_log(ROOT)
     for p in log_problems:
@@ -551,6 +582,27 @@ def main() -> int:
         print(f"PROSODY {p}  (python3 tools/prosody.py write)")
     problems += len(prosody_problems)
     print(f"prosody: {len(prosody_problems)} problem(s)")
+
+    # the voice-audio pronunciation summary (#35 Phase 3): present, well-formed, current with the
+    # transcription and the author's pronunciations.
+    pron_problems = []
+    if (ROOT / "source" / "canonical.json").is_file() and (ROOT / "tools" / "pronunciation.py").is_file():
+        import pronunciation
+        pron_problems = pronunciation.run_check(ROOT)
+    for p in pron_problems:
+        print(f"PRONUNCIATION {p}  (python3 tools/pronunciation.py write)")
+    problems += len(pron_problems)
+    print(f"pronunciation: {len(pron_problems)} problem(s)")
+
+    # the thesis committee (#203): eleven seats, their prompts, and any dossier's operator profile.
+    committee_problems = []
+    if (ROOT / "tools" / "committee.py").is_file():
+        import committee
+        committee_problems = committee.run_check(ROOT)
+    for p in committee_problems:
+        print(f"COMMITTEE {p}  (python3 tools/committee.py check)")
+    problems += len(committee_problems)
+    print(f"committee: {len(committee_problems)} problem(s)")
 
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0

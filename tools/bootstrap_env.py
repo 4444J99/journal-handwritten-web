@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is NOT here:
 # tools/variorum_ast.py degrades gracefully without it, so the gate must run
 # on a bare checkout. bootstrap_env.py verifies the NLP stack separately.
-MODULES = {"PIL": "Pillow", "fontTools": "fonttools", "brotli": "brotli", "markdown": "Markdown", "numpy": "numpy", "rapidfuzz": "rapidfuzz"}
+MODULES = {"PIL": "Pillow", "fontTools": "fonttools", "brotli": "brotli", "markdown": "Markdown", "numpy": "numpy", "rapidfuzz": "rapidfuzz", "cryptography": "cryptography"}
 # import name -> pip name for the optional variorum enrichment stack.
 NLP_MODULES = {"spacy": "spacy", "morphseg": "morphseg", "pronouncing": "pronouncing", "pyphen": "pyphen"}
 

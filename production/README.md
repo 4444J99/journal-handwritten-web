@@ -38,8 +38,28 @@ python3 production/kit/kit.py --config production/kit/config/p004.json \
 python3 production/tools/check_substitution.py \
   --primary /private/scratch/t07-run/p001 --substitute /private/scratch/t07-run/p004 \
   --out /private/scratch/t07-run/substitution-check.json
-python3 -m unittest discover -s tests -p test_media_kit.py -v
+python3 -m unittest discover -s tests -p 'test_media_kit*.py' -v
 ```
+
+When the author supplies the clips behind a 9:16 screen, the same command
+finishes the story assembly:
+
+```sh
+python3 production/kit/kit.py --config production/kit/config/p001.json \
+  --out /private/scratch/t07-run/p001-clips \
+  --photo-clip PHOTO.mov --background-clip BACKGROUND.mov
+```
+
+`--photo-clip` fills the photo layer (the rounded box at the top right) and
+`--background-clip` the full-bleed background. Each clip is cover-fitted and cut to its
+intended loop (photo 3 s, background 4.5 s; the 9 s composite repeats both
+cleanly). A shorter clip loops at its own length, and `assembly-spec.json` records the
+actual loop and whether it repeats cleanly. Either clip may be given alone;
+the movie is named `<piece>-story-assembly-1080x1920.mp4` only when both are
+supplied, otherwise it keeps `-provisional`. Clips are recorded by file name,
+byte count and SHA-256 only (`source_inputs` entries `author-clip:photo` /
+`author-clip:background`), never by local path, and are not copied into the
+output. Clips are the author's private material: never commit them.
 
 Use a writable private scratch path in place of `/private/scratch/t07-run`.
 Output directories must be empty: each run produces a complete independent
@@ -60,6 +80,9 @@ not satisfy the full-motion substitution check.
 - `story/` — provisional 9 s 1080×1920 write-on plus background and photo slots,
   with `assembly-spec.json`, three source layers, and all 270 encoder-input PNG
   frames. Only recorded line boxes are revealed; missing geometry is listed.
+  With `--photo-clip` / `--background-clip` the slots carry the author's clips
+  (first frames saved as `layers/02-photo-clip-first-frame.png` and
+  `layers/00-background-clip-first-frame.jpg`).
 - `widget/` — private scan-based tiles and a private zip, plus `README.md`.
 - `qa/` — 390 px phone previews, contact sheet, `readability.json`.
 - `manifest.json` / `MANIFEST.md` — hashes, dimensions, clearance state. JSON
