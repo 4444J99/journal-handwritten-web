@@ -1,4 +1,4 @@
-"""tools/check.py must fail when a content file is missing from MANIFEST.sha256.
+"""tools/check.py must fail when a content file is missing from the manifest (manifest/<path>.sha256).
 
 Each test builds a tiny repository in a temporary folder (a copy of tools/check.py plus
 the minimum site/ and studio/ it needs) so nothing under the real site/ or studio/ is touched.
@@ -80,7 +80,7 @@ class CheckManifestTest(unittest.TestCase):
         r = self.run_check()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.run_check("--write")
-        self.assertNotIn(".DS_Store", (self.root / "MANIFEST.sha256").read_text())
+        self.assertEqual([p for p in (self.root / "manifest").rglob("*") if ".DS_Store" in p.name], [])
 
     def test_referenced_font_and_worker_must_exist(self):
         # JHW #29: a font file referenced from @font-face and a service worker
