@@ -8,7 +8,7 @@ address the site has given out keeps working. Tooling: `tools/permanent_ids.py`.
 
 | Kind | Form | Example | Assigned |
 |---|---|---|---|
-| page | `vf-` + four or more digits | `vf-0001` | next free number, in codex order, when the page first appears |
+| page | `vf-` + four or more digits | `vf-0001` | next free number when the page first appears: codex order first, then reader pages outside it (a supplemental scan) |
 | piece | `vf-` + the piece id | `vf-p001` | when the piece first appears; the piece id is a lowercase letter and three or more digits |
 | version | piece identifier + `.` + number | `vf-p001.2` | next free number within its piece, in the piece's version order, when the version first appears |
 | card | the identifier of the page it describes | `vf-0001` | with the page |
@@ -71,7 +71,8 @@ release acceptance). An address keeps the identifier it was first given.
   identifier's address opens in the reader;
 - every address in the map leads where its identifier lives, and opens;
 - against **every earlier committed version** of both files (from git history): no address
-  removed, no address given a different owner, no identifier removed;
+  removed, no address given a different owner, no identifier removed, and no identifier's
+  `kind`, `native` or `piece` changed (only `href` and an explicit `forward` may change);
 - the assignment, forwarding and refusal rules on small synthetic data;
 - the card prints the registry identifier for every page.
 

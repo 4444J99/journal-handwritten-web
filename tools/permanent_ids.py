@@ -162,7 +162,9 @@ def build_registry(data: Data, prior: dict | None) -> dict:
 
     page_numbers = [int(PAGE_ID.match(i).group(1)) for i in ids if kind_of(i) == "page"]
     next_page = max(page_numbers, default=0) + 1
-    for pid in data.page_order:
+    # Notebook order first; then any reader page outside it (a supplemental scan), in data order.
+    extra = [p["id"] for p in data.j["pages"] if p["id"] not in set(data.page_order)]
+    for pid in [*data.page_order, *extra]:
         if pid in data.pages and ("page", pid) not in by_native:
             ident = "vf-%04d" % next_page
             next_page += 1
@@ -329,9 +331,15 @@ def verify(data: Data, registry: dict, redirects: dict, earlier: list[dict] = ()
                 problems.append(f"redirect {address} (earlier map {i + 1}) was removed")
             elif r.get("id") and addresses[address].get("id") != r.get("id"):
                 problems.append(f"redirect {address} changed owner from {r['id']} to {addresses[address].get('id')}")
-        for ident in (old.get("ids") or {}):
+        for ident, was in (old.get("ids") or {}).items():
             if ident not in ids:
                 problems.append(f"{ident} (earlier registry {i + 1}) was removed")
+                continue
+            # What an identifier names never changes; only its address and an explicit forward may.
+            for field in ("kind", "native", "piece"):
+                if was.get(field) != ids[ident].get(field):
+                    problems.append(f"{ident}: {field} changed from {was.get(field)!r} to "
+                                    f"{ids[ident].get(field)!r} (earlier registry {i + 1}); add a forward instead")
     return problems
 
 

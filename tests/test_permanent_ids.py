@@ -189,6 +189,29 @@ class Rules(unittest.TestCase):
         self.assertEqual(reg["ids"]["vf-p001.3"]["href"], "/#piece/p001/p001-type")
         self.assertEqual(pid.verify(data, reg, red), [])
 
+    def test_a_page_outside_notebook_order_still_gets_an_identifier(self):
+        data = fake_data({"a1": 2, "a2": 1, "technicalscan": 1},
+                         {"p001": [("p001-a1-0", "a1"), ("p001-a2-0", "a2")], "p002": [("p002-a2-0", "a2")]},
+                         order=["a1", "a2"])
+        reg = pid.build_registry(data, self.reg)
+        self.assertEqual(reg["ids"]["vf-0003"]["native"], "technicalscan")
+        red = pid.build_redirects(data, reg, self.red)
+        self.assertEqual(pid.verify(data, reg, red, [self.red, self.reg]), [])
+
+    def test_verify_rejects_reassigning_an_existing_identifier(self):
+        data = fake_data({"a1": 2, "a2": 1}, {"p001": [("p001-a1-0", "a1"), ("p001-a2-0", "a2")],
+                                              "p002": [("p002-a2-0", "a2")]})
+        swapped = copy.deepcopy(self.reg)
+        ids = swapped["ids"]
+        ids["vf-p001.1"]["native"], ids["vf-p001.2"]["native"] = ids["vf-p001.2"]["native"], ids["vf-p001.1"]["native"]
+        reg = pid.build_registry(data, swapped)
+        red = pid.build_redirects(data, reg, self.red)
+        problems = pid.verify(data, reg, red, [self.red, self.reg])
+        self.assertTrue(any("vf-p001.1: native changed" in p for p in problems), problems)
+        self.assertTrue(any("vf-p001.2: native changed" in p for p in problems), problems)
+        # A forward is the allowed change, and the address may move with it.
+        self.assertEqual(pid.verify(data, self.reg, self.red, [self.reg]), [])
+
     def test_forward_loops_and_unknown_forwards_are_refused(self):
         data = fake_data({"a1": 2}, {"p001": [("p001-a1-0", "a1")]})
         prior = copy.deepcopy(self.reg)
