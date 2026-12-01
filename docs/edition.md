@@ -112,3 +112,9 @@ in either: every field is an id, a count, a pool or a gate detail. Tests: `tests
 the public site through it; `release/public.json` is unchanged. The reader reaches the edition through
 its facsimile view (Menu → Pages → Facsimile → reading), from `site/data/cards.json`, which `--write`
 and `--check` also cover; see `docs/integration/reader-facsimile.md` (#251).
+
+## Typeset post
+
+The typeset post is a separate post type with its own look (#253, decision 6); its look is the
+author's to choose. `tools/typeset_post_options.py` renders option samples from the same edition text,
+none chosen: see [`typeset-post.md`](typeset-post.md).

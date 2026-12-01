@@ -49,3 +49,6 @@ production/tools/.build/
 
 # Private archive bundle (tools/archive_bundle.py): carries unpublished line text, never committed
 /archive-bundle/
+
+# Typeset post option samples (tools/typeset_post_options.py): carry poem text, never committed
+/release/typeset-options/
