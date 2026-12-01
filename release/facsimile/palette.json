@@ -1,0 +1,183 @@
+{
+  "_doc": "Colour system for the facsimile post slides (journal-handwritten-web #207 Look, #249). Read by tools/facsimile_post.py and tools/palette_options.py. Colours are [r, g, b]. Each set has one shared colour (`frame`) drawn as a hard offset shadow behind every artifact in the set; a slide that is a subset of the set (a half of the page, or one card of the card set) also gets a smaller `sliver` between the artifact and the shared colour. `sliver_rule` says how a slide's sliver is derived: `by_position` gives the n-th subset slide slivers[(n - 1) mod len(slivers)], in slide order. The author's decisions: page set red for the full page with a smaller sliver for the two halves marking them as subsets; card set one shared colour around the set plus a smaller sliver per card (decisions.md, Look and Card, 2026-11-29). The card-set background grey and cyan as the card-set colour are still open (decisions.md 'Left open' 4): the values below are the current defaults, and `options` lists the alternatives rendered side by side by tools/palette_options.py. Nothing in `options` is chosen.",
+  "schema": "versforms.facsimile-palette.v1",
+  "page_set": {
+    "frame": [
+      214,
+      52,
+      40
+    ],
+    "frame_name": "red",
+    "offset": 14,
+    "subset": {
+      "offset": 22,
+      "sliver_offset": 8,
+      "sliver_rule": "by_position",
+      "slivers": [
+        [
+          245,
+          176,
+          40
+        ],
+        [
+          240,
+          120,
+          170
+        ]
+      ],
+      "sliver_names": [
+        "amber",
+        "pink"
+      ],
+      "slides": [
+        "top half",
+        "bottom half"
+      ]
+    }
+  },
+  "card_set": {
+    "background": [
+      128,
+      128,
+      128
+    ],
+    "background_name": "grey 128",
+    "frame": [
+      41,
+      203,
+      215
+    ],
+    "frame_name": "cyan",
+    "subset": {
+      "offset": 22,
+      "sliver_offset": 8,
+      "sliver_rule": "by_position",
+      "slivers": [
+        [
+          245,
+          176,
+          40
+        ],
+        [
+          60,
+          200,
+          110
+        ],
+        [
+          70,
+          150,
+          250
+        ],
+        [
+          224,
+          64,
+          160
+        ],
+        [
+          250,
+          110,
+          60
+        ],
+        [
+          150,
+          110,
+          240
+        ],
+        [
+          200,
+          220,
+          60
+        ]
+      ],
+      "sliver_names": [
+        "amber",
+        "green",
+        "blue",
+        "magenta",
+        "orange",
+        "violet",
+        "lime"
+      ],
+      "slides": [
+        "object",
+        "time",
+        "scan",
+        "text",
+        "prosody",
+        "planets",
+        "state"
+      ]
+    },
+    "options": {
+      "_doc": "Open choices (decisions.md 'Left open' 4: the grey value, cyan as the card-set colour). Rendered as labelled samples beside the default; none is chosen.",
+      "background": [
+        {
+          "label": "grey 128",
+          "rgb": [
+            128,
+            128,
+            128
+          ]
+        },
+        {
+          "label": "grey 96",
+          "rgb": [
+            96,
+            96,
+            96
+          ]
+        },
+        {
+          "label": "grey 160",
+          "rgb": [
+            160,
+            160,
+            160
+          ]
+        },
+        {
+          "label": "grey 192",
+          "rgb": [
+            192,
+            192,
+            192
+          ]
+        }
+      ],
+      "frame": [
+        {
+          "label": "cyan",
+          "rgb": [
+            41,
+            203,
+            215
+          ]
+        },
+        {
+          "label": "page-set red",
+          "rgb": [
+            214,
+            52,
+            40
+          ]
+        },
+        {
+          "label": "white",
+          "rgb": [
+            240,
+            240,
+            240
+          ]
+        },
+        {
+          "label": "blue",
+          "rgb": [
+            40,
+            70,
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

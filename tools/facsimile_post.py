@@ -43,6 +43,10 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
     gate.txt            the four-line lighter-gate report
     manifest.json       sha256 of every file, the inputs' sha256, the Pillow version
 
+Colours come from release/facsimile/palette.json (the colour system as data, #249): the page
+set's shared colour around the full page, a smaller sliver per half; the card set's shared
+colour around every card, a smaller sliver per card, on the card-set background.
+
 Deterministic: the same inputs, --date and Pillow version give the same bytes. The
 date is an input, never the clock. The slide artwork is the repository's own page
 scan (site/img/p/<page>.jpg); neither it nor the blurred backdrop made from it is
@@ -83,17 +87,13 @@ TOOL_VERSION = "facsimile-post/2"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
 SET_FILE = ROOT / "release" / "facsimile" / "set-C.json"
 POSTED_FILE = ROOT / "release" / "facsimile" / "posted.json"
+PALETTE_FILE = ROOT / "release" / "facsimile" / "palette.json"
+PALETTE_SCHEMA = "versforms.facsimile-palette.v1"
 
 # Treatment 9, as specified in the 2026-11-29 record (#207, "Specifications reached", v6),
 # on the square canvas the lane asks for.
 W = H = 1080
 MARGIN = 90
-RED = (214, 52, 40)
-HALF_SLIVERS = [(245, 176, 40), (240, 120, 170)]          # top half amber, bottom half pink
-CYAN = (41, 203, 215)
-CARD_SLIVERS = [(245, 176, 40), (60, 200, 110), (70, 150, 250), (224, 64, 160), (250, 110, 60),
-                (150, 110, 240), (200, 220, 60)]
-CARD_BG = (128, 128, 128)
 PANEL_BG, INK, NUM_INK = (14, 14, 14), (240, 240, 240), (110, 110, 110)
 PAD, FONT_PX, STEP = 60, 29, 46
 KEY_COL, VAL_COL, WRAP = 3, 19, 25   # in character cells: row number, key, value (wrapped at WRAP)
@@ -126,6 +126,114 @@ class Refused(Exception):
     pass
 
 
+# ------------------------------------------------------------------ colour system (#207 Look, #249)
+
+def _rgb(x, where: str) -> tuple[int, int, int]:
+    if (not isinstance(x, (list, tuple)) or len(x) != 3
+            or not all(isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 255 for c in x)):
+        raise Refused(f"palette: {where} is not [r, g, b] with 0..255 integers")
+    return tuple(x)
+
+
+def _offset(x, where: str) -> int:
+    if not isinstance(x, int) or isinstance(x, bool) or not 0 < x <= 64:
+        raise Refused(f"palette: {where} is not a whole number of pixels from 1 to 64")
+    return x
+
+
+def _subset(doc: dict, where: str) -> dict:
+    if not isinstance(doc, dict):
+        raise Refused(f"palette: {where} is missing")
+    if doc.get("sliver_rule") != "by_position":
+        raise Refused(f"palette: {where}.sliver_rule must be by_position")
+    slivers = doc.get("slivers")
+    if not isinstance(slivers, list) or not slivers:
+        raise Refused(f"palette: {where}.slivers is empty")
+    out = {"offset": _offset(doc.get("offset"), f"{where}.offset"),
+           "sliver_offset": _offset(doc.get("sliver_offset"), f"{where}.sliver_offset"),
+           "slivers": [_rgb(c, f"{where}.slivers[{i}]") for i, c in enumerate(slivers)]}
+    if out["sliver_offset"] >= out["offset"]:
+        raise Refused(f"palette: {where}.sliver_offset must be smaller than {where}.offset (the sliver sits "
+                      "inside the shared colour)")
+    return out
+
+
+def load_palette(path: Path = PALETTE_FILE) -> dict:
+    """The colour system as data (release/facsimile/palette.json), checked and normalised to tuples.
+
+    Returns {"page": {frame, offset, subset}, "card": {background, frame, subset, options}}, where a
+    subset is {offset, sliver_offset, slivers}. Refused when a colour, offset or rule is malformed."""
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Refused(f"palette: cannot read {Path(path).name}: {e}")
+    if not isinstance(doc, dict) or doc.get("schema") != PALETTE_SCHEMA:
+        raise Refused(f"palette: schema is not {PALETTE_SCHEMA}")
+    ps, cs = doc.get("page_set"), doc.get("card_set")
+    if not isinstance(ps, dict) or not isinstance(cs, dict):
+        raise Refused("palette: page_set and card_set are both required")
+    options = {}
+    for kind in ("background", "frame"):
+        rows = ((cs.get("options") or {}).get(kind)) or []
+        if not isinstance(rows, list):
+            raise Refused(f"palette: card_set.options.{kind} is not a list")
+        seen = set()
+        options[kind] = []
+        for i, r in enumerate(rows):
+            if not isinstance(r, dict) or not isinstance(r.get("label"), str) or not r["label"].strip():
+                raise Refused(f"palette: card_set.options.{kind}[{i}] has no label")
+            if r["label"] in seen:
+                raise Refused(f"palette: card_set.options.{kind} repeats the label {r['label']!r}")
+            seen.add(r["label"])
+            options[kind].append({"label": r["label"], "rgb": _rgb(r.get("rgb"), f"card_set.options.{kind}[{i}]")})
+    pal = {
+        "page": {"frame": _rgb(ps.get("frame"), "page_set.frame"), "offset": _offset(ps.get("offset"), "page_set.offset"),
+                 "subset": _subset(ps.get("subset"), "page_set.subset")},
+        "card": {"background": _rgb(cs.get("background"), "card_set.background"),
+                 "frame": _rgb(cs.get("frame"), "card_set.frame"),
+                 "subset": _subset(cs.get("subset"), "card_set.subset"), "options": options},
+    }
+    for kind, default in (("background", pal["card"]["background"]), ("frame", pal["card"]["frame"])):
+        if options[kind] and default not in [o["rgb"] for o in options[kind]]:
+            raise Refused(f"palette: card_set.options.{kind} does not include the default {list(default)}")
+    if len(pal["card"]["subset"]["slivers"]) < len(DOMAINS):
+        raise Refused(f"palette: card_set.subset.slivers needs one per card ({len(DOMAINS)})")
+    return pal
+
+
+def sliver_for(subset: dict, n: int) -> tuple[int, int, int]:
+    """The `by_position` rule: the n-th subset slide (1-based, in slide order) takes slivers[(n - 1) mod len]."""
+    if not isinstance(n, int) or n < 1:
+        raise ValueError("subset slides are numbered from 1")
+    return subset["slivers"][(n - 1) % len(subset["slivers"])]
+
+
+def frame_spec(pal: dict, which: str, n: int | None = None) -> dict:
+    """How one slide is framed: {colour, offset, sliver, sliver_offset}.
+
+    which is "page" or "card". n is None for the whole artifact (the full page: the shared colour
+    only) and 1, 2, ... for a subset slide (a half of the page, a card of the card set), which gets
+    the larger offset and its sliver by position. Every card is a subset of the card set."""
+    s = pal[which]
+    if n is None:
+        if which == "card":
+            raise ValueError("every card slide is a subset of the card set: give its position")
+        return {"colour": s["frame"], "offset": s["offset"], "sliver": None, "sliver_offset": None}
+    sub = s["subset"]
+    return {"colour": s["frame"], "offset": sub["offset"], "sliver": sliver_for(sub, n),
+            "sliver_offset": sub["sliver_offset"]}
+
+
+PALETTE = load_palette()
+# The defaults as plain constants, for the tools that draw in treatment 9's colours
+# (media_options.py, sharpness_options.py). They follow the palette file.
+RED = PALETTE["page"]["frame"]
+HALF_SLIVERS = [sliver_for(PALETTE["page"]["subset"], n) for n in (1, 2)]   # top half, bottom half
+CYAN = PALETTE["card"]["frame"]
+CARD_SLIVERS = [sliver_for(PALETTE["card"]["subset"], n) for n in range(1, len(DOMAINS) + 1)]
+CARD_BG = PALETTE["card"]["background"]
+
+
 # ------------------------------------------------------------------ inputs
 
 def sha256_bytes(b: bytes) -> str:
@@ -140,6 +248,8 @@ class Inputs:
         self.canon = json.loads(self.canon_path.read_text())
         self.review = json.loads(self.review_path.read_text())
         self.set = json.loads((self.root / "release" / "facsimile" / SET_FILE.name).read_text())
+        self.palette_path = self.root / "release" / "facsimile" / PALETTE_FILE.name
+        self.palette = load_palette(self.palette_path)
         self.weather_path = self.root / "release" / "facsimile" / card_fields.WEATHER_CACHE.name
         self.weather = card_fields.load_cache(self.weather_path)
         self.chronology_path = self.root / "source" / card_fields.CHRONOLOGY.name
@@ -464,30 +574,53 @@ def contain_no_enlarge(img: Image.Image, box: tuple[int, int]) -> Image.Image:
     return img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
 
 
-def framed(bg: Image.Image, fg: Image.Image, colour, sliver=None) -> Image.Image:
+def framed(bg: Image.Image, fg: Image.Image, colour, sliver=None, offset: int | None = None,
+           sliver_offset: int | None = None) -> Image.Image:
+    """fg centred on bg over a hard offset shadow in `colour`; with a sliver, a smaller offset in the
+    sliver colour sits between them. Offsets default to the page set's (14, or 22 with an 8 px sliver)."""
+    sub = PALETTE["page"]["subset"]
+    o = offset if offset is not None else (sub["offset"] if sliver else PALETTE["page"]["offset"])
+    so = sliver_offset if sliver_offset is not None else sub["sliver_offset"]
     x, y = (bg.width - fg.width) // 2, (bg.height - fg.height) // 2
     d = ImageDraw.Draw(bg)
-    o = 22 if sliver else 14
-    d.rectangle((x + o, y + o, x + fg.width + o, y + fg.height + o), fill=colour)
+    d.rectangle((x + o, y + o, x + fg.width + o, y + fg.height + o), fill=tuple(colour))
     if sliver:
-        d.rectangle((x + 8, y + 8, x + fg.width + 8, y + fg.height + 8), fill=sliver)
+        d.rectangle((x + so, y + so, x + fg.width + so, y + fg.height + so), fill=tuple(sliver))
     bg.paste(fg, (x, y))
     return bg
 
 
-def page_slides(img: Image.Image, cut: float | None) -> list[Image.Image]:
+def framed_by(bg: Image.Image, fg: Image.Image, spec: dict) -> Image.Image:
+    """framed() with a frame_spec()."""
+    return framed(bg, fg, spec["colour"], spec["sliver"], spec["offset"], spec["sliver_offset"])
+
+
+def page_slides(img: Image.Image, cut: float | None, pal: dict | None = None) -> list[Image.Image]:
+    """The full page (the page set's colour), then the two halves (subset slides 1 and 2, each with its sliver)."""
+    pal = pal or PALETTE
     arts = [(img, None)]
     if cut is not None:
         y = int(round(cut * img.height))
         if 0 < y < img.height:
-            arts += [(img.crop((0, 0, img.width, y)), HALF_SLIVERS[0]), (img.crop((0, y, img.width, img.height)), HALF_SLIVERS[1])]
+            arts += [(img.crop((0, 0, img.width, y)), 1), (img.crop((0, y, img.width, img.height)), 2)]
     bg = backdrop(img)
-    return [framed(bg.copy(), contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN)), RED, s) for a, s in arts]
+    return [framed_by(bg.copy(), contain_no_enlarge(a, (W - 2 * MARGIN, H - 2 * MARGIN)), frame_spec(pal, "page", n))
+            for a, n in arts]
 
 
-def card_slides(card: dict) -> list[Image.Image]:
-    return [framed(Image.new("RGB", (W, H), CARD_BG), card_panel(card[d]), CYAN, CARD_SLIVERS[i])
-            for i, d in enumerate(DOMAINS)]
+def card_slide(rows: list[tuple[str, str]], n: int, pal: dict | None = None, background=None, colour=None) -> Image.Image:
+    """Card n (1-based, domain order) of the card set. background and colour override the palette's
+    card-set background and shared colour (palette_options.py renders the open choices this way)."""
+    pal = pal or PALETTE
+    spec = frame_spec(pal, "card", n)
+    if colour is not None:
+        spec = dict(spec, colour=tuple(colour))
+    bg = Image.new("RGB", (W, H), tuple(background) if background is not None else pal["card"]["background"])
+    return framed_by(bg, card_panel(rows), spec)
+
+
+def card_slides(card: dict, pal: dict | None = None) -> list[Image.Image]:
+    return [card_slide(card[d], i + 1, pal) for i, d in enumerate(DOMAINS)]
 
 
 def alt_lines(card: dict, halves: bool, cut_after: int | None) -> list[str]:
@@ -545,7 +678,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     caption = caption_text(card, tags)
     blocks = page_blocks(inp, page_id)
     cut = cut_fraction(blocks) if len(blocks) > 1 else None
-    slides = page_slides(img, cut)
+    slides = page_slides(img, cut, inp.palette)
     halves = len(slides) == 3
     cut_after = None
     if halves:
@@ -554,7 +687,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
             boxes = [l["geometry"]["studioBox"] for l in ls if (l.get("geometry") or {}).get("studioBox")]
             mids.append(min(b[1] for b in boxes) if boxes else 1.0)
         cut_after = sum(1 for m in mids if m < cut)
-    slides += card_slides(card)
+    slides += card_slides(card, inp.palette)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     vf = card_record(card)["object"]["id"]
@@ -598,6 +731,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
+                   rel(inp.palette_path): sha256_bytes(inp.palette_path.read_bytes()),
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
                    **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path,
                                                                      prosody.path_for(inp.root, page_id))
