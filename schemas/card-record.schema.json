@@ -781,8 +781,8 @@
        "enum": [
         "day",
         "range",
-        "conflict",
-        "unknown"
+        "open",
+        "conflict"
        ]
       },
       "provenance": {
