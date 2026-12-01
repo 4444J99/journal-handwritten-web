@@ -1,0 +1,192 @@
+// Reader coordinates in the live page (JHW #216): the Coordinates dialog in
+// site/index.html, driven in headless Chrome over the real site/ directory.
+// Covers the stable address #piece/<piece>/<version>/<address> (open, write
+// back, close), keyboard use, the notes drawer, the hidden dock button for a
+// version without coordinates, and phone width. The only change to what the
+// page loads is data/notes.json, replaced by one fixture note so the drawer
+// has something to show. No poem text is written into this file: the target
+// version and word are read from site/data/j.json at run time.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {readdirSync, readFileSync} from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {CDP, withBrowser} from '../tools/cdp_client.mjs';
+import {freePort} from '../studio-cf/tests/helpers/wrangler.mjs';
+import silentBrowser from '../tools/silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
+import * as C from '../site/reader-coords.js';
+
+function chromeBin(){
+  if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
+  const base = path.join(os.homedir(), '.cache', 'ms-playwright');
+  try {
+    const hits = readdirSync(base).filter(d => d.startsWith('chromium_headless_shell-')).sort();
+    if (hits.length) return path.join(base, hits[hits.length - 1], 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+  } catch {}
+  return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+}
+
+const siteDir = fileURLToPath(new URL('../site/', import.meta.url));
+const data = JSON.parse(readFileSync(path.join(siteDir, 'data', 'j.json'), 'utf8'));
+const pages = Object.fromEntries(data.pages.map(p => [p.id, p]));
+
+// First addressable version with a word that has punctuation and three or
+// more characters, and its next word on the same line; and one version the
+// reader cannot address, if the data has one.
+let target = null, refused = null;
+for (const pc of data.pieces) for (const v of pc.V) {
+  if (!C.addressable(v, pages, data.acceptedReadings)) { refused ||= {piece: pc.id, version: v.id}; continue; }
+  if (target) continue;
+  const ast = C.buildAst(C.versionLines(v, pages));
+  for (const line of ast.lines) {
+    const shown = C.lineParts(line).filter(p => p.t === 'word').map(p => p.w);
+    const i = shown.findIndex(w => w.punct.length && w.chars.length > 2);
+    if (i >= 0 && i + 1 < shown.length) { target = {piece: pc.id, version: v.id, line, word: shown[i], next: shown[i + 1]}; break; }
+  }
+}
+
+const MIME = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css',
+  '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml'};
+
+function notesFixture(){
+  // One footnote on the target word's line, with a word selector over the
+  // target word. Text is a fixed technical label, not writing about a poem.
+  const [start, end] = target.word.span;
+  return {format: 'versforms-notes-sidecar', version: 1, records: [{
+    id: 'fixture-coords-1', revisionId: 'fixture-coords-1-r1', family: 'note', kind: 'footnote',
+    pieceId: target.piece, versionId: target.version, lineId: target.line.sourceLineId,
+    word: {quote: target.line.text.slice(start, end), start, end}, text: 'fixture note', citations: [],
+    credit: 'test', poemDate: {certainty: 'unknown', value: null}, noteDate: '2026-12-01', fixture: false}]};
+}
+
+test('reader coordinates: stable addresses, keyboard, notes drawer and phone width in the live page', {timeout: 90000}, async () => {
+  assert.ok(target, 'an addressable version with a punctuated word exists in site/data/j.json');
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/data/notes.json') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(notesFixture())); return; }
+    const file = path.normalize(path.join(siteDir, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
+    if (!file.startsWith(siteDir)) { res.writeHead(403); res.end(); return; }
+    try { const body = await fs.readFile(file); res.setHeader('content-type', MIME[path.extname(file)] || 'application/octet-stream'); res.end(body); }
+    catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port + '/';
+  const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'reader-coords-'));
+  try {
+    await withBrowser({connect: CDP.connect, launch: async () => {
+      const port = await freePort();
+      const proc = spawn(chromeBin(), silentChromeArgs(['--headless=new', '--no-sandbox', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu', 'about:blank']), {stdio: 'ignore'});
+      for (let i = 0; i < 60; i++) {
+        try { const j = await (await fetch('http://127.0.0.1:' + port + '/json/version')).json(); return {proc, wsUrl: j.webSocketDebuggerUrl}; }
+        catch { await new Promise(r => setTimeout(r, 100)); }
+      }
+      proc.kill(); throw Error('Chrome did not start');
+    }}, async cdp => {
+      const {targetId} = await cdp.send('Target.createTarget', {url: 'about:blank'}), {sessionId} = await cdp.send('Target.attachToTarget', {targetId, flatten: true});
+      const send = (m, p = {}) => cdp.send(m, p, sessionId);
+      await send('Page.enable'); await send('Runtime.enable');
+      const errors = [];
+      cdp.on(m => { if (m.method === 'Runtime.exceptionThrown') errors.push(m.params?.exceptionDetails?.exception?.description || 'exception'); });
+      const ev = async expression => {
+        const r = await send('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
+        if (r.exceptionDetails) throw new Error('eval failed: ' + (r.exceptionDetails.exception?.description || expression));
+        return r.result.value;
+      };
+      const until = async (expression, what) => {
+        for (let i = 0; i < 300; i++) { if (await ev(`(() => { try { return !!(${expression}); } catch { return false; } })()`)) return; await new Promise(r => setTimeout(r, 50)); }
+        throw new Error('timed out waiting for ' + what);
+      };
+      const key = async (k, code = k) => {
+        await send('Input.dispatchKeyEvent', {type: 'keyDown', key: k, code, windowsVirtualKeyCode: {Enter: 13, Escape: 27, ArrowRight: 39}[k] || 0, ...(k === 'Enter' ? {text: '\r'} : {})});
+        await send('Input.dispatchKeyEvent', {type: 'keyUp', key: k, code});
+      };
+      const open = async (hash, width, height) => {
+        await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: width < 600});
+        await send('Page.navigate', {url: 'about:blank'});
+        await send('Page.navigate', {url: base + hash});
+        await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot');
+      };
+      const versionHash = '#piece/' + target.piece + '/' + target.version;
+      const charAddress = target.word.coord + '.C02';
+
+      for (const [width, height] of [[1280, 900], [390, 844]]) {
+        // 1. An address in the URL opens the dialog with that part selected.
+        await open(versionHash + '/' + charAddress, width, height);
+        await until('window.__jc.coords() && window.__jc.coords().address', 'dialog at address');
+        let st = await ev('window.__jc.coords()');
+        assert.equal(st.address, charAddress);
+        assert.equal(st.loupe, true);
+        assert.equal(st.focused, target.word.coord, 'the addressed word has focus');
+        assert.equal(await ev('location.hash'), versionHash + '/' + charAddress);
+        assert.equal(await ev('document.querySelector(".vc-loupe .vc-chip[aria-pressed=true] small").textContent'), 'C02');
+        assert.equal(st.notes, 1, 'the fixture note is mapped to this version');
+
+        // 2. Keyboard: Escape closes the loupe, ArrowRight walks to the next
+        // word, Enter opens the loupe there and the URL follows.
+        await key('Escape');
+        assert.equal((await ev('window.__jc.coords()')).loupe, false);
+        await key('ArrowRight');
+        assert.equal((await ev('window.__jc.coords()')).focused, target.next.coord);
+        await key('Enter');
+        await until(`window.__jc.coords().address === ${JSON.stringify(target.next.coord)}`, 'next word selected');
+        assert.equal(await ev('location.hash'), versionHash + '/' + target.next.coord);
+
+        // 3. Line, stanza and sentence each have their own address.
+        await ev('[...document.querySelectorAll(".vc-loupe button")].find(b => b.textContent.startsWith("Line ")).click()');
+        assert.equal(await ev('location.hash'), versionHash + '/' + target.line.id);
+
+        // 4. The notes drawer lists the note; its button selects the word.
+        await ev('[...document.querySelectorAll(".vc-bar button")].find(b => b.textContent.startsWith("Notes")).click()');
+        assert.equal((await ev('window.__jc.coords()')).drawer, true);
+        assert.equal(await ev('document.querySelectorAll(".vc-drawer .vc-note").length'), 1);
+        await ev('document.querySelector(".vc-drawer .vc-note button").click()');
+        assert.equal((await ev('window.__jc.coords()')).address, target.word.coord);
+        assert.equal(await ev('document.querySelector(".vc-drawer .vc-note").classList.contains("vc-target")'), true);
+        assert.equal(await ev(`document.querySelector('.vc-w[data-coord="${target.word.coord}"]').classList.contains("vc-noted")`), true);
+
+        // 5. Phone width and desktop: nothing scrolls sideways.
+        assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true, 'no horizontal page scroll at ' + width);
+        assert.equal(await ev('(() => { const d = document.querySelector(".vc-dialog"); return d.scrollWidth <= d.clientWidth + 1; })()'), true, 'no horizontal dialog scroll at ' + width);
+
+        // 6. Escape closes loupe, then drawer, then the dialog; the URL goes
+        // back to the version's own address.
+        for (let i = 0; i < 3; i++) await key('Escape');
+        assert.equal(await ev('window.__jc.coords()'), null);
+        assert.equal(await ev('document.querySelector(".vc-dialog")'), null);
+        assert.equal(await ev('location.hash'), versionHash);
+
+        // 7. The dock button opens it again for the same version.
+        await until('document.querySelector("#v-coords") && !document.querySelector("#v-coords").hidden', 'dock button shown');
+        await ev('document.querySelector("#v-coords").click()');
+        await until('window.__jc.coords()', 'dialog from dock button');
+        await key('Escape');
+        assert.equal(await ev('window.__jc.coords()'), null);
+      }
+
+      // 8. A well-formed address that names nothing opens the dialog with no
+      // selection; a malformed one is ignored the same way. Neither crashes.
+      await open(versionHash + '/P99.S01.L01.W01', 1280, 900);
+      await until('window.__jc.coords()', 'dialog for unknown address');
+      assert.equal((await ev('window.__jc.coords()')).address, null);
+      await open(versionHash + '/not-an-address', 1280, 900);
+      await until('window.__jc.coords()', 'dialog for malformed address');
+      assert.equal((await ev('window.__jc.coords()')).address, null);
+
+      // 9. A version the reader cannot address gets no button and no dialog.
+      if (refused) {
+        await open('#piece/' + refused.piece + '/' + refused.version + '/L01', 1280, 900);
+        await new Promise(r => setTimeout(r, 500));
+        assert.equal(await ev('window.__jc.coords()'), null);
+        assert.equal(await ev('!!document.querySelector("#v-coords") && document.querySelector("#v-coords").hidden'), true);
+      }
+      assert.deepEqual(errors, []);
+    });
+  } finally {
+    await new Promise(r => server.close(r));
+    await fs.rm(profile, {recursive: true, force: true});
+  }
+});

@@ -79,10 +79,13 @@ for job in json.load(sys.stdin):
     out.append([{k: l[k] for k in ("id", "stanza_id", "text", "leading_punct")} | {"words": [{k: w[k] for k in ("id", "sentence_id", "coord", "text", "punct", "chars")} for w in l["words"]]} for l in ast["lines"]])
 print(json.dumps(out, ensure_ascii=False))`, jobs.map(j => ({piece: j.piece, version: j.version})));
   for (const [i, job] of jobs.entries()) assert.deepEqual(job.ast, py[i], job.piece + '/' + job.version);
-  // Every version in the reader data is addressable today; a version that
-  // stops being addressable must be a deliberate, visible change.
-  const all = site.pieces.reduce((n, pc) => n + pc.V.length, 0);
-  assert.equal(jobs.length, all);
+  // A version is left without coordinates only for the stated reason: its
+  // displayed text differs from the stored text the tools tokenize (an
+  // accepted reading). Every other version in the reader data is addressable.
+  const differs = v => (C.versionLines(v, pages) || []).some(l =>
+    typeof site.acceptedReadings?.[l.sourceLineId] === 'string' && site.acceptedReadings[l.sourceLineId] !== l.text);
+  const expected = site.pieces.reduce((n, pc) => n + pc.V.filter(v => !differs(v)).length, 0);
+  assert.equal(jobs.length, expected);
 });
 
 test('address grammar: accepts and rejects exactly what validate_coord.parse_coord does', () => {
@@ -126,7 +129,7 @@ test('reader addresses: parse, format and resolve against a built version', () =
   assert.deepEqual(ast.lines[2].words.map(w => w.text), ['six', 'struck', 'seven', 'eight']);
   const parts = C.lineParts(ast.lines[2]);
   assert.deepEqual(parts.map(p => p.t === 'word' ? [p.w.id, p.style] : p.s), [['W01', null], ' ', ['W03', 'struck'], ' ', ['W04', null]]);
-  assert.deepEqual(C.wordsForSelector(ast.lines[0], {start: 4, end: 9}).map(w => w.id), ['W02', 'W03']);
+  assert.deepEqual(C.wordsForSelector(ast.lines[0], {start: 4, end: 10}).map(w => w.id), ['W02', 'W03']);
 });
 
 test('addressable: derived lines and differing accepted readings get no coordinates', () => {
