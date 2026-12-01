@@ -35,3 +35,6 @@ production/tools/.build/
 
 # Private Edition readiness report (tools/edition_readiness.py): names unpublished pages
 /edition-readiness/
+
+# Private press packet (tools/press_readiness.py): holds the author's contact route
+/release/press/press-packet.json
