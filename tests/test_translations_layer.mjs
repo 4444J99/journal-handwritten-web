@@ -126,5 +126,8 @@ test('the shipped sidecar is valid and holds no placeholder', () => {
 test('the reader hides the control unless a current translation exists', () => {
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   assert.match(html, /translationButton\.hidden=true/);
-  assert.match(html, /transBtn\.hidden = !translationsForVersion\(pc\.id, curV\.id\)\.length/);
+  assert.match(html, /button\.hidden = !has;/);
+  // verUI's early return (no version stack: a piece with one version) still updates the control.
+  assert.match(html, /verKey = ""; updateTranslationControl\(\); return;/);
+  assert.match(html, /body\.hastrans #dock-ver\{display:flex\}/);
 });

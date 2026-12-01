@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.variorum-dialog{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);box-sizing:border-box;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:16px;overflow:auto}.variorum-dialog::backdrop{background:var(--desk)}.variorum-dialog button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:8px}.vf-grid{display:grid;overflow:visible;gap:0 20px;font-family:var(--f-hand);align-items:stretch}.vf-cell{padding:12px;border-bottom:1px solid var(--rule);white-space:pre-wrap;min-width:260px}.vf-cell p{margin:0;font-size:1.3rem;line-height:1.8}.vf-column-label,.vf-part-label{visibility:hidden;font-family:var(--f-ui);font-size:.75rem}.vf-labels .vf-column-label,.vf-labels .vf-part-label{visibility:visible}.vf-cell[data-state]{color:var(--ink-2)}.vf-comparison{background:var(--hl-soft)}.tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-grid .vf-cell{min-width:0}.tr-meta{font-family:var(--f-ui);font-size:.75rem;color:var(--ink-2);margin:8px 0}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.variorum-dialog{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);box-sizing:border-box;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:16px;overflow:auto}.variorum-dialog::backdrop{background:var(--desk)}.variorum-dialog button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:8px}.vf-grid{display:grid;overflow:visible;gap:0 20px;font-family:var(--f-hand);align-items:stretch}.vf-cell{padding:12px;border-bottom:1px solid var(--rule);white-space:pre-wrap;min-width:260px}.vf-cell p{margin:0;font-size:1.3rem;line-height:1.8}.vf-column-label,.vf-part-label{visibility:hidden;font-family:var(--f-ui);font-size:.75rem}.vf-labels .vf-column-label,.vf-labels .vf-part-label{visibility:visible}.vf-cell[data-state]{color:var(--ink-2)}.vf-comparison{background:var(--hl-soft)}body.hastrans #dock-ver{display:flex}body.hastrans:not(.stk):not(.hasver) #dock-ver>:not(h3):not(#v-trans-btn){display:none}.tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-grid .vf-cell{min-width:0}.tr-meta{font-family:var(--f-ui);font-size:.75rem;color:var(--ink-2);margin:8px 0}</style></head><body>
 <title>Journal, 2014–2015</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -3483,7 +3483,7 @@ function verUI(){
   const S = side === "canvas" && focus && !focus.out && focus.stk;
   const g = S ? S.g : side === "book" && B.mode === "journal" ? bookPiece() : null;
   body.classList.toggle("stk", !!S); body.classList.toggle("hasver", g !== null && g !== undefined);
-  if (g === null || g === undefined){ verKey = ""; return; }
+  if (g === null || g === undefined){ verKey = ""; updateTranslationControl(); return; }
   const pc = PIECES[g];
   const cur = S ? pc.st[S.layers[clamp(Math.round(S.pt), 0, S.layers.length - 1)].v] : bookCurVer(g);
   const curV = pc.V[cur], curMethod = curV.method === undefined ? 'original' : curV.method;
@@ -3512,8 +3512,7 @@ function verUI(){
   const vsrc = $("#vsrc"), foldBtn = $("#v-fold-btn"), foldHost = $("#vfold");
   const isDerived = curMethod === 'cut-up' || curMethod === 'erasure';
   if (foldBtn) foldBtn.hidden = !isDerived;
-  const transBtn = document.getElementById("v-trans-btn");
-  if (transBtn) transBtn.hidden = !translationsForVersion(pc.id, curV.id).length;
+  updateTranslationControl();
   // The panel is for the focused version; a focus or version change makes
   // its content stale, so it closes here and re-opens on an explicit tap.
   if (foldHost) foldHost.hidden = true;
@@ -3852,6 +3851,36 @@ document.querySelector('#dock-ver').append(foldButton);
 // line by line, for the focused version. The control exists only when the
 // sidecar holds a current translation of that exact version.
 let translationClose = null;
+// The version a translation is offered for. Unlike variorumSource this does
+// not need a version stack, so a piece with one version is reached too: the
+// focused line's version, else the piece on the open page (or the focused
+// canvas item's page) and the version of it that page shows.
+function pageVersionSource(p, g){
+  const pc = PIECES[g]; if (!p || !pc) return null;
+  const vs = p.B.filter(b => b.g && b.g[0] === g && b.v !== undefined).map(b => b.v);
+  const vi = vs.includes(pc.top) ? pc.top : vs.length ? Math.max(...vs) : pc.top;
+  return pc.V[vi] ? {pieceId:pc.id, versionId:pc.V[vi].id} : null;
+}
+function translationSource(){
+  const source = variorumSource(); if (source) return source;
+  if (side === "book"){
+    if (B.mode !== "journal") return null;
+    const p = curPage(); if (!p) return null;
+    const blk = B.focus && B.focus.pid === p.id ? p.B[+B.focus.k.split("-")[0]] : null;
+    return pageVersionSource(p, blk && blk.g ? blk.g[0] : p.piece);
+  }
+  const it = focus && !focus.out && focus.it;
+  const p = it && it.pi !== undefined ? P[it.pi] : null;
+  return p ? pageVersionSource(p, p.piece) : null;
+}
+// Shows the Translation control (and the Versions menu that holds it) only
+// when the version in view has a current translation.
+function updateTranslationControl(){
+  const button = document.getElementById("v-trans-btn"), source = translationSource();
+  const has = !!(source && translationsForVersion(source.pieceId, source.versionId).length);
+  if (button) button.hidden = !has;
+  body.classList.toggle("hastrans", has);
+}
 function openTranslation(pieceId, versionId){
  if(translationClose)translationClose();
  const pc=PIECES.find(p=>p.id===pieceId);if(!pc)return;
@@ -3879,7 +3908,7 @@ function openTranslation(pieceId, versionId){
  dialog.append(toolbar,meta,grid);document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close();},{signal:abort.signal});document.addEventListener('reader:sourcechange',close,{signal:abort.signal});draw(0);dialog.showModal();exit.focus();
 }
 const translationButton=document.createElement('button');translationButton.type='button';translationButton.className='b';translationButton.textContent='Translation';translationButton.id='v-trans-btn';translationButton.hidden=true;
-translationButton.onclick=()=>{const source=variorumSource();if(source)openTranslation(source.pieceId,source.versionId);};
+translationButton.onclick=()=>{const source=translationSource();if(source)openTranslation(source.pieceId,source.versionId);};
 document.querySelector('#dock-ver').append(translationButton);
 document.addEventListener('keydown',e=>{if(variorumClose||e.repeat)return;if(e.key?.toLowerCase()==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('input,textarea,select,[contenteditable]')){const source=variorumSource();if(source){e.preventDefault();openVariorum(source.pieceId,source.versionId);}}});
 

@@ -88,8 +88,9 @@ records the new fingerprint.
 ## Reader view
 
 The Versions menu has a **Translation** control that exists only when the sidecar holds a translation
-of the focused version whose fingerprint equals that version's current binding. With none, there is
-no control and nothing else changes. Tapping it opens a full-screen view: Close, one button per
+of the version in view whose fingerprint equals that version's current binding. This includes a piece
+with a single version: the menu then shows only this control. With none, there is no control and
+nothing else changes. Tapping it opens a full-screen view: Close, one button per
 translation labelled `<language> <type>` (for example `el literal`), the translator's name, role and
 date, then two columns, source on the left and translation on the right, row by row:
 
@@ -105,7 +106,9 @@ glyphs only; other scripts fall back to the system's fonts.
 
 `tools/build_public.py` writes `data/translations.json` into the public site only for translations
 whose status is `public`, whose version is released in that build, and whose fingerprint equals the
-build's own binding for it. `preview` translations stay in this repository's reader. The site's
+build's own binding for it. `translations-layer.mjs` is one of its `READER_ASSETS`, and
+`tools/prepare_release_packet.py` adds both files to its exact-file whitelist (the sidecar only when
+the build wrote it). `preview` translations stay in this repository's reader. The site's
 release list (`release/public.json`) is not changed by any of this.
 
 ## Not done here

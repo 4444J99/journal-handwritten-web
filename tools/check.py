@@ -2,13 +2,19 @@
 """Integrity check for the repository.
 
 Verifies that every image the two pages ask for is present, and that every
-file still matches the checksum recorded in MANIFEST.sha256.
+file still matches the checksum recorded in the manifest.
 
     python3 tools/check.py            # check references + checksums
-    python3 tools/check.py --write    # rewrite MANIFEST.sha256 from the current tree
+    python3 tools/check.py --write    # rewrite the manifest from the current tree
+
+The manifest is sharded: one file per content file, at manifest/<path>.sha256,
+holding the single `sha256sum` line for that path (JHW #241). A change to one
+content file therefore touches exactly one manifest shard, so two pull requests
+can only collide in the manifest where they already collide in the content.
+The legacy single file MANIFEST.sha256 must not exist; --write removes it.
 
 Exit status is non-zero on any missing file, any content file that is not in
-MANIFEST.sha256, or any checksum mismatch.
+the manifest, any checksum mismatch, or any malformed, misplaced or stale shard.
 """
 import hashlib
 import json
@@ -17,7 +23,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MANIFEST = ROOT / "MANIFEST.sha256"
+MANIFEST_DIR = ROOT / "manifest"
+LEGACY_MANIFEST = ROOT / "MANIFEST.sha256"
+SHARD_SUFFIX = ".sha256"
+DIGEST = re.compile(r"^[0-9a-f]{64}$")
 CONTENT_DIRS = ("site", "studio")  # checksummed; docs and tools may change freely
 IGNORED_NAMES = {".DS_Store"}  # Finder litter: never content, never checksummed
 PROJECT_RECORDS = ("docs/plan.md", "claude/plan.md", "docs/chats/README.md")
@@ -42,6 +51,71 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def shard_path(root: Path, rel: str) -> Path:
+    """Where the manifest shard for content path `rel` lives."""
+    return root / "manifest" / (rel + SHARD_SUFFIX)
+
+
+def shard_line(digest: str, rel: str) -> str:
+    return f"{digest}  {rel}\n"
+
+
+def read_manifest(root: Path):
+    """(recorded, problems): recorded maps content path -> digest from every shard.
+
+    A shard must hold exactly one `<64 hex>  <path>` line whose path is the one its
+    own location names; anything else in manifest/ is a problem, because a shard the
+    check cannot attribute to a path would let a stale or forged entry hide.
+    Returns (None, []) when there is no manifest at all.
+    """
+    mdir = root / "manifest"
+    if not mdir.is_dir():
+        return None, []
+    recorded, problems = {}, []
+    for p in sorted(mdir.rglob("*")):
+        if not p.is_file() or p.name in IGNORED_NAMES:
+            continue
+        shard_rel = p.relative_to(mdir).as_posix()
+        if not shard_rel.endswith(SHARD_SUFFIX):
+            problems.append(f"STRAY    manifest/{shard_rel}  (not a .sha256 shard)")
+            continue
+        expected = shard_rel[: -len(SHARD_SUFFIX)]
+        text = p.read_text(errors="replace")
+        digest, sep, rel = text.rstrip("\n").partition("  ")
+        if not sep or "\n" in rel or not DIGEST.match(digest) or text != shard_line(digest, rel):
+            problems.append(f"MALFORMED manifest/{shard_rel}")
+            continue
+        if rel != expected:
+            problems.append(f"MISFILED manifest/{shard_rel}  (names {rel})")
+            continue
+        recorded[rel] = digest
+    return recorded, problems
+
+
+def write_manifest(root: Path, rels) -> int:
+    """Write one shard per content path, delete shards for paths no longer content,
+    and remove the legacy single-file manifest. Returns the number of shards."""
+    mdir = root / "manifest"
+    wanted = {}
+    for rel in rels:
+        rel = rel.as_posix() if isinstance(rel, Path) else rel
+        wanted[shard_path(root, rel)] = shard_line(sha256(root / rel), rel)
+    for path, line in wanted.items():
+        if not path.is_file() or path.read_text(errors="replace") != line:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(line)
+    if mdir.is_dir():
+        for p in sorted(mdir.rglob("*"), reverse=True):
+            if p.is_file() and p not in wanted:
+                p.unlink()
+            elif p.is_dir() and not any(p.iterdir()):
+                p.rmdir()
+    legacy = root / "MANIFEST.sha256"
+    if legacy.exists():
+        legacy.unlink()
+    return len(wanted)
 
 
 def tracked_files():
@@ -126,7 +200,7 @@ def verify_images_manifest(root: Path) -> list[str]:
     """Verify the image-tier companion manifest (JHW #25).
 
     Stdlib only, so CI needs no new dependencies. Checks per page: the
-    master exists, is checksummed in MANIFEST.sha256, and matches the
+    master exists, is checksummed in the manifest, and matches the
     recorded hash; the cleaned file exists and matches its recorded hash;
     the recipe is complete and records no super-resolution model in the
     cleaned tier; a built display tier records its SR model + version.
@@ -141,12 +215,7 @@ def verify_images_manifest(root: Path) -> list[str]:
         manifest = json.loads(path.read_text())
     except (json.JSONDecodeError, OSError) as e:
         return [f"IMAGES-MANIFEST unreadable: {e}"]
-    recorded = {}
-    manifest_path = root / "MANIFEST.sha256"
-    if manifest_path.is_file():
-        for line in manifest_path.read_text().splitlines():
-            digest, _, rel = line.partition("  ")
-            recorded[rel] = digest
+    recorded = read_manifest(root)[0] or {}
     for page_id, entry in sorted((manifest.get("pages") or {}).items()):
         tag = f"images-manifest[{page_id}]"
         master_rel = entry.get("master", "")
@@ -156,7 +225,7 @@ def verify_images_manifest(root: Path) -> list[str]:
         elif sha256(master) != entry.get("master_sha256"):
             problems.append(f"{tag} master hash mismatch: {master_rel}")
         elif recorded.get(master_rel) not in (None, entry.get("master_sha256")):
-            problems.append(f"{tag} master not the MANIFEST.sha256 master: {master_rel}")
+            problems.append(f"{tag} master not the manifest's master: {master_rel}")
         cleaned_rel = entry.get("cleaned", "")
         cleaned = root / cleaned_rel
         if not cleaned.is_file():
@@ -318,9 +387,8 @@ def main() -> int:
         print(f"{len(conflicts)} unresolved merge marker(s) in project records")
         return 1
     if "--write" in sys.argv:
-        lines = [f"{sha256(ROOT / rel)}  {rel.as_posix()}" for rel in tracked_files()]
-        MANIFEST.write_text("\n".join(lines) + "\n")
-        print(f"wrote {len(lines)} entries to MANIFEST.sha256")
+        n = write_manifest(ROOT, tracked_files())
+        print(f"wrote {n} entries to manifest/")
         return 0
 
     problems = 0
@@ -331,11 +399,14 @@ def main() -> int:
     problems += len(missing)
     print(f"references: {len(refs)} checked, {len(missing)} missing")
 
-    if MANIFEST.exists():
-        recorded = {}
-        for line in MANIFEST.read_text().splitlines():
-            digest, _, rel = line.partition("  ")
-            recorded[rel] = digest
+    if LEGACY_MANIFEST.exists():
+        print("LEGACY   MANIFEST.sha256  (the manifest is sharded under manifest/; run --write)")
+        problems += 1
+    recorded, shard_problems = read_manifest(ROOT)
+    for p in shard_problems:
+        print(p)
+    problems += len(shard_problems)
+    if recorded is not None:
         current = {rel.as_posix() for rel in tracked_files()}
         for rel, digest in recorded.items():
             path = ROOT / rel
@@ -351,7 +422,7 @@ def main() -> int:
         problems += len(new_files)  # a content file the manifest omits is not covered by the integrity check
         print(f"checksums: {len(recorded)} recorded")
     else:
-        print("no MANIFEST.sha256 yet (run --write)")
+        print("no manifest/ yet (run --write)")
 
     image_problems = verify_images_manifest(ROOT)
     for p in image_problems:

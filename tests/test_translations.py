@@ -364,7 +364,8 @@ class BuildPublicTranslationsTest(unittest.TestCase):
                                        pool_db=self.tmp / "db")
 
     def test_public_build_filters_the_sidecar(self):
-        self.build("first")
+        first = self.build("first")
+        self.assertEqual(first["translations"], 0)
         self.assertFalse((self.tmp / "first" / "data" / "translations.json").exists())
         pub = json.loads((self.tmp / "first" / "data" / "j.json").read_text())
         key = sorted(k for k in pub["sourceBindings"] if k.startswith("p001/"))[0]
@@ -380,9 +381,26 @@ class BuildPublicTranslationsTest(unittest.TestCase):
                    dict(base, id="other", status="public", pieceId="p009", versionId="p009-x-0")]
         (self.root / "site" / "data" / "translations.json").write_text(json.dumps(
             {"format": T.SIDECAR_FORMAT, "formatVersion": 1, "translations": entries}))
-        self.build("second")
+        second = self.build("second")
         out = json.loads((self.tmp / "second" / "data" / "translations.json").read_text())
         self.assertEqual([t["id"] for t in out["translations"]], ["keep"])
+        self.assertEqual(second["translations"], 1)
+
+
+class ReleasePacketFilesTest(unittest.TestCase):
+    """tools/prepare_release_packet.py's exact-file whitelist knows the translations files."""
+
+    def test_expected_files_include_the_layer_and_a_written_sidecar(self):
+        from types import SimpleNamespace
+        import build_public
+        import prepare_release_packet
+        self.assertIn("translations-layer.mjs", build_public.READER_ASSETS)
+        src = SimpleNamespace(site=ROOT / "site", jpages={})
+        none = prepare_release_packet.expected_files(src, {"pages": [], "translations": 0})
+        self.assertIn("translations-layer.mjs", none)
+        self.assertNotIn("data/translations.json", none)
+        some = prepare_release_packet.expected_files(src, {"pages": [], "translations": 2})
+        self.assertIn("data/translations.json", some)
 
 
 class LiveRepoTest(unittest.TestCase):

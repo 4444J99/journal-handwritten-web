@@ -134,7 +134,7 @@ tools/build_public.py     builds the public site (released pieces only) for 4444
 release/public.json       the released pieces — the only content that leaves this repository
 exports/                  studio database exports, one JSON file per document (rebuild input)
 docs/chats/               one plan record per Project chat
-MANIFEST.sha256           SHA-256 of every file in site/ and studio/
+manifest/                 SHA-256 of every file in site/ and studio/, one shard per file (docs/manifest.md)
 CHANGELOG.md              one entry per tagged version
 .github/workflows/        check (every push), pages (deploy site/, manual for now)
 ```
@@ -157,7 +157,7 @@ fails if a reference is missing or a file's checksum changed without the manifes
 ```
 cd site && python3 -m http.server 8000      # http://localhost:8000
 python3 tools/check.py                      # integrity check
-python3 tools/check.py --write              # after an intended change: refresh MANIFEST.sha256
+python3 tools/check.py --write              # after an intended change: refresh the manifest/ shards
 ```
 
 `site/` needs any static file server; it cannot be opened from `file://` because it fetches
