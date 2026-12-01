@@ -1,0 +1,162 @@
+"""tools/check_site_addresses.py must catch broken links and stable addresses.
+
+Each test builds a tiny repository in a temporary folder (a copy of the script
+plus the minimum site/ data it needs) so nothing under the real site/ is
+touched.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REAL_CHECK = Path(os.environ.get("SITE_ADDRESSES_PY")
+                  or Path(__file__).resolve().parent.parent / "tools" / "check_site_addresses.py")
+
+PAGES = [{"id": "diary1", "B": [{"L": ["x", "y"]}]}]
+PIECES = [{"id": "p001", "top": 0, "V": [{"id": "p001-diary1-0", "s": "j", "P": [["diary1", [0]]]}]}]
+J_JSON = {"pages": PAGES, "pieces": PIECES, "atlas": []}
+IDS_JSON = {"_doc": "test registry", "scheme": "vf-1", "ids": {
+    "vf-0001": {"kind": "page", "native": "diary1", "href": "/#read-diary1"},
+    "vf-p001": {"kind": "piece", "native": "p001",
+                "href": "/#piece/p001/p001-diary1-0"},
+    "vf-p001.1": {"kind": "version", "native": "p001-diary1-0",
+                  "piece": "vf-p001", "href": "/#piece/p001/p001-diary1-0"},
+}}
+REDIRECTS_JSON = {"_doc": "test address list", "scheme": "vf-1", "addresses": {
+    "/": {"to": "/"},
+    "/#p001": {"id": "vf-p001", "to": "/#piece/p001/p001-diary1-0"},
+    "/#read-diary1": {"id": "vf-0001", "to": "/#read-diary1"},
+    "/#words-diary1": {"id": "vf-0001", "to": "/#words-diary1"},
+    "/id/vf-0001": {"id": "vf-0001", "to": "/#read-diary1"},
+}}
+INDEX_HTML = ("<html><body>"
+              "<a href=\"#read-diary1\">go</a>"
+              "<svg><use href=\"#anchor\"/></svg>"
+              "<div id=\"anchor\"></div>"
+              "<img src=\"img/p/diary1.jpg\"/></body></html>")
+
+
+class SiteAddressesTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "tools").mkdir()
+        shutil.copy2(REAL_CHECK, self.root / "tools" / "check_site_addresses.py")
+        (self.root / "site" / "data").mkdir(parents=True)
+        (self.root / "site" / "img" / "p").mkdir(parents=True)
+        (self.root / "site" / "data" / "j.json").write_text(json.dumps(J_JSON))
+        (self.root / "site" / "data" / "ids.json").write_text(json.dumps(IDS_JSON))
+        (self.root / "site" / "data" / "redirects.json").write_text(json.dumps(REDIRECTS_JSON))
+        (self.root / "site" / "index.html").write_text(INDEX_HTML)
+        (self.root / "site" / "img" / "p" / "diary1.jpg").write_bytes(b"")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_check(self, *args):
+        return subprocess.run(
+            [sys.executable, str(self.root / "tools" / "check_site_addresses.py"),
+             "--root", str(self.root), *args],
+            cwd=str(self.root), capture_output=True, text=True,
+        )
+
+    def write_json(self, rel, text):
+        (self.root / rel).write_text(text)
+
+    def test_clean_tree_passes(self):
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout, "OK\n")
+
+    def test_deterministic_output(self):
+        r1 = self.run_check()
+        r2 = self.run_check()
+        self.assertEqual(r1.stdout, r2.stdout)
+        self.assertEqual(r1.stdout, "OK\n")
+
+    def test_case_is_ignored_for_page_addresses(self):
+        self.write_json("site/data/redirects.json", json.dumps({**REDIRECTS_JSON,
+            "addresses": {**REDIRECTS_JSON["addresses"], "/#READ-DIARY1": {"to": "/#read-diary1"}}}))
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_number_address_opens_its_piece(self):
+        self.write_json("site/data/redirects.json", json.dumps({**REDIRECTS_JSON,
+            "addresses": {**REDIRECTS_JSON["addresses"], "/#p1": {"to": "/#p1"}}}))
+        r = self.run_check()
+        # /#p1 is both an address and its own target; it names piece p001.
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_study_focus_that_no_longer_fits_fails(self):
+        self.write_json("site/data/redirects.json", json.dumps({**REDIRECTS_JSON,
+            "addresses": {**REDIRECTS_JSON["addresses"], "/#study-diary1-9-9": {"to": "/#study-diary1-9-9"}}}))
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("SHIPPED /#study-diary1-9-9", r.stdout)
+
+    def test_redirect_target_that_no_longer_opens_fails(self):
+        targets = {**REDIRECTS_JSON["addresses"]}
+        targets["/#read-diary1"] = {"id": "vf-0001", "to": "/#read-ghost"}
+        self.write_json("site/data/redirects.json", json.dumps({"_doc": "x", "scheme": "vf-1", "addresses": targets}))
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("SHIPPED /#read-diary1: target /#read-ghost no longer opens", r.stdout)
+
+    def test_piece_version_without_a_page_fails(self):
+        pieces = [dict(PIECES[0])]
+        pieces[0]["V"] = [{"id": "p001-diary1-0", "s": "photo"}]
+        self.write_json("site/data/j.json", json.dumps({"pages": PAGES, "pieces": pieces, "atlas": []}))
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("IDS vf-p001: address /#piece/p001/p001-diary1-0 does not open", r.stdout)
+
+    def test_two_pieces_sharing_one_address_fails(self):
+        ids = {**IDS_JSON["ids"]}
+        ids["vf-p002"] = {"kind": "piece", "native": "p002",
+                          "href": "/#piece/p001/p001-diary1-0"}
+        self.write_json("site/data/ids.json", json.dumps({"_doc": "x", "scheme": "vf-1", "ids": ids}))
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("PIECE vf-p002 and vf-p001 share address /#piece/p001/p001-diary1-0", r.stdout)
+
+    def test_internal_link_to_a_missing_file_fails(self):
+        html = INDEX_HTML.replace('<img src="img/p/diary1.jpg"/>',
+                                  '<img src="img/p/gone.jpg"/><a href="missing.html">x</a>')
+        (self.root / "site" / "index.html").write_text(html)
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("target missing: img/p/gone.jpg", r.stdout)
+        self.assertIn("target missing: missing.html", r.stdout)
+
+    def test_dangling_fragment_anchor_fails(self):
+        html = INDEX_HTML.replace('<a href="#read-diary1">go</a>',
+                                  '<a href="#read-diary1">go</a><a href="#nope">x</a>')
+        (self.root / "site" / "index.html").write_text(html)
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("#nope' has no anchor", r.stdout)
+
+    def test_external_and_runtime_links_are_not_checked(self):
+        html = (INDEX_HTML
+                + '<a href="https://example.com/">external</a>'
+                + '<a href="${esc(h.a)}">runtime card</a>'
+                + '<a href="mailto:a@b.c">mail</a>')
+        (self.root / "site" / "index.html").write_text(html)
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_address_list_entry_without_a_target_fails(self):
+        targets = {**REDIRECTS_JSON["addresses"]}
+        targets["/#read-diary1"] = {"id": "vf-0001"}
+        self.write_json("site/data/redirects.json", json.dumps({"_doc": "x", "scheme": "vf-1", "addresses": targets}))
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("bad target", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -14,6 +14,7 @@ so a pull request shows a real result instead of a failed, step-less job.
 
 Suites (each runs only if its files exist):
     check           python3 tools/check.py
+    site-addresses  python3 tools/check_site_addresses.py (links and stable addresses of the built site, issue #286)
     py-tests        python3 -m unittest discover -s tests -p "test_*.py"
     node-tests      node --test tests/*.mjs
     studio-cf-py    python3 -m unittest discover -s studio-cf/tests -p "test_*.py"
@@ -44,7 +45,7 @@ import sys
 import time
 from pathlib import Path
 
-SUITES = ["check", "py-tests", "node-tests", "studio-cf-py", "studio-cf-node", "release-gate"]
+SUITES = ["check", "site-addresses", "py-tests", "node-tests", "studio-cf-py", "studio-cf-node", "release-gate"]
 # import name -> pip name; keep in step with requirements.txt and tools/bootstrap_env.py.
 # The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is deliberately
 # NOT preflighted here: tools/variorum_ast.py degrades gracefully without it
@@ -165,6 +166,8 @@ def plan(root, python=None):
     """Return [(name, cmd, counter)] for the suites whose files exist under root."""
     python = python or sys.executable
     out = [("check", [python, str(root / "tools" / "check.py")], None)]
+    if (root / "tools" / "check_site_addresses.py").exists():
+        out.append(("site-addresses", [python, str(root / "tools" / "check_site_addresses.py")], None))
     if glob.glob(str(root / "tests" / "test_*.py")):
         out.append(("py-tests", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
     node_files = sorted(glob.glob(str(root / "tests" / "*.mjs")))
