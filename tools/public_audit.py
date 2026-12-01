@@ -69,20 +69,20 @@ def author_reading(page_id, bi, li, current, block, reviews, accepted):
     """-> (the reading the repository would publish as the author's, basis) or (None, basis).
 
     The order is build_public's and post_poem's: a 'corrected' review made against the current
-    machine line wins, a 'confirmed' review makes the machine line the author's, then an accepted
-    reading. A review whose 'original' is not the current line is stale and does not count."""
+    machine line wins, then an accepted reading, then a 'confirmed' review makes the machine line
+    the author's. A review whose 'original' is not the current line is stale and does not count."""
     rid = f"{page_id}-{bi}-{li}"
     ids = block.get("lineIds")
     line_id = ids[li] if isinstance(ids, list) and li < len(ids) and isinstance(ids[li], str) else rid
     doc = reviews.get(rid)
     stale = isinstance(doc, dict) and doc.get("original") != current
-    if isinstance(doc, dict) and not stale:
-        if doc.get("status") == "corrected" and isinstance(doc.get("text"), str):
-            return doc["text"], "corrected"
-        if doc.get("status") == "confirmed":
-            return current, "confirmed"
+    live = isinstance(doc, dict) and not stale
+    if live and doc.get("status") == "corrected" and isinstance(doc.get("text"), str):
+        return doc["text"], "corrected"
     if line_id in accepted and isinstance(accepted[line_id], str):
         return accepted[line_id], "accepted"
+    if live and doc.get("status") == "confirmed":
+        return current, "confirmed"
     return None, "stale" if stale else "unreviewed"
 
 
@@ -211,6 +211,8 @@ def audit_package(d):
         files = man["files"]
     except (OSError, ValueError, KeyError, TypeError) as e:
         return [f"manifest.json unreadable: {e}"]
+    if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
+        return ["manifest.json: 'files' is not a map of file names to sha256"]
     present = {p.name for p in d.iterdir() if p.is_file()} - {"manifest.json", "POSTED", ".DS_Store"}
     for name in sorted(present - set(files)):
         out.append(f"{name}: not in the manifest")
@@ -243,6 +245,13 @@ def audit_package(d):
     set_tags = json.loads(fp.SET_FILE.read_text(encoding="utf-8")).get("tags")
     if tags != set_tags:
         out.append("tags.txt: not the set's tag list")
+    # the card names this repository's scan of the page the manifest says it was built from
+    page = man.get("page")
+    scan = fp.ROOT / "site" / "img" / "p" / f"{page}.jpg" if isinstance(page, str) and re.fullmatch(r"[\w-]+", page) else None
+    if scan is None or not scan.is_file():
+        out.append("manifest.json: its page has no scan in this repository")
+    elif rec["object"]["fixity"] != "sha256:" + _sha(scan)[:16]:
+        out.append("card.json: fixity is not this repository's scan of the page")
 
     slides = sorted(p.name for p in d.glob(f"{rec['object']['id']}_*.jpg"))
     n_card = len(fp.DOMAINS)
@@ -254,7 +263,11 @@ def audit_package(d):
         m = re.match(r"^Slide 2: top half of the same page, blocks 1 to (\d+)\.$", alt[1])
         cut_after = int(m.group(1)) if m else None
     try:
-        expected_alt = fp.alt_lines(rows, halves, cut_after) if (not halves or cut_after) else None
+        stanzas = int(rec["text"]["stanzas"])
+        if halves and not (cut_after is not None and 1 <= cut_after < stanzas):
+            expected_alt = None
+        else:
+            expected_alt = fp.alt_lines(rows, halves, cut_after)
     except (KeyError, ValueError, TypeError):
         expected_alt = None
     if expected_alt is None or alt != expected_alt:
@@ -274,6 +287,8 @@ def audit_package(d):
 
 def package_dirs(posts_root):
     root = Path(posts_root)
+    if not root.is_dir():
+        raise Stop(f"posts root is not a directory: {root}")
     found = []
     for p in sorted(root.rglob("vf-*")):
         if p.is_dir() and PACKAGE_RE.match(p.name) and "_superseded" not in p.relative_to(root).parts:
@@ -357,7 +372,7 @@ def main(argv=None):
             site = audit_site(site_dir, src, db, strings=not a.no_strings)
         if a.posts:
             packages = [(d, audit_package(d)) for d in package_dirs(a.posts)]
-    except (Stop, post_poem.Stop) as e:
+    except (Stop, post_poem.Stop, OSError, ValueError) as e:
         print(f"STOP  {e}", file=sys.stderr)
         return EXIT_STOP
     text, n = render(site, packages, label, db_label)

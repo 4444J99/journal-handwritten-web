@@ -106,5 +106,8 @@ text (lines are named `page-block-line` and counted).
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
   `facsimile_post.CARD_FIELDS`, caption = card + tags, tags = the set's list, alt text = the
   machine template filled from the card, four PASS lines in `gate.txt`. `_superseded/` is skipped.
+  The card's `fixity` must be this repository's scan of the manifest's page. Other card values are
+  not re-derived from the record: the audit catches edits after the build, and a package that is
+  in doubt is rebuilt with `facsimile_post.py page` and compared byte for byte.
 
 Exit codes: 0 no findings, 2 findings, 3 inputs unreadable, 64 usage. Tests: `tests/test_public_audit.py`.

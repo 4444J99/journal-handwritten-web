@@ -56,6 +56,13 @@ class Lines(unittest.TestCase):
         rows, findings = pa.audit_lines([{"id": "pg1", "B": []}, {"id": "nope", "B": []}], {"pg1": repo_page()}, {}, {})
         self.assertEqual(len(findings), 2)
 
+    def test_accepted_reading_wins_over_a_confirmation(self):
+        block = {"t": 0, "L": ["mline z"]}
+        reviews = {"pg1-0-0": {"status": "confirmed", "original": "mline z"}}
+        self.assertEqual(pa.author_reading("pg1", 0, 0, "mline z", block, reviews, {"pg1-0-0": "accepted z"}),
+                         ("accepted z", "accepted"))
+        self.assertEqual(pa.author_reading("pg1", 0, 0, "mline z", block, reviews, {}), ("mline z", "confirmed"))
+
     def test_line_ids_follow_the_block(self):
         page = repo_page()
         page["B"][1]["lineIds"] = ["x-1", "x-2", "x-3"]
@@ -169,11 +176,32 @@ class Packages(unittest.TestCase):
         self.assertEqual([p.relative_to(root).as_posix() for p in pa.package_dirs(root)], ["2026-12-01/vf-0001"])
 
 
+    def test_alt_cut_must_fit_the_stanzas(self):
+        d = Path(self.tmp.name) / "cut" / "vf-0001"
+        shutil.copytree(self.clean, d)
+        alt = (d / "alt.txt").read_text().splitlines()
+        alt[1] = "Slide 2: top half of the same page, blocks 1 to 9."
+        alt[2] = "Slide 3: bottom half of the same page, blocks 10 to 6."
+        (d / "alt.txt").write_text("\n".join(alt) + "\n")
+        self.assertIn("alt.txt: not the machine template filled from card.json", pa.audit_package(d))
+
+    def test_fixity_and_bad_manifest(self):
+        d = Path(self.tmp.name) / "fix" / "vf-0001"
+        shutil.copytree(self.clean, d)
+        rec = json.loads((d / "card.json").read_text())
+        rec["object"]["fixity"] = "sha256:0000000000000000"
+        (d / "card.json").write_text(json.dumps(rec))
+        self.assertIn("card.json: fixity is not this repository's scan of the page", pa.audit_package(d))
+        (d / "manifest.json").write_text(json.dumps({"files": ["x"]}))
+        self.assertEqual(pa.audit_package(d), ["manifest.json: 'files' is not a map of file names to sha256"])
+
+
 class Cli(unittest.TestCase):
     def test_usage(self):
         self.assertEqual(pa.main([]), pa.EXIT_USAGE)
         self.assertEqual(pa.main(["--site", "x"]), pa.EXIT_USAGE)
         self.assertEqual(pa.main(["--url", "https://example.invalid", "--db", "x"]), pa.EXIT_USAGE)
+        self.assertEqual(pa.main(["--posts", str(ROOT / "no-such-posts-root")]), pa.EXIT_STOP)
 
     def test_posts_only_run_exit_codes(self):
         with tempfile.TemporaryDirectory() as t:
