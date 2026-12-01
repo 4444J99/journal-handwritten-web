@@ -41,6 +41,8 @@ Stable addresses (author, #207: "URLs can change and that must be solved"): ever
 
 Verify tab (gate b of the typeset Edition): the Studio's **Verify** tab lists pieces by fewest lines left to verify and walks one piece line by line beside its scan region, one keypress per confirmation, writing the same review documents as the Review tab; see `docs/verify-flow.md`. Nothing is confirmed automatically or in bulk there.
 
+Facsimile colour system (#249; author, #207: page set red with a smaller sliver for the halves; card set one shared colour plus a smaller sliver per card): the colours are data in `release/facsimile/palette.json` with a `by_position` sliver rule, read by `tools/facsimile_post.py`; slides unchanged with the defaults. `tools/palette_options.py` renders the open choices (the grey value; cyan as the card-set colour) as labelled samples beside the default, none chosen; see `docs/facsimile.md`, "Colour system". Open for the author: the grey and the card-set colour.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;

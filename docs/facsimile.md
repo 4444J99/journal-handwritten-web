@@ -118,14 +118,57 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 From the 2026-11-29 record's v6 specification, on a square canvas: page slides have the
 page itself, scaled to cover the square (never above true size), inverted, dimmed to 0.55 and
 blurred (radius 6) as the backdrop (v6 enlarged the handwriting 3.2x; the author asked for no
-enlargement past true size, so the backdrop is the whole page instead), and a hard red `rgb(214,52,40)` offset shadow (14 px; halves 22 px with an 8 px amber
-or pink sliver). Card slides: flat grey `rgb(128,128,128)`, a black panel of one width for every
+enlargement past true size, so the backdrop is the whole page instead). Card slides: a black panel of one width for every
 card (the text grid of row number, key and a 25-character value, with 60 px on each side, so the
 margins are equal), its height fitted to the rows with the same 60 px above and below, DejaVu Sans
-Mono 29 px (vendored in `tools/fonts/` with its licence), white text, grey row numbers, a shared
-cyan shadow with an 8 px sliver per card. A value longer than 25 characters continues on the next
+Mono 29 px (vendored in `tools/fonts/` with its licence), white text, grey row numbers. A value longer than 25 characters continues on the next
 line with no row number of its own (`syllables` is one numbered row). The page itself is the
 repository scan `site/img/p/<page>.jpg` and is never scaled above its true size.
+
+## Colour system (`release/facsimile/palette.json`, #249)
+
+The colours are data, not code. `facsimile_post.load_palette()` reads and checks the file (every
+colour `[r, g, b]` in 0..255, offsets 1..64 px, the sliver inside the shared colour, one card sliver
+per domain, the defaults among the listed options) and refuses a malformed one; the package's
+`manifest.json` records the file's sha256 among the inputs. The author's rules (decisions.md, Look
+and Card, 2026-11-29) become two sets, each with one shared colour (`frame`) drawn as a hard offset
+shadow, and a smaller `sliver` for each slide that is a subset of its set:
+
+| Set | Slide | Shared colour | Offset | Sliver |
+|---|---|---|---|---|
+| page | full page | red `rgb(214,52,40)` | 14 px | none |
+| page | top half (subset 1) | red | 22 px | amber `rgb(245,176,40)`, 8 px |
+| page | bottom half (subset 2) | red | 22 px | pink `rgb(240,120,170)`, 8 px |
+| card | card n (object, time, scan, text, prosody, planets, state) | cyan `rgb(41,203,215)` | 22 px | amber, green, blue, magenta, orange, violet, lime, 8 px |
+
+Card slides sit on the card-set background, grey `rgb(128,128,128)`.
+
+**Sliver rule** (`sliver_rule: by_position`): the n-th subset slide of a set, counted from 1 in slide
+order, takes `slivers[(n - 1) mod len(slivers)]` (`facsimile_post.sliver_for`). `frame_spec(palette,
+"page" | "card", n)` gives one slide's colour, offsets and sliver; `n = None` is the whole artifact
+(the full page). Every card is a subset of the card set, so a card always has a position.
+
+With the default palette the slides are byte-identical to those built before the palette file
+existed. `facsimile_post.RED`, `CYAN`, `CARD_BG`, `HALF_SLIVERS` and `CARD_SLIVERS` remain as the
+palette's defaults for `media_options.py` and `sharpness_options.py`; they are read from the file on
+first use, so importing the module never needs it.
+
+**Open choices.** The grey value and cyan as the card-set colour are the author's (decisions.md,
+Left open 4). `card_set.options` lists alternatives for each; none is chosen. Render them for a page:
+
+```
+python3 tools/palette_options.py diary1 --out OUTSIDE_REPO/palette/vf-0001
+```
+
+It writes the page's card slides with the defaults, then once per alternative (each background
+alternative with the default card-set colour, each colour alternative with the default background),
+as 1080 x 1080 JPEGs, a labelled `sheet.jpg`, an `index.html` showing them side by side and a
+`manifest.json` (`"chosen": null`). Labels carry the option name and its rgb value only. `--out` must
+be outside the repository. To adopt a choice, the author's value goes into `card_set.background` or
+`card_set.frame`; nothing else changes.
+
+Tests: `tests/test_facsimile_palette.py` (the file against the decisions, refusal of malformed files,
+the sliver rule, where each colour lands, the option samples and their determinism).
 
 ## Card layout (issue #248)
 
