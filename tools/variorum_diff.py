@@ -9,7 +9,9 @@ word substitution has morphemes on both sides. This is the
 a cached, reproducible record of what changed between strata, on which human
 apparatus notes are layered. It carries no commentary of its own.
 
-Operations, in reading order of the parent:
+Operations, in reading order of the parent (``at`` is the index of the
+parent word where the operation starts, counting words across the whole
+piece from 0; an insertion's ``at`` is the parent word it precedes):
 
     substitute    parent words replaced by child words
     insert        child words with no parent counterpart
@@ -102,17 +104,18 @@ def diff_asts(parent, child):
     equal = relined = 0
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
-            for pa, ch in zip(a[i1:i2], b[j1:j2]):
+            for k, (pa, ch) in enumerate(zip(a[i1:i2], b[j1:j2])):
                 equal += 1
                 if pa["line_id"] != ch["line_id"]:
                     relined += 1
                 if pa["punct"] != ch["punct"]:
-                    ops.append({"op": "repunctuate", "parent": [pa["coord"]], "child": [ch["coord"]],
+                    ops.append({"op": "repunctuate", "at": i1 + k, "parent": [pa["coord"]], "child": [ch["coord"]],
                                 "parent_text": [pa["text"] + pa["punct"]], "child_text": [ch["text"] + ch["punct"]]})
             continue
         op = {"replace": "substitute", "insert": "insert", "delete": "delete"}[tag]
         entry = {
             "op": op,
+            "at": i1,
             "parent": [w["coord"] for w in a[i1:i2]],
             "child": [w["coord"] for w in b[j1:j2]],
             "parent_text": [w["text"] + w["punct"] for w in a[i1:i2]],

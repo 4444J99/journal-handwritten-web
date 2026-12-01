@@ -61,6 +61,14 @@ class DiffOps(unittest.TestCase):
         self.assertEqual(d["summary"]["insert"], 1)
         self.assertEqual(d["summary"]["delete"], 1)
 
+    def test_at_is_the_parent_index_where_each_op_starts(self):
+        a = ast([("P01", "the red door opens slowly")])
+        b = ast([("P01", "the blue door now opens")], stratum="r1", parent="r0")
+        self.assertEqual([o["at"] for o in variorum_diff.diff_asts(a, b)["ops"]], [1, 3, 4])
+        c = ast([("P01", "go now, quickly")])
+        d = ast([("P01", "go now; quickly")], stratum="r1", parent="r0")
+        self.assertEqual([o["at"] for o in variorum_diff.diff_asts(c, d)["ops"]], [1])
+
     def test_punctuation_change_is_repunctuate_not_substitute(self):
         a = ast([("P01", "go now, quickly")])
         b = ast([("P01", "go now; quickly")], stratum="r1", parent="r0")
