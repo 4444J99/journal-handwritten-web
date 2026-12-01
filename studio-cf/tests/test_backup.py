@@ -172,6 +172,17 @@ class BackupTest(unittest.TestCase):
         self.assertIn("no backup was written", err)
         self.assertFalse((self.tmp / "x.json").exists())
 
+    def test_export_refuses_a_file_restore_could_not_read(self):
+        limit = bk.MAX_BACKUP_BYTES
+        bk.MAX_BACKUP_BYTES = len(self.file.read_bytes()) - 1
+        try:
+            code, _, err = run("export", "--dir", str(self.src), "--out", str(self.tmp / "big.json"), "--date", DATE)
+        finally:
+            bk.MAX_BACKUP_BYTES = limit
+        self.assertEqual(code, 1)
+        self.assertIn("no backup was written", err)
+        self.assertFalse((self.tmp / "big.json").exists())
+
     # --- restore ----------------------------------------------------------------------------------------
 
     def test_round_trip_restores_exactly(self):

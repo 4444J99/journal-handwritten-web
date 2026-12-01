@@ -244,6 +244,9 @@ def cmd_export(args):
     date = args.date or today_new_york()
     backup = build(docs, identity, date)
     data = serialize(backup)
+    if len(data) > MAX_BACKUP_BYTES:
+        raise BackupError(f"the backup would be {len(data)} bytes, over the {MAX_BACKUP_BYTES}-byte limit restore reads; "
+                          "no backup was written. Keep the per-document export (export_db.py) for a database this large")
     if args.out:
         out = Path(args.out)
     else:
