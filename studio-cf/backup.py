@@ -218,14 +218,19 @@ def restore_sql(docs, now):
 
 
 def load_source(args):
+    """Returns (docs, rejects), validated exactly as restore will validate them, so export never
+    reports success for a file restore would refuse."""
     if args.from_json:
         p = Path(args.from_json)
         if not p.is_file():
             raise BackupError(f"not a file: {p}")
-        return export_db.collect(export_db.rows_from_wrangler_json(p.read_text(encoding="utf-8")))
-    if args.local:
-        return export_db.collect(export_db.rows_from_persist_dir(args.local))
-    return import_export.scan(args.dir)
+        docs, rejects = export_db.collect(export_db.rows_from_wrangler_json(p.read_text(encoding="utf-8")))
+    elif args.local:
+        docs, rejects = export_db.collect(export_db.rows_from_persist_dir(args.local))
+    else:
+        docs, rejects = import_export.scan(args.dir)
+    docs, more = validate_documents(ordered(docs))
+    return docs, rejects + more
 
 
 def write_new(path, data):

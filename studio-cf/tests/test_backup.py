@@ -183,6 +183,16 @@ class BackupTest(unittest.TestCase):
         self.assertIn("no backup was written", err)
         self.assertFalse((self.tmp / "big.json").exists())
 
+    def test_export_refuses_a_download_restore_would_refuse(self):
+        rows = [{"collection": "notes", "id": "n.bad", "data": json.dumps({"text": "legacy"})}]
+        dump = self.tmp / "bad-d1.json"
+        dump.write_text(json.dumps([{"results": rows, "success": True}]), encoding="utf-8")
+        code, _, err = run("export", "--from-json", str(dump), "--out", str(self.tmp / "bad.json"), "--date", DATE)
+        self.assertEqual(code, 1)
+        self.assertIn("notes/n.bad", err)
+        self.assertIn("no backup was written", err)
+        self.assertFalse((self.tmp / "bad.json").exists())
+
     # --- restore ----------------------------------------------------------------------------------------
 
     def test_round_trip_restores_exactly(self):
