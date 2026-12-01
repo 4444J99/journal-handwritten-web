@@ -4,9 +4,9 @@
 <style>
 @font-face{font-family:"Etceter4 Diary";src:url("fonts/handwriting.woff2") format("woff2");font-display:block}
 :root{
-  --desk:#e6e0d2; --sheet:#f7f4ec; --ink:#2b2a27; --ink-2:#7a7262; --ink-ins:#3d5a94; --mark:#a59d8b; --rule:#e2dac8;
+  --desk:#e6e0d2; --sheet:#f7f4ec; --ink:#2b2a27; --ink-2:#696255; --ink-ins:#3d5a94; --mark:#a59d8b; --rule:#e2dac8;
   --tint:#efe6d3; --shadow:rgba(60,48,30,.30); --hl:rgba(226,156,0,.30); --hl-soft:rgba(226,156,0,.13); --amber:#b67f14;
-  --chrome:rgba(240,236,226,.86); --chrome-solid:#efeadf; --ui:#2a2824; --ui-2:#6e6a61; --ui-3:#9b968a; --ui-line:rgba(42,40,36,.13);
+  --chrome:rgba(240,236,226,.86); --chrome-solid:#efeadf; --ui:#2a2824; --ui-2:#66625a; --ui-3:#9b968a; --ui-line:rgba(42,40,36,.13);
   --focus:#1d5fd6; --blend:multiply; --scan-filter:none;
   --sh-1:rgba(60,48,30,.12); --sh-2:rgba(60,48,30,.28);
   --f-hand:"Etceter4 Diary","Segoe Print","Bradley Hand",cursive;
@@ -166,7 +166,7 @@ del{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration
 .apparatus h3{font-family:var(--f-ui);font-size:12px;color:var(--ink-2);margin:10px 0 2px}
 .apparatus p{margin:0 0 6px;font-size:1.02rem;line-height:1.45;white-space:pre-wrap}
 .apparatus .apparatus-meta{font-family:var(--f-ui);font-size:11px;color:var(--ink-2);white-space:normal}
-.notes-meta{font-size:12px;color:var(--ui-3)}
+.notes-meta{font-size:12px;color:var(--ui-2)}
 
 /* revisions */
 .revwrap{position:absolute;display:flex;gap:var(--gap,40px);justify-content:center;align-items:stretch}
@@ -178,7 +178,7 @@ del{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration
 .prow{display:grid;grid-template-columns:1.1rem minmax(0,1fr) minmax(0,1.25fr);gap:0 1rem;align-items:baseline;min-height:var(--lh)}
 .prow.one{grid-template-columns:1.1rem minmax(0,1fr)}
 .prow.gap{margin-top:var(--lh)}
-.mk{font-size:.8rem;color:var(--ui-3);text-align:center;line-height:var(--lh)}
+.mk{font-size:.8rem;color:var(--ui-2);text-align:center;line-height:var(--lh)}
 .mk.chg{color:var(--amber)}
 .pl{font-family:var(--f-hand);font-size:1.45rem;line-height:var(--lh);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .pl.focus{background:linear-gradient(to right,var(--hl-soft),transparent 85%);box-shadow:inset 2px 0 0 var(--amber);padding-left:.4rem;margin-left:-.4rem}
@@ -282,7 +282,7 @@ body.side-book.m-journal.hascoords:not(.hasver) #dock-ver>:not(h3):not(#v-coords
 #vdots .vm{font-size:9px;line-height:1;letter-spacing:.06em;text-transform:uppercase;color:var(--amber);border:1px solid var(--amber);border-radius:3px;padding:2px 4px;white-space:nowrap}
 #vsrc{font-size:12px;line-height:1.5;color:var(--ui-2);padding:4px 0}
 #vfold{font-size:13px;line-height:1.6;color:var(--ui-2);max-height:40vh;overflow:auto}
-#vfold h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-3);margin:8px 0 4px}
+#vfold h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-2);margin:8px 0 4px}
 #vfold ul{margin:0 0 4px;padding-left:1rem}
 #vfold del{opacity:.6}
 #vdots .chip[aria-current="true"] .vn{color:var(--ui)}
@@ -317,14 +317,14 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .sbox{display:flex;align-items:center;gap:6px;padding:0 0 0 10px;color:var(--ui-2)}
 .sbox input{flex:1;min-width:0;border:0;background:none;outline:0;font-size:16px;color:var(--ui);padding:10px 0;font-family:var(--f-hand);font-size:1.3rem}
 .sbox input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
-.sbox:focus-within{box-shadow:inset 0 -1px 0 var(--ui-2)}
+.sbox:focus-within{box-shadow:inset 0 -2px 0 var(--focus)}
 #results ol{list-style:none;margin:4px 0 0;padding:0}
 #results li{display:flex;align-items:center;gap:2px}
 #results .go{flex:1 1 auto;display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:8px;cursor:pointer;align-items:center;min-height:44px}
 #results .go:hover,#results .go:focus-visible{background:var(--ui-line)}
 #results .t{font-family:var(--f-hand);font-size:1.15rem;line-height:1.25;color:var(--ui);min-width:0;overflow-wrap:anywhere}
 #results mark{background:var(--hl);color:inherit;border-radius:2px}
-#results .cnt{padding:4px 10px;color:var(--ui-3);font-size:11px;font-variant-numeric:tabular-nums}
+#results .cnt{padding:4px 10px;color:var(--ui-2);font-size:11px;font-variant-numeric:tabular-nums}
 #results .alt{opacity:.7}
 #results a.go{color:inherit;text-decoration:none}
 #results .t.card{font-family:inherit;font-size:.95rem}
@@ -333,7 +333,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .panel-heading{padding:10px 14px;gap:10px}
 .panel-content{padding:4px 18px 18px;overflow-wrap:anywhere}
 .panel-content li+li{margin-top:6px}
-#infop h3,#helpp h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-3);margin:14px 0 4px}
+#infop h3,#helpp h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-2);margin:14px 0 4px}
 #infop h3:first-child,#helpp h3:first-child{margin-top:0}
 #infop p,#infop ul,#helpp p,#helpp ul{margin:0 0 4px}
 #infop ul,#helpp ul{padding-left:1rem}
