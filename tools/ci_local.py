@@ -28,6 +28,11 @@ Suites (each runs only if its files exist):
     studio-cf-py    python3 -m unittest discover -s studio-cf/tests -p "test_*.py"
     studio-cf-node  node --test --test-concurrency=1 studio-cf/tests/*.test.mjs   (starts wrangler dev)
 
+After the suites, `tools/changelog.py --check` runs when present (issue #425). A CHANGELOG.md that
+lacks a merged subject is a warning in the receipt's notes, never a failure: every merge to main adds a
+subject the changelog cannot hold until someone runs `python3 tools/changelog.py --write`, and that
+must not break the next worker's gate.
+
 Skipped tests are listed after the receipt, grouped by the reason each test gave, so a pass with
 skips says what it did not cover and why (for example: wrangler or a browser is not installed).
 
@@ -206,6 +211,18 @@ def git(root, *args):
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
+def changelog_warning(root, python, env, timeout=120):
+    """A note when `tools/changelog.py --check` does not pass, else None. Never fails the run (issue #425)."""
+    tool = root / "tools" / "changelog.py"
+    if not tool.exists():
+        return None
+    code, out, _ = run([python, str(tool), "--check", "--root", str(root)], str(root), timeout, env)
+    if code == 0:
+        return None
+    last = out.strip().splitlines()[-1] if out.strip() else f"exit {code}"
+    return f"warning (not a failure): changelog --check exit {code}: {last}"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent), help="checkout or worktree to test")
@@ -300,6 +317,9 @@ def main():
     if not results:
         print("refused: no suite selected", file=sys.stderr)
         return 2
+    warn = changelog_warning(root, python, env)
+    if warn:
+        notes.append(warn)
     passed = all(r["ok"] for r in results)
 
     print(f"local-ci  {branch}@{sha[:8]}  root={root}  tree={'dirty' if dirty else 'clean'}")
