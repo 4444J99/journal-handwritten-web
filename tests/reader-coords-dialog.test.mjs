@@ -226,6 +226,15 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
       await new Promise(r => setTimeout(r, 2500));
       const turned = await ev('location.hash');
       assert.equal(await ev('window.__jc.coords()'), null, 'no stale dialog after a page turn: ' + turned);
+      // Tapping a different line on the same page (a different focused
+      // block, and possibly a different source) also cancels it.
+      await send('Page.navigate', {url: 'about:blank'});
+      await send('Page.navigate', {url: base + versionHash + '/' + target.word.coord});
+      await until('window.__jc && window.__jc.book && window.__jc.book().focus && document.querySelectorAll(".wl[data-k], .ln.has[data-k]").length > 1', 'reader boot (delayed module, lines)');
+      const tapped = await ev(`(() => { const f = window.__jc.book().focus; const el = [...document.querySelectorAll(".wl[data-k], .ln.has[data-k]")].find(e => e.dataset.k !== f.k && e.closest("[data-pid]")?.dataset.pid === f.pid); if (!el) return null; el.click(); return el.dataset.k; })()`);
+      assert.ok(tapped, 'another line on the page to tap');
+      await new Promise(r => setTimeout(r, 2500));
+      assert.equal(await ev('window.__jc.coords()'), null, 'no stale dialog after tapping another line');
       // Without a source change the same delayed deep link still opens.
       await send('Page.navigate', {url: 'about:blank'});
       await send('Page.navigate', {url: base + versionHash + '/' + target.word.coord});

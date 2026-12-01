@@ -3841,9 +3841,10 @@ function canAddress(source){const hit=COORDS_MOD&&coordsVersion(source);return !
 function closeCoords(quiet){COORDS_TOK++;const c=B.coord;if(!c)return;c.quiet=!!quiet;c.ctl?.close();B.coord=null;}
 async function openCoords(source,address){
  // A navigation while the module loads cancels this open: a hash change
- // (closeCoords bumps the token) or a page/mode change, which goes through
- // replaceState and never fires hashchange.
- const where=()=>side+"|"+B.mode+"|"+B.pid;
+ // (closeCoords bumps the token), or a page, mode or focused-block change
+ // (a different source on the same page), which go through replaceState
+ // and never fire hashchange.
+ const where=()=>side+"|"+B.mode+"|"+B.pid+"|"+(B.focus?B.focus.pid+":"+B.focus.k:"");
  const tok=++COORDS_TOK,at=where(),M=await loadCoords();if(tok!==COORDS_TOK||where()!==at)return false;
  const hit=M&&coordsVersion(source);if(!hit)return false;
  closeCoords(true);if(variorumClose)variorumClose();
