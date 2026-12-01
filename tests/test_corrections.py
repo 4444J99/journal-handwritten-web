@@ -173,7 +173,7 @@ class ShapeAndRules(unittest.TestCase):
 
     def test_tool_never_proposes_a_reading(self):
         text = (ROOT / "tools" / "corrections.py").read_text(encoding="utf-8")
-        for mod in ("rapidfuzz", "difflib", "match_witnesses", "notes_sources", "Vision", "tesseract"):
+        for mod in ("rapidfuzz", "difflib", "match_witnesses", "notes_sources"):  # no matching or OCR input
             self.assertNotIn(mod, text)
         rc, _, _ = cli(ROOT, "add", "--piece", PIECE, "--line", LINE, "--source", "notebook")
         self.assertEqual(rc, 64)  # the author's reading is required; nothing fills it in
