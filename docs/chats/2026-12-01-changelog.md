@@ -15,7 +15,7 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run for issue #425.
     section from `## v2026.11.05` on are kept byte for byte.
   - `--check` exits 1 when a merged subject is missing or the hand-written sections no longer hash to
     the recorded sha256; exit 2 when history does not reach the base (shallow clone).
-- `CHANGELOG.md` regenerated: 240 merged subjects through `b55b074` (#440).
+- `CHANGELOG.md` regenerated: 245 merged subjects through `bd4d9f0` (#443).
 - `tools/ci_local.py`: runs `changelog.py --check` after the suites; a failure is a **warning in the
   receipt's notes, not a failed suite**, so a fresh merge (whose subject the changelog cannot hold yet)
   does not break the next worker's gate.

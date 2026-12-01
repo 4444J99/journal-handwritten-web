@@ -19,6 +19,8 @@
 
 ### Reader
 
+- 2026-12-01 Reader and Studio: mask an erasure's dropped lines on the scan (#416) (#444)
+- 2026-12-01 Reader judgements check: unreadable base record fails; check.py prints the base (#421 follow-up) (#442)
 - 2026-12-01 Broadside: --out keeps image paths working; non-JSON release list exits 2 (#401) (#407)
 - 2026-12-01 Cite: a copyable reference for a released piece, version, line or span (#394) (#402)
 - 2026-12-01 verify_site: read a long version stack - first lines, reading size, wheel/arrow/drag scroll without peeling, clamped (#390) (#400)
@@ -57,6 +59,7 @@
 
 ### Facsimile
 
+- 2026-12-01 Caption opening line: option samples from card values only, none chosen (#427) (#441)
 - 2026-12-01 Facsimile: keep each as-posted caption and report drift since (#412) (#440)
 - 2026-12-01 Facsimile: hold pages with copied passages until the author clears each (#409) (#434)
 - 2026-12-01 Release day: one command for the operator's daily facsimile run (#415) (#432)
@@ -119,6 +122,7 @@
 
 ### Docs
 
+- 2026-12-01 Readers' judgements: record what readers assign to form and mode (#421) (#437)
 - 2026-12-01 docs(chats): planner run filed #420-#427 (#419) (#428)
 - 2026-12-01 Asks roll-up: every ledger ask on one page, docs/asks.md (#389) (#418)
 - 2026-12-01 docs(chats): planner run filed #409-#416 (#408) (#417)
@@ -155,6 +159,7 @@
 
 ### Other
 
+- 2026-12-01 Scan custody: inventory of every scan and a verifier for backup copies (#424) (#443)
 - 2026-12-01 Thesis committee: prompts filed, seats, operator-profile schema and checks (#203) (#361)
 - 2026-12-01 Archive bundle rebuilt from the repository (#8) (#349)
 - 2026-12-01 Repository seams map: what connects each related repository to this one (#206) (#359)
