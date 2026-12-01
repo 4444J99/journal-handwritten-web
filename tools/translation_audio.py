@@ -237,6 +237,21 @@ def align(record: dict, coords: list, source: dict) -> list:
 
 # ------------------------------------------------------------------ the measurements file
 
+def translation_variorum(page_m: dict, version: dict, n_lines: int) -> dict:
+    """The variorum block for a translation (tools/poem_audio.py, #204): a translation carries no
+    struck, inserted, illegible or uncertain passage, so every line row is zero; the pieces are the
+    translated piece, with the versions and pages its source page's measurements count."""
+    zero = dict.fromkeys(pa.VARIORUM_LINE_FIELDS, 0)
+    return {
+        "definitions": {**pa.VARIORUM_DEFINITIONS,
+                        "translation": "a translation has no revision marks: every line row is zero; pieces = "
+                                       "the piece of the translated version, as counted on its first page"},
+        "lines": [dict(zero) for _ in range(n_lines)],
+        "totals": dict(zero),
+        "pieces": [p for p in page_m["variorum"]["pieces"] if p["id"] == version.get("pieceId")],
+    }
+
+
 def measure(path: Path, root: Path = ROOT, allow_fixture: bool = False) -> dict:
     path = Path(path)
     raw = path.read_bytes()
@@ -290,6 +305,7 @@ def measure(path: Path, root: Path = ROOT, allow_fixture: bool = False) -> dict:
         "syllables_by_stanza": [[ln["syllables"] for ln in lines if ln["stanza"] == s] for s in range(nst)],
         "scan_sha256": page_m["scan_sha256"],
         "lines": lines,
+        "variorum": translation_variorum(page_m, version, len(lines)),
     }
     pa.check_measurements(out)
     no_text(out, [ln["text"] for ln in record["lines"]])

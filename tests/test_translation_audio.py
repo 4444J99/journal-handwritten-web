@@ -132,6 +132,13 @@ class Measure(unittest.TestCase):
             score = pa.build_score(self.m, key)
             pa.parse_midi(pa.midi_file(score, 60))
 
+    def test_variorum_block(self):
+        v = self.m["variorum"]
+        self.assertEqual(len(v["lines"]), len(self.m["lines"]))
+        self.assertTrue(all(n == 0 for row in v["lines"] for n in row.values()))
+        self.assertEqual(v["pieces"], [{"id": "p001", "kind": "poem", "versions": 2, "pages": 2}])
+        self.assertEqual(pa.loop_revisions(self.m)[0], [])
+
     def test_sounds_unlike_the_source(self):
         page = json.loads((ROOT / "audio_build" / "measurements" / "diary1.json").read_text())
         a, b = pa.build_score(page, "2"), pa.build_score(self.m, "2")
