@@ -246,7 +246,9 @@ def exposure_map(src, selection):
 
 def expected_files(src, result):
     names = {"index.html", "_headers", "data/j.json", "img/a/t0.jpg", "img/a/k0.jpg"}
-    names.update(asset for asset in ("reader-features.js", "reader-packages.js") if (src.site / asset).is_file())
+    names.update(asset for asset in build_public.READER_ASSETS if (src.site / asset).is_file())
+    if result.get("translations"):
+        names.add("data/translations.json")  # written only when public translations of this release exist
     for pid in result["pages"]:
         names.update(f"img/{s}/{pid}.jpg" for s in ("p", "i", "m"))
         page = src.jpages[pid]
