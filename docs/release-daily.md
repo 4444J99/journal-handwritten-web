@@ -53,7 +53,7 @@ retired  POSTS/2026-11-30/vf-0001 -> POSTS/_superseded/2026-12-01/2026-11-30/vf-
 
 `--json` writes the same as `slots`, `skipped`, `posted` and `retired`. Each folder holds the
 slides `vf-NNNN_01.jpg` onward (full page, then the two halves when the page has a block gap,
-then the object, time, text and state cards), `caption.txt`, `alt.txt`, `tags.txt`, `card.json`,
+then one card per domain: object, time, scan, text, prosody, planets, state), `caption.txt`, `alt.txt`, `tags.txt`, `card.json`,
 `gate.txt` and `manifest.json`. `vf-NNNN` is the page's permanent id (`site/data/ids.json`).
 
 Before handing a package over, open `gate.txt`: four lines, all `PASS`. `queue` only slates
@@ -129,20 +129,33 @@ in the next export and takes effect on the next `queue` run.
 ## Rebuilding after the card or look changes
 
 Packages are deterministic: the same inputs, `--date` and Pillow version give the same bytes.
-When the card (`tools/card_fields.py`, `facsimile_post.build_card`, `release/facsimile/set-C.json`,
-`weather-cache.json`, `source/chronology.json`) or the look (treatment 9 constants in
-`tools/facsimile_post.py`, `tools/fonts/`) changes:
+When the card (`tools/card_fields.py`, `facsimile_post.build_card` and `CARD_FIELDS`,
+`release/facsimile/set-C.json`, `weather-cache.json`, `source/chronology.json`) or the look
+(treatment 9 constants in `tools/facsimile_post.py`, `tools/fonts/`) changes:
 
 1. Land the change on `main` with its tests (`tests/test_facsimile_post.py`,
    `tests/test_card_fields.py`) and the gate below.
-2. Run `posted` first, so nothing already posted is rebuilt.
-3. Run `queue --start TODAY` with the same `--out-root`. Each slated folder is rewritten in place
-   (old slides and text files removed first); its `manifest.json` records the new input hashes.
-4. Run `public_audit.py --posts POSTS` to confirm every package matches its manifest and schema.
+2. Run `posted --out-root POSTS` first, so every post made so far is protected.
+3. Rebuild the queue in place:
 
-Posted packages are never rebuilt or moved, so they keep the card and look they went out with.
-To check one package after the fact, build it again with `page P --date D --db EXPORT_DIR --out
-NEW_DIR` and compare it byte for byte with the original folder.
+   ```
+   python3 tools/facsimile_post.py queue --rebuild-queue --db EXPORT_DIR --out-root POSTS --json POSTS/rebuild.json
+   ```
+
+   Every unposted package at `POSTS/<date>/vf-NNNN/` is rebuilt in its own folder, with the page and
+   date its `manifest.json` names. Output lines: `rebuilt  <date>  <id>  <page>  gate pass|fail
+   <dir>`; `posted, untouched  <page>  <dir>`; `left  <dir>  <reason>` for a folder whose manifest
+   names no known page and date. `_superseded/` is not touched.
+4. If any line says `gate fail`, the change made a slated page fail: run `queue --start TODAY`
+   (same `--db`, `--out-root`) so the failing page is skipped and the slots re-filled, and find out
+   why before the next post.
+5. Run `public_audit.py --posts POSTS` to confirm every package matches its manifest and schema.
+6. A look or card change also changes the card beneath each edition page:
+   `build_edition.py --check`, then `--write` and `check.py --write` if it differs.
+
+A posted package is never rebuilt, cleaned or moved, so it keeps the card and look it went out
+with. To check one after the fact, build it again with `page P --date D --db EXPORT_DIR --out
+NEW_DIR` (a new folder) and compare it byte for byte with the original.
 
 ## The other tracks
 
