@@ -19,6 +19,7 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run, issue #256.
 - `tools/check.py` runs the prosody check (missing, malformed or stale files).
 - `audio_build/measurements/diary1.json` and `audio_build/options/diary1/*` regenerated: the
   measurement now names the prosody file among its inputs; MIDI and WAV bytes are unchanged.
+- `site/edition/p001.html` (and its manifest shard) rebuilt: its card now reads the prosody file.
 - `tests/test_prosody.py`; `tests/test_card_fields.py` and `tests/test_poem_audio.py` updated.
 - `docs/prosody.md`; `docs/facsimile.md`, `docs/audio/poem-audio.md`, `docs/media-options.md` updated.
 
