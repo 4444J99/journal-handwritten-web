@@ -409,6 +409,16 @@ def verify_witnesses(root: Path) -> list[str]:
     return witnesses.check(root)
 
 
+def verify_corrections(root: Path) -> list[str]:
+    """The author's corrections log (source/corrections/) is valid and append-only, and the source, reader
+    data, card measurements, card index, editions and search index all show its readings (JHW #279)."""
+    if not (root / "tools" / "corrections.py").is_file() or not (root / "source" / "canonical.json").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import corrections
+    return corrections.check(root)
+
+
 def verify_uncertain_readings(root: Path) -> list[str]:
     """Every uncertain or illegible reading in the transcriptions uses the one marking,
     [[?]] or [[? reading]] (docs/uncertain-readings.md, JHW #280)."""
@@ -532,6 +542,12 @@ def main() -> int:
     problems += len(witness_problems)
     print(f"witnesses: {len(witness_problems)} problem(s)")
 
+    correction_problems = verify_corrections(ROOT)
+    for p in correction_problems:
+        print(f"CORRECT {p}")
+    problems += len(correction_problems)
+    print(f"corrections: {len(correction_problems)} problem(s)")
+
     date_problems = verify_dates(ROOT)
     for p in date_problems:
         print(f"DATES   {p}")
@@ -566,6 +582,17 @@ def main() -> int:
         print(f"PROSODY {p}  (python3 tools/prosody.py write)")
     problems += len(prosody_problems)
     print(f"prosody: {len(prosody_problems)} problem(s)")
+
+    # the voice-audio pronunciation summary (#35 Phase 3): present, well-formed, current with the
+    # transcription and the author's pronunciations.
+    pron_problems = []
+    if (ROOT / "source" / "canonical.json").is_file() and (ROOT / "tools" / "pronunciation.py").is_file():
+        import pronunciation
+        pron_problems = pronunciation.run_check(ROOT)
+    for p in pron_problems:
+        print(f"PRONUNCIATION {p}  (python3 tools/pronunciation.py write)")
+    problems += len(pron_problems)
+    print(f"pronunciation: {len(pron_problems)} problem(s)")
 
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0

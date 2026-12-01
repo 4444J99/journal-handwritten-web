@@ -43,3 +43,4 @@
 
 ## Status
 - Open; the four decisions requested in the comment are unanswered in the issue, and none of the planned documents or fields is recorded as built.
+- 2026-12-01: `docs/lineage-and-precedents.md` built (every precedent from the chat, with the repository mechanism by path or "missing"; paths checked by `tests/test_lineage_doc.py`). The layer-label field, transclusion, a multi-translation view and a daily ledger are not built; the first and last wait on his decisions.

@@ -240,6 +240,54 @@ class SyntheticRecoveryTests(unittest.TestCase):
             self.assertEqual(sf.sha((restored_root / asset["path"]).read_bytes()), asset["sha256"])
         self.assertEqual((restored_root / "source/ingest/fixture-new-page/original.jpg").read_bytes(), photo.read_bytes())
 
+    def test_photo_stage_of_a_new_poem_creates_its_own_piece_and_round_trips(self):
+        """#63: new poems are written, so a photo can start a piece of its own."""
+        from PIL import Image
+        photo = self.base / "synthetic-new-poem.jpg"
+        Image.new("RGB", (80, 120), (240, 240, 230)).save(photo, "JPEG")
+        descriptor = {"pieceId": "fixture-new-piece", "versionId": "fixture-new-piece-0", "pageId": "fixture-new-poem-page",
+                      "blockId": "fixture-new-poem-block", "lineId": "fixture-new-poem-line", "fixture": True,
+                      "newPiece": True, "kind": "poem"}
+        staged, assets = sf.stage_photo(self.source, descriptor, photo)
+        self.assertEqual(sf.stage_photo(self.source, descriptor, photo), (staged, assets))
+        counts = sf.validate(staged)
+        self.assertEqual(counts["pieces"], len(self.source["pieces"]) + 1)
+        self.assertEqual(staged["order"]["pieces"][-1], "fixture-new-piece")
+        piece = next(p for p in staged["pieces"] if p["id"] == "fixture-new-piece")
+        self.assertEqual(piece, {"id": "fixture-new-piece", "versionIds": ["fixture-new-piece-0"],
+                                 "reader": {"id": "fixture-new-piece", "top": 0, "st": [0]}})
+        item = staged["studio"]["items"][-1]
+        self.assertEqual(item, {"id": "fixture-new-piece", "first": "", "kind": "poem", "status": "new", "g": 2,
+                                "versions": [{"page": "fixture-new-poem-page", "blocks": [0]}]})
+        # the existing piece is untouched
+        self.assertEqual(next(p for p in staged["pieces"] if p["id"] == "fixture-piece"), self.source["pieces"][0])
+        sf.commit_proposal(self.root, self.db, staged, self.base / "pre-new-poem", assets=assets, expected_digest=sf.digest(self.source))
+        sf.rebuild(staged, self.root, write=True)
+        reader = sf.read_json(self.root / sf.SOURCE_FILES[0])
+        self.assertEqual([p["id"] for p in reader["pieces"]], ["fixture-piece", "fixture-new-piece"])
+        self.assertEqual(reader["pieces"][-1]["V"][0]["id"], "fixture-new-piece-0")
+        self.assertEqual(reader["pieces"][-1]["V"][0]["P"], [["fixture-new-poem-page", [0]]])
+        self.assertEqual(reader["pages"][-1]["B"][0]["g"], [1, 0, 0])
+        self.assertEqual(reader["pages"][-1]["B"][0]["L"], [""])
+        self.assertNotIn("fixture-new-piece/fixture-new-piece-0", reader["sourceBindings"])
+        self.assertEqual(sf.rebuild(sf.read_json(self.root / sf.CANONICAL), self.root)["changed"], [])
+        self.assertEqual((self.root / "source/ingest/fixture-new-poem-page/original.jpg").read_bytes(), photo.read_bytes())
+
+    def test_new_poem_descriptor_must_be_explicit(self):
+        from PIL import Image
+        photo = self.base / "synthetic-new-poem.jpg"
+        Image.new("RGB", (40, 40), (255, 255, 255)).save(photo, "JPEG")
+        base = {"versionId": "nv", "pageId": "np", "blockId": "nb", "lineId": "nl", "fixture": True}
+        with self.assertRaisesRegex(sf.Invalid, "set newPiece for a new poem"):
+            sf.stage_photo(self.source, {**base, "pieceId": "unknown-piece"}, photo)
+        with self.assertRaisesRegex(sf.Invalid, "new piece ID collision"):
+            sf.stage_photo(self.source, {**base, "pieceId": "fixture-piece", "newPiece": True, "kind": "poem"}, photo)
+        for kind in (None, "prose", "Poem"):
+            with self.assertRaisesRegex(sf.Invalid, "names its kind"):
+                sf.stage_photo(self.source, {**base, "pieceId": "new-one", "newPiece": True, "kind": kind}, photo)
+        staged, _ = sf.stage_photo(self.source, {**base, "pieceId": "new-song", "newPiece": True, "kind": "song lyric"}, photo)
+        self.assertEqual(staged["studio"]["items"][-1]["kind"], "song lyric")
+
     def test_stale_reviews_and_unbacked_or_concurrent_application_fail_before_mutation(self):
         document = {"at": "2026-11-06T00:00:00Z", "status": "corrected", "original": "stale", "text": "[TECHNICAL FIXTURE] alpha"}
         write_json(self.db / "reviews/fixture-line-a.json", document)

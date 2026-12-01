@@ -1,7 +1,8 @@
 # Follow-on contract: Key Sheet and page:line:word book cipher (T08 hand-off)
 
-Status: **contract prepared, tool not built**. 2026-11-05. This is a hand-off to the studio
-integrator (issue #52 / #53). It defines the key, the enciphering operation and the eligibility
+Status: **contract prepared 2026-11-05; the private enciphering tool `tools/key_sheet.py` was built
+2026-12-01** (see "Tool" below). No puzzle surface, lock, hint or public page exists. This was a
+hand-off to the studio integrator (issue #52 / #53). It defines the key, the enciphering operation and the eligibility
 rules. It contains no plaintext, no key sheet, no clue and no solution, because none has been
 supplied by the author.
 
@@ -114,8 +115,52 @@ because the pilot piece is `unassigned` and not cleared.
 6. A key entry whose atom is missing or whose lineage does not close is invalid.
 7. No plaintext, clue or solution field is present in any committed manifest.
 
-The engine-level controls for 1–6 are in `tests/test_source_regions.py`; the key-entry checks are
-part of this hand-off and must be added with the studio implementation.
+The engine-level controls for 1–6 are in `tests/test_source_regions.py`; the key-entry checks are in
+`tests/test_key_sheet.py`.
+
+## Tool
+
+`tools/key_sheet.py` is the author-operated implementation of this contract. It runs locally and is
+private: it refuses to read the sentence from inside the repository, refuses to write its output there,
+and accepts a key sheet inside the repository only when it is marked `synthetic-fixture-not-authored`.
+
+```
+python3 tools/key_sheet.py validate --manifest M --policy P --key KEY.json [--scope private-local|author-cut-private|cipher-public]
+python3 tools/key_sheet.py encipher --manifest M --policy P --key KEY.json \
+    --plaintext-file SENTENCE.txt --out CIPHER.json [--combinations-out COMBOS.json] [--scope ...]
+python3 tools/key_sheet.py resolve --manifest M diary1:2:1 diary1:2:3:1
+```
+
+- **Key sheet**: the JSON shape above, schema `versforms.key-sheet.v1` (optional). Optional author
+  switches: `case_fold` (true/false; default false, so `A` and `a` are different symbols) and
+  `duplicate_rule` (`first` or `cycle`). A key that lists a symbol twice without a `duplicate_rule` is
+  refused. Multi-character symbols are allowed and are matched longest first.
+- **Validate** checks every entry against its atom (page, line, word, glyph ordinal, piece and
+  version) and against lineage closure. It then runs the eligibility engine (`tools/source_regions.py`) for
+  the scope, so a key is refused exactly where the engine refuses: withheld pages and assets in every
+  scope, strike-through vetoes for their scopes, Reserve/Archive/unassigned pools for `cipher-public`.
+  It warns about alphabet symbols that have no entry. It never accepts text fields (`plaintext`,
+  `hint(s)`, `clue(s)`, `solution`, `answer`, `message`, or any transcription key).
+- **References** are `page:line:word` for a word atom and `page:line:word:glyph` for a glyph atom. Lines
+  are numbered from 1 in reading order on the page (`global_line_index`). Words and glyphs are numbered
+  from 1 within their parent.
+- **Encipher** splits the sentence into groups at whitespace and maps each symbol to its key entry. If
+  any symbol has no entry it stops and lists each gap (offset and symbol) instead of guessing. The
+  record (`versforms.book-cipher.v1`) holds the reference groups, the atom ids, the key's SHA-256 and the
+  manifest digest. It never holds the sentence.
+- **Combinations** (`--combinations-out`): the manifest plus one `operation: "cipher"` combination atom
+  per symbol, each with its key entry's atom as input, under method `method:key-sheet-v1`. The result is
+  verified with `source_regions.verify_manifest` before it is written.
+- **Resolve** turns references back into atom ids and source-pixel boxes, for checking a cipher against
+  the page. It prints no text.
+
+`tools/book_cipher.py` ([docs/puzzles.md](../puzzles.md), #53) is the keyless companion: a word book
+cipher with the same `page:line:word` references, drawn from every line the author has reviewed and the
+reader shows (no atom manifest needed), plus answer locks for extras (`site/puzzle-lock.mjs` opens them
+in the browser). It holds no Key Sheet logic of its own.
+
+Still the author's: the key sheet, the sentence, the page to cut glyphs from, every hint and clue, and
+each decision listed under "Solver credit and hints".
 
 ## Integration
 

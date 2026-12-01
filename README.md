@@ -84,7 +84,7 @@ Python packages in `requirements.txt` (Pillow, fonttools, brotli, Markdown, nump
 ```
 python3 tools/bootstrap_env.py     # once per checkout: creates .venv and installs requirements.txt
 npm install -g wrangler            # once per machine, if `wrangler` is not on PATH (studio-cf suites)
-python3 tools/ci_local.py          # runs check, py-tests, node-tests, studio-cf-py, studio-cf-node
+python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, studio-cf-py, studio-cf-node
 ```
 
 `ci_local.py` uses `.venv/bin/python` automatically, or `--python PATH`; with required packages
@@ -100,6 +100,11 @@ In a clean container (no author volume, no Homebrew) the gate still runs:
 - Studio-cf scratch files go to `STUDIO_CF_SCRATCH`, else the author's archive volume when it is
   mounted, else the system temporary directory.
 - WebKit and Chrome tests skip when those browsers are not installed.
+
+The `public-guard` suite (`tools/public_guard.py`, issue #299) fails a change that adds image files
+carrying metadata, raw photos, notes or OCR exports, local filesystem paths, text of an unreleased or
+flagged piece outside the corpus data folders, or a personal name outside the author's recorded credit;
+each failure names the file, the line and the rule. See [docs/facsimile.md](docs/facsimile.md#the-public-content-guard-toolspublic_guardpy).
 
 After the receipt, `ci_local.py` lists every skipped test grouped by the reason it gave, so a pass
 with skips states what it did not cover.
@@ -118,6 +123,14 @@ Local-green, fresh clone, Python 3.15.2 venv from `tools/bootstrap_env.py`, Node
 | `00f0bfc7fbebe3df8ab8f068470eddd02a023f80` | one full run failed in py-tests (a subprocess killed with signal -15 in `test_source_regions`); `--only py-tests` rerun PASS (407 tests, 1 skipped); other suites PASS in the full run |
 
 The SIGTERM failure was not reproduced on rerun; treat it as host-load interference, not a code defect.
+
+## Corrections log
+
+`source/corrections/<piece>.json` is the author's append-only record of corrections to the
+transcription; `tools/corrections.py apply` carries it into the canonical source, the reader, the
+card measurements, the editions and the search index (`apply --db EXPORT` also rebuilds unposted
+facsimile packages; plain `apply` leaves packages as they are), and `report` lists what is out of
+date with it. It ships empty. See [docs/corrections.md](docs/corrections.md).
 
 ## Discourse track
 
@@ -158,6 +171,7 @@ studio/                   review studio and private workbenches (Cloudflare rout
   img/thumbs/             thumbnails                              123
                           full scans and spreads are shared from site/img/p, site/img/s
 docs/plan.md              project plan, versioned copy of the Project doc
+docs/phone-acceptance.md  iPhone checks: emulated (tests/reader-phone.test.mjs) and by hand on a device
 claude/                   the claude.ai Project's text documents: plan.md (the Project doc), 12 research reports, 5 PDFs
 tools/check.py            integrity check: every referenced file present + checksums
 tools/source_foundation.py canonical source, reviews, rebuild, photo staging, backup/restore
@@ -169,9 +183,12 @@ source/witness_links.json generated candidate links (pending_review until author
 source/chronology.json    generated Grand Chronology (confirmed witnesses only)
 source/translations/      contributor translation files, one per version/language/type/translator (README inside)
 tools/translations.py     validates them and builds site/data/translations.json (docs/translations.md)
+source/corrections/       the author's corrections log, one append-only file per piece (docs/corrections.md)
+tools/corrections.py      validates the log, applies it to every surface that shows the text, reports what is stale
 tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
+tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
 release/public.json       the released pieces — the only content that leaves this repository
 exports/                  studio database exports, one JSON file per document (rebuild input)
 docs/chats/               one plan record per Project chat
@@ -267,7 +284,9 @@ New handwritten versions enter before step 1: `app_build/ingest_version.py PHOTO
 (or `--piece new`) straightens the photo, cleans it and finds line boxes, staged as
 needs-transcription; then a transcription; then `--text-file`; then the rebuild. The copyright
 deposit generator is `release/copyright/make_deposit.py` (up to 10 piece ids; it refuses
-unverified pieces unless overridden). Neither script is in the repository.
+unverified pieces, or gives them a scan-only copy with `--allow-unverified`), rebuilt on 2026-12-01
+([docs/copyright-deposit.md](docs/copyright-deposit.md)). `ingest_version.py` is not in the repository;
+`tools/source_foundation.py ingest-photo` covers new-version photos.
 
 Constraints any rebuild must keep:
 
@@ -292,15 +311,31 @@ working drive, Desktop, Documents, Downloads and iCloud Drive. None were found. 
 and OneDrive folders under `~/Library/CloudStorage` could not be read by the searching agent.
 When copies are supplied, add them under `archive/`, `font/` and `tools/` and update this
 section: mark each script as in the repository and record a `--dry-run` that was actually run.
+`ingest_fillin.py` has since been rebuilt as `tools/fillin_font.py` (photographs of the filled-in
+`claude/fillin_sheet.pdf` to a separate test font; [docs/font-fillin.md](docs/font-fillin.md)).
 
 ## Not in this repository yet
 
 The first build sessions' working folders — transcripts, `archive/` (journal.json, pieces.json,
 manifest of originals), `font/` (OTF/WOFF2 sources, fill-in sheet), and the build/ingest scripts
-(`app_build/`, `review_build/`, `release/copyright/make_deposit.py`) — were not preserved in
+(`app_build/`, `review_build/`, the original `release/copyright/make_deposit.py`) — were not preserved in
 retrievable form. This repository was seeded from the published outputs of the two artifacts on
 2026-10-27. If copies exist on the author's machine they belong in `archive/`, `font/`
 and `tools/`; otherwise the tooling is rebuilt here against `site/data/j.json`.
+
+Rebuilt so far:
+
+- **Archive bundle** — `python3 tools/archive_bundle.py build` writes the bundle to the
+  git-ignored `archive-bundle/` folder from `source/canonical.json`, `studio/data/review.json` and
+  the page images: one plain-text and one Markdown file per page, the whole notebook in one file of
+  each, `journal.json` (pages, blocks and lines in notebook order; every piece with its draft group),
+  `flagged.json` (the 32 visibility-flagged pages), copies of the page images and the 2015 spreads,
+  and `MANIFEST.sha256`. Author corrections from the studio replace the transcribed text and are
+  marked; the writing recovered from the spreads on the 8 cut-off pages is marked as such.
+  `python3 tools/archive_bundle.py verify` checks a bundle against its manifest. The bundle carries
+  unpublished line text: it is never written under a published folder and is not committed. The
+  SHA-256 of the 2015 originals cannot be recomputed here: those files are not in this repository;
+  the manifest covers the preserved page images instead.
 
 ## Rights
 
@@ -324,6 +359,9 @@ repository:
   public-safe metadata: witness IDs/UUIDs, SHA-256 digests, timestamps, camera model, scores,
   statuses and piece IDs. Raw note text, raw OCR text, private titles/folders and `local_path`
   never cross into them.
+
+Every related `4444J99` repository and its actual seam with this one (wired, contract or none) is in
+[docs/ecosystem.md](docs/ecosystem.md).
 
 The published site lives in **`4444J99/versforms`** and is deployed by Cloudflare Pages. Only
 pieces listed in `release/public.json` go there:

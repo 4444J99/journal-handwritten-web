@@ -1,0 +1,35 @@
+{
+  "schema": "versforms.press-packet.v1",
+  "is_template": true,
+  "author_copy": {
+    "project_description": {
+      "text": null,
+      "author_source": null,
+      "decided_at": null
+    },
+    "bio": {
+      "text": null,
+      "author_source": null,
+      "decided_at": null
+    },
+    "contact_route": {
+      "text": null,
+      "author_source": null,
+      "decided_at": null
+    },
+    "press_note": {
+      "text": null,
+      "author_source": null,
+      "decided_at": null
+    },
+    "quote_or_interview_limits": {
+      "text": null,
+      "author_source": null,
+      "decided_at": null
+    }
+  },
+  "public_url": null,
+  "release_receipts": [],
+  "assets": [],
+  "targets": []
+}

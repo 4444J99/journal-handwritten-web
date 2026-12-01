@@ -25,7 +25,8 @@ produce dead code. The store equivalent of Expansion B is:
 - `pub_status` (`draft` / `preview` / `public`) → a field on the stratum
   document in its `vf_docs` collection, not a column.
 - `diff_from_parent_json` → a cached field on the stratum document, produced
-  by the deterministic token-level diff when a later step builds it.
+  by the deterministic token-level diff in `tools/variorum_diff.py` (step 4;
+  see "The inter-strata diff" below).
 - `apparatus_notes` → documents in their own `vf_docs` collection, each
   carrying `anchor_start` / `anchor_end` / `target_coord` as micro-addresses
   (see `variorum-coordinates.md`); the validator in
@@ -75,3 +76,34 @@ not this one).
   tokenization, coordinates, chars, punctuation — is stdlib-only and always
   runs. A word node with empty `morphemes` means "not enriched", never
   "has no morphemes".
+
+## The inter-strata diff (step 4)
+
+`tools/variorum_diff.py` compares a parent stratum's AST with a child's and
+writes `versforms.variorum-diff.v1`, the `diff_from_parent_json` field. It
+records what changed and nothing else: no commentary, no judgement. Human
+apparatus notes stay a separate layer on top.
+
+- **Matching.** Words are matched on their text with
+  `difflib.SequenceMatcher` (autojunk off), so the result depends only on
+  the two word sequences and is identical on every run.
+- **Operations.** `substitute`, `insert`, `delete` over `W[nn]` units, in
+  the parent's reading order; `repunctuate` when a matched word's attached
+  punctuation differs. Each op lists the `parent` and `child` coordinates
+  (both resolve with `tools/validate_coord.py`) and the surface forms.
+- **Morphemes.** A one-for-one substitution where both words carry
+  morphemes also gets a `.m[nn]` breakdown. Unenriched words (empty
+  `morphemes`) get none, because an empty list means "not enriched".
+- **Relineation.** Lines are not compared directly. A word that moves to
+  another line keeps its match; `summary.relined` counts such words.
+- **Guards.** Different pieces, or a child whose `parent_stratum_id` names
+  another stratum, are refused (exit 2).
+
+```
+python3 tools/variorum_diff.py --piece p001 --parent-version p001-diary1-0 --version p001-diary62a-0 --out diff.json
+python3 tools/variorum_diff.py --parent-ast r0.json --child-ast r1.json --embed r1-with-diff.json
+```
+
+Output contains line text, so write it outside the repository. Versions
+carrying `[[ins: …]]` / `[[struck: …]]` markup are compared as tokenized,
+literally, as the builder's known limitation above states.
