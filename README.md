@@ -171,6 +171,7 @@ studio/                   review studio and private workbenches (Cloudflare rout
   img/thumbs/             thumbnails                              123
                           full scans and spreads are shared from site/img/p, site/img/s
 docs/plan.md              project plan, versioned copy of the Project doc
+docs/phone-acceptance.md  iPhone checks: emulated (tests/reader-phone.test.mjs) and by hand on a device
 claude/                   the claude.ai Project's text documents: plan.md (the Project doc), 12 research reports, 5 PDFs
 tools/check.py            integrity check: every referenced file present + checksums
 tools/source_foundation.py canonical source, reviews, rebuild, photo staging, backup/restore

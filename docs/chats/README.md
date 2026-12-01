@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Phone acceptance for the reader](2026-12-01-phone-acceptance.md) | Issue #14: `tests/reader-phone.test.mjs` (four emulated iPhones: clean load, no sideways scroll, work alone at rest, 44 px launcher, tap open/close) and `docs/phone-acceptance.md` (hands-on iPhone checklist for the author). |
 | 2026-12-01 | [Separate identity: name guard](2026-12-01-separate-identity-name-guard.md) | Issue #4: facsimile packages refuse the music project's name (caption, alt, tags, `card.json`, slide bytes); `public_audit.py` reports it; `set-C.json` archive names the zip only. |
 | 2026-12-01 | [Linguistic packet](2026-12-01-linguistic-packet.md) | Issue #12: `tools/linguistic_packet.py` exports an exact-source packet for the roots-and-glyphs phase and verifies returned spans (exact substring, code-point offsets, grapheme boundaries); language, script and the LingFrame side stay with the author. |
 | 2026-12-01 | [Installable app](2026-12-01-installable-app.md) | Issue #40: public build writes `manifest.webmanifest`, icons from the author's crown mark and `sw.js`, and links them, so the site installs as an app; `sw.js` install tolerates the embedded font. |
