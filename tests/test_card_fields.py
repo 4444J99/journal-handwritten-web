@@ -36,32 +36,41 @@ def every_field(node, path="record"):
         yield from every_field(v, f"{path}.{k}")
 
 
-class Prosody(unittest.TestCase):
-    def test_counts_and_shape(self):
-        # vowel groups: "one" counts 2 (o, e), "b" 1 (the floor), "beautiful" 3 (eau, i, u)
-        p = cf.prosody([["one two three", "four"], ["a b", "beautiful day"]])
-        self.assertEqual(p["lines"]["value"], 4)
-        self.assertEqual(p["stanzas"]["value"], 2)
-        self.assertEqual(p["stanza_shape"]["value"], {"lines_per_stanza": [2, 2], "kind": "uniform couplet"})
-        self.assertEqual(p["syllables_per_line"]["value"], [[4, 1], [2, 4]])
-        self.assertEqual(p["syllables_per_stanza"]["value"], [5, 6])
-        self.assertEqual(p["syllables_total"]["value"], 11)
-        self.assertEqual(cf.prosody([["x"], ["y", "z"]])["stanza_shape"]["value"]["kind"], "mixed")
+import prosody as pr  # noqa: E402
 
-    def test_syllables_match_the_displayed_card(self):
-        for w in ("youve", "minotaur", "the", "rhythm", "", "1999", "queueing"):
-            self.assertEqual(cf.syllables(w), fp.syllables(w))
+EMPTY_PROSODY = {"counts": {"lines": 0, "stanzas": 0, "syllables": 0}, "syllables_by_stanza": [],
+                 "lines_per_stanza": {"value": [], "kind": None}, "metre": pr.metre_guess([])}
+
+
+class Prosody(unittest.TestCase):
+    def test_record_block_is_read_from_the_prosody_file(self):
+        doc = json.loads((ROOT / "source" / "prosody" / "diary1.json").read_text())
+        p = cf.prosody(doc)
+        self.assertEqual(p["lines"]["value"], 22)
+        self.assertEqual(p["stanzas"]["value"], 6)
+        self.assertEqual(p["stanza_shape"]["value"], {"lines_per_stanza": [3, 4, 4, 4, 3, 4], "kind": "mixed"})
+        self.assertEqual(p["syllables_per_line"]["value"], doc["syllables_by_stanza"])
+        self.assertEqual(p["syllables_per_stanza"]["value"], [10, 11, 20, 21, 21, 20])
+        self.assertEqual(p["syllables_total"]["value"], 103)
+        self.assertEqual(p["metre"]["value"], doc["metre"])
+        self.assertIn("tools/prosody.py", p["syllables_total"]["provenance"])
+
+    def test_no_counting_of_its_own(self):
+        # the single source (#256): neither the card nor its record counts syllables
+        self.assertFalse(hasattr(cf, "syllables"))
+        self.assertFalse(hasattr(fp, "syllables"))
+        self.assertFalse(hasattr(cf, "metre_guess"))
 
     def test_metre_guess_states_confidence_as_numbers(self):
-        reg = cf.metre_guess([10, 10, 11, 9, 10, 10, 12, 10])
+        reg = pr.metre_guess([10, 10, 11, 9, 10, 10, 12, 10])
         self.assertEqual((reg["guess"], reg["mode"], reg["length"]), ("regular", 10, "pentameter"))
         self.assertEqual(reg["confidence"], 0.875)
-        irr = cf.metre_guess([2, 9, 4, 12, 1, 7, 15, 3])
+        irr = pr.metre_guess([2, 9, 4, 12, 1, 7, 15, 3])
         self.assertEqual(irr["guess"], "irregular")
         self.assertIsNone(irr["length"])
         self.assertGreater(irr["confidence"], 0.5)
-        self.assertEqual(cf.metre_guess([8, 8])["guess"], "undetermined")
-        self.assertEqual(cf.metre_guess([])["confidence"], 0.0)
+        self.assertEqual(pr.metre_guess([8, 8])["guess"], "undetermined")
+        self.assertEqual(pr.metre_guess([])["confidence"], 0.0)
         for g in (reg, irr):
             self.assertIsInstance(g["confidence"], float)
 
@@ -138,7 +147,7 @@ class DateEstimate(unittest.TestCase):
             self.assertIsNone(cf.parse_estimate(bad), bad)
         d = cf.date_estimate({"written": "2014-05-24/2014-05-24"}, [], None)
         self.assertEqual(d["precision"]["value"], "day")
-        rec = cf.build_record(stanzas=[], tval={"written": "2014-05-24/2014-05-24", "written.place": "Springfield",
+        rec = cf.build_record(prosody_doc=EMPTY_PROSODY, tval={"written": "2014-05-24/2014-05-24", "written.place": "Springfield",
                                                 "scanned": None}, set_doc={}, piece_ids=[], chron=None,
                               cache={"source": {"name": "s", "url": "u"}, "entries": {"2014-05-24|Springfield": {"t": 1}}},
                               card_keys=[])

@@ -157,6 +157,7 @@ def measure(inp: fp.Inputs, page_id: str, date: str) -> Page:
         img = im.convert("RGB")
     gray = np.asarray(img.convert("L"))
     blocks = fp.page_blocks(inp, page_id)
+    counted = fp.prosody.by_line(fp.page_prosody(inp, page_id))
     lines, texts = [], []
     for s, ls in enumerate(blocks):
         for ln in ls:
@@ -169,7 +170,7 @@ def measure(inp: fp.Inputs, page_id: str, date: str) -> Page:
             x1, y1, x2, y2 = px_box(box, img.size)
             crop = gray[y1:y2, x1:x2]
             ink = float((crop < fp.INK_THRESHOLD).mean()) if crop.size else 0.0
-            lines.append(Line(tuple(box), s, sum(fp.syllables(w) for w in words), words, ink))
+            lines.append(Line(tuple(box), s, counted[ln["id"]]["syllables"], words, ink))
     if not lines:
         raise Refused(f"{page_id} has no measured lines")
     card = fp.build_card(inp, page_id, date, scan_bytes, img)
@@ -982,7 +983,9 @@ def build(inp: fp.Inputs, page_id: str, date: str, out_dir: Path, lengths=LENGTH
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + fp.SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / fp.SET_FILE.name).read_bytes()),
-                   "tools/fonts/" + fp.FONT.name: sha256_bytes(fp.FONT.read_bytes())},
+                   "tools/fonts/" + fp.FONT.name: sha256_bytes(fp.FONT.read_bytes()),
+                   rel(fp.prosody.path_for(inp.root, page_id)):
+                       sha256_bytes(fp.prosody.path_for(inp.root, page_id).read_bytes())},
         "reviews": {"source": "studio export" if inp.db_dir is not None else "source/canonical.json",
                     "count": len(inp.reviews),
                     "sha256": sha256_bytes(json.dumps(inp.reviews, sort_keys=True).encode())},

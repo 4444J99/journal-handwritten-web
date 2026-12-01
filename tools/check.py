@@ -456,6 +456,13 @@ def main() -> int:
     problems += len(translation_problems)
     print(f"translations: {len(translation_problems)} problem(s)")
 
+    import prosody  # the single source of every page's prosody (#256): present, well-formed, current
+    prosody_problems = prosody.run_check(ROOT)
+    for p in prosody_problems:
+        print(f"PROSODY {p}  (python3 tools/prosody.py write)")
+    problems += len(prosody_problems)
+    print(f"prosody: {len(prosody_problems)} problem(s)")
+
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
 

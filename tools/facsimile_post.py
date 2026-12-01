@@ -67,6 +67,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import card_fields  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
+import prosody  # noqa: E402
 
 TOOL_VERSION = "facsimile-post/2"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
@@ -89,6 +90,7 @@ KEY_COL, VAL_COL, WRAP = 3, 19, 25   # in character cells: row number, key, valu
 BACKDROP_DIM, BACKDROP_BLUR = 0.55, 6
 JPEG = dict(quality=92, subsampling=0, optimize=False, progressive=False)
 INK_THRESHOLD = 120
+SYLLABLE_BASIS = "CMU, else vowel groups"   # tools/prosody.py: dictionary first, vowel groups for a word it lacks
 DOMAINS = ("object", "time", "scan", "text", "prosody", "planets", "state")
 OUTPUT_NAMES = ("caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json")
 # Every field the card carries, per domain, in card order. build_card() writes exactly these
@@ -184,33 +186,21 @@ def load_export(path: Path) -> dict:
 
 # ------------------------------------------------------------------ measurements
 
-def syllables(word: str) -> int:
-    """Vowel groups (a, e, i, o, u, y). Deterministic and dependency-free; the card names the basis."""
-    w = re.sub(r"[^a-z]", "", word.lower())
-    if not w:
-        return 0
-    return max(1, len(re.findall(r"[aeiouy]+", w)))
-
-
 def line_text(inp: Inputs, line: dict) -> tuple[str, str]:
     """(text, status) for a line: the author's correction when there is one, else the machine reading."""
-    rv = inp.reviews.get(line["id"])
-    original = line.get("originalText") or ""
-    if isinstance(rv, dict) and rv.get("original") == original:
-        if rv.get("status") == "corrected" and isinstance(rv.get("text"), str):
-            return rv["text"], "corrected"
-        if rv.get("status") == "confirmed":
-            return original, "confirmed"
-    return original, "unverified"
+    return prosody.line_text(inp.reviews, line)
 
 
 def page_blocks(inp: Inputs, page_id: str) -> list[list[dict]]:
-    out = []
-    for bid in inp.pages[page_id]["blockIds"]:
-        ls = [inp.lines[i] for i in inp.blocks[bid].get("lineIds", []) if i in inp.lines]
-        if ls:
-            out.append(ls)
-    return out
+    return prosody.page_blocks(inp.canon, page_id)
+
+
+def page_prosody(inp: Inputs, page_id: str) -> dict:
+    """The page's measurements from source/prosody/<page>.json (tools/prosody.py), refused when stale."""
+    try:
+        return prosody.for_page(inp.root, inp.canon, inp.reviews, page_id)
+    except prosody.Refused as e:
+        raise Refused(str(e))
 
 
 def ink_cover(img: Image.Image) -> float:
@@ -295,7 +285,7 @@ def record_rows(record: dict, entered) -> dict:
     rows["prosody"] = [
         ("domain", "prosody"),
         ("shape", " ".join(x for x in (shape.get("kind"), " ".join(str(n) for n in lps)) if x) or None),
-        ("syllables", syl or None), ("syllables.basis", "vowel groups" if syl else None),
+        ("syllables", syl or None), ("syllables.basis", SYLLABLE_BASIS if syl else None),
         ("per.stanza", " ".join(str(n) for n in val(pr["syllables_per_stanza"]) or []) or None),
         ("total", val(pr["syllables_total"]) if syl else None),
         ("metre", " ".join(x for x in (metre.get("guess"), metre.get("length")) if x) or None),
@@ -327,12 +317,10 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     page = inp.pages[page_id]
     sp = (page.get("reader") or {}).get("sp") or {}
     vf = inp.vf(page_id)
-    blocks = page_blocks(inp, page_id)
-    texts = [[line_text(inp, l) for l in ls] for ls in blocks]
-    flat = [t for ls in texts for t in ls]
-    words = sum(len(t.split()) for t, _ in flat)
-    chars = sum(len(t.replace(" ", "")) for t, _ in flat)
-    confirmed = sum(1 for _, s in flat if s in ("confirmed", "corrected"))
+    pros = page_prosody(inp, page_id)
+    counts = pros["counts"]
+    confirmed = sum(1 for ls in page_blocks(inp, page_id) for ln in ls
+                    if line_text(inp, ln)[1] in ("confirmed", "corrected"))
     open_notes = len((page.get("reader") or {}).get("u") or [])
     items = inp.items_on(page_id)
     related = sorted({inp.vf(v["page"]) for it in items for v in it["versions"]
@@ -349,7 +337,7 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     tval.update(spread_over)
 
     record = card_fields.build_record(
-        stanzas=[[t for t, _ in ls] for ls in texts], tval=tval, set_doc=inp.set,
+        prosody_doc=pros, tval=tval, set_doc=inp.set,
         piece_ids=sorted(it["id"] for it in items), chron=inp.chronology, cache=inp.weather,
         card_keys=[f"{d}.{k}" for d in DOMAINS for k in CARD_FIELDS[d]], page_id=page_id,
         provenance={"object.id": inp.vf_provenance()})
@@ -364,11 +352,12 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
         "scan": computed["scan"],
         "text": [("domain", "text"), ("piece", " ".join(sorted(it["id"] for it in items)) or None),
                  ("genre", " · ".join(kinds) or None), ("related", " ".join(related) or None),
-                 ("stanzas", len(blocks)), ("lines", len(flat)), ("words", words), ("characters", chars),
+                 ("stanzas", counts["stanzas"]), ("lines", counts["lines"]), ("words", counts["words"]),
+                 ("characters", counts["characters"]),
                  ("ink.cover", "%.1f%%" % (100 * ink_cover(img)))],
         "prosody": computed["prosody"],
         "planets": computed["planets"],
-        "state": [("domain", "state"), ("rev", "1"), ("rev.date", date), ("confirmed", f"{confirmed}/{len(flat)}"),
+        "state": [("domain", "state"), ("rev", "1"), ("rev.date", date), ("confirmed", f"{confirmed}/{counts['lines']}"),
                   ("open", open_notes), ("readers", s_state.get("readers", "0")),
                   ("text", s_state.get("text", "link in bio"))],
     }
@@ -598,7 +587,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
-                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path)
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path,
+                                                                     prosody.path_for(inp.root, page_id))
                       if p.is_file()}},
         "studio_export_reviews": len(inp.reviews) if inp.db_dir is not None else None,
         "files": {p.name: sha256_bytes(p.read_bytes()) for p in sorted(out_dir.iterdir())
