@@ -90,8 +90,15 @@ class PacketDryRun(unittest.TestCase):
             # 10 + translations-layer.mjs (#227) + search-layer.mjs, data/search.json (#258)
             # + reader-facsimile.mjs and the released page's data/cards.json (#251)
             # + feed.xml and sitemap.xml (#281)
-            self.assertEqual(len(first["preview"]["files"]), 17)
+            # + manifest.webmanifest, sw.js and four icons/ (installable app, #40)
+            # + data/scans.json and one img/w/<hash>.webp per mapped scan (WebP scan tier, #29)
             paths = [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]]
+            webp = sorted(f for f in paths if f.startswith("img/w/"))
+            self.assertEqual(len(paths) - len(webp), 24)
+            self.assertIn("data/scans.json", paths)
+            mapped = json.loads((Path(tmp) / "one/preview/data/scans.json").read_text())["files"]
+            self.assertEqual(webp, sorted(e["src"] for e in mapped.values()))
+            self.assertTrue(all(rel in paths for rel in mapped), "every WebP stands for a JPEG in the preview")
             self.assertIn("feed.xml", paths)
             self.assertIn("sitemap.xml", paths)
             self.assertIn("reader-facsimile.mjs", paths)

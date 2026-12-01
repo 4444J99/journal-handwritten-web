@@ -563,13 +563,90 @@ def make_reel(out: Path, a: Image.Image, b: Image.Image, piece_id: str,
     }
 
 
-def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict) -> dict:
-    """9:16 assembly: recorded-ink reveal over a page, plus two loop slots.
+# Intended loop lengths of the two clip layers (author, #68: photo loops like a
+# Live Photo, background loops too). The composite is their LCM, 9 s.
+CLIP_LAYERS = {"photo": 3.0, "background": 4.5}
+STORY_PHOTO_BOX = (W9 - 372 - 74, 176, 372, 462)  # x, y, width, height
+STORY_PHOTO_RADIUS = 28
 
-    The background and photo layers are still-image stand-ins, not recordings.
-    They are deliberately labelled provisional; the finished sample needs the
-    author's Live Photo / video clips.
+
+def probe_duration(path: Path) -> float:
+    """Container duration of a video clip in seconds (ffprobe)."""
+    res = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True)
+    try:
+        value = float(res.stdout.strip())
+    except ValueError:
+        value = 0.0
+    if res.returncode != 0 or not value > 0:
+        raise ValueError(f"not a readable video clip: {path.name}")
+    return value
+
+
+def clip_source(layer: str, path: Path) -> dict:
+    """Provenance of an author clip: file name, bytes and hash; never its local path."""
+    return {"kind": "author-clip", "layer": layer, "source": f"author-clip:{layer}",
+            "file_name": path.name, "source_sha256": sha256(path),
+            "bytes": path.stat().st_size}
+
+
+def decode_clip(path: Path, width: int, height: int, loop_seconds: float) -> list:
+    """Decode up to `loop_seconds` of a clip at FPS, cover-fitted to width x height.
+
+    A clip shorter than the intended loop loops at its own length; the caller
+    records the actual loop. Rotation metadata is applied by ffmpeg.
     """
+    probe_duration(path)
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-t", f"{loop_seconds:.3f}",
+             "-an", "-vf",
+             f"fps={FPS},scale={width}:{height}:force_original_aspect_ratio=increase,"
+             f"crop={width}:{height},setsar=1",
+             str(Path(tmp) / "c%05d.png")],
+            check=True)
+        names = sorted(Path(tmp).glob("c*.png"))
+        frames = []
+        for name in names[:round(loop_seconds * FPS)]:
+            with Image.open(name) as im:
+                frames.append(im.convert("RGB"))
+    if not frames:
+        raise ValueError(f"no video frames decoded from clip: {path.name}")
+    return frames
+
+
+def rounded_mask(width: int, height: int, radius: int) -> Image.Image:
+    mask = Image.new("L", (width, height), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, width - 1, height - 1], radius=radius, fill=255)
+    return mask
+
+
+def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict,
+               clips: dict | None = None) -> dict:
+    """9:16 assembly: recorded-ink reveal over a page, plus two loop layers.
+
+    `clips` maps "photo" and/or "background" to the author's own Live Photo or
+    video files. A layer without a clip is a still stand-in, labelled
+    provisional; the assembly is finished only when both clips are supplied.
+    """
+    clips = dict(clips or {})
+    unknown = set(clips) - set(CLIP_LAYERS)
+    if unknown:
+        raise ValueError(f"unknown clip layer(s): {sorted(unknown)}")
+    clip_frames = {}
+    clip_meta = {}
+    for layer, path in sorted(clips.items()):
+        path = Path(path)
+        if not path.is_file():
+            raise ValueError(f"{layer} clip not found: {path.name}")
+        if layer == "photo":
+            w, h = STORY_PHOTO_BOX[2], STORY_PHOTO_BOX[3]
+        else:
+            w, h = W9, H9
+        clip_frames[layer] = decode_clip(path, w, h, CLIP_LAYERS[layer])
+        clip_meta[layer] = clip_source(layer, path)
     out.mkdir(parents=True, exist_ok=True)
     layers = out / "layers"
     layers.mkdir(parents=True, exist_ok=True)
@@ -583,7 +660,11 @@ def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict) ->
     bg = fit_cover(page_crop, W9, H9).filter(ImageFilter.GaussianBlur(22))
     bg = ImageEnhance.Brightness(bg).enhance(0.72)
     bg = add_paper_wash(bg, 0.08)
-    bg.save(layers / "00-background-provisional.jpg", quality=JPEG_QUALITY)
+    if "background" in clip_frames:
+        clip_frames["background"][0].save(layers / "00-background-clip-first-frame.jpg",
+                                          quality=JPEG_QUALITY)
+    else:
+        bg.save(layers / "00-background-provisional.jpg", quality=JPEG_QUALITY)
 
     # page card
     card = fit_contain(page_crop, W9 - 96, H9 - 366)
@@ -594,13 +675,19 @@ def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict) ->
     page_layer.save(layers / "01-page-recorded-ink.png")
 
     # photo slot (top-right), transparent, clearly a slot in the assembly
+    sx, sy, sw, sh = STORY_PHOTO_BOX
+    photo_mask = rounded_mask(sw, sh, STORY_PHOTO_RADIUS)
     slot = Image.new("RGBA", (W9, H9), (0, 0, 0, 0))
-    d = ImageDraw.Draw(slot)
-    sw, sh = 372, 462
-    sx, sy = W9 - sw - 74, 176
-    d.rounded_rectangle([sx, sy, sx + sw, sy + sh], radius=28,
-                        fill=(255, 255, 255, 24), outline=(40, 36, 30, 150), width=3)
-    slot.save(layers / "02-photo-slot-empty.png")
+    if "photo" in clip_frames:
+        first = clip_frames["photo"][0].convert("RGBA")
+        first.putalpha(photo_mask)
+        slot.alpha_composite(first, (sx, sy))
+        slot.save(layers / "02-photo-clip-first-frame.png")
+    else:
+        d = ImageDraw.Draw(slot)
+        d.rounded_rectangle([sx, sy, sx + sw, sy + sh], radius=STORY_PHOTO_RADIUS,
+                            fill=(255, 255, 255, 24), outline=(40, 36, 30, 150), width=3)
+        slot.save(layers / "02-photo-slot-empty.png")
 
     # composite preview frame (still) with technical slot visible only in QA
     preview = bg.copy()
@@ -644,12 +731,16 @@ def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict) ->
     line_dur = write_seconds / max(1, len(line_rects))
     for i in range(n):
         t = i / FPS
-        # background provisional drift (ordinary scan movement, not a clip)
-        z = 1.0 + 0.018 * math.sin(2 * math.pi * t / duration)
-        bw, bh = round(W9 * z), round(H9 * z)
-        bframe = bg.resize((bw, bh), Image.Resampling.LANCZOS)
-        bframe = bframe.crop(((bw - W9) // 2, (bh - H9) // 2,
-                              (bw - W9) // 2 + W9, (bh - H9) // 2 + H9))
+        if "background" in clip_frames:
+            seq = clip_frames["background"]
+            bframe = seq[i % len(seq)]
+        else:
+            # background provisional drift (ordinary scan movement, not a clip)
+            z = 1.0 + 0.018 * math.sin(2 * math.pi * t / duration)
+            bw, bh = round(W9 * z), round(H9 * z)
+            bframe = bg.resize((bw, bh), Image.Resampling.LANCZOS)
+            bframe = bframe.crop(((bw - W9) // 2, (bh - H9) // 2,
+                                  (bw - W9) // 2 + W9, (bh - H9) // 2 + H9))
         # page mask: reveal the recorded ink line by line
         mask = Image.new("L", (W9, H9), 0)
         md = ImageDraw.Draw(mask)
@@ -670,11 +761,16 @@ def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict) ->
         from PIL import ImageChops
         pframe.putalpha(ImageChops.multiply(alpha, mask))
         frame.paste(pframe, (0, 0), pframe)
-        # photo slot outline, not a recorded clip
-        frame.paste(slot, (0, 0), slot)
+        if "photo" in clip_frames:
+            seq = clip_frames["photo"]
+            frame.paste(seq[i % len(seq)], (sx, sy), photo_mask)
+        else:
+            # photo slot outline, not a recorded clip
+            frame.paste(slot, (0, 0), slot)
         frame.convert("RGB").save(frames_dir / f"f{i:04d}.png")
 
-    mp4 = out / f"{cfg['piece_id']}-story-assembly-provisional-1080x1920.mp4"
+    finished = set(clip_frames) == set(CLIP_LAYERS)
+    mp4 = out / story_movie_name(cfg["piece_id"], finished)
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
          "-i", str(frames_dir / "f%04d.png"), "-c:v", "libx264", "-threads", "2",
@@ -692,21 +788,20 @@ def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict) ->
         "geometry": src.geometry(primary_blocks),
         "geometry_note": "Only recorded line boxes are revealed; unmeasured lines remain unknown.",
         "layers": [
-            {"order": 3, "name": "background", "kind": "clip slot",
-             "intended_loop_seconds": 4.5, "supplied": False,
-             "provisional": "still scan with slow drift; ordinary scan movement"},
+            clip_layer_spec(3, "background", clip_frames, clip_meta, n,
+                            "still scan with slow drift; ordinary scan movement"),
             {"order": 2, "name": "page", "kind": "recorded handwriting",
              "intended_loop_seconds": 9.0, "supplied": True,
              "provisional": False,
              "method": "mask sweep over j.json line boxes; actual scan ink, not reconstructed strokes"},
-            {"order": 1, "name": "photo", "kind": "clip slot",
-             "intended_loop_seconds": 3.0, "supplied": False,
-             "provisional": "empty rounded slot in the assembly preview"},
+            clip_layer_spec(1, "photo", clip_frames, clip_meta, n,
+                            "empty rounded slot in the assembly preview"),
         ],
-        "missing_clips": [
-            "original Live Photo / video for the photo layer (3 s loop)",
-            "original video/wallpaper loop for the background layer (4.5 s loop)",
-        ],
+        "missing_clips": [text for layer, text in (
+            ("photo", "original Live Photo / video for the photo layer (3 s loop)"),
+            ("background", "original video/wallpaper loop for the background layer (4.5 s loop)"),
+        ) if layer not in clip_frames],
+        "finished": finished,
         "artistic_decision": (
             "Reconstructed stroke animation is not produced. The write-on is a "
             "mask reveal of recorded scan ink; stroke tracing would be a new "
@@ -717,8 +812,32 @@ def make_story(out: Path, src: SourcePackage, avatar: Path | None, cfg: dict) ->
     return {
         "file": mp4.name, "spec": "assembly-spec.json",
         "width": W9, "height": H9, "fps": FPS, "duration_seconds": duration,
-        "audio": "none", "finished": False,
+        "audio": "none", "finished": finished,
+        "clip_sources": [clip_meta[k] for k in sorted(clip_meta)],
     }
+
+
+def story_movie_name(piece_id: str, finished: bool) -> str:
+    state = "" if finished else "-provisional"
+    return f"{piece_id}-story-assembly{state}-1080x1920.mp4"
+
+
+def clip_layer_spec(order: int, layer: str, clip_frames: dict, clip_meta: dict,
+                    composite_frames: int, stand_in: str) -> dict:
+    """Spec entry for a clip layer: the supplied clip and its actual loop, or the stand-in."""
+    spec = {"order": order, "name": layer, "kind": "clip slot",
+            "intended_loop_seconds": CLIP_LAYERS[layer]}
+    if layer not in clip_frames:
+        spec.update(supplied=False, provisional=stand_in)
+        return spec
+    loop = len(clip_frames[layer])
+    meta = clip_meta[layer]
+    spec.update(supplied=True, provisional=False,
+                clip={"file_name": meta["file_name"], "sha256": meta["source_sha256"],
+                      "bytes": meta["bytes"]},
+                loop_frames=loop, loop_seconds=round(loop / FPS, 4),
+                repeats_cleanly=composite_frames % loop == 0)
+    return spec
 
 
 # --------------------------------------------------------------------------
@@ -1084,10 +1203,10 @@ def prune_stale(out: Path, cfg: dict) -> list[str]:
     pid = cfg["piece_id"]
     removed = []
     expected_reel = f"{pid}-version-reel-1080x1920.mp4"
-    expected_story = f"{pid}-story-assembly-provisional-1080x1920.mp4"
+    expected_story = story_movie_name(pid, bool(cfg.get("_story_finished")))
     patterns = [
         (out / "reel", "*-version-reel-1080x1920.mp4", {expected_reel}),
-        (out / "story", "*-story-assembly-provisional-1080x1920.mp4", {expected_story}),
+        (out / "story", "*-story-assembly*-1080x1920.mp4", {expected_story}),
     ]
     for d, pat, keep in patterns:
         if not d.exists():
@@ -1168,17 +1287,23 @@ def output_provenance(src: SourcePackage, rel: str):
             return "reel-poster", a
         return "reel", a + b
     if rel.startswith("story/"):
+        clip = {c["layer"]: c for c in cfg.get("_story_clips", [])}
+        clips = [clip[k] for k in sorted(clip)]
         if rel.endswith("02-photo-slot-empty.png"):
             return "story-placeholder", []
+        if rel.endswith("02-photo-clip-first-frame.png"):
+            return "story-layer", [clip["photo"]]
+        if rel.endswith("00-background-clip-first-frame.jpg"):
+            return "story-layer", [clip["background"]]
         if "/_frames/" in rel:
-            return "story-frame", [primary]
+            return "story-frame", [primary] + clips
         if "/layers/" in rel:
             return "story-layer", [primary]
         if rel.endswith("assembly-frame-provisional.jpg"):
             return "story-preview", [primary] + identity
         if rel.endswith(".json"):
-            return "story-specification", [primary]
-        return ("story-poster" if "poster" in rel else "story"), [primary]
+            return "story-specification", [primary] + clips
+        return ("story-poster" if "poster" in rel else "story"), [primary] + clips
     if rel.startswith("qa/phone-390/"):
         return "qa-preview", still(Path(rel).stem)
     if rel.startswith("qa/") or rel == "MANIFEST.md":
@@ -1237,6 +1362,12 @@ def build_manifest(src: SourcePackage, out: Path, cfg: dict, stills: dict,
     for e in source_inputs:
         path = src._resolve(e["path"])
         e.update(sha256=sha256(path), bytes=path.stat().st_size)
+    for c in story.get("clip_sources", []):
+        source_inputs.append({"path": c["source"], "role": f"author clip ({c['layer']} layer)",
+                              "file_name": c["file_name"], "sha256": c["source_sha256"],
+                              "bytes": c["bytes"]})
+    missing = [m for m in cfg["missing"]
+               if not (story.get("finished") and "Live Photo / video clips" in m)]
     report = {
         "schema": "t07.media-kit-manifest.v2",
         "generated_at": iso_now(),
@@ -1268,7 +1399,7 @@ def build_manifest(src: SourcePackage, out: Path, cfg: dict, stills: dict,
             "per_asset": {"stills": clear["default"], "motion": clear["motion"],
                           "widget_tiles": clear["widget"], "downloadable_kit": clear["download"],
                           "identity": clear["identity"]}},
-        "qa": qa, "missing": cfg["missing"],
+        "qa": qa, "missing": missing,
         "substitution": {"config": cfg["_config_name"], "same_code_path": True,
                          "second_piece_check": "production/tools/check_substitution.py"},
     }
@@ -1362,7 +1493,15 @@ def main():
     ap.add_argument("--no-motion", action="store_true",
                     help="skip the Reel and 9:16 encodes (stills/widgets only)")
     ap.add_argument("--no-ocr", action="store_true")
+    ap.add_argument("--photo-clip", default=None,
+                    help="author's Live Photo / video for the 9:16 photo layer (3 s loop)")
+    ap.add_argument("--background-clip", default=None,
+                    help="author's video / wallpaper loop for the 9:16 background layer (4.5 s loop)")
     args = ap.parse_args()
+    clips = {k: Path(v).resolve() for k, v in
+             (("photo", args.photo_clip), ("background", args.background_clip)) if v}
+    if clips and args.no_motion:
+        ap.error("--photo-clip/--background-clip need the motion outputs; drop --no-motion")
 
     repo = Path(args.repo).resolve()
     cfg_path = Path(args.config).resolve()
@@ -1397,8 +1536,10 @@ def main():
         reel = make_reel(out / "reel", stills["4x5/cover-line.jpg"], b,
                          cfg["piece_id"])
         print("reel:", reel["file"])
-        story = make_story(out / "story", src, avatar, cfg)
-        print("story:", story["file"])
+        story = make_story(out / "story", src, avatar, cfg, clips)
+        cfg["_story_clips"] = story["clip_sources"]
+        cfg["_story_finished"] = story["finished"]
+        print("story:", story["file"], "(finished)" if story["finished"] else "(provisional)")
 
     widget = make_widget_kit(src, out, cfg)
     print(f"widget tiles: {len(widget['tiles'])}")
