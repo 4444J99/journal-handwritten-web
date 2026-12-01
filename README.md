@@ -309,6 +309,8 @@ working drive, Desktop, Documents, Downloads and iCloud Drive. None were found. 
 and OneDrive folders under `~/Library/CloudStorage` could not be read by the searching agent.
 When copies are supplied, add them under `archive/`, `font/` and `tools/` and update this
 section: mark each script as in the repository and record a `--dry-run` that was actually run.
+`ingest_fillin.py` has since been rebuilt as `tools/fillin_font.py` (photographs of the filled-in
+`claude/fillin_sheet.pdf` to a separate test font; [docs/font-fillin.md](docs/font-fillin.md)).
 
 ## Not in this repository yet
 
