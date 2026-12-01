@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Asks across the chat records](2026-12-01-asks-rollup.md) | Issue #389: `tools/asks.py` rolls the `worked` ledgers into `docs/asks.md` (each ask once, newest record wins, waiting-on-the-author first), snapshot in `docs/asks/ledgers.json`; `tests/test_asks.py`. |
 | 2026-12-01 | [Facsimile hand-off batch](2026-12-01-facsimile-handoff-batch.md) | Issue #253: `tools/facsimile_batch.py` writes and checks one folder of ready posts (images, manifest JSON/CSV, HANDOFF.md) in sets of three; times left null for the author. |
 | 2026-12-01 | [Facsimile post: grey single image](2026-12-01-facsimile-grey-single-image.md) | Issue #253: one 1080 x 1350 slide on mid grey with a soft shadow, caption-only card with an opening line, five derived tags, `related` only confirmed links, `judgement.json` (form/mode), limits at 5 tags and 100-character alt. |
 | 2026-12-01 | [Variorum property tests](2026-12-01-variorum-property-tests.md) | Issue #395: seeded property tests for the tokenizer, AST and coordinates (Python and the reader port); fixed dropped non-ASCII letters and `_`, split combining marks, a skipped sentence id, `.s`/`.m` + `.C` resolution and a whitespace mismatch in the port; corpus coordinates unchanged. |
