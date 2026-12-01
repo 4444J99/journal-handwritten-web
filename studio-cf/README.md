@@ -15,6 +15,7 @@ own Cloudflare account, so the studio no longer depends on the artifact:
 | `../studio/cf-adapter.js` | Defines `window.claude.use('db' / 'user' / 'assets')` over the API, only when the page is not inside claude.ai |
 | `import_export.py` | Loads an export directory into D1 (dry run, SQL file, local simulation, remote command printed only) |
 | `export_db.py` | The reverse: writes the same per-document layout from `wrangler d1 execute --json` output or a local persist directory |
+| `backup.py` | `export`: every collection as one dated, checksummed backup file; `restore`: checks identity and integrity, then restores exactly (operator page: `docs/release-daily.md`, "Backing up and restoring the Studio") |
 | `build_dist.py` | Assembles the complete site (page, data, thumbnails **and** full scans) into `dist/` |
 | `tests/` | `node:test` and `unittest` suites, see "Tests" |
 
@@ -410,6 +411,7 @@ python3 -m unittest discover -s studio-cf/tests -p 'test_*.py'
 * `test_import_export.py`: parsing, rejects, escaping (round trip through sqlite3), counts.
 * `test_sqlguard.py`: the vf_-only guard and a scan of the studio's own SQL.
 * `test_export_db.py`: `export_db.py` and the byte-for-byte round trip with the importer.
+* `test_backup.py`: `backup.py` round trip of a realistic dataset, determinism, refusal of another identity's or a damaged file.
 
 Test files, wrangler logs and persisted state go to `STUDIO_CF_SCRATCH` (default
 `/Volumes/Archive4T/Temporary/versforms-work/studio-cf`).

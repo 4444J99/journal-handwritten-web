@@ -192,6 +192,7 @@ tools/corrections.py      validates the log, applies it to every surface that sh
 tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
+tools/share_cards.py      share/<vf>/ link-preview pages and 1200x630 card images of released pieces (docs/share.md)
 tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
 tools/short_links.py      a short link per released piece (/p001/) and the link-in-bio index links/ (docs/short-links.md)
 tools/broadside.py        printable Letter/A4 sheet of each released piece: facsimile, text, card (docs/broadside.md)
@@ -387,6 +388,9 @@ The same build writes `feed.xml` (Atom) and `sitemap.xml` listing the released p
 reader addresses, release dates and catalogue cards ([docs/feeds.md](docs/feeds.md)), a short
 link per released piece (`/p001/`, opening it in the reader) and `links/`, one page listing the
 released pieces newest first for the account's profile link ([docs/short-links.md](docs/short-links.md)).
+It also writes `share/<vf>/index.html` and `share/<vf>.png` for each released piece. These are
+Open Graph and Twitter tags and a 1200 x 630 image of the piece's catalogue card, so a pasted share
+address unfurls ([docs/share.md](docs/share.md)).
 
 The build copies only the pages those pieces sit on, a fresh atlas holding only those pages,
 and data for those pieces. Other pieces' text on a shared page is withheld, but the page scan

@@ -11,6 +11,9 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run for issue #47
   (the full-page slide `tools/facsimile_post.py` builds today). Three columns, newest first, each
   tile the centred 3:4 profile crop; a report of how many pixels of each page fall outside its tile.
   Output outside the repository; nothing chosen (`"chosen": null`).
+- Review follow-up (Codex on #366): withdrawn pages are left out of the grid; the grid keeps the
+  newest current posts (one row by default, `--next N`) rather than the oldest; the manifest records
+  the palette file's hash, which colours treatment 9.
 - `tests/test_grid_preview.py`; section "Profile grid preview" in `docs/facsimile.md`.
 
 ## Author decisions
