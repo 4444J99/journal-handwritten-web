@@ -53,7 +53,7 @@ build, is never moved; an existing archive is never overwritten (a repeat is `vf
 | `gate.txt` | The four-line gate report |
 | `manifest.json` | sha256 of every file and input, the tool and Pillow versions; no paths outside the repository |
 
-`vf-NNNN` is the page's 1-based position in notebook order (`diary1` = `vf-0001`, `diary62a` = `vf-0121`).
+`vf-NNNN` is the page's permanent identifier from `site/data/ids.json` (`diary1` = `vf-0001`, `diary62a` = `vf-0121`: the numbers first given in notebook order, now frozen; a page added later takes the next free number). See `docs/contracts/permanent-ids.md`.
 
 ## Look (treatment 9)
 
