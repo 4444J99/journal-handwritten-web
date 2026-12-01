@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Reader on a slow phone](2026-12-01-reader-slow-phone.md) | #274: `tools/perf_reader.mjs` measurement; scan sizes from `image_tiers.py`, held canvas atlases, lazy thumbnails, no layout shift, font preload and swap; page-by-link 4.4 s to 3.4 s, study 5.4 s to 3.2 s on a slow phone; report in `docs/performance.md`. |
 | 2026-12-01 | [Arrangement-switch measurement harness](2026-12-01-switch-stutter-harness.md) | Issue #13: `tools/measure_switches.mjs` + `tools/switch_probe.js` (lab and real iPhone); zero main-thread layouts; type-content painting stall recorded; boot crash after an early switch fixed. |
 | 2026-12-01 | [Facsimile launch decisions](2026-12-01-facsimile-launch-decisions.md) | Issue #253: page 1 (`diary1`) recorded as posted 2026-11-30 in `posted.json`; the grey single-image, caption-only, derived-tag decisions added to `docs/decisions.md`; tool changes in separate PRs. |
 | 2026-12-01 | [Studio Release tab: Reserve dropped](2026-12-01-studio-reserve-dropped.md) | Issue #28: Sort offers Series and Archive only after #207; earlier Reserve pieces stay withheld and labelled until re-sorted; quota and Reserve-count card removed; `tests/test_release_pools.mjs`. |
