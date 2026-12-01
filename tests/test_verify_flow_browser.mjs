@@ -166,7 +166,8 @@ test('one key confirms one line and advances; a held key confirms nothing more',
   w = await writes(page);
   assert.equal(w.length, 4); assert.equal(w[3].id, ids[1]); assert.equal(w[3].data.status, 'confirmed');
   await page.locator('#vf-done').waitFor();
-  await page.keyboard.press('Enter'); // focus is on Next piece
+  await page.waitForFunction(() => document.activeElement?.id === 'vf-next-piece'); // focused on the next frame
+  await page.keyboard.press('Enter');
   assert.equal(await shownId(page), open[B.id][0], 'Next piece opens the quickest remaining piece');
 });
 
