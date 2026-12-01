@@ -167,7 +167,7 @@ No live state, private whitelist, publication, filing, merge or deployment is ch
 | Handwriting font | Etceter4 Diary (OTF/WOFF2); weak: X, digits, Q Z V K G ! ; " ( ) & | `font/` |
 | Merged piece | Canvas (12 combos, fresh layouts each visit) + book side (Journal, Study, Revisions, Hand↔Font) + version stacks (17 pieces with several drafts). **Version 4 (2026-10-28): interaction fixes, see below** | artifact `1Pcbgrvp7BqfmcYhzZLEss`; `app/`, `app_build/` |
 | Review studio | Line-by-line verification, decisions, new-version photo inbox, **Release tab (v2, 2026-10-27)**; saves to the page's database | artifact `MVognnZQrtRQ6QCMaF7341`; `review/`, `review_build/` |
-| Font fill-in sheet | 2-page template (Letter/A4) + `ingest_fillin.py`; trial builds go to `font/fillin/test/out/` | `font/fillin/` |
+| Font fill-in sheet | 2-page template (Letter; A4 variant not in the repository) + ingest. The original `ingest_fillin.py` is lost; rebuilt 2026-12-01 as `tools/fillin_font.py` (photos → separate test font, optional base font, proof sheet; [docs/font-fillin.md](docs/font-fillin.md)) | `claude/fillin_sheet.pdf`, `tools/fillin_font.py` |
 | Business-model research | Report comparing all monetization routes (2026-10-27) | research report in the chat of that date |
 | Repository | Private `4444J99/journal-handwritten-web` (working name), seeded 2026-10-27 from both artifacts: `site/` (merged piece, deployable), `studio/`, `tools/check.py`, checksums, CI + manual Pages workflow. Source of record from here on | github.com/4444J99/journal-handwritten-web |
 | Earlier prototypes | Reader (`9hrwYckEYpMQFqkbBT4eX4`), canvas test (`1ppNwGfhEi1qMmUWhpKPXA`), research report (`EzChFp1LM3f5jp4ZitWFFF`) | superseded by the merged piece |
@@ -248,7 +248,7 @@ Database shape: `release/{pieceKey}` = {pool, order, num, prep{}, exposures[], s
 - Review in the studio (start with the 58 complete pieces) and the Decisions tab.
 - Release tab → Sort: pick Series / Reserve / Archive; choose a first-post date.
 - Name candidates (then handle/domain availability checks).
-- Fill in and photograph the font sheet.
+- Fill in and photograph the font sheet; then build a test font with `python3 tools/fillin_font.py ingest` (docs/font-fillin.md).
 - Decide whether the site goes public (Pages sites are public even from a private repo; putting all poems online conflicts with the Reserve).
 - Check why Actions won't start runners on the private repo (billing/minutes setting).
 - Confirm where the local build folders live (or connect that folder) so the rebuild scripts can run.
