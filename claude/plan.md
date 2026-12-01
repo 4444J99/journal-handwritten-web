@@ -37,6 +37,8 @@ Sharpness options (author, #207 open decision 10; "High quality, no pixelation")
 
 Stable addresses (author, #207: "URLs can change and that must be solved"): every page, piece, version and card has a permanent identifier (`vf-0001`, `vf-p001`, `vf-p001.2`; a card carries its page's), kept in `site/data/ids.json`; `site/data/redirects.json` holds every address the site has given out, append-only and checked against git history; `/id/<ID>` resolves (`site/id/`) and the reader forwards listed addresses. Tooling: `tools/permanent_ids.py`; see `docs/contracts/permanent-ids.md`. Suggestion (Claude, not decided): ship a copy filtered to published pieces with the public reader so `/id/` also resolves there.
 
+Verify tab (gate b of the typeset Edition): the Studio's **Verify** tab lists pieces by fewest lines left to verify and walks one piece line by line beside its scan region, one keypress per confirmation, writing the same review documents as the Review tab; see `docs/verify-flow.md`. Nothing is confirmed automatically or in bulk there.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;
