@@ -154,6 +154,11 @@ def site_references():
             refs.add(f"site/img/{tier}/{pid}.jpg")
         # JHW #48: one 4:5 cover per page, derived by tools/image_tiers.py.
         refs.add(f"site/img/crop/{pid}.jpg")
+        # JHW #274: the narrower sizes the reader offers by srcset, one per
+        # width narrower than the page's scan (page["iw"] is the p/ width).
+        for width in SIZE_WIDTHS:
+            if width < int(page.get("iw") or 0) and not page.get("derivedRender"):
+                refs.add(f"site/img/p{width}/{pid}.jpg")
         spread = page.get("sp") or {}
         if spread.get("f"):
             refs.add(f"site/img/s/{spread['f']}.jpg")
@@ -286,6 +291,78 @@ def jpeg_size(path: Path):
         length = int.from_bytes(data[i + 2:i + 4], "big")
         i += 2 + length
     return None
+
+
+SIZES_MANIFEST = "images-sizes.json"
+SIZE_WIDTHS = (480, 800)  # tools/image_tiers.py SIZE_WIDTHS and site/index.html SIZE_W
+
+
+def verify_sizes_manifest(root: Path) -> list[str]:
+    """Verify the size-tier companion manifest (JHW #274).
+
+    Stdlib only. The reader assumes a width exists for a page exactly when it
+    is narrower than the master, so the manifest must hold every such width
+    for every j.json page and no other. Per size: the file exists, matches its
+    recorded hash, is that width, keeps the master's aspect (height within
+    one pixel), and is never wider than the master (a size is a reduction,
+    never an enlargement). Absent manifest means no size tier yet.
+    """
+    problems: list[str] = []
+    path = root / SIZES_MANIFEST
+    if not path.is_file():
+        return problems
+    try:
+        manifest = json.loads(path.read_text())
+    except (json.JSONDecodeError, OSError) as e:
+        return [f"SIZES-MANIFEST unreadable: {e}"]
+    if tuple(manifest.get("widths") or ()) != SIZE_WIDTHS:
+        problems.append(f"images-sizes widths {manifest.get('widths')} are not {list(SIZE_WIDTHS)}")
+    pages = manifest.get("pages") or {}
+    jpath = root / "site/data/j.json"
+    want = [p["id"] for p in json.loads(jpath.read_text())["pages"]] if jpath.is_file() else sorted(pages)
+    for page_id in want:
+        if page_id not in pages:
+            problems.append(f"images-sizes[{page_id}] missing")
+    for page_id, entry in sorted(pages.items()):
+        tag = f"images-sizes[{page_id}]"
+        master_rel = entry.get("master", "")
+        master = root / master_rel
+        if not master.is_file():
+            problems.append(f"{tag} master missing: {master_rel}")
+            continue
+        if sha256(master) != entry.get("master_sha256"):
+            problems.append(f"{tag} master hash mismatch: {master_rel}")
+        msize = jpeg_size(master)
+        if msize is None:
+            problems.append(f"{tag} master is not a readable JPEG: {master_rel}")
+            continue
+        mw, mh = msize
+        sizes = entry.get("sizes") or {}
+        expected = {str(w) for w in SIZE_WIDTHS if w < mw}
+        if set(sizes) != expected:
+            problems.append(f"{tag} widths {sorted(sizes)} are not {sorted(expected)} (every width narrower than {mw}px)")
+        for key, rec in sorted(sizes.items()):
+            rel = rec.get("file", "")
+            f = root / rel
+            if rel != f"site/img/p{key}/{page_id}.jpg":
+                problems.append(f"{tag} {key}px file is {rel}, not site/img/p{key}/{page_id}.jpg")
+            if not f.is_file():
+                problems.append(f"{tag} {key}px missing: {rel}")
+                continue
+            if sha256(f) != rec.get("sha256"):
+                problems.append(f"{tag} {key}px hash mismatch: {rel}")
+            size = jpeg_size(f)
+            if size is None:
+                problems.append(f"{tag} {key}px is not a readable JPEG: {rel}")
+                continue
+            w, h = size
+            if not key.isdigit() or w != int(key) or (w, h) != (rec.get("width"), rec.get("height")):
+                problems.append(f"{tag} {key}px file is {w}x{h}, recorded {rec.get('width')}x{rec.get('height')}")
+            if w >= mw:
+                problems.append(f"{tag} {key}px is not narrower than the master ({mw}px)")
+            if abs(h - mh * w / mw) > 1:
+                problems.append(f"{tag} {key}px height {h} breaks the master's aspect ({mw}x{mh})")
+    return problems
 
 
 def verify_crops_manifest(root: Path) -> list[str]:
@@ -509,6 +586,12 @@ def main() -> int:
         print(f"CROPS   {p}")
     problems += len(crop_problems)
     print(f"crop tier: {len(crop_problems)} problem(s)")
+
+    size_problems = verify_sizes_manifest(ROOT)
+    for p in size_problems:
+        print(f"SIZES   {p}")
+    problems += len(size_problems)
+    print(f"size tier: {len(size_problems)} problem(s)")
 
     sys.path.insert(0, str(ROOT / "tools"))
     from silent_launch_lint import scan  # no run may make a sound: every browser launch goes through the helper

@@ -35,6 +35,15 @@ with the standard library alone.
     python3 tools/image_tiers.py verify-manifest [images-manifest.json]
     python3 tools/image_tiers.py crop [--out-dir site/img/crop]
     python3 tools/image_tiers.py verify-crops
+    python3 tools/image_tiers.py sizes
+    python3 tools/image_tiers.py verify-sizes
+
+JHW #274 (2026-12-01) adds the size tier: `sizes` writes narrower copies of
+every p/ master (site/img/p480/, site/img/p800/; a width is written only when
+it is narrower than the master), recorded in images-sizes.json. The reader
+offers them through srcset and the canvas uses one only when it is at least
+as large as what it would draw, so no scan is ever shown above true size and
+nothing on screen changes; a slow phone just downloads fewer bytes.
 
 Requires Pillow, numpy, scipy (local tooling only; tools/check.py verifies
 the manifest with the standard library alone, so CI needs no new deps).
@@ -52,7 +61,13 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "images-manifest.json"
 CROPS_MANIFEST = ROOT / "images-crops.json"
-TOOL_VERSION = "2"  # v2 (JHW #48) adds the crop subcommand; v1 built the cleaned tier
+TOOL_VERSION = "3"  # v3 (JHW #274) adds sizes; v2 (JHW #48) the crop subcommand; v1 built the cleaned tier
+SIZES_MANIFEST = ROOT / "images-sizes.json"
+# Size tier (JHW #274): target widths in px. The reader (site/index.html,
+# SIZE_W) holds the same list and the same rule: a width exists for a page
+# exactly when it is smaller than the master's width.
+SIZE_WIDTHS = (480, 800)
+SIZE_JPEG_QUALITY = 78  # the p/ masters measure quality 78, 4:2:0 (quantization table [0][0] == 7 on all 123)
 
 # Crop tier (JHW #48). Values mirror production/kit/kit.py (W4/H4, MARGIN,
 # PAPER_RGB, JPEG_QUALITY) so the per-page cover rule is the kit's
@@ -472,6 +487,65 @@ def cmd_verify_crops(args) -> int:
     return 1 if problems else 0
 
 
+def size_dir(width: int) -> str:
+    return f"site/img/p{width}"
+
+
+def size_image(master: Path, width: int) -> Image.Image:
+    """One narrower copy of a master: Lanczos, aspect kept, height rounded."""
+    img = Image.open(master)
+    img.load()
+    w, h = img.size
+    if width >= w:
+        raise ValueError(f"{master}: a {width}px size must be narrower than the master ({w}px)")
+    height = max(1, round(h * width / w))
+    return img.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
+
+
+def cmd_sizes(args) -> int:
+    """Write the narrower copies of every p/ master (JHW #274)."""
+    data = json.loads((ROOT / "site/data/j.json").read_text())
+    manifest = {"version": 1, "tool": "tools/image_tiers.py", "tool_version": TOOL_VERSION,
+                "widths": list(SIZE_WIDTHS), "jpeg_quality": SIZE_JPEG_QUALITY, "pages": {}}
+    for width in SIZE_WIDTHS:
+        (ROOT / size_dir(width)).mkdir(parents=True, exist_ok=True)
+    for page in data["pages"]:
+        pid = page["id"]
+        master_rel = f"site/img/p/{pid}.jpg"
+        master_path = ROOT / master_rel
+        if not master_path.is_file():
+            print(f"{pid}: SKIP master missing: {master_rel}")
+            continue
+        with Image.open(master_path) as m:
+            mw, mh = m.size
+        entry = {"master": master_rel, "master_sha256": sha256(master_path), "width": mw, "height": mh, "sizes": {}}
+        for width in SIZE_WIDTHS:
+            if width >= mw:
+                continue
+            rel = f"{size_dir(width)}/{pid}.jpg"
+            out = size_image(master_path, width)
+            if (ROOT / rel).resolve() == master_path.resolve():
+                raise ValueError("refusing to overwrite the master")
+            out.save(ROOT / rel, format="JPEG", quality=SIZE_JPEG_QUALITY, subsampling=2, optimize=True)
+            entry["sizes"][str(width)] = {"file": rel, "sha256": sha256(ROOT / rel), "width": out.width, "height": out.height}
+        manifest["pages"][pid] = entry
+        print(f"{pid}: {mw}x{mh} -> " + ", ".join(f"{v['width']}x{v['height']}" for v in entry["sizes"].values()))
+    SIZES_MANIFEST.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    print(f"wrote {SIZES_MANIFEST.name} ({len(manifest['pages'])} pages)")
+    return 0
+
+
+def cmd_verify_sizes(args) -> int:
+    sys.path.insert(0, str(ROOT / "tools"))
+    from check import verify_sizes_manifest
+
+    problems = verify_sizes_manifest(ROOT)
+    for p in problems:
+        print(p)
+    print("OK" if not problems else f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
 def cmd_measure(args) -> int:
     img = Image.open(args.image).convert("RGB")
     arr = np.asarray(img).astype(np.float32)
@@ -537,6 +611,10 @@ def main() -> int:
     p.set_defaults(fn=cmd_crop)
     p = sub.add_parser("verify-crops")
     p.set_defaults(fn=cmd_verify_crops)
+    p = sub.add_parser("sizes")
+    p.set_defaults(fn=cmd_sizes)
+    p = sub.add_parser("verify-sizes")
+    p.set_defaults(fn=cmd_verify_sizes)
     args = ap.parse_args()
     return args.fn(args)
 

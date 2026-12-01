@@ -94,9 +94,12 @@ class PacketDryRun(unittest.TestCase):
             # + data/scans.json and one img/w/<hash>.webp per mapped scan (WebP scan tier, #29)
             # + the short link p001/index.html and the link-in-bio index links/index.html (#316)
             # + piece-nav.mjs (#294)
+            # + the released page's img/p480/ and img/p800/ scan copies (size tier, #274)
             paths = [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]]
             webp = sorted(f for f in paths if f.startswith("img/w/"))
-            self.assertEqual(len(paths) - len(webp), 27)
+            self.assertEqual(len(paths) - len(webp), 29)
+            self.assertIn("img/p480/diary1.jpg", paths)
+            self.assertIn("img/p800/diary1.jpg", paths)
             self.assertIn("data/scans.json", paths)
             mapped = json.loads((Path(tmp) / "one/preview/data/scans.json").read_text())["files"]
             self.assertEqual(webp, sorted(e["src"] for e in mapped.values()))
