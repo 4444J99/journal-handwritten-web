@@ -39,6 +39,11 @@ python3 tools/poem_audio.py render audio_build/measurements/diary1.json --option
 
 ## Measurements (`audio_build/measurements/<page>.json`)
 
+A translation has the same kind of file, written by `tools/translation_audio.py` from its own
+text (`docs/translations.md`, "Audio from a translation"); every option renders from it unchanged.
+Its `variorum` block has a zero row for every line (a translation has no revision marks) and the
+translated piece's versions and pages, so OPTION 5 renders from it with a silent revisions layer.
+
 | Field | Definition |
 |---|---|
 | `lines[].stanza` | stanza number, 0-based, in page order (blocks with line geometry) |
