@@ -100,7 +100,8 @@ def packages(out_root: Path) -> list[dict]:
         found.append({
             "dir": d, "rel": rel, "retired": rel.startswith("_superseded/"),
             "page": m.get("page"), "id": m.get("id"), "date": m.get("date"),
-            "gate": m.get("gate"), "posted": marker.is_file(),
+            # a package over a platform limit (#278) is held like one that failed the gate
+            "gate": "fail" if m.get("limits") == "fail" else m.get("gate"), "posted": marker.is_file(),
             "marker": _marker_day(marker) if marker.is_file() else None,
         })
     return found

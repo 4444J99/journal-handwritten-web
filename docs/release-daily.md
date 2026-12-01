@@ -54,10 +54,16 @@ retired  POSTS/2026-11-30/vf-0001 -> POSTS/_superseded/2026-12-01/2026-11-30/vf-
 `--json` writes the same as `slots`, `skipped`, `posted` and `retired`. Each folder holds the
 slides `vf-NNNN_01.jpg` onward (full page, then the two halves when the page has a block gap,
 then one card per domain: object, time, scan, text, prosody, planets, state), `caption.txt`, `alt.txt`, `tags.txt`, `card.json`,
-`gate.txt` and `manifest.json`. `vf-NNNN` is the page's permanent id (`site/data/ids.json`).
+`gate.txt`, `limits.txt` and `manifest.json`. `vf-NNNN` is the page's permanent id (`site/data/ids.json`).
 
-Before handing a package over, open `gate.txt`: four lines, all `PASS`. `queue` only slates
-passing pages, but a package built by hand with `page` may fail; `page` exits 2 then.
+Before handing a package over, open `gate.txt`: four lines, all `PASS`; and `limits.txt`: seven
+lines, all `PASS` (Instagram's limits: square 1080 x 1080 slides, never above the scan's true size,
+caption at most 2,200 characters, at most 30 hashtags and 10 slides, alt text for every slide, no
+file metadata; see `docs/facsimile.md`, "Platform limits"). `queue` only slates passing pages, but a
+package built by hand with `page` may fail; `page` exits 2 then and prints each failing limit as
+`limits FAIL  <check>: <detail>`. To re-check a package already built:
+`python3 tools/facsimile_post.py limits POSTS/<date>/vf-NNNN`. A failing limit means the build or
+its inputs changed: rebuild; never edit a package file by hand.
 
 ## The four lighter-gate checks
 
@@ -74,7 +80,7 @@ failing `gate.txt`) and the next page in notebook order takes its slot.
 
 A package already built can be re-checked without rebuilding: `python3 tools/public_audit.py
 --db EXPORT_DIR --posts POSTS --out OUTSIDE_REPO/public-audit.txt` compares every file with its
-`manifest.json`, the card with its schema, and requires four `PASS` lines in `gate.txt`
+`manifest.json`, the card with its schema, and requires four `PASS` lines in `gate.txt` and every limit `PASS` in `limits.txt`
 (exit 2 on findings). `_superseded/` is skipped.
 
 ## Recording a post
