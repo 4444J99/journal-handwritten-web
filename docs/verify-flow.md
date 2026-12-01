@@ -21,7 +21,8 @@ kind of review and never confirms a line on its own.
   position in the session, the lines left in this piece and the lines left in the
   queue.
 - When no line is left, the tab says the piece is verified and offers the next
-  piece on the list.
+  piece on the list, and a **Last line** button (`←`) that shows the line just
+  verified again, so a mistaken last confirmation can be undone by touch too.
 
 ## Keys
 
@@ -96,7 +97,8 @@ and reopened while it still has lines left.
 - `tests/test_verify_flow_browser.mjs`: the real page in headless Chromium with
   an in-memory stand-in for `window.claude` (no network, no database): list order
   and totals, one write per `C`, nothing written by a held key, the correction
-  field's content and document, Skip/Previous/Next, Undo, Next piece, read-only,
+  field's content and document, Skip/Previous/Next, Undo (by key and by touch from
+  the done screen), Next piece, read-only,
   and phone-width layout in light and dark. Skipped, with the reason, when
   Playwright or Chromium is missing. `VERIFY_FLOW_SHOTS=DIR` saves screenshots
   locally; they show poem text and must not be committed.

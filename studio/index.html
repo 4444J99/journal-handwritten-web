@@ -2234,7 +2234,9 @@ function renderVerifyDone(root) {
   const btn = nx ? h('button', { class: 'btn primary', type: 'button', id: 'vf-next-piece', onclick: () => vfOpen(nx.index) }, 'Next piece') : null;
   root.append(h('div', { class: 'vf-done', id: 'vf-done' },
     h('p', null, 'Every line of this piece is verified.'),
-    h('div', { class: 'vf-acts' }, btn, h('button', { class: 'btn', type: 'button', onclick: vfClose }, 'Back to list'))));
+    h('div', { class: 'vf-acts' }, btn,
+      V.lines.length ? h('button', { class: 'btn', type: 'button', 'data-act': 'prev', onclick: () => vfDo('prev') }, 'Last line', h('kbd', null, '←')) : null,
+      h('button', { class: 'btn', type: 'button', onclick: vfClose }, 'Back to list'))));
   root.append(h('p', { class: 'vf-keys' }, h('kbd', null, '←'), 'back to the last line · ', h('kbd', null, 'Esc'), 'list'));
   if (btn) requestAnimationFrame(() => btn.focus({ preventScroll: true }));
 }

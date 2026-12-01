@@ -210,6 +210,21 @@ test('correction field opens with the reading; Enter saves one correction and ad
   await page.locator('#vf-list').waitFor();
 });
 
+test('touch: the done screen has a Last line button that returns to the line just confirmed', { skip, timeout: 60000 }, async t => {
+  const { page, open } = await openStudio(t, { viewport: { width: 390, height: 844 } });
+  await page.locator('#vf-list .qi').first().click();
+  const id = open[B.id][0];
+  assert.equal(await shownId(page), id);
+  await page.locator('[data-act="confirm"]').click();
+  await page.locator('#vf-done').waitFor();
+  await page.locator('#vf-done [data-act="prev"]').click();
+  assert.equal(await shownId(page), id);
+  assert.equal(await page.locator('#vf-read').getAttribute('data-state'), 'confirmed');
+  await page.locator('[data-act="undo"]').click();
+  const w = await writes(page);
+  assert.equal(w.length, 2); assert.equal(w[1].id, id); assert.equal(w[1].data, null, 'undo by touch deletes only that review');
+});
+
 test('read-only: keys and buttons write nothing', { skip, timeout: 60000 }, async t => {
   const { page } = await openStudio(t, { canWrite: false });
   await page.keyboard.press('Enter');
