@@ -173,3 +173,32 @@ test('phone width: no sideways scroll, controls are 44 px tall', { skip, timeout
   const hs = await page.locator('.wl-go .btn').evaluateAll(els => els.map(e => e.getBoundingClientRect().height));
   assert.ok(hs.every(x => x >= 44), hs.join(','));
 });
+
+// JHW #409: the author lifts a copied-passage hold in Decisions (quoted-<page> = post).
+test('Decisions lists the pages with copied passages, and Post writes quoted-<page>', { skip, timeout: 60000 }, async t => {
+  const review = JSON.parse(fs.readFileSync(path.join(STUDIO, 'data', 'review.json'), 'utf8'));
+  const expected = [];
+  for (const pg of review.pages) {
+    const sources = [];
+    for (const b of pg.blocks) for (const l of b.lines || []) for (const m of String(l.tx).matchAll(/\[\[quoted passage:\s*([^\]]*?)\s*\]\]/g)) {
+      const s = m[1].split(';')[0].trim(); if (s && !sources.includes(s)) sources.push(s);
+    }
+    if (sources.length) expected.push({ page: pg.id, sources });
+  }
+  assert.ok(expected.length > 0);
+  const page = await openWaiting(t);
+  await page.locator('[data-view="decisions"]').click();
+  const sec = page.locator('#v-decisions [data-card="sec-quoted"]');
+  await sec.waitFor();
+  assert.deepEqual(await page.locator('#v-decisions .dbody[data-key^="quoted-"]').evaluateAll(els => els.map(e => e.dataset.key)),
+    expected.map(q => 'quoted-' + q.page));
+  const first = page.locator(`#v-decisions .vis[data-page="${expected[0].page}"]`);
+  assert.equal(await first.locator('.qsrc').textContent(), expected[0].sources.join(' · '));
+  assert.equal(await writes(page), 0, 'nothing is written on load');
+  assert.equal(await first.locator('.choice[aria-pressed="true"]').count(), 0, 'nothing is preselected');
+  await first.locator('.choice[data-v="post"]').click();
+  const w = await page.evaluate(() => window.__writes);
+  assert.deepEqual(w, [{ coll: 'decisions', id: 'quoted-' + expected[0].page }]);
+  await page.waitForFunction(k => document.querySelector(`.dbody[data-key="${k}"] .choice[data-v="post"]`)?.getAttribute('aria-pressed') === 'true',
+    'quoted-' + expected[0].page);
+});

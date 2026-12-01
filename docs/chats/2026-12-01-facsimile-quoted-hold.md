@@ -14,6 +14,9 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run for issue #409.
   (`--db` reads the author's decisions; without it every such row fails). `HANDOFF.md` names `--db`.
 - `tools/notebook_map.py`: a `copied` column and count; `docs/notebooks/` regenerated.
 - `tools/prosody.py`: `page_quoted_sources`, shared by the card, the hold and the map.
+- `studio/index.html`: Decisions → "Pages with copied passages", one row per page with its sources
+  and Post / Hold (nothing preselected), writing `quoted-<page>`; test in
+  `tests/test_waiting_browser.mjs`. Added after the Codex review on the pull request.
 - Docs: `docs/facsimile.md` ("Pages with copied passages", "Hand-off batch"), `docs/release-daily.md`.
 - Tests: `tests/test_facsimile_quoted.py` (new); five queue tests and the notebook-map fixture moved
   their example page from `diary2` (now held) to `diary2a`, or record the clearance as a fixture.
@@ -29,9 +32,8 @@ before release) and #253 (the pages with copied passages are his to check).
 
 ## Plan / next steps
 
-- Author: clear or keep each held page with a Studio decision `quoted-<page>` = `post`
-  (`python3 tools/facsimile_post.py quoted --db EXPORT` lists them). Suggestion: the Studio does not yet
-  have a control that writes `quoted-<page>`; a Decisions card for it would let him do this in one place.
+- Author: clear or keep each held page in Studio → Decisions → "Pages with copied passages"
+  (`python3 tools/facsimile_post.py quoted --db EXPORT` lists them with his decisions from an export).
 
 ## Status
 

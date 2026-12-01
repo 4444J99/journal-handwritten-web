@@ -182,7 +182,7 @@ records the gate reads, all of them the author's:
 |---|---|---|
 | Hold one page | Studio decision `vis-<page>` = `private` | `people` fails; `queue` skips it every run until the decision changes |
 | Release a flagged page | Studio decision `vis-<page>` = `public` | `people` passes; the page is slated in its notebook place |
-| Release a page holding a copied passage | Studio decision `quoted-<page>` = `post` | the hold lifts; the page is slated in its notebook place (read with `--db`) |
+| Release a page holding a copied passage | Studio decision `quoted-<page>` = `post` (Decisions → "Pages with copied passages") | the hold lifts; the page is slated in its notebook place (read with `--db`) |
 | Hold a page because of a piece on it | The piece's Studio sort (Reserve or Archive) | `exposure` fails |
 | Mark a page done out of order | `posted --page P --date D` | Passed over; only when the author did post it |
 | Record that the author took a posted page down | `withdraw --page P --date D [--reason TEXT]` | Stays passed over; it leaves the reader's facsimile index and the search index; the reason is the author's words or none |

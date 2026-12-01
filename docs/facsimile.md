@@ -497,7 +497,9 @@ Tests: `tests/test_facsimile_limits.py`.
 
 A page whose transcription holds a copied passage (`[[quoted passage: SOURCE; begins ..]]`) is held
 from the queue and the hand-off batch until the author clears it: his Studio decision
-`quoted-<page>` with `choice` exactly `post`, read from the `--db` export like `vis-<page>`. Any
+`quoted-<page>` with `choice` exactly `post`, read from the `--db` export like `vis-<page>`. He
+records it in Studio → Decisions → "Pages with copied passages": one row per such page with its
+thumbnail, the sources as transcribed and two choices, Post and Hold, neither preselected. Any
 other choice, or none, holds the page; without `--db` every such page is held. The author decided
 (2026-10-26) that copied passages are cited by source and opening words only and that such pages
 need his review before release, and #253 leaves the pages with copied passages for him to check
@@ -512,7 +514,8 @@ line reads `copied passage, held until the author clears it (SOURCE · ...)`; `p
 page by hand with a note on stderr, and the batch leaves it out; `queue --rebuild-queue` reports
 `held:` beside a rebuilt package whose page is held. The notebook map's `copied` column marks these
 pages. The hold is not a lighter-gate check: `gate.txt` keeps its four lines. Nothing here
-clears a page. Tests: `tests/test_facsimile_quoted.py`.
+clears a page. Tests: `tests/test_facsimile_quoted.py`; the Studio rows in
+`tests/test_waiting_browser.mjs`.
 
 ## Flagged pages (`tools/flagged_review.py`)
 
