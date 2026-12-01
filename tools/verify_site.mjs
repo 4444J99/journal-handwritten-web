@@ -18,7 +18,8 @@
 //      over the Chrome DevTools Protocol, each cell in its own browser context;
 //   4. per cell records console errors/warnings, exceptions, Log errors, failed requests,
 //      HTTP >= 400, a screenshot (scratch only), and runs an interaction smoke that maps
-//      onto the "Merged piece v4 changes" list in docs/plan.md;
+//      onto the "Merged piece v4 changes" list in docs/plan.md (the zoom-cap and upright-close probes are in
+//      site_v4_probes.mjs);
 //   5. prints a JSON report and a Markdown summary.
 //
 // Exit status is non-zero on: any console error, uncaught exception, Log error, failed
@@ -26,6 +27,8 @@
 // a failed prefers-color-scheme assertion, a page that never gets body.ready, or an
 // interaction check that was exercised and failed. NOT-EXERCISED and SUPERSEDED (a v4 item a later
 // author decision replaced; see SUPERSEDED_BY_MENU) never fail the run.
+//
+// Running as root (containers, CI) adds --no-sandbox, which Chrome requires there.
 //
 // It only observes. It never edits site/.
 
@@ -38,6 +41,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CDP, withBrowser, writeThenExit } from "./cdp_client.mjs";
+import { zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright } from "./site_v4_probes.mjs";
 import silentBrowser from './silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -57,7 +61,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- static server
 const MIME = {
-  ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+  ".html": "text/html; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
   ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8",
 };
@@ -92,9 +96,7 @@ async function launchChrome() {
   const profile = path.join(SCRATCH, "profile");
   await fsp.mkdir(profile, { recursive: true });
   await fsp.rm(path.join(profile, "DevToolsActivePort"), { force: true }); // stale port file only
-  // Chrome refuses to start its sandbox as root (containers, CI): it needs --no-sandbox there
-  const root = typeof process.getuid === "function" && process.getuid() === 0;
-  const args = silentChromeArgs(["--headless=new", ...(root ? ["--no-sandbox"] : []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--disable-background-networking", "about:blank"]);
+  const args = silentChromeArgs(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-extensions", "--disable-background-networking", ...(process.getuid && process.getuid() === 0 ? ["--no-sandbox"] : []), "about:blank"]); // Chrome refuses to run as root with its sandbox (containers, CI)
   const proc = spawn(CHROME, args, { stdio: ["ignore", "ignore", "pipe"] });
   let stderr = ""; proc.stderr.on("data", d => { stderr += d; });
   const portFile = path.join(profile, "DevToolsActivePort");
@@ -375,27 +377,24 @@ async function runCell(cdp, baseUrl, cell) {
     setCheck(cell, "theme-switch", ok1 && d1 === !d0 && d2 === d0 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `dark(--blend=screen): start=${d0}, after one click=${d1} (data-theme=${th1}), after second click=${d2}`);
   }
 
+  // 9. zoom cap; 10. upright when close (both from the author's screen-recording review: zoom too deep, rotated close-ups)
+  if (hooks) {
+    const z = await ev(`(${zoomCapProbe})()`);
+    const [status, observed] = judgeZoomCap(z);
+    setCheck(cell, "zoom-cap", status, observed);
+    const u = await ev(`(${uprightProbe})()`);
+    const [ustatus, uobserved] = judgeUpright(u);
+    setCheck(cell, "upright-close", ustatus, uobserved);
+  } else {
+    setCheck(cell, "zoom-cap", "NOT-EXERCISED", "test hooks absent; the camera scale and line boxes cannot be read");
+    setCheck(cell, "upright-close", "NOT-EXERCISED", "test hooks absent; the page's hit test cannot be probed");
+  }
+
   // v4 items that need visual or internal inspection this run does not perform
   const no = (k, why) => setCheck(cell, k, "NOT-EXERCISED", why);
   no("unfold-own-lines", "needs a pixel/opacity read of line dimming in Unfold mode; no such measurement is implemented");
   no("canvas-tiles", "needs a comparison of composed vs uncomposed tiles per frame; not implemented");
   no("canvas-theme-frame", "needs frame-by-frame capture across a theme switch; only the end state of the switch is checked");
-  // closest zoom: zooming in far past the cap twice lands on the same finite scale; a line there is about the screen's width
-  if (hooks && itemKey) {
-    await closeMenu();
-    if (await ev(`window.__jc.focusKey()`) !== null) { await key("Escape", "Escape", 27); await sleep(800); }
-    await ev(`window.__jc.centerOn(${JSON.stringify(itemKey)})`); await sleep(300);
-    const s0 = await ev(`window.__jc.cam.s`);
-    await ev(`window.__jc.zoom(1e6)`); await sleep(300); const s1 = await ev(`window.__jc.cam.s`);
-    await ev(`window.__jc.zoom(1e6)`); await sleep(300); const s2 = await ev(`window.__jc.cam.s`);
-    await ev(`window.__jc.centerOn(${JSON.stringify(itemKey)})`); await ev(`window.__jc.drawNow()`); await sleep(300);
-    const q = await ev(`window.__jc.quad(${JSON.stringify(itemKey)})`);
-    const span = Math.max(vp.width, vp.height), ratio = q ? Math.max(q.w, q.h) / span : null;
-    const capped = Number.isFinite(s1) && s1 > s0 && s2 === s1;
-    setCheck(cell, "zoom-cap", capped && ratio !== null && ratio >= 0.2 && ratio <= 5 ? "EXERCISED-PASS" : "EXERCISED-FAIL", `scale before=${s0.toFixed(4)}, after zoom x1e6=${s1.toFixed(4)}, after a second x1e6=${s2.toFixed(4)}; line ${itemKey} at the cap spans ${q ? Math.round(Math.max(q.w, q.h)) : "?"}px of the screen's ${span}px (ratio ${ratio === null ? "?" : ratio.toFixed(2)}, accepted 0.2 to 5)`);
-    await ev(`window.__jc.zoom(1e-6)`); await sleep(300);
-  } else no("zoom-cap", "test hooks absent or no item key found");
-  no("upright-close", "no measurement of item rotation at close zoom was implemented");
   no("stack-reading", "needs a long multi-version poem opened and scrolled; not implemented");
   // version strip in the journal view: each chip shows the version's date, or n/N (n = place in order, 1 = earliest)
   if (hooks && itemKey) {

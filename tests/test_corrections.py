@@ -412,10 +412,13 @@ class ApplyAndReport(unittest.TestCase):
         for name, raw in old.items():
             (self.root / name).write_bytes(raw)
         (self.root / "studio/data/review.json").unlink()  # a missing output is out of date too
+        (self.root / "site/data/j.json").unlink()
         rep = quiet(cx.report, self.root)
         surfaces = {r["surface"] for r in rep["pieces"][PIECE]["stale"]}
         self.assertTrue({"reader", "edition", "search", "card"} <= surfaces, surfaces)
         self.assertTrue(any(r.get("file") == "studio/data/review.json" for r in rep["pieces"][PIECE]["stale"]))
+        self.assertTrue(any(r.get("file") == "site/data/j.json" and r["detail"] == "missing"
+                            for r in rep["pieces"][PIECE]["stale"]))
         rc, out, _ = cli(self.root, "report")
         self.assertEqual(rc, 1)
         self.assertNotIn(NEW, out)
@@ -496,6 +499,11 @@ class ApplyAndReport(unittest.TestCase):
         self.assertEqual(quiet(cx.report, self.root, db, posts)["unreadable_packages"], [str(broken)])
         self.assertEqual(quiet(cx.apply, self.root, db, posts)["packages"]["unreadable"], [{"dir": str(broken)}])
         shutil.rmtree(broken)
+        (open_dir / "gate.txt").unlink()  # an incomplete package is rebuilt even when its texts match
+        self.assertTrue(any(r["file"] == str(open_dir) and "gate.txt" in r["detail"]
+                            for r in quiet(cx.report, self.root, db, posts)["pieces"][PIECE]["stale"]))
+        self.assertEqual([p["dir"] for p in quiet(cx.apply, self.root, db, posts)["packages"]["rebuilt"]], [str(open_dir)])
+        self.assertTrue((open_dir / "gate.txt").is_file())
         rows = [r for r in quiet(cx.report, self.root, db, posts)["pieces"][PIECE]["stale"] if r["surface"] == "package"]
         self.assertEqual([r["file"] for r in rows], [str(posted_dir)])
         self.assertFalse(re.search(re.escape(NEW), (open_dir / "caption.txt").read_text(encoding="utf-8")))

@@ -17,7 +17,8 @@ python3 tools/deposit.py missing                                  # deposit sett
 "Released" means listed in `release/facsimile/posted.json`, the author's record of what was posted
 (`docs/facsimile.md`). Its date is the deposit's publication date and the card's `entered` and
 `rev.date`. With nothing posted, `build` builds nothing. `--page` with `--date` prepares a page ahead
-of its release. A page already in `posted.json` keeps its posted date.
+of its release. A page already in `posted.json` keeps its posted date: its first posting day, as corrected
+(`redate`); a page withdrawn since stays, since it was published.
 
 ## The bundle
 

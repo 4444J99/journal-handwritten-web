@@ -36,7 +36,7 @@ function chromeBin() {
 }
 
 const MUST_PASS = ['controls-hidden-rest', 'menu-opens', 'menu-esc', 'focus-exit-esc', 'focus-exit-tap',
-  'buttons-pressed', 'zoom-cap', 'strip-labels', 'theme-switch'];
+  'buttons-pressed', 'zoom-cap', 'upright-close', 'strip-labels', 'theme-switch'];
 const SUPERSEDED = ['controls-pointer-rest', 'controls-pointer-elsewhere', 'controls-margin', 'controls-autohide', 'controls-open-poem-hides'];
 
 test('the v4 site verifier passes on site/ at desktop and phone sizes, light and dark', { timeout: 600000 }, async (t) => {
