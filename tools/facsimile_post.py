@@ -82,6 +82,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import card_fields  # noqa: E402
+import date_range  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
 import posting_log  # noqa: E402
@@ -287,7 +288,8 @@ class Inputs:
         self.weather_path = self.root / "release" / "facsimile" / card_fields.WEATHER_CACHE.name
         self.weather = card_fields.load_cache(self.weather_path)
         self.chronology_path = self.root / "source" / card_fields.CHRONOLOGY.name
-        self.chronology = card_fields.load_chronology(self.chronology_path)
+        self.dates_path = self.root / date_range.OUT
+        self.dates = date_range.load(self.root)  # the one computed range of every piece (#284)
         self.order = list(self.canon["order"]["pages"])
         self.pages = {p["id"]: p for p in self.canon["pages"]}
         self.blocks = {b["id"]: b for b in self.canon["blocks"]}
@@ -491,9 +493,8 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     tval.update(spread_over)
 
     record = card_fields.build_record(
-        prosody_doc=pros, tval=tval, set_doc=inp.set,
-        piece_ids=sorted(it["id"] for it in items), chron=inp.chronology, cache=inp.weather,
-        card_keys=[f"{d}.{k}" for d in DOMAINS for k in CARD_FIELDS[d]], page_id=page_id,
+        prosody_doc=pros, tval=tval, set_doc=inp.set, page_range=date_range.page_range(inp.dates, page_id),
+        cache=inp.weather, card_keys=[f"{d}.{k}" for d in DOMAINS for k in CARD_FIELDS[d]],
         provenance={"object.id": inp.vf_provenance()})
     computed = record_rows(record, date)
     card = {
@@ -793,7 +794,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    rel(inp.palette_path): sha256_bytes(inp.palette_path.read_bytes()),
                    rel(inp.tags_path): sha256_bytes(inp.tags_path.read_bytes()),
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
-                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path,
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path, inp.dates_path,
                                                                      prosody.path_for(inp.root, page_id))
                       if p.is_file()}},
         "studio_export_reviews": len(inp.reviews) if inp.db_dir is not None else None,
