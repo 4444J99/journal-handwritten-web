@@ -321,9 +321,10 @@ def validate_profile(p, *, template: bool = False, slug: str | None = None) -> l
             probs.append("variorum_hooks.primary_levels: must be a non-empty list")
         else:
             for x in lv:
-                if x not in LEVELS:
+                if not isinstance(x, str) or x not in LEVELS:
                     probs.append(f"variorum_hooks.primary_levels: unknown level {x!r} (known: {', '.join(sorted(LEVELS))})")
-            if len(set(lv)) != len(lv):
+            names = [x for x in lv if isinstance(x, str)]
+            if len(set(names)) != len(names):
                 probs.append("variorum_hooks.primary_levels: repeated level")
         if "best_for_strata" in vh:
             strings("variorum_hooks.best_for_strata", vh["best_for_strata"], snake=STRATUM)
@@ -343,11 +344,12 @@ def validate_profile(p, *, template: bool = False, slug: str | None = None) -> l
                 probs.append(f"{key}[{k}].id: must be {prefix}NN, got {iid!r}")
             elif iid in seen:
                 probs.append(f"{key}[{k}].id: repeated {iid}")
-            seen.add(iid)
+            else:
+                seen.add(iid)
             for f in fields[1:]:
                 if f == "target_level":
                     tl = it.get(f)
-                    if not (template and isinstance(tl, str) and PLACEHOLDER.match(tl)) and tl not in LEVELS:
+                    if not isinstance(tl, str) or (not (template and PLACEHOLDER.match(tl)) and tl not in LEVELS):
                         probs.append(f"{key}[{k}].target_level: unknown level {tl!r}")
                 elif f in it:
                     text(f"{key}[{k}].{f}", it[f])
@@ -507,8 +509,14 @@ def run_check(root: Path = ROOT) -> list[str]:
             probs += [f"{DOSSIERS}/{slug}.md: {p}" for p in dp]
             if not pf.is_file():
                 probs.append(f"{PROFILES}/{slug}.json: missing for an existing dossier (python3 tools/committee.py profile {slug})")
-            elif prof is not None and json.loads(pf.read_text(encoding="utf-8")) != prof:
-                probs.append(f"{PROFILES}/{slug}.json: out of date with the dossier's stub (python3 tools/committee.py profile {slug})")
+            elif prof is not None:
+                try:
+                    saved = json.loads(pf.read_text(encoding="utf-8"))
+                except ValueError as e:
+                    probs.append(f"{PROFILES}/{slug}.json: not valid JSON ({e}); regenerate with python3 tools/committee.py profile {slug}")
+                else:
+                    if saved != prof:
+                        probs.append(f"{PROFILES}/{slug}.json: out of date with the dossier's stub (python3 tools/committee.py profile {slug})")
         elif pf.is_file():
             probs.append(f"{PROFILES}/{slug}.json: has no dossier")
     known = set(SLUGS)
@@ -532,6 +540,12 @@ def fill(root: Path, slug: str) -> str:
         t, n = re.subn(r"(\*\*" + key + r":\*\*) \[[^\n]*\]", lambda m: m.group(1) + " " + val, t, count=1)
         if n != 1:
             raise SystemExit(f"universal.md: could not fill {key}")
+    # the stub's own placeholders: the seat id the profile check requires (Dante is peer_dante, not his surname)
+    for old, new in (('"peer_<lastname_slug>"', f'"{seat["operator_id"]}"'), ('"<Author Name>"', f'"{seat["display_name"]}"'),
+                     ('"<CONTRASTING_COMMITTEE_PEER>"', f'"{seat["contrasting_peer"]}"')):
+        if t.count(old) != 1:
+            raise SystemExit(f"universal.md: could not fill {old}")
+        t = t.replace(old, new)
     return t
 
 

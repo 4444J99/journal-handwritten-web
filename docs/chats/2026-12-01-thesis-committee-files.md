@@ -18,7 +18,7 @@ Date: 2026-12-01 (America/New_York). Scheduled cloud worker run for issue #203.
   - `status`, `fill <slug>` (the universal prompt with a seat's presets) and `profile <slug>` (dossier stub to
     JSON).
   - A reader for the YAML subset the stubs use, which reports errors rather than guessing.
-- `tests/test_committee.py`: 25 tests.
+- `tests/test_committee.py`: 27 tests.
 
 ## Author decisions
 

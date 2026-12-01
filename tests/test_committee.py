@@ -140,6 +140,14 @@ class Profile(unittest.TestCase):
         self.bad(lambda p: p.update(axioms=[]), "axioms: must be a non-empty list")
         self.assertEqual(cm.validate_profile([1]), ["profile is not a mapping"])
 
+    def test_non_string_values_are_reported_not_raised(self):
+        self.bad(lambda p: p["variorum_hooks"].update(primary_levels=[["L"], "P"]), "unknown level [\'L\']")
+        self.bad(lambda p: p["axioms"][0].update(id=["AX01"]), "must be AXNN")
+        self.bad(lambda p: p["diagnostics"][0].update(target_level=["L"]), "target_level: unknown level")
+        p = copy.deepcopy(self.p)
+        p["diagnostics"][0]["target_level"] = {"x": 1}
+        self.assertTrue(cm.validate_profile(p, template=True))
+
     def test_schema_file_agrees_on_the_fixed_points(self):
         s = json.loads((ROOT / cm.SCHEMA).read_text())
         self.assertEqual(s["properties"]["role"], {"const": "craft_peer"})
@@ -204,6 +212,10 @@ class Filed(unittest.TestCase):
         t = cm.fill(ROOT, "dante")
         self.assertIn("**TARGET_AUTHOR:** Dante Alighieri", t)
         self.assertIn("**CONTRASTING_COMMITTEE_PEER:** Philip Larkin", t)
+        self.assertIn('operator_id: "peer_dante"', t)
+        self.assertIn('display_name: "Dante Alighieri"', t)
+        self.assertIn('contrasting_peer: "Philip Larkin"', t)
+        self.assertNotIn("lastname_slug", t)
         self.assertNotIn("[e.g., Robert Frost]", t)
         self.assertIn("**TARGET_WRITING_CONTEXT:**", t)
         with self.assertRaises(SystemExit):
@@ -252,6 +264,13 @@ class Dossiers(unittest.TestCase):
         self.assertEqual(cm.run_check(self.root), [])
         (self.d / "frost.md").write_text(dossier(STUB_OK.replace("balanced_counterpoint", "end_stopped_aphorism")))
         self.assertTrue(any("out of date" in p for p in cm.run_check(self.root)))
+
+    def test_malformed_saved_profile_is_a_problem(self):
+        (self.d / "frost.md").write_text(dossier())
+        (self.root / cm.PROFILES).mkdir()
+        (self.root / cm.PROFILES / "frost.json").write_text('{"operator_id": ')
+        probs = cm.run_check(self.root)
+        self.assertTrue(any("profiles/frost.json: not valid JSON" in p for p in probs), probs)
 
     def test_bad_dossiers(self):
         (self.d / "frost.md").write_text(dossier(drop=3))
