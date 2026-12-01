@@ -20,6 +20,11 @@ Cloud worker session for issue #268: the data structure for Photos, Notes and la
 - Tests with fixtures only: `tests/test_witnesses.py`, `tests/witnesses-layer.test.mjs`.
 - `docs/witnesses.md`.
 
+- Follow-up after review of PR #277 (two findings by the Codex reviewer, both reproduced):
+  validation now refuses a record missing a required key (a missing `captured.value` had
+  passed and then crashed `build` and `chronology`), and a register that is not a JSON object
+  (`null` had passed `check` and let `build --write` empty the sidecar). Tests for both.
+
 ## Author decisions
 
 None stated in this session. The issue text (#268) set the requirement; it cites the author's

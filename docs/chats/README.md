@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Verify tab: session summary](2026-12-01-verify-session-summary.md) | Issue #275: Last session panel on the Verify list (lines confirmed/corrected, pieces verified, nearest to done, Start for the next session); read-only over reviews. |
 | 2026-12-01 | [Witness model](2026-12-01-witness-model.md) | Issue #268: witness record schema, `tools/witnesses.py` (validate, chronology with earliest/latest bounds and evidence, sidecar), reader Witnesses view; register empty, nothing confirmed by code. |
 | 2026-12-01 | [Release packages fit Instagram's limits](2026-12-01-instagram-limits.md) | Issue #278: lighter-gate check 5 `limits` (square slides, no enlargement past the scan, caption, hashtags, slide count, alt text), placements in the manifest, `facsimile_post.py limits`; rebuild byte-identical, tested. |
 | 2026-12-01 | [Daily release operator page](2026-12-01-release-daily-doc.md) | `docs/release-daily.md` (#257): daily run, the four lighter-gate checks and their failures, recording posts, queue advance, holding a page, rebuild after a card or look change, the other tracks; linked from README and CLAUDE.md. |

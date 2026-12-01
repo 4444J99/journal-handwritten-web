@@ -252,4 +252,35 @@ test('phone width, light and dark: no horizontal scroll in the list, a line, or 
   }
 });
 
+test('stopping shows the session summary; it is keyboard reachable and writes nothing', { skip, timeout: 60000 }, async t => {
+  const { page, open } = await openStudio(t);
+  // The seeded reviews form the earlier session; one confirmation now starts a new one.
+  assert.equal(await page.locator('#vf-session').count(), 1);
+  await page.keyboard.press('Enter'); // B, the quickest piece
+  assert.equal(await shownId(page), open[B.id][0]);
+  await key(page, 'c');
+  await page.locator('#vf-done').waitFor();
+  assert.equal((await writes(page)).length, 1);
+  await key(page, 'Escape'); // stop
+  await page.locator('#vf-session').waitFor();
+  assert.equal(await page.locator('#vf-session h2').textContent(), 'Last session');
+  assert.equal(await page.locator('#vf-session [data-k="confirmed"] b').textContent(), '1');
+  assert.equal(await page.locator('#vf-session [data-k="corrected"] b').textContent(), '0');
+  assert.deepEqual(await page.locator('#vf-s-done li').evaluateAll(els => els.map(e => e.dataset.item)), [B.id]);
+  assert.deepEqual(await page.locator('#vf-s-near li').evaluateAll(els => els.map(e => e.dataset.item)), [A.id, C.id]);
+  assert.match(await page.locator('#vf-s-near li').first().textContent(), / · 2 of \d+ left$/);
+  assert.match(await page.locator('#vf-s-span').textContent(), /^\d{4}-\d\d-\d\d \d\d:\d\d–\d\d:\d\d$/);
+  const next = page.locator('#vf-s-next');
+  assert.equal(await next.getAttribute('data-item'), A.id);
+  await shot(page, 'summary');
+  // Keyboard: Tab reaches the Start button, Enter opens the piece at its first open line.
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i++) { await page.keyboard.press('Shift+Tab'); reached = await page.evaluate(() => document.activeElement?.id === 'vf-s-next'); }
+  assert.ok(reached, 'Start is reachable by keyboard');
+  assert.equal((await writes(page)).length, 1, 'viewing the summary writes nothing');
+  await page.keyboard.press('Enter');
+  assert.equal(await shownId(page), open[A.id][0]);
+  assert.equal((await writes(page)).length, 1);
+});
+
 test.after(async () => { if (browser) await browser.close(); });
