@@ -379,6 +379,21 @@ def verify_translations(root: Path) -> list[str]:
     return translations.check_sidecar(root)
 
 
+def verify_posting_log(root: Path) -> list[str]:
+    """The facsimile posting record (release/facsimile/posted.json) and, where the git-ignored
+    package folder release/posts/ exists, no two packages in one slot and no posted package
+    rebuilt (JHW #250)."""
+    if not (root / "tools" / "posting_log.py").is_file() or not (root / "source" / "canonical.json").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import posting_log
+    order = json.loads((root / "source" / "canonical.json").read_text(encoding="utf-8"))["order"]["pages"]
+    try:
+        return posting_log.check(root, root / "release" / "posts", 2, order)
+    except ValueError as e:
+        return [str(e)]
+
+
 def main() -> int:
     conflicts = record_conflicts()
     if conflicts:
@@ -455,6 +470,12 @@ def main() -> int:
         print(f"TRANSL  {p}")
     problems += len(translation_problems)
     print(f"translations: {len(translation_problems)} problem(s)")
+
+    log_problems = verify_posting_log(ROOT)
+    for p in log_problems:
+        print(f"POSTLOG {p}")
+    problems += len(log_problems)
+    print(f"posting log: {len(log_problems)} problem(s)")
 
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
