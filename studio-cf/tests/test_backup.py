@@ -193,7 +193,55 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         direct, rejects = ie.scan(self.src)
         self.assertEqual(rejects, [])
-        self.assertEqual(sql.read_text(encoding="ascii"), ie.build_sql(direct, "2026-12-01T00:00:00Z"))
+        got = sql.read_text(encoding="ascii")
+        guard = [l for l in got.splitlines() if "restore-refused" in l and "NOT IN" in l]
+        self.assertEqual(len(guard), 1)  # the one added preflight: no document outside the backup
+        self.assertEqual(got.replace(guard[0] + "\n", "").replace("-- studio backup restore: refuse a target holding documents outside the backup\n", ""),
+                         ie.build_sql(direct, "2026-12-01T00:00:00Z"))
+
+    def test_remote_command_names_the_checked_database(self):
+        preview = self.tmp / "preview.json"
+        preview.write_bytes(bk.serialize(bk.build(self.docs, PREVIEW, DATE)))
+        code, out, err = run("restore", str(preview), "--env", "preview", "--sql-out", str(self.tmp / "p.sql"), "--remote")
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"wrangler d1 execute {PREVIEW['database']} --remote --env preview", out)
+        self.assertNotIn(PROD["database"], out)
+        code, out, err = run("restore", str(self.file), "--sql-out", str(self.tmp / "q.sql"), "--remote")
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"wrangler d1 execute {PROD['database']} --remote --cwd", out)
+
+    def test_large_pretty_printed_document_still_restores(self):
+        docs = {c: dict(v) for c, v in self.docs.items()}
+        nested = []
+        for _ in range(550):
+            nested = [nested]
+        docs["decisions"]["deep"] = {"at": "2026-11-30T00:00:00Z", "v": nested}
+        self.assertGreater(len(ed.render(docs["decisions"]["deep"]).encode()), ie.MAX_FILE_BYTES)
+        deep = self.tmp / "deep.json"
+        deep.write_bytes(bk.serialize(bk.build(docs, PROD, DATE)))
+        sql = self.tmp / "deep.sql"
+        code, _, err = run("restore", str(deep), "--sql-out", str(sql), "--now", "2026-12-01T00:00:00Z")
+        self.assertEqual(code, 0, err)
+        self.assertIn("'deep'", sql.read_text(encoding="ascii"))
+
+    def test_local_restore_takes_no_env(self):
+        with self.assertRaises(SystemExit):
+            with contextlib.redirect_stderr(io.StringIO()):
+                bk.main(["restore", str(self.file), "--local", str(self.tmp / "d1"), "--env", "preview"])
+
+    def test_restore_sql_refuses_a_target_holding_other_documents(self):
+        """The same guard statement run against SQLite directly (wrangler's local D1 is SQLite)."""
+        import sqlite3
+        sql = bk.restore_sql(bk.ordered(self.docs), "2026-12-01T00:00:00Z")
+        guard = next(l for l in sql.splitlines() if "NOT IN" in l and "restore-refused" in l)
+        con = sqlite3.connect(":memory:")
+        con.executescript((STUDIO_CF / "schema.sql").read_text())
+        first = next(iter(self.docs["reviews"]))
+        con.execute("INSERT INTO vf_docs(collection,id,data,updated_at,rev) VALUES ('reviews',?,?,'',1)", (first, "{}"))
+        con.execute(guard)  # only backed-up ids present: passes
+        con.execute("INSERT INTO vf_docs(collection,id,data,updated_at,rev) VALUES ('reviews','added-later','{}','',1)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            con.execute(guard)
 
     def test_cli_round_trip(self):
         restored = self.tmp / "cli-restored"
@@ -301,6 +349,21 @@ class LocalDatabaseRoundTrip(unittest.TestCase):
             code, out, err = run("export", "--local", str(persist), "--out", str(second), "--date", DATE)
             self.assertEqual(code, 0, out + err)
             self.assertEqual(second.read_bytes(), first.read_bytes())
+            # restoring again into the same database is exact and idempotent
+            code, out, err = run("restore", str(first), "--local", str(persist), "--wrangler", wrangler(), "--now", "2026-12-01T00:00:00Z")
+            self.assertEqual(code, 0, out + err)
+            # a database holding a document the backup lacks is refused and left unchanged
+            extra = tmp / "extra"
+            write_export(extra, {"reviews": {"added-later": {"at": "2026-12-01T12:00:00Z", "original": "x", "status": "ok"}}})
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ie.main([str(extra), "--local", str(persist), "--wrangler", wrangler(), "--now", "2026-12-01T00:00:00Z"]), 0)
+            code, out, err = run("restore", str(first), "--local", str(persist), "--wrangler", wrangler(), "--now", "2026-12-01T00:00:00Z")
+            self.assertEqual(code, 1, out)
+            self.assertIn("refused the restore", err)
+            third = tmp / "third.json"
+            self.assertEqual(run("export", "--local", str(persist), "--out", str(third), "--date", DATE)[0], 0)
+            self.assertIn('"added-later"', third.read_text(encoding="utf-8"))
+            self.assertEqual(json.loads(third.read_text())["counts"]["reviews"], json.loads(first.read_text())["counts"]["reviews"] + 1)
 
 
 if __name__ == "__main__":

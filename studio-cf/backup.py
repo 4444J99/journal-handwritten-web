@@ -24,9 +24,13 @@ Two commands:
            nothing is written. Targets (one or more):
 
              --out DIR        the per-document export layout, byte for byte what export_db.py writes
-             --sql-out FILE   the import SQL for import_export.py's route (add --remote to print the
-                              command for the real database; it is never executed here)
+             --sql-out FILE   the import SQL (import_export.py's statements); add --remote to print the
+                              command for the database whose identity was checked; never executed here
              --local DIR      apply to the local wrangler D1 simulation persisted in DIR
+
+           A database restore is exact: the SQL aborts, changing nothing, when the target holds any
+           document the backup does not (restore into an empty database, or one holding only the
+           backup's own documents).
              --check          verify only, write nothing
 
            python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-2026-12-01.json --check
@@ -48,6 +52,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -196,6 +201,22 @@ def validate_documents(documents):
     return docs, rejects
 
 
+def restore_sql(docs, now):
+    """import_export.py's SQL for these documents, with one more preflight: the whole transaction aborts
+    (a deliberate NOT NULL violation, as build_sql's own preflights) when the target database holds any
+    document the backup does not, so a restore never quietly becomes a merge."""
+    sql = import_export.build_sql(docs, now)
+    keys = sorted(f"{c}/{i}" for c in COLLECTIONS for i in docs[c])
+    keep = ("collection || '/' || id NOT IN (" + ", ".join(import_export.sql_string(k) for k in keys) + ")") if keys else "1"
+    guard = ("INSERT INTO vf_docs(collection,id,data,updated_at,rev) SELECT 'publish','restore-refused',NULL,'',0 "
+             f"WHERE EXISTS (SELECT id FROM vf_docs WHERE {keep});")
+    marker = "-- review studio import,"
+    head, tail = sql.split(marker, 1)
+    sql = head + "-- studio backup restore: refuse a target holding documents outside the backup\n" + guard + "\n" + marker + tail
+    import_export.sqlguard.check(sql)
+    return sql
+
+
 def load_source(args):
     if args.from_json:
         p = Path(args.from_json)
@@ -258,23 +279,35 @@ def cmd_restore(args):
         export_db.write_export(docs, out, date)
         print(f"restored to {out}")
     if args.sql_out or args.local:
-        with tempfile.TemporaryDirectory(prefix="studio-restore-") as tmp:
-            staged = Path(tmp) / "export"
-            export_db.write_export(docs, staged, date)
-            forward = [str(staged)]
-            if args.sql_out:
-                forward += ["--sql-out", args.sql_out]
-            if args.local:
-                forward += ["--local", args.local]
-            if args.remote:
-                forward.append("--remote")
-            if args.now:
-                forward += ["--now", args.now]
-            if args.wrangler:
-                forward += ["--wrangler", args.wrangler]
-            code = import_export.main(forward)
-            if code:
-                raise BackupError("import_export.py refused the restore (see above)")
+        now = args.now or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        try:
+            sql = restore_sql(docs, now)
+        except (import_export.sqlguard.SqlGuardError, ValueError) as e:
+            raise BackupError(f"the restore SQL could not be built: {e}")
+        if args.sql_out:
+            write_new(args.sql_out, sql.encode("ascii"))
+            print(f"wrote {args.sql_out} ({len(sql)} bytes)")
+        if args.local:
+            persist = Path(args.local).resolve()
+            persist.parent.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(suffix=".sql", prefix="studio-restore-", dir=persist.parent)
+            os.close(fd)
+            try:
+                Path(name).write_text(sql, encoding="ascii")
+                runner = SimpleNamespace(wrangler=args.wrangler, timeout=args.timeout)
+                try:
+                    import_export.run_local(runner, Path(name), persist)
+                except SystemExit as e:
+                    raise BackupError("the local database refused the restore; nothing was changed "
+                                      "(it holds documents the backup does not, or a differing revision):\n" + str(e.code))
+            finally:
+                Path(name).unlink(missing_ok=True)
+            print(f"restored into the local D1 simulation in {args.local}")
+        if args.remote:
+            env = f" --env {args.env}" if args.env else ""
+            print("\nNOT executed. Restore needs a database holding no document the backup lacks "
+                  "(the SQL aborts, changing nothing, otherwise). When the Access policy is confirmed, run:\n")
+            print(f"  wrangler d1 execute {identity['database']} --remote{env} --cwd {HERE} --file={Path(args.sql_out).resolve()}\n")
     return 0
 
 
@@ -302,6 +335,7 @@ def main(argv=None):
     rs.add_argument("--remote", action="store_true", help="with --sql-out: print the command for the real database; never run")
     rs.add_argument("--now", help="updated_at for the SQL (default: current UTC time)")
     rs.add_argument("--wrangler", help="path to wrangler")
+    rs.add_argument("--timeout", type=int, default=120, help="seconds to wait for wrangler --local")
     rs.add_argument("--env", help="wrangler environment whose database identity to expect (default: production)")
 
     args = ap.parse_args(argv)
@@ -310,6 +344,8 @@ def main(argv=None):
             ap.error("nothing to do: give --check, --out DIR, --sql-out FILE or --local PERSIST_DIR")
         if args.remote and not args.sql_out:
             ap.error("--remote needs --sql-out")
+        if args.local and args.env:
+            ap.error("--local restores into the local simulation of the production binding; it takes no --env")
     try:
         return cmd_export(args) if args.command == "export" else cmd_restore(args)
     except BackupError as e:

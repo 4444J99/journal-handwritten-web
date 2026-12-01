@@ -235,8 +235,11 @@ python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.j
   the file holds unreleased text.
 - `restore --out` writes the per-document layout `export_db.py` writes, byte for byte, so the
   result is also a Studio export for `--db EXPORT_DIR` in the daily run. `--sql-out` writes the
-  import SQL (`studio-cf/import_export.py`) and `--remote` prints the command for the real
-  database without running it; `--local PERSIST_DIR` loads a local simulation.
+  import SQL (`studio-cf/import_export.py`'s statements) and `--remote` prints the command for
+  the database whose identity was checked (`--env preview` names the preview database) without
+  running it; `--local PERSIST_DIR` loads a local simulation. A database restore is exact: the SQL
+  aborts as one transaction, changing nothing, when the target holds any document the backup does
+  not, so restore into an empty database or one holding only the backup's own documents.
 - A restore refuses, with a message saying which and writing nothing:
   a file from a **different identity** (another D1 database than the `DB` binding in
   `studio-cf/wrangler.toml`; `--env preview` selects the preview database), and a **damaged**
