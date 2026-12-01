@@ -157,7 +157,9 @@ class FromMetadata(unittest.TestCase):
             for facet in ("form", "meter"):
                 for value in vals[facet]:
                     found.setdefault((facet, value), pid)
-        regular = [(f, v) for f, v in found if f == "meter" and v.startswith("regular ") and len(v.split()) == 2]
+        meters = {f["facet"]: f["map"] for f in self.v["facets"]}["meter"]
+        # a metre the vocabulary maps gives its tag (one it does not map, e.g. monometer, gives none)
+        regular = [(f, v) for f, v in found if f == "meter" and v in meters]
         self.assertTrue(regular)
         for facet, value in regular:
             self.assertIn("#" + value.split()[1], tag_set.page_tags(self.inp, found[(facet, value)], self.v))

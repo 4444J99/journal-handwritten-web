@@ -153,6 +153,82 @@ class Measure(unittest.TestCase):
             pr.measure_lines(self.lines(["x"]), None)
 
 
+class OwnText(unittest.TestCase):
+    """#253: counts are of the author's own text: marks stripped, copied passages left out."""
+
+    SAMPLES = ["a [[struck: big]] dog [[ins: ran]] off", "[[?]] and [[? maybe]] so",
+               "[[quoted passage: Someone, 'A Title'; begins 'x y']] after", "nested [[ins: a [[struck: b]] c]] d",
+               "[[struck: ?]]", "[[quoted passage: Someone, 'A Title']]", "unclosed [[ins: x", "plain words"]
+
+    def test_marks_are_stripped_and_quotations_left_out(self):
+        self.assertEqual(pr.own_text("a [[struck: big]] dog [[ins: ran]] off"), "a big dog ran off")
+        self.assertEqual(pr.own_text("[[?]] and [[? maybe]] so"), "and maybe so")
+        self.assertEqual(pr.own_text("[[quoted passage: S, 'T'; begins 'x']] after"), "after")
+        self.assertEqual(pr.own_text("[[struck: ?]]"), "")
+        self.assertEqual(pr.own_text("unclosed [[ins: x"), "unclosed [[ins: x")
+
+    def test_same_words_as_the_reader_search_text(self):
+        try:
+            import search_index
+            search_index.search_text("x")
+        except ImportError as e:  # build_edition needs Pillow
+            self.skipTest(f"search_index unavailable: {e}")
+        for t in self.SAMPLES:
+            self.assertEqual(pr.own_text(t), search_index.search_text(t), t)
+
+    def test_quoted_sources_name_the_source_only(self):
+        self.assertEqual(pr.quoted_sources("[[quoted passage: Someone, 'A Title' (opening); begins 'x y']]"),
+                         ["Someone, 'A Title' (opening)"])
+        self.assertEqual(pr.quoted_sources("[[quoted passage: Someone]] and [[quoted passage: Other; begins 'z']]"),
+                         ["Someone", "Other"])
+        self.assertEqual(pr.quoted_sources("no quotation [[struck: here]]"), [])
+
+    def test_page_lines_mark_lines_without_own_text(self):
+        canon_doc = {"order": {"pages": ["p"]}, "pages": [{"id": "p", "blockIds": ["b0", "b1", "b2"]}],
+                     "blocks": [{"id": "b0", "lineIds": ["l0", "l1"]}, {"id": "b1", "lineIds": ["l2"]},
+                                {"id": "b2", "lineIds": ["l3"]}],
+                     "lines": [{"id": "l0", "originalText": "[[quoted passage: S; begins 'q']]"},
+                               {"id": "l1", "originalText": "one [[struck: two]]"},
+                               {"id": "l2", "originalText": "[[quoted passage: S]]"},
+                               {"id": "l3", "originalText": "three"}]}
+        rows = pr.page_lines(canon_doc, {}, "p")
+        self.assertEqual([(r["id"], r["stanza"], r["own"]) for r in rows],
+                         [("l0", None, False), ("l1", 0, True), ("l2", None, False), ("l3", 1, True)])
+        self.assertEqual(rows[1]["text"], "one two")
+        pron = pr.dictionary()
+        if pron is None:
+            self.skipTest("pronouncing is needed to measure")
+        m = pr.measure_lines(rows, pron)
+        self.assertEqual(m["counts"]["lines"], 2)
+        self.assertEqual(m["counts"]["stanzas"], 2)
+        self.assertEqual(m["counts"]["words"], 3)
+        self.assertEqual(m["syllables_by_stanza"], [[2], [1]])
+        self.assertEqual(m["lines"][0], {"id": "l0", "stanza": None, "own": False, "words": 0, "characters": 0,
+                                         "syllables": 0, "stress": [], "dictionary_share": 0.0, "confidence": 0.0,
+                                         "caesura": [], "rhyme": None, "repeat": None})
+        doc = {"schema": pr.SCHEMA, "tool": pr.TOOL, "page": "p", "text_sha256": pr.text_sha256(rows),
+               "definitions": pr.DEFINITIONS}
+        doc.update(m)
+        self.assertEqual(pr.problems(doc, rows), [])
+        bad = json.loads(json.dumps(doc))
+        bad["lines"][0]["words"] = 1
+        self.assertTrue(pr.problems(bad))
+        bad = json.loads(json.dumps(doc))
+        bad["lines"][1]["stanza"] = None
+        self.assertTrue(pr.problems(bad))
+
+    def test_committed_files_exclude_copied_passages(self):
+        c, reviews = canon()
+        quoted = [l for l in c["lines"] if pr.own_text(l.get("originalText") or "") == ""
+                  and "[[quoted passage:" in (l.get("originalText") or "")]
+        self.assertTrue(quoted, "the notebook holds copied passages")
+        for l in quoted[:20]:
+            doc = load(l["pageId"])
+            ln = pr.by_line(doc)[l["id"]]
+            self.assertFalse(ln["own"])
+            self.assertEqual(ln["syllables"], 0)
+
+
 class Metre(unittest.TestCase):
     def test_metre_guess_states_confidence_as_numbers(self):
         reg = pr.metre_guess([10, 10, 11, 9, 10, 10, 12, 10])

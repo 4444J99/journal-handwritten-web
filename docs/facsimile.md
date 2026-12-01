@@ -291,7 +291,7 @@ the first 16 hex digits of the sha256 of `site/img/p/<page>.jpg`; the scan `date
 the record gives one (`diary1`, `diary11` spreads) and otherwise the set's file date; words,
 characters, lines and syllables are read from the page's prosody file `source/prosody/<page>.json`
 (`tools/prosody.py`, see `docs/prosody.md`), which uses the author's corrections where a review
-holds one; syllables are CMU pronouncing dictionary counts, vowel groups for a word the dictionary
+holds one and counts his own text only (marks stripped, copied passages left out, #253); syllables are CMU pronouncing dictionary counts, vowel groups for a word the dictionary
 lacks (the card says so: `CMU, else vowel groups`); `ink.cover` is the share of pixels darker than 120/255 in
 the repository scan; `open` is the number of uncertain-reading notes. `entered` and `rev.date`
 are the slated day given with `--date`, never the clock, so the same inputs give the same bytes.

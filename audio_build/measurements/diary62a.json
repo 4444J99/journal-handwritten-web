@@ -7,22 +7,22 @@
   "source/canonical.json": "f2d964b8d8bf2b518945e9821452e5383130ae941ba683f3c63982218dfd413f",
   "studio/data/review.json": "2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23",
   "site/img/p/diary62a.jpg": "082bcffa12b4be68510d055b6e0a2e9ffaba87983578aadfe1a1ff0a7dfb5dff",
-  "source/prosody/diary62a.json": "6185b459a0d051c3c1d49d907b3a983a018bdb9ee5be2f9331c3bb5957b89755"
+  "source/prosody/diary62a.json": "a700667e5f8ecd437610407f48f3fbfb0296b7af3c4c983b7f730c139c09261e"
  },
  "definitions": {
   "syllables": "source/prosody/diary62a.json (tools/prosody.py): CMU pronouncing dictionary, first pronunciation; vowel groups (a e i o u y) for a word it lacks",
-  "words": "source/prosody/diary62a.json: whitespace-separated tokens of the line",
-  "characters": "source/prosody/diary62a.json: characters of the line excluding whitespace",
+  "words": "source/prosody/diary62a.json: whitespace-separated tokens of the line's own text",
+  "characters": "source/prosody/diary62a.json: characters of the line's own text excluding whitespace",
   "ink": "share of pixels darker than 120/255 inside the line box, on site/img/p/diary62a.jpg (1310 x 1600)",
   "ink_profile": "the line box cut into 64 equal columns, left to right; ink share of each",
   "box": "line box as fractions of the page: x1, y1, x2, y2",
   "ink_cover": "share of pixels darker than 120/255 on the whole page image (1310 x 1600)"
  },
  "line_status": {"confirmed": 9, "corrected": 4, "unverified": 4},
- "totals": {"stanzas": 4, "lines": 17, "words": 79, "characters": 354, "syllables": 95, "ink_cover": 0.0743},
+ "totals": {"stanzas": 4, "lines": 17, "words": 76, "characters": 324, "syllables": 92, "ink_cover": 0.0743},
  "syllables_by_stanza": [
   [1, 7, 3, 7],
-  [4, 8, 12, 7, 9, 4, 5, 5, 3],
+  [4, 7, 11, 6, 9, 4, 5, 5, 3],
   [6, 5, 6],
   [3]
  ],
@@ -75,27 +75,27 @@
   },
   {
    "stanza": 1,
-   "syllables": 8,
-   "words": 7,
-   "characters": 40,
+   "syllables": 7,
+   "words": 6,
+   "characters": 29,
    "ink": 0.1484,
    "box": [0.0255, 0.3874, 0.8188, 0.4324],
    "ink_profile": [0.3467, 0.1712, 0.232, 0.1064, 0.0711, 0.0993, 0.1455, 0.3344, 0.0103, 0.036, 0.262, 0.0902, 0.1002, 0.1567, 0.0291, 0.1724, 0.2406, 0.1182, 0.0128, 0.025, 0.0676, 0.0205, 0.274, 0.1604, 0.1259, 0.1293, 0.0933, 0.1853, 0.0283, 0.0154, 0.0043, 0.1563, 0.1824, 0.0497, 0.1327, 0.0669, 0.2988, 0.0933, 0.1875, 0.0677, 0.0137, 0.0111, 0.0377, 0.3683, 0.25, 0.3151, 0.4426, 0.5141, 0.3724, 0.3801, 0.2594, 0.1724, 0.1301, 0.0394, 0.0137, 0.0145, 0.1849, 0.0539, 0.1695, 0.1039, 0.1216, 0.1241, 0.0959, 0.1894]
   },
   {
    "stanza": 1,
-   "syllables": 12,
-   "words": 9,
-   "characters": 43,
+   "syllables": 11,
+   "words": 8,
+   "characters": 32,
    "ink": 0.1804,
    "box": [0.0192, 0.4248, 0.9087, 0.4723],
    "ink_profile": [0.1212, 0.1133, 0.0411, 0.2056, 0.149, 0.1479, 0.2554, 0.2374, 0.2136, 0.1791, 0.1234, 0.0736, 0.0794, 0.0936, 0.2193, 0.184, 0.145, 0.272, 0.2283, 0.2756, 0.2691, 0.2417, 0.2016, 0.2266, 0.2287, 0.2395, 0.1732, 0.2016, 0.2294, 0.228, 0.2309, 0.2221, 0.3456, 0.2518, 0.2367, 0.2662, 0.298, 0.1854, 0.1861, 0.2388, 0.2367, 0.2153, 0.1183, 0.0931, 0.1775, 0.2611, 0.1046, 0.0743, 0.1746, 0.1277, 0.1388, 0.202, 0.1508, 0.1089, 0.0622, 0.0606, 0.0592, 0.1991, 0.1436, 0.1709, 0.0938, 0.1385, 0.1501, 0.2187]
   },
   {
    "stanza": 1,
-   "syllables": 7,
-   "words": 8,
-   "characters": 30,
+   "syllables": 6,
+   "words": 7,
+   "characters": 22,
    "ink": 0.1741,
    "box": [0.0557, 0.4535, 0.4811, 0.5168],
    "ink_profile": [0.1189, 0.1231, 0.1688, 0.2328, 0.1405, 0.0359, 0.0556, 0.0392, 0.037, 0.0447, 0.0436, 0.1336, 0.1634, 0.0937, 0.0904, 0.1176, 0.0327, 0.1329, 0.0515, 0.0283, 0.1612, 0.0098, 0.0368, 0.2015, 0.1786, 0.3529, 0.1838, 0.0185, 0.2375, 0.1808, 0.0797, 0.0861, 0.0261, 0.125, 0.2429, 0.2277, 0.232, 0.3395, 0.207, 0.1863, 0.3431, 0.2917, 0.1906, 0.1765, 0.1383, 0.0907, 0.3834, 0.3442, 0.2917, 0.1699, 0.098, 0.3704, 0.3873, 0.3148, 0.2113, 0.1285, 0.1618, 0.2767, 0.244, 0.2952, 0.3174, 0.3617, 0.2146, 0.146]

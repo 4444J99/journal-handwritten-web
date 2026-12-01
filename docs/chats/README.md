@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-01 | [Prosody: own text only](2026-12-01-prosody-own-text.md) | Issue #253: `prosody/2` counts the author's own text (marks stripped, copied passages left out, `own: false` lines kept with zero counts); all prosody files and diary1 audio inputs regenerated. |
 | 2026-12-01 | [Merged piece v4: strip labels](2026-12-01-merged-piece-v4-verifier.md) | Issue #21: `tools/verify_site.mjs` checks the version strip labels (date, else n/N) in the journal view; `tests/test_verify_site_v4.mjs` runs the verifier in `node-tests`. |
 | 2026-12-01 | [Reader on a slow phone](2026-12-01-reader-slow-phone.md) | #274: `tools/perf_reader.mjs` measurement; scan sizes from `image_tiers.py`, held canvas atlases, lazy thumbnails, no layout shift, font preload and swap; page-by-link 4.4 s to 3.4 s, study 5.4 s to 3.2 s on a slow phone; report in `docs/performance.md`. |
 | 2026-12-01 | [Arrangement-switch measurement harness](2026-12-01-switch-stutter-harness.md) | Issue #13: `tools/measure_switches.mjs` + `tools/switch_probe.js` (lab and real iPhone); zero main-thread layouts; type-content painting stall recorded; boot crash after an early switch fixed. |

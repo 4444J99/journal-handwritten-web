@@ -13,7 +13,13 @@ rhyme letters).
     python3 tools/prosody.py show PAGE          # print one page's file
 
 Text: the author's correction where a review holds one, else the machine reading (the same rule as
-the card). A file is current when its `text_sha256` and its line ids and statuses match what
+the card), reduced to the author's own text before anything is counted (#253): the reader's marks
+are stripped ([[struck: ..]] and [[ins: ..]] keep their words, [[? guess]] keeps the guess, [[?]]
+and an illegible struck or inserted passage count as nothing) and a copied passage
+([[quoted passage: ..]]) is left out. A line with no own words left (a copied passage, a line of
+marks only) stays in the file with `own` false and zero counts, and is left out of every page-level
+value: counts, lines per stanza, syllables by stanza, stress shares, rhyme and metre. A stanza is a
+block that holds at least one own line. A file is current when its `text_sha256` and its line ids and statuses match what
 source/canonical.json gives now (with the reader's own reviews, e.g. a Studio export); `check` fails
 on a stale or missing file, and the readers refuse one. Line status (confirmed, corrected) is not
 stored: a status change that keeps the text does not change a measurement.
@@ -48,21 +54,23 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA = "prosody/1"
-TOOL = "tools/prosody.py prosody/1"
+SCHEMA = "prosody/2"
+TOOL = "tools/prosody.py prosody/2"
 DIR_NAME = Path("source") / "prosody"
 CANON = Path("source") / "canonical.json"
 CAESURA_MARKS = ",;:.!?…—–-"
-LINE_KEYS = ("id", "stanza", "words", "characters", "syllables", "stress", "dictionary_share",
+LINE_KEYS = ("id", "stanza", "own", "words", "characters", "syllables", "stress", "dictionary_share",
              "confidence", "caesura", "rhyme", "repeat")
 TOP_KEYS = ("schema", "tool", "page", "text_sha256", "definitions", "counts", "lines_per_stanza",
             "syllables_by_stanza", "stress", "rhyme", "metre", "lines")
 
 DEFINITIONS = {
     "text": "the author's correction where a review holds one, else the machine reading",
-    "stanza": "a block of the page in source/canonical.json, in page order, counted from 0",
-    "words": "whitespace-separated tokens of the line",
-    "characters": "characters of the line excluding whitespace",
+    "own_text": "the text with the reader's marks stripped ([[struck: ..]] and [[ins: ..]] keep their words, [[? guess]] keeps the guess, [[?]] and illegible passages are dropped) and copied passages ([[quoted passage: ..]]) left out",
+    "own": "true when the line's own text holds at least one word; a line that is false has zero counts and is left out of every page-level value",
+    "stanza": "a block of the page in source/canonical.json that holds at least one own line, in page order, counted from 0; null for a line that is not own",
+    "words": "whitespace-separated tokens of the line's own text",
+    "characters": "characters of the line's own text excluding whitespace",
     "syllables": "CMU pronouncing dictionary, first pronunciation; vowel groups (a e i o u y) for a word it lacks",
     "stress": "per syllable from that pronunciation: 1 primary, 2 secondary, 0 none; null where the word is not in the dictionary",
     "dictionary_share": "share of the line's syllables whose stress came from the dictionary",
@@ -97,6 +105,80 @@ def line_text(reviews: dict, line: dict) -> tuple[str, str]:
     return original, "unverified"
 
 
+def parse_marks(s: str) -> list[dict]:
+    """The reader's markup, as tools/build_edition.parse reads it (kept here so this module needs no
+    Pillow): text {"t": "x", "s"}, struck {"t": "st", "c"}, inserted {"t": "in", "c"}, illegible
+    {"t": "ill"}, guess {"t": "gs", "c"}, copied passage {"t": "q"}. An unclosed [[ stays text."""
+    out, i, buf = [], 0, ""
+    while i < len(s):
+        if s.startswith("[[", i):
+            j, d = i + 2, 1
+            while j < len(s) and d > 0:
+                if s.startswith("[[", j):
+                    d += 1
+                    j += 2
+                elif s.startswith("]]", j):
+                    d -= 1
+                    if d == 0:
+                        break
+                    j += 2
+                else:
+                    j += 1
+            if d != 0:
+                buf += s[i:]
+                break
+            if buf:
+                out.append({"t": "x", "s": buf})
+                buf = ""
+            inner = s[i + 2:j]
+            m = re.match(r"^(struck|ins):\s?([\s\S]*)$", inner)
+            if m:
+                kind = "st" if m.group(1) == "struck" else "in"
+                out.append({"t": kind, "c": [{"t": "ill"}] if m.group(2) == "?" else parse_marks(m.group(2))})
+            elif inner.strip() == "?":
+                out.append({"t": "ill"})
+            elif (m := re.match(r"^\?\s+([\s\S]*)$", inner)):
+                out.append({"t": "gs", "c": parse_marks(m.group(1))})
+            elif re.match(r"^quoted passage:", inner):
+                out.append({"t": "q"})
+            else:
+                out.append({"t": "x", "s": inner})
+            i = j + 2
+        else:
+            buf += s[i]
+            i += 1
+    if buf:
+        out.append({"t": "x", "s": buf})
+    return out
+
+
+def _plain(nodes: list[dict]) -> str:
+    out = ""
+    for n in nodes:
+        if n["t"] == "x":
+            out += n["s"]
+        elif "c" in n:
+            out += " " + _plain(n["c"]) + " "
+    return out
+
+
+def own_text(text: str) -> str:
+    """The author's own text of a line: marks stripped, copied passages and illegible marks left out,
+    whitespace collapsed (the same words as the reader's search text, tools/search_index.search_text)."""
+    return " ".join(_plain(parse_marks(text)).split())
+
+
+def quoted_sources(text: str) -> list[str]:
+    """The sources a line's copied passages name: the citation of each [[quoted passage: SOURCE;
+    begins '..']] up to its first semicolon (never the copied words)."""
+    out = []
+    for m in re.finditer(r"\[\[quoted passage:\s*([^\]]*?)\s*\]\]", text):
+        src = m.group(1).split(";")[0].strip()
+        if src:
+            out.append(src)
+    return out
+
+
 def page_blocks(canon: dict, page_id: str) -> list[list[dict]]:
     """The page's blocks that hold lines, each a list of line records, in page order."""
     pages = {p["id"]: p for p in canon["pages"]}
@@ -111,14 +193,27 @@ def page_blocks(canon: dict, page_id: str) -> list[list[dict]]:
 
 
 def page_lines(canon: dict, reviews: dict, page_id: str) -> list[dict]:
-    """[{id, stanza, status, text}] in page order. The text stays in memory; it is never written."""
-    return [{"id": l["id"], "stanza": s, "status": st, "text": t}
-            for s, ls in enumerate(page_blocks(canon, page_id))
-            for l in ls for t, st in [line_text(reviews, l)]]
+    """[{id, stanza, own, status, text}] in page order; text is the line's own text (own_text), and
+    stanza counts only the blocks that hold an own line (None for a line that is not own). The text
+    stays in memory; it is never written."""
+    out, n = [], 0
+    for ls in page_blocks(canon, page_id):
+        rows = []
+        for l in ls:
+            t, st = line_text(reviews, l)
+            own = own_text(t)
+            rows.append({"id": l["id"], "stanza": None, "own": bool(re.search(r"\w", own)), "status": st, "text": own})
+        if any(r["own"] for r in rows):
+            for r in rows:
+                if r["own"]:
+                    r["stanza"] = n
+            n += 1
+        out += rows
+    return out
 
 
 def text_sha256(lines: list[dict]) -> str:
-    body = "\n".join(f"{ln['stanza']}\t{ln['text']}" for ln in lines)
+    body = "\n".join(f"{ln['stanza']}\t{ln['text']}" if ln["own"] else "-\t" for ln in lines)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
@@ -239,6 +334,11 @@ def measure_lines(lines: list[dict], pron) -> dict:
         raise Refused("the CMU pronouncing dictionary is needed: pip install pronouncing (requirements.txt)")
     out, rhyme_groups, repeat_groups, unknown_end, known_total = [], {}, {}, 0, 0
     for i, ln in enumerate(lines):
+        if not ln.get("own", True):
+            out.append({"id": ln["id"], "stanza": None, "own": False, "words": 0, "characters": 0, "syllables": 0,
+                        "stress": [], "dictionary_share": 0.0, "confidence": 0.0, "caesura": [], "rhyme": None,
+                        "repeat": None})
+            continue
         tokens = ln["text"].split()
         stress, sure, known, caesura = [], [], [], []
         letter_tokens = [j for j, t in enumerate(tokens) if re.search(r"[A-Za-z]", t)]
@@ -263,7 +363,7 @@ def measure_lines(lines: list[dict], pron) -> dict:
                 rhyme_groups.setdefault(pron.rhyming_part(ph[0]), []).append((i, ew))
             else:
                 unknown_end += 1
-        out.append({"id": ln["id"], "stanza": ln["stanza"], "words": len(tokens),
+        out.append({"id": ln["id"], "stanza": ln["stanza"], "own": True, "words": len(tokens),
                      "characters": len(re.sub(r"\s", "", ln["text"])), "syllables": len(stress),
                      "stress": stress, "dictionary_share": _share(known), "confidence": _share(sure),
                      "caesura": caesura, "rhyme": None, "repeat": None})
@@ -273,17 +373,18 @@ def measure_lines(lines: list[dict], pron) -> dict:
         out[i]["rhyme"] = letter
     for i, letter in _letters(repeat_groups).items():
         out[i]["repeat"] = letter
-    n_st = (max(ln["stanza"] for ln in out) + 1) if out else 0
-    by_stanza = [[ln["syllables"] for ln in out if ln["stanza"] == s] for s in range(n_st)]
+    mine = [ln for ln in out if ln["own"]]
+    n_st = (max(ln["stanza"] for ln in mine) + 1) if mine else 0
+    by_stanza = [[ln["syllables"] for ln in mine if ln["stanza"] == s] for s in range(n_st)]
     shape = [len(s) for s in by_stanza]
     syl = sum(ln["syllables"] for ln in out)
     return {
-        "counts": {"stanzas": n_st, "lines": len(out), "words": sum(ln["words"] for ln in out),
-                   "characters": sum(ln["characters"] for ln in out), "syllables": syl},
+        "counts": {"stanzas": n_st, "lines": len(mine), "words": sum(ln["words"] for ln in mine),
+                   "characters": sum(ln["characters"] for ln in mine), "syllables": syl},
         "lines_per_stanza": {"value": shape, "kind": stanza_kind(shape)},
         "syllables_by_stanza": by_stanza,
         "stress": {"dictionary_share": round(known_total / syl, 3) if syl else 0.0,
-                   "confidence": round(sum(ln["confidence"] * ln["syllables"] for ln in out) / syl, 3) if syl else 0.0},
+                   "confidence": round(sum(ln["confidence"] * ln["syllables"] for ln in mine) / syl, 3) if syl else 0.0},
         "rhyme": {"rhymed_lines": sum(1 for ln in out if ln["rhyme"]),
                   "repeated_end_lines": sum(1 for ln in out if ln["repeat"]),
                   "end_words_not_in_dictionary": unknown_end},
@@ -325,7 +426,7 @@ def problems(doc: dict, lines: list[dict] | None = None) -> list[str]:
     """Structure problems of a file; with `lines` (the page now), staleness problems too."""
     out = []
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
-        return ["not a prosody/1 file"]
+        return [f"not a {SCHEMA} file"]
     if list(doc) != list(TOP_KEYS):
         out.append("keys differ from " + ", ".join(TOP_KEYS))
         return out
@@ -333,8 +434,15 @@ def problems(doc: dict, lines: list[dict] | None = None) -> list[str]:
         if list(ln) != list(LINE_KEYS):
             out.append(f"line {i}: keys differ")
             continue
-        if not all(isinstance(ln[k], int) and ln[k] >= 0 for k in ("stanza", "words", "characters", "syllables")):
+        if not isinstance(ln["own"], bool):
+            out.append(f"line {i}: own must be true or false")
+            continue
+        if not all(isinstance(ln[k], int) and ln[k] >= 0 for k in ("words", "characters", "syllables")):
             out.append(f"line {i}: counts must be non-negative integers")
+        if ln["own"] and not (isinstance(ln["stanza"], int) and ln["stanza"] >= 0):
+            out.append(f"line {i}: an own line needs a stanza number")
+        if not ln["own"] and (ln["stanza"] is not None or ln["words"] or ln["syllables"] or ln["characters"]):
+            out.append(f"line {i}: a line that is not own has no stanza and zero counts")
         if len(ln["stress"]) != ln["syllables"] or any(s not in (0, 1, 2, None) for s in ln["stress"]):
             out.append(f"line {i}: stress must give 0, 1, 2 or null for each syllable")
         for c in ln["caesura"]:
@@ -345,13 +453,14 @@ def problems(doc: dict, lines: list[dict] | None = None) -> list[str]:
                 out.append(f"line {i}: {k} must be a letter or null")
     if out:
         return out
-    by = [[ln["syllables"] for ln in doc["lines"] if ln["stanza"] == s] for s in range(doc["counts"]["stanzas"])]
+    mine = [ln for ln in doc["lines"] if ln["own"]]
+    by = [[ln["syllables"] for ln in mine if ln["stanza"] == s] for s in range(doc["counts"]["stanzas"])]
     if by != doc["syllables_by_stanza"]:
         out.append("syllables_by_stanza does not match the lines")
-    if sum(map(sum, by)) != doc["counts"]["syllables"] or len(doc["lines"]) != doc["counts"]["lines"]:
+    if sum(map(sum, by)) != doc["counts"]["syllables"] or len(mine) != doc["counts"]["lines"]:
         out.append("counts do not match the lines")
     if lines is not None:
-        if [(l["id"], l["stanza"]) for l in lines] != [(l["id"], l["stanza"]) for l in doc["lines"]]:
+        if [(l["id"], l["stanza"], l["own"]) for l in lines] != [(l["id"], l["stanza"], l["own"]) for l in doc["lines"]]:
             out.append("stale: line ids or stanzas differ from the page")
         elif text_sha256(lines) != doc["text_sha256"]:
             out.append("stale: the text differs from the page")
