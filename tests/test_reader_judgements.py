@@ -1,6 +1,8 @@
 """Tests for tools/reader_judgements.py (#421): readers' assignments of form and mode.
 
-Every test works on a throwaway copy of the two record files; the committed record is only read.
+Every command test starts from a fresh record (rj.empty_doc()) and an empty judgement.json in a
+temporary folder, so the tests do not depend on what the operator has recorded since; the committed
+records are only read and checked against their contracts.
 No commenter name, handle, comment text or link appears here or in any record the tool writes.
 """
 import io
@@ -30,8 +32,8 @@ class Base(unittest.TestCase):
         self.d = Path(self.tmp.name)
         self.path = self.d / "reader-judgements.json"
         self.jpath = self.d / "judgement.json"
-        shutil.copy(ROOT / rj.REL, self.path)
-        shutil.copy(ROOT / rj.JUDGEMENT_REL, self.jpath)
+        rj.write(self.path, rj.empty_doc())
+        rj.write(self.jpath, {"schema": rj.JUDGEMENT_SCHEMA, "fields": list(rj.FIELDS), "pages": {}})
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -47,18 +49,20 @@ class Base(unittest.TestCase):
 
 
 class CommittedRecord(unittest.TestCase):
-    def test_committed_record_is_empty_with_a_null_threshold_and_the_seeded_vocabulary(self):
+    def test_committed_record_keeps_the_seeded_vocabulary_and_is_valid(self):
         doc = json.loads((ROOT / rj.REL).read_text(encoding="utf-8"))
-        self.assertEqual(doc["entries"], [])
-        self.assertIsNone(doc["threshold"])
-        self.assertEqual(doc["vocabulary"], rj.SEED_VOCABULARY)
+        for field, terms in rj.SEED_VOCABULARY.items():
+            self.assertEqual(doc["vocabulary"][field][:len(terms)], terms)
         self.assertEqual(rj.problems(doc, PAGES), [])
+        # the operator's record only ever grows from the empty one
+        self.assertEqual(rj.append_only_problems(rj.empty_doc(), doc), [])
 
     def test_committed_record_passes_its_schema_and_the_check(self):
         schema = json.loads(rj.SCHEMA_PATH.read_text(encoding="utf-8"))
         doc = json.loads((ROOT / rj.REL).read_text(encoding="utf-8"))
         self.assertEqual(card_fields.check(doc, schema, "file"), [])
         self.assertEqual(rj.check(ROOT, base_ref=None), [])
+        self.assertEqual(rj.check(ROOT), [])
 
     def test_schema_and_tool_agree(self):
         schema = json.loads(rj.SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -71,8 +75,8 @@ class CommittedRecord(unittest.TestCase):
         self.assertEqual(tuple(item["properties"]["source"]["enum"]), rj.SOURCES)
         self.assertEqual(set(schema["properties"]), rj.TOP_KEYS)
 
-    def test_committed_judgement_is_unchanged_by_this_tool(self):
-        self.assertEqual(fp.load_judgement(), {})
+    def test_committed_judgement_loads(self):
+        self.assertIsInstance(fp.load_judgement(), dict)
 
 
 class Vocabulary(Base):
@@ -169,6 +173,53 @@ class AppendOnly(Base):
         rj.write(repo / rj.REL, doc)
         self.assertEqual(rj.check(repo, base_ref="main"),
                          [f"{rj.REL.as_posix()}: entries[0] was rewritten (the record is append-only)"])
+
+    def git_repo(self):
+        import subprocess
+        repo = self.d / "repo"
+        (repo / rj.REL).parent.mkdir(parents=True)
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)  # noqa: E731
+        git("init", "-q", "-b", "trunk")
+        git("config", "user.email", "test" + "@" + "example.invalid")
+        git("config", "user.name", "test")
+        return repo, git
+
+    def test_check_names_a_base_that_is_not_a_commit(self):
+        repo, git = self.git_repo()
+        shutil.copy(self.path, repo / rj.REL)
+        git("add", ".")
+        git("commit", "-q", "-m", "base")
+        self.assertEqual(rj.check(repo, base_ref="no-such-ref"),
+                         [f"{rj.REL.as_posix()}: base 'no-such-ref' is not a commit; cannot check append-only"])
+        self.assertEqual(rj.check(repo, base_ref=None), [])
+
+    def test_check_falls_back_to_main_and_notes_a_checkout_without_either(self):
+        repo, git = self.git_repo()
+        self.add(PAGE, "form", "iambic")
+        shutil.copy(self.path, repo / rj.REL)
+        git("add", ".")
+        git("commit", "-q", "-m", "base")
+        notes = []
+        self.assertEqual(rj.check(repo, report=notes.append), [])
+        self.assertEqual(notes, ["append-only: no origin/main or main in this checkout (shallow clone); file checked alone"])
+        git("branch", "main")
+        doc = self.doc()
+        doc["entries"] = []
+        rj.write(repo / rj.REL, doc)
+        notes = []
+        self.assertEqual(rj.check(repo, report=notes.append),
+                         [f"{rj.REL.as_posix()}: entries removed: 1 before, 0 now (the record is append-only)"])
+        self.assertEqual(notes, ["append-only: compared with main"])
+
+    def test_a_base_without_the_record_counts_as_the_empty_record(self):
+        repo, git = self.git_repo()
+        (repo / "README").write_text("x")
+        git("add", ".")
+        git("commit", "-q", "-m", "base")
+        git("branch", "main")
+        self.add(PAGE, "form", "iambic")
+        shutil.copy(self.path, repo / rj.REL)
+        self.assertEqual(rj.check(repo), [])
 
     def test_an_entry_with_anything_beyond_the_five_fields_is_refused(self):
         self.add(PAGE, "form", "iambic")

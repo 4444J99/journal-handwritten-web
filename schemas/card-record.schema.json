@@ -266,7 +266,7 @@
         "count": {
          "type": "integer",
          "minimum": 1,
-         "description": "How many readers assigned the value (by: readers only; tools/reader_judgements.py, #421)."
+         "description": "How many reader assignments of the value (by: readers only; tools/reader_judgements.py, #421)."
         }
        }
       }

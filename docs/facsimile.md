@@ -243,7 +243,9 @@ gate still fails more than five and `#versforms`; `public_audit.py` re-derives t
   has at least `threshold` assignments and no other value as many, and only where the author has
   not set the field: a `by: author` value is never overwritten. `check` validates the file against
   its schema, its numbering, pages, vocabulary and dates, and refuses a change that rewrote or
-  removed an entry or vocabulary term of `origin/main`'s record.
+  removed an entry or vocabulary term of the base record (`origin/main`, else `main`; `--base REF`
+  names another, `--no-base` skips the comparison). A shallow checkout with neither (the GitHub
+  workflows) checks the file alone and says so; `tools/ci_local.py` runs with the full history.
 - `release/facsimile/related.json` (`versforms.related.v1`): links the author confirmed. The card's
   `related` lists only those (today `diary1` and `diary62a`).
 - `quoted`: the sources of the page's copied passages as transcribed (`[[quoted passage: SOURCE;

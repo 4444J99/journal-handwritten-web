@@ -23,16 +23,19 @@ tool has no option to carry anything else.
 author gave in #253). Any other value is refused (exit 2). A new term is added only with
 `vocab add`, which the operator runs on the author's word.
 
-`threshold` is null: how many readers make a judgement (#207: "perhaps 3 witnesses suggests one
-thing--5 another") and the word shown for readers are Left open 10 in docs/decisions.md. While it is
+`threshold` is null: how many reader assignments of one value make a judgement (#207: "perhaps
+3 witnesses suggests one thing--5 another"; entries carry no reader identity, so the tool counts
+assignments, not distinct readers) and the word shown for readers are Left open 10 in docs/decisions.md. While it is
 null, `apply` writes nothing and judgement.json and the card are unchanged. Once the author sets
 it, `apply` writes {value, by: "readers", count} into judgement.json for each page and field whose
 most-assigned value has at least `threshold` assignments and no other value as many, and only where
 the author has not set the field himself: an author value is never overwritten.
 
 Append-only: `add` and `vocab add` only append. `check` (also run by tools/check.py) validates the
-file and, where the base version can be read from git (origin/main), refuses a change that rewrote
-or removed an entry or a vocabulary term instead of appending.
+file and, where the base version can be read from git (origin/main, else main, as
+tools/public_guard.py resolves its base), refuses a change that rewrote or removed an entry or a
+vocabulary term instead of appending. A shallow checkout with neither ref (the GitHub workflows)
+has no base to compare: `check` then says so on its output and checks the file alone.
 
 Exit codes: 0 done; 1 check found problems; 2 refused (bad value, bad file).
 """
@@ -252,7 +255,7 @@ def vocab_add(path: Path, field: str, value: str, pages=None) -> bool:
 
 
 def threshold_set(path: Path, n: int, pages=None) -> None:
-    """Record the author's threshold (Left open 10 until he sets it)."""
+    """Record the author's threshold: a number of reader assignments (Left open 10 until he sets it)."""
     doc = load(path, pages)
     if not isinstance(n, int) or isinstance(n, bool) or n < 1:
         raise Refused("threshold must be a whole number of at least 1")
@@ -340,9 +343,29 @@ def _git_base_doc(root: Path, ref: str = "origin/main"):
         return None
 
 
-def check(root: Path = ROOT, base_ref: str | None = "origin/main") -> list[str]:
-    """Problems with the committed record: its shape, its pages, and (where the base version can be
-    read from git) that it only appended to the base."""
+BASE_REFS = ("origin/main", "main")
+
+
+def base_doc(root: Path, base_ref: str | None = None):
+    """(record at the base, ref used): the given ref, else origin/main, else main. (None, None) when
+    none can be read (a shallow checkout); a ref that has no record yet gives an empty record."""
+    for ref in ([base_ref] if base_ref else list(BASE_REFS)):
+        try:
+            r = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "--quiet", ref + "^{commit}"],
+                               capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return None, None
+        if r.returncode != 0:
+            continue
+        doc = _git_base_doc(root, ref)
+        return (doc if doc is not None else empty_doc()), ref
+    return None, None
+
+
+def check(root: Path = ROOT, base_ref: str | None = "", report=None) -> list[str]:
+    """Problems with the committed record: its shape, its pages, and that it only appended to the
+    base record. base_ref "" (default) resolves origin/main, else main; None skips the comparison;
+    a named ref that is not a commit is a problem. `report`, when given, receives a note on the base."""
     root = Path(root)
     path = root / REL
     if not path.is_file():
@@ -354,9 +377,17 @@ def check(root: Path = ROOT, base_ref: str | None = "origin/main") -> list[str]:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     out = [f"{REL.as_posix()}: schema: {p}" for p in card_fields.check(doc, schema, "file")]
     out += [f"{REL.as_posix()}: {p}" for p in problems(doc, page_ids(root))]
-    if base_ref:
-        base = _git_base_doc(root, base_ref)
-        out += [f"{REL.as_posix()}: {p}" for p in append_only_problems(base, doc)]
+    if base_ref is not None:
+        base, used = base_doc(root, base_ref or None)
+        if used is None and base_ref:
+            out.append(f"{REL.as_posix()}: base {base_ref!r} is not a commit; cannot check append-only")
+        elif used is None:
+            if report:
+                report("append-only: no origin/main or main in this checkout (shallow clone); file checked alone")
+        else:
+            if report:
+                report(f"append-only: compared with {used}")
+            out += [f"{REL.as_posix()}: {p}" for p in append_only_problems(base, doc)]
     return out
 
 
@@ -385,7 +416,8 @@ def main(argv=None) -> int:
     ta.add_argument("--page")
     sub.add_parser("apply", help="carry judgements past the threshold into judgement.json")
     c = sub.add_parser("check", help="validate the record (tools/check.py runs this)")
-    c.add_argument("--base", default="origin/main", help="git ref the record must only append to ('' to skip)")
+    c.add_argument("--base", default="", help="git ref the record must only append to (default origin/main, else main)")
+    c.add_argument("--no-base", action="store_true", help="check the file alone, without the append-only comparison")
     args = ap.parse_args(argv)
 
     root = Path(args.root)
@@ -412,7 +444,7 @@ def main(argv=None) -> int:
             for line in apply(path, root / JUDGEMENT_REL, pages):
                 print(line)
         elif args.cmd == "check":
-            found = check(root, args.base or None)
+            found = check(root, None if args.no_base else args.base, report=print)
             for p in found:
                 print(p)
             print(f"reader judgements: {len(found)} problem(s)")

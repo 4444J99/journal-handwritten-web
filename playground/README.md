@@ -4,7 +4,7 @@ Technical notes. The playground is a read-only web page that shows everything th
 project holds in one place: all 123 pages, every piece and version with its scans and
 line readings, every design board from the claude.ai design canvases, the prototypes,
 the research reports and PDFs, every chat record with its exchanges, every technical
-record, the production media kits and the release packet.
+record, the production media kits, the release packet and the facsimile lane.
 
 It changes nothing. Decisions, reviews and publishing stay in the Studio.
 
@@ -30,6 +30,24 @@ Inputs: `studio/data/review.json`, `site/data/j.json`, `studio/img/thumbs`,
 `release/packets/2026-11-05-t03-current/`, `release/public.json`, and in this folder
 `sources.json` (deployments and claude.ai artifacts, hand-kept), `designs/` (board
 renders) and `snapshots/` (copies of prototype artifacts).
+
+### Facsimile inputs
+
+The Facsimile room (#423) shows the daily facsimile lane. It reads:
+
+| Input | What it gives | When absent |
+|---|---|---|
+| `release/facsimile/posted.json` | the release list, through `tools/release_list.py` (`current`, `withdrawn`, `first_posted`, `history`, `problems`) | an empty list |
+| `tools/facsimile_post.py` and its inputs (`source/canonical.json`, `studio/data/review.json`, `release/facsimile/*.json`, `site/img/p/`) | each posted or withdrawn page's package (slide, caption, tags, alt text, gate and limits reports), built into `dist/facsimile/posts/<first posted>/<vf>/` with the day of its first posting | — |
+| `--posts DIR` (optional) | packages already built (`tools/facsimile_post.py --out-root`, for example `release/posts/`): each live package is copied into `dist/facsimile/posts/` and shown with its state (posted, marked posted, queued, held); a posted page with no package there is built as above | only the release list's pages are shown, built |
+| `tools/notebook_map.py` | the notebook map rows (`docs/notebooks/`), with `--posts` passed through | — |
+| `studio/data/waiting.json` | the Waiting list, every item | — |
+| `--options DIR` (optional) | the option sheets, one subfolder per tool: `media_options/`, `reel_audio_pairs/`, `sharpness_options/`, `palette_options/`, `grid_preview/`. Each subfolder is copied into `dist/facsimile/options/` and every `index.html` in it is linked | each sheet is listed with the command that makes it, writing into `OPTIONS/<tool>/` |
+
+    python3 playground/build.py --posts release/posts --options ~/vf-options
+
+A `--posts` or `--options` that is not a folder stops the build. Test:
+`tests/test_playground_facsimile.py`.
 
 Output: `index.html` (with document skeleton, for a static host), `artifact.html`
 (same page without skeleton), `data/core.json`, `data/docs.json`, `reader/` (a copy of

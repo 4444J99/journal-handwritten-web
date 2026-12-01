@@ -12,9 +12,11 @@ PRIVATE. The output contains every page, draft, Reserve candidate and record.
 Serve it only behind the studio's Cloudflare Access login or as a private
 claude.ai artifact. Never copy it to versforms, Staging or Live.
 
-Reads: studio/data/review.json, site/data/j.json, studio/img/thumbs, site/img/i,
+    python3 playground/build.py --posts release/posts --options OPTIONS_DIR
+
+Reads: studio/data/review.json, site/data/j.json, studio/data/waiting.json, release/facsimile/, studio/img/thumbs, site/img/i,
 site/img/s, claude/, docs/, production/exports/, release/packets/,
-playground/designs/, playground/snapshots/, playground/sources.json.
+playground/designs/, playground/snapshots/, playground/sources.json, and --posts / --options when given.
 Writes only into the output directory.
 """
 import argparse
@@ -206,6 +208,127 @@ def build_release():
             "dryrun": (pk / "gated-dry-run.txt").read_text()}
 
 
+# The option sheets the Facsimile room links, in the order shown: (folder under --options, tool,
+# command with {page} {vf} {date} filled in from the newest posted page and the build day).
+OPTION_SHEETS = [
+    ("media_options", "tools/media_options.py",
+     "python3 tools/media_options.py {page} --date {date} [--db EXPORT] --out {dir}/media_options/{date}/{vf}"),
+    ("reel_audio_pairs", "tools/reel_audio_pairs.py",
+     "python3 tools/reel_audio_pairs.py {page} --date {date} [--db EXPORT] --out {dir}/reel_audio_pairs/{date}/{vf}"),
+    ("sharpness_options", "tools/sharpness_options.py",
+     "python3 tools/sharpness_options.py {page} --out {dir}/sharpness_options/{vf}"),
+    ("palette_options", "tools/palette_options.py",
+     "python3 tools/palette_options.py {page} --out {dir}/palette_options/{vf}"),
+    ("grid_preview", "tools/grid_preview.py",
+     "python3 tools/grid_preview.py --out {dir}/grid_preview"),
+]
+# Package files shown per page, besides the slides.
+PACKAGE_TEXTS = ("caption.txt", "tags.txt", "alt.txt", "gate.txt", "limits.txt")
+
+
+def _tools():
+    import sys
+    if str(ROOT / "tools") not in sys.path:
+        sys.path.insert(0, str(ROOT / "tools"))
+
+
+def _package_entry(src, dst_rel, out, source):
+    """Copy one facsimile package folder into out/dst_rel; -> what the page shows of it."""
+    import facsimile_post
+    dst = out / dst_rel
+    for f in sorted(src.iterdir()):
+        if f.is_file() and not f.is_symlink() and (f.name in PACKAGE_TEXTS or f.name in ("card.json", "manifest.json", "POSTED")
+                                                   or facsimile_post.SLIDE_NAME.match(f.name)):
+            copy(f, dst / f.name)
+    man = json.loads((src / "manifest.json").read_text()) if (src / "manifest.json").is_file() else {}
+    read = lambda n: (src / n).read_text(encoding="utf-8") if (src / n).is_file() else ""  # noqa: E731
+    return {"dir": dst_rel, "source": source, "date": man.get("date"), "gate": man.get("gate"), "limits": man.get("limits"),
+            "slides": [dst_rel + "/" + p.name for p in facsimile_post.slide_files(src)],
+            "caption": read("caption.txt"), "tags": read("tags.txt").split(), "alt": read("alt.txt").strip(),
+            "gate_txt": read("gate.txt"), "limits_txt": read("limits.txt"), "marked_posted": (src / "POSTED").is_file()}
+
+
+def build_facsimile(out, posts=None, options=None, today=None):
+    """The facsimile lane: release list, packages, notebook map, Waiting list and option sheets.
+
+    posts: a folder of built packages (tools/facsimile_post.py --out-root); without it the packages
+    of every page the release list names are built into out/facsimile/posts/. options: a folder
+    holding the option tools' outputs, one subfolder per tool (OPTION_SHEETS); each tool missing
+    there is listed with the command that makes it."""
+    _tools()
+    import facsimile_post
+    import notebook_map
+    import posting_log
+    import release_list
+    today = today or __import__("datetime").date.today().isoformat()
+    doc = release_list.load(ROOT)
+    current, withdrawn, first = release_list.current(doc), release_list.withdrawn(doc), release_list.first_posted(doc)
+    inp = facsimile_post.Inputs(ROOT)
+    order = {p: i for i, p in enumerate(inp.order)}
+    rank = lambda p: (order.get(p, len(order)), p)  # noqa: E731
+
+    pages = {}
+    for p in sorted(first, key=rank):
+        pages[p] = {"page": p, "id": inp.vf(p), "state": "posted" if p in current else "withdrawn",
+                    "first_posted": first[p], "current": current.get(p), "withdrawn": withdrawn.get(p), "package": None}
+    base = "facsimile/posts"
+    if posts is not None:
+        posts = Path(posts)
+        live = [k for k in posting_log.packages(posts) if not k["retired"] and isinstance(k["page"], str)]
+        for k in sorted(live, key=lambda k: (rank(k["page"]), str(k["date"]))):
+            p = k["page"]
+            row = pages.get(p)
+            if row is None:
+                if p not in inp.pages:
+                    continue
+                row = pages[p] = {"page": p, "id": k["id"] or inp.vf(p),
+                                  "state": "marked posted" if k["posted"] else "queued" if k["gate"] == "pass" else "held",
+                                  "first_posted": None, "current": None, "withdrawn": None, "package": None}
+            elif row["package"] is not None and not k["posted"]:
+                continue   # a posted page keeps the package marked posted, else its first
+            row["package"] = _package_entry(k["dir"], base + "/" + k["rel"], out, "--posts " + k["rel"])
+    for p, row in pages.items():
+        if row["package"] is None and row["first_posted"] is not None:
+            rel = f"{base}/{row['first_posted']}/{row['id']}"
+            with __import__("tempfile").TemporaryDirectory() as tmp:
+                d = Path(tmp) / row["first_posted"] / row["id"]
+                d.parent.mkdir(parents=True)
+                facsimile_post.build(inp, p, row["first_posted"], d)
+                row["package"] = _package_entry(d, rel, out, "built " + row["first_posted"])
+
+    rec = notebook_map.Records(ROOT)
+    notebooks = []
+    for name, rows in ((n, notebook_map.notebook_rows(rec, posts)) for n in rec.sets):
+        notebooks.append({"name": name, "set": rec.sets[name],
+                          "summary": notebook_map.summary(rows),
+                          "rows": [{k: r[k] for k in ("n", "page", "id", "pieces", "flagged", "gate", "package", "released", "withdrawn")}
+                                   for r in rows]})
+
+    waiting = json.loads((ROOT / "studio/data/waiting.json").read_text())
+    items = waiting.get("items", [])
+
+    newest = max(current.items(), key=lambda kv: (kv[1], rank(kv[0])))[0] if current else inp.order[0]
+    fill = {"page": newest, "vf": inp.vf(newest), "date": today, "dir": "OPTIONS"}
+    sheets = []
+    for folder, tool, cmd in OPTION_SHEETS:
+        src = Path(options) / folder if options is not None else None
+        entry = {"name": folder, "tool": tool, "command": cmd.format(**fill), "sheets": []}
+        if src is not None and src.is_dir() and not src.is_symlink():
+            for f in sorted(src.rglob("*")):
+                if f.is_file() and not f.is_symlink():
+                    copy(f, out / "facsimile/options" / folder / f.relative_to(src))
+            entry["sheets"] = ["facsimile/options/" + folder + "/" + p.relative_to(src).as_posix()
+                               for p in sorted(src.rglob("index.html")) if p.is_file()]
+        sheets.append(entry)
+
+    return {"posted_file": str(release_list.POSTED_REL), "current": current, "withdrawn": withdrawn, "first_posted": first,
+            "history": release_list.history(doc), "problems": release_list.problems(doc, inp.order),
+            "posts": str(posts) if posts is not None else None, "options": str(options) if options is not None else None,
+            "pages": list(pages.values()), "notebooks": notebooks,
+            "waiting": {"schema": waiting.get("schema"), "path": "studio/data/waiting.json", "items": items},
+            "sheets": sheets}
+
+
 def build_designs(out):
     boards = json.loads((PG / "designs/boards.json").read_text())
     for slug in boards:
@@ -263,7 +386,15 @@ def build_progress():
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(PG / "dist"))
+    ap.add_argument("--posts", help="built facsimile packages (tools/facsimile_post.py --out-root); "
+                                    "default: the posted pages' packages are built into the output")
+    ap.add_argument("--options", help="the option tools' outputs, one subfolder per tool "
+                                      "(media_options, reel_audio_pairs, sharpness_options, palette_options, grid_preview)")
     a = ap.parse_args(argv)
+    for name in ("posts", "options"):
+        v = getattr(a, name)
+        if v is not None and not Path(v).is_dir():
+            raise SystemExit(f"--{name} {v}: not a folder")
     # Compare lexically normalised paths, never resolved ones: a symlinked output
     # directory must not make its target count as the generated default.
     out = Path(os.path.abspath(a.out))
@@ -279,7 +410,7 @@ def main(argv=None):
     docs, pdfs, chats, records = build_docs(out)
     data = {"built": __import__("datetime").date.today().isoformat(), "sources": sources,
             "catalog": build_catalog(out), "designs": build_designs(out), "media": build_media(out),
-            "release": build_release(), "pdfs": pdfs, "progress": build_progress()}
+            "release": build_release(), "facsimile": build_facsimile(out, a.posts, a.options), "pdfs": pdfs, "progress": build_progress()}
     build_reader(out)
     (out / "data").mkdir()
     (out / "data/core.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
@@ -297,6 +428,10 @@ def main(argv=None):
           f"{sum(len(b['boards']) for b in data['designs'].values())} design boards, {len(docs)} reports/plan, "
           f"{len(chats)} chats ({sum(len(c['exchanges']) for c in chats)} exchanges), {len(records)} records, "
           f"{sum(len(m['files']) for m in data['media'])} media files, {len(pdfs)} PDFs")
+    fx = data["facsimile"]
+    print(f"  facsimile: {len(fx['current'])} up, {len(fx['withdrawn'])} withdrawn, "
+          f"{sum(1 for p in fx['pages'] if p['package'])} packages, {len(fx['waiting']['items'])} waiting, "
+          f"{sum(1 for s in fx['sheets'] if s['sheets'])}/{len(fx['sheets'])} option sheets")
 
 
 if __name__ == "__main__":
