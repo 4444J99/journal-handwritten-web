@@ -389,6 +389,16 @@ def verify_discourse(root: Path) -> list[str]:
     return discourse.check(root)
 
 
+def verify_dates(root: Path) -> list[str]:
+    """The one computed date range of every piece (site/data/dates.json) is in step with its
+    evidence: the set estimate, source/chronology.json and the confirmed witnesses (JHW #284)."""
+    if not (root / "tools" / "date_range.py").is_file():
+        return []
+    sys.path.insert(0, str(root / "tools"))
+    import date_range
+    return date_range.check(root)
+
+
 def verify_witnesses(root: Path) -> list[str]:
     """The witness register (source/witnesses.json) is valid and the reader sidecar
     (site/data/witnesses.json) is generated from exactly its confirmed records (JHW #268)."""
@@ -528,6 +538,12 @@ def main() -> int:
         print(f"CORRECT {p}")
     problems += len(correction_problems)
     print(f"corrections: {len(correction_problems)} problem(s)")
+
+    date_problems = verify_dates(ROOT)
+    for p in date_problems:
+        print(f"DATES   {p}")
+    problems += len(date_problems)
+    print(f"date ranges: {len(date_problems)} problem(s)")
 
     mark_problems = verify_uncertain_readings(ROOT)
     for p in mark_problems:
