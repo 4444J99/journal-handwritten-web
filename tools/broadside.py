@@ -4,7 +4,7 @@
     python3 tools/broadside.py                       # dry run: which pieces get a broadside
     python3 tools/broadside.py --write               # write site/broadside/, remove sheets no longer released
     python3 tools/broadside.py --check               # exit 1 when site/broadside/ differs from a fresh build
-    python3 tools/broadside.py --out DIR             # write the sheets to DIR instead
+    python3 tools/broadside.py --out DIR             # write the sheets to DIR instead (image links follow DIR)
     python3 tools/broadside.py --piece p001          # build only these pieces (each must be released)
     python3 tools/broadside.py --release FILE        # read another release list (default release/public.json)
 
@@ -19,7 +19,8 @@ Each released piece gets two print pages, one per paper size:
 
 Each sheet holds, from the reader's own data (site/data/j.json) and nothing else:
 
-- the facsimile: the page scan (../img/p/<page>.jpg) of every page the piece's top version (the
+- the facsimile: the page scan (../img/p/<page>.jpg from site/broadside/; from another --out
+  directory, the path from that directory to <root>/site/img/p/, see img_base()) of every page the piece's top version (the
   version the reader opens first) sits on, printed at its true size or smaller, never enlarged.
   True size is the notebook page's own size: its crop box on the flatbed spread (the card's
   frame.page, source/canonical.json reader.sp.cb) at the set's recorded scan resolution
@@ -59,9 +60,11 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 from PIL import Image
 
@@ -245,7 +248,12 @@ def load_release(path: Path) -> list[str]:
     than read as empty: an empty list makes --write remove every sheet. {"pieces": []} stays valid."""
     if not path.is_file():
         raise Unbuildable(f"release list {path.name} does not exist")
-    doc = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise Unbuildable(f"{path.name}: not valid JSON (line {e.lineno}, column {e.colno}: {e.msg})") from None
+    except UnicodeDecodeError:
+        raise Unbuildable(f"{path.name}: not valid JSON (not UTF-8 text)") from None
     pieces = doc.get("pieces") if isinstance(doc, dict) else None
     if not isinstance(pieces, list) or not all(isinstance(p, str) for p in pieces):
         raise Unbuildable(f"{path.name}: 'pieces' is not a list of piece ids")
@@ -344,7 +352,24 @@ def css(paper: str, mode: str, text_columns: int, pt: float = TEXT_PT[0]) -> str
     ] if x)
 
 
-def render(data: be.Data, sh: dict, paper: str) -> str:
+IMG_BASE = "../img/p"  # the scans as seen from the default output directory, site/broadside/
+
+
+def img_base(root: Path, out: Path) -> str:
+    """The scans directory, <root>/site/img/p, as a relative URL path from the output directory.
+
+    For the default output, <root>/site/broadside, this is IMG_BASE, so the committed sheets do not
+    change. Relative, never absolute: the sheets carry no local path prefix of their own. An output
+    directory with no relative path to the scans (another drive on Windows) is refused."""
+    try:
+        rel = os.path.relpath(Path(root).resolve() / "site" / "img" / "p", Path(out).resolve())
+    except ValueError:
+        raise Unbuildable(f"--out {out}: no relative path from there to the scans in site/img/p "
+                          "(another drive); write the sheets on the repository's drive") from None
+    return quote(Path(rel).as_posix())
+
+
+def render(data: be.Data, sh: dict, paper: str, img: str = IMG_BASE) -> str:
     pid = sh["piece"]
     pl = plan(paper, sh)
     mode, text_columns = pl["mode"], pl["columns"]
@@ -364,7 +389,7 @@ def render(data: be.Data, sh: dict, paper: str) -> str:
         tw, th, basis = true_size(data, pg["id"], pg["px"])
         w_mm, h_mm = fit(tw, th, bw, bh)
         alt = f"scan of a handwritten notebook page, {data.inp.vf(pg['id'])}"
-        out.append(f'<img src="../img/p/{html.escape(pg["id"])}.jpg" width="{w_px}" height="{h_px}" '
+        out.append(f'<img src="{html.escape(img)}/{html.escape(pg["id"])}.jpg" width="{w_px}" height="{h_px}" '
                    f'style="width:{w_mm}mm" data-mm="{w_mm}x{h_mm}" data-true="{int(tw * 10 + 1e-9) / 10}x{int(th * 10 + 1e-9) / 10}" data-basis="{basis}" alt="{html.escape(alt)}">')
     out.append("</figure>")
     out.append('<article class="text">')
@@ -395,10 +420,12 @@ def render(data: be.Data, sh: dict, paper: str) -> str:
 
 # ------------------------------------------------------------------ build
 
-def build(root: Path = ROOT, release: list[str] | None = None, pieces: list[str] | None = None) -> dict[str, str]:
+def build(root: Path = ROOT, release: list[str] | None = None, pieces: list[str] | None = None,
+          img: str = IMG_BASE) -> dict[str, str]:
     """-> {file name: html} for every released piece (or for `pieces`, each of which must be released).
 
     release  the released piece ids; default: <root>/release/public.json
+    img      the URL path of <root>/site/img/p as seen from where the sheets will sit (img_base())
     Raises Refused for a requested piece that is not released, Unbuildable when the inputs do not allow it."""
     root = Path(root)
     released = load_release(root / "release" / "public.json") if release is None else list(dict.fromkeys(release))
@@ -418,7 +445,7 @@ def build(root: Path = ROOT, release: list[str] | None = None, pieces: list[str]
     for pid in sorted(want):
         sh = sheet_of(data, by_id[pid])
         for paper in PAPERS:
-            files[f"{pid}-{paper}.html"] = render(data, sh, paper)
+            files[f"{pid}-{paper}.html"] = render(data, sh, paper, img)
     return files
 
 
@@ -447,7 +474,7 @@ def main(argv=None) -> int:
     out = a.out or (a.root / "site" / "broadside")
     try:
         release = load_release(a.release) if a.release else None
-        files = build(a.root, release, a.piece)
+        files = build(a.root, release, a.piece, img_base(a.root, out))
     except Refused as e:
         print(f"refused: {e}", file=sys.stderr)
         return 3
