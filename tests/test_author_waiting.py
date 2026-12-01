@@ -192,6 +192,12 @@ class Output(unittest.TestCase):
                 self.assertEqual(aw.main(args + ["--check"]), 1)
             self.assertIn("differs", err.getvalue())
 
+    def test_committed_studio_file_is_current_with_decisions_md(self):
+        """The gate: an edit to docs/decisions.md that was not baked into waiting.json fails here."""
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            rc = aw.main(["build", "--check"])
+        self.assertEqual(rc, 0, err.getvalue() + " -- run: python3 tools/author_waiting.py build")
+
     def test_committed_studio_file_is_well_formed(self):
         d = json.loads((ROOT / "studio/data/waiting.json").read_text())
         self.assertEqual(d["schema"], aw.SCHEMA)
@@ -215,3 +221,125 @@ class TextHelpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+DIGEST = FIX / "decisions.md"
+
+
+def ledger_snap(*bodies):
+    return {"issues": [{"number": 41, "title": "[2026-11-05-names] 03 · Names", "comments": [
+        {"id": k, "url": f"https://github.com/o/r/issues/41#issuecomment-{k}", "created_at": f"2026-12-0{k}T00:00:00Z", "body": b}
+        for k, b in enumerate(bodies, 1)]}]}
+
+
+LEDGER = """Ledger (fixture)
+
+| Asked | State |
+|---|---|
+| Name the identity | needs the author's own hand: handles and domain are still open (`docs/decisions.md`, Left open 5). |
+| Choose a sharpness | needs the author's own hand: see open decision 4 of this record. |
+"""
+ADDENDUM = """Ledger addendum (fixture)
+
+- Domain: needs the author's own hand: register it ("Left open" 5).
+"""
+
+
+class LeftOpen(unittest.TestCase):
+    """docs/decisions.md, "Left open", as the third source (issue #422), with a fixture digest."""
+
+    def setUp(self):
+        self.text = DIGEST.read_text()
+        self.d = aw.build(ledger_snap(LEDGER, ADDENDUM), None, "docs/asks.md", self.text, "tests/fixtures/waiting/decisions.md")
+        self.by_n = {}
+        for it in self.d["items"]:
+            for lo in it.get("left_open", []):
+                self.by_n.setdefault(lo["n"], []).append(it)
+
+    def test_the_list_is_read_from_its_own_section_only(self):
+        ns = [it["n"] for it in aw.left_open_items(self.text)]
+        self.assertEqual(ns, [1, 2, 3, 4, 5, 6])
+        self.assertFalse(any("another section" in it["needed"] for it in self.d["items"]))
+
+    def test_every_open_item_is_present_once(self):
+        self.assertEqual(sorted(self.by_n), [1, 3, 4, 5, 6])
+        for n, hosts in self.by_n.items():
+            self.assertEqual(len(hosts), 1, n)
+        self.assertEqual(self.d["sources"]["decisions"], "tests/fixtures/waiting/decisions.md")
+
+    def test_a_settled_item_is_not_waiting(self):
+        self.assertNotIn(2, self.by_n)
+        self.assertFalse(any("one image per page" in it["needed"] for it in self.d["items"]))
+        self.assertTrue(next(i for i in aw.left_open_items(self.text) if i["n"] == 2)["settled"])
+
+    def test_a_partly_settled_item_keeps_only_its_open_part(self):
+        it = self.by_n[3][0]
+        self.assertEqual(it["needed"], "Tags: the form of each page, which sets the fifth tag.")
+        self.assertNotIn("five derived", json.dumps(it))
+        self.assertEqual(it["ask"], "Left open 3")
+        self.assertEqual(it["left_open"], [{"n": 3, "text": it["needed"], "issues": [253]}])
+        self.assertEqual(it["issue"], 253)
+
+    def test_an_item_a_ledger_cites_is_merged_into_the_first_citing_entry(self):
+        host = self.by_n[5][0]
+        self.assertEqual(host["source"]["kind"], "ledger")
+        self.assertEqual(host["ask"], "Name the identity", "the ledger's own words are kept")
+        self.assertTrue(host["needed"].startswith("handles and domain are still open"))
+        self.assertEqual(host["left_open"], [{"n": 5, "text": "Name, handles and domain beyond the account (#41, #51).", "issues": [41, 51]}])
+        self.assertFalse(any(it["source"]["kind"] == "decisions" and it["left_open"][0]["n"] == 5 for it in self.d["items"]), "not duplicated")
+        # the open item's places are added and marked; the ledger's own record link is not repeated
+        self.assertEqual([(w["kind"], w.get("issue"), w.get("from")) for w in host["where"]],
+                         [("sheet", None, None), ("issue", 41, None), ("issue", 51, "left_open")])
+        # the addendum cites item 5 too, and stays as it was
+        later = next(it for it in self.d["items"] if it["needed"].startswith("register it"))
+        self.assertNotIn("left_open", later)
+        self.assertFalse(any(w.get("from") for w in later["where"]))
+
+    def test_open_decision_n_of_a_record_is_not_a_citation(self):
+        self.assertEqual(aw.cited_open_items("see open decision 4 of this record"), [])
+        self.assertEqual(self.by_n[4][0]["source"]["kind"], "decisions")
+        self.assertEqual(aw.cited_open_items('Left open #22; "Left open", item 7; `docs/decisions.md` item 18; open item 13; Left open 22'), [22, 7, 18, 13])
+
+    def test_where_option_sheet_then_studio_places_then_cited_issues(self):
+        places = lambda n: [(w["kind"], w.get("path") or w.get("issue")) for w in self.by_n[n][0]["where"]]
+        self.assertEqual(places(1), [("sheet", "tools/media_options.py"), ("issue", 207)])
+        self.assertEqual(places(4), [("sheet", "tools/sharpness_options.py"), ("issue", 207)])
+        self.assertEqual(places(6), [("sheet", "docs/plan.md"), ("sheet", "tests/fixtures/waiting/decisions.md")])
+        self.assertIsNone(self.by_n[6][0]["issue"])
+
+    def test_merging_is_reversible(self):
+        base = aw.build(ledger_snap(LEDGER, ADDENDUM))
+        self.assertEqual(aw.dumps(aw.strip_left_open(self.d)), aw.dumps(base))
+        self.assertEqual(aw.dumps(aw.with_left_open(aw.strip_left_open(self.d), self.text, "tests/fixtures/waiting/decisions.md")), aw.dumps(self.d))
+
+    def test_check_fails_on_a_file_stale_against_the_digest(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            out, digest, ledgers = t / "waiting.json", t / "decisions.md", t / "ledgers.json"
+            digest.write_text(self.text)
+            ledgers.write_text(json.dumps(ledger_snap(LEDGER, ADDENDUM)))
+            common = ["--asks", str(t / "none.md"), "--decisions", str(digest), "--out", str(out)]
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(aw.main(["build", "--ledgers", str(ledgers)] + common), 0)
+                self.assertEqual(aw.main(["build", "--check"] + common), 0)
+                self.assertEqual(aw.main(["build", "--ledgers", str(ledgers), "--check"] + common), 0)
+            # the author's digest changes: an item is settled and a new one is left open
+            digest.write_text(self.text.replace("4. Sharpness: one", "4. Sharpness: settled 2026-12-02, one")
+                              .replace("6. First posting", "7. A new open question (#99).\n6. First posting"))
+            for args in (["build", "--check"], ["build", "--ledgers", str(ledgers), "--check"]):
+                with redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(aw.main(args + common), 1, args)
+                self.assertIn("differs", err.getvalue())
+            # baking it in (no network, no ledgers) makes the file current again
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(aw.main(["build"] + common), 0)
+                self.assertEqual(aw.main(["build", "--check"] + common), 0)
+            d = json.loads(out.read_text())
+            ns = sorted(lo["n"] for it in d["items"] for lo in it.get("left_open", []))
+            self.assertEqual(ns, [1, 3, 5, 6, 7])
+
+    def test_committed_file_carries_every_open_item_of_the_real_digest_once(self):
+        d = json.loads((ROOT / "studio/data/waiting.json").read_text())
+        want = [i["n"] for i in aw.left_open_items((ROOT / "docs/decisions.md").read_text()) if not i["settled"]]
+        got = sorted(lo["n"] for it in d["items"] for lo in it.get("left_open", []))
+        self.assertEqual(got, sorted(want))

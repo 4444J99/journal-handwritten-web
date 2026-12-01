@@ -7,14 +7,43 @@ and bakes one read-only file for the private Studio, studio/data/waiting.json: e
 what exactly is needed (the ledger's own words), and where the author does it (a Studio place,
 an options sheet, a command, or the issue itself).
 
+A third source is docs/decisions.md, the numbered list under "## Left open" (issue #422): what the
+author stated as undecided. Each open item becomes a waiting entry: `ask` is "Left open N",
+`needed` is the item's text as written there, `left_open` is {n, text, issues} with the issues it
+cites. Its places are the option sheet that answers it (OPTION_SHEETS, matched on the item's topic,
+or a sheet the item names), any Studio place its words point to, then every issue it cites
+(docs/decisions.md itself when it cites none).
+
+Settled items. An item whose text, after its topic ("Cover slide:"), begins with "settled" is
+settled and is not listed. If it goes on with "Still open:", only that remainder is listed, as
+"<topic>: <remainder>" (today item 5: the tags are settled, the form of each page is not).
+
+Matching rule (an open item already present from a ledger or asks.md). A ledger or asks.md entry
+cites open item N when its ask or needed text says `Left open N` (also `"Left open" N`,
+`Left open #N`, `"Left open", item N`) or `open item N` / `decisions.md item N`; a bare
+"open decision N" is not a citation, because ledgers use it for their own record's numbering.
+The open item is then merged into the FIRST entry that cites it (items in issue order, then in
+the order their record lists them): that entry gains `left_open` (a list, since one entry can cite
+several items) and the open item's places it did not already have, each marked
+`"from": "left_open"`. No separate entry is written for it. Later entries citing the same item
+are left as they are. An open item that no entry cites gets its own entry (source "decisions").
+
+Merging is reversible: dropping the "decisions" entries, every `left_open` field and every place
+marked `"from": "left_open"` gives back the file the ledgers and asks.md alone make. That is how
+`build` without --ledgers re-bakes docs/decisions.md into the committed file, and how
+`build --check` without --ledgers fails when the committed file is stale with respect to it.
+
     python3 tools/author_waiting.py refresh                  # read the ledgers with gh, write studio/data/waiting.json
     python3 tools/author_waiting.py refresh --save-raw F     # also keep the ledger snapshot it read (do not commit it)
     python3 tools/author_waiting.py build --ledgers F        # offline: build from a saved snapshot
     python3 tools/author_waiting.py build --ledgers F --check   # exit 1 if waiting.json differs from what F gives
+    python3 tools/author_waiting.py build                    # re-bake docs/decisions.md into the committed file
+    python3 tools/author_waiting.py build --check            # exit 1 if waiting.json is stale against docs/decisions.md
 
 Nothing here marks anything done. An item leaves the list only when a newer ledger (or asks.md)
-stops listing it as waiting. Output is deterministic: the same ledgers and asks.md give the same
-bytes (no clock, items in issue order, then in the order the record lists them).
+stops listing it as waiting, or docs/decisions.md marks it settled. Output is deterministic: the
+same ledgers, asks.md and decisions.md give the same bytes (no clock, ledger items in issue order,
+then in the order the record lists them, then unmerged open items in their decisions.md order).
 
 Snapshot format (what `refresh` reads from GitHub and `build --ledgers` takes):
     {"issues": [{"number": 41, "title": "[record-slug] 02 · Title",
@@ -33,6 +62,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "studio/data/waiting.json"
 ASKS = ROOT / "docs/asks.md"
+DECISIONS_MD = ROOT / "docs/decisions.md"
 REPO = "4444J99/journal-handwritten-web"
 REPO_URL = "https://github.com/" + REPO
 SCHEMA = "waiting/1"
@@ -374,7 +404,14 @@ def split_title(title: str) -> tuple[str, str]:
 
 
 # ----------------------------------------------------------------------------- build
-def build(snapshot: dict, asks_text: str | None = None, asks_path: str = "docs/asks.md") -> dict:
+def build(snapshot: dict, asks_text: str | None = None, asks_path: str = "docs/asks.md",
+          decisions_text: str | None = None, decisions_path: str = "docs/decisions.md") -> dict:
+    data = build_base(snapshot, asks_text, asks_path)
+    return with_left_open(data, decisions_text, decisions_path) if decisions_text else data
+
+
+def build_base(snapshot: dict, asks_text: str | None = None, asks_path: str = "docs/asks.md") -> dict:
+    """The list from the ledgers and asks.md alone."""
     items: list[dict] = []
     keys: set = set()
     issues = sorted(snapshot.get("issues", []), key=lambda x: x["number"])
@@ -434,6 +471,147 @@ def build(snapshot: dict, asks_text: str | None = None, asks_path: str = "docs/a
     }
 
 
+# ----------------------------------------------------------------------------- docs/decisions.md, "Left open"
+# Option sheets that answer an open item, by the item's topic (the words before its first colon).
+OPTION_SHEETS = [
+    (re.compile(r"^(?:Reel|Audio)\b", re.I), "tools/media_options.py"),
+    (re.compile(r"^Card\b", re.I), "tools/palette_options.py"),
+    (re.compile(r"^Sharpness\b", re.I), "tools/sharpness_options.py"),
+]
+TOPIC = re.compile(r"^([^:]{1,40}):\s+(.*)$", re.S)
+SETTLED = re.compile(r"^settled\b", re.I)
+STILL_OPEN = re.compile(r"\bStill open:\s*", re.I)
+CITES = re.compile(
+    r"Left\s+open[\"”’']?\s*,?\s*(?:item\s*)?#?(\d+)\b"
+    r"|(?:\bopen\s+item|decisions\.md`?\s*,?\s*(?:open\s+)?item)\s*#?(\d+)\b",
+    re.I,
+)
+ISSUE_REF = re.compile(r"(?<![\w/])#(\d+)\b")
+
+
+def left_open_items(text: str) -> list[dict]:
+    """The open items of docs/decisions.md as [{n, text, issues, settled}], in their order.
+
+    text is the item's open part (its topic plus the remainder after "Still open:" for a partly
+    settled item); settled is True when nothing of it is open. issues are those the whole item cites.
+    """
+    out, cur, inside = [], None, False
+    for ln in text.replace("\r\n", "\n").split("\n"):
+        if re.match(r"^##\s", ln):
+            inside = bool(re.match(r"^##\s+Left open\s*$", ln, re.I))
+            cur = None
+            continue
+        if not inside:
+            continue
+        m = re.match(r"^(\d+)\.\s+(.*)$", ln)
+        if m:
+            cur = {"n": int(m.group(1)), "raw": m.group(2).strip()}
+            out.append(cur)
+        elif cur is not None and ln.strip() and ln.startswith((" ", "\t")):
+            cur["raw"] += " " + ln.strip()
+        elif not ln.strip():
+            cur = None
+    items = []
+    for it in out:
+        raw = re.sub(r"\s+", " ", it["raw"]).strip()
+        issues = []
+        for m in ISSUE_REF.finditer(raw):
+            if int(m.group(1)) not in issues:
+                issues.append(int(m.group(1)))
+        tm = TOPIC.match(raw)
+        topic, body = (tm.group(1).strip(), tm.group(2).strip()) if tm else ("", raw)
+        settled = bool(tm and SETTLED.match(body))
+        open_text = raw
+        if settled:
+            sm = STILL_OPEN.search(body)
+            if sm:
+                open_text = f"{topic}: {body[sm.end():].strip()}"
+                settled = False
+        items.append({"n": it["n"], "topic": topic, "text": open_text, "issues": issues, "settled": settled})
+    return items
+
+
+def cited_open_items(text: str) -> list[int]:
+    out = []
+    for m in CITES.finditer(text):
+        n = int(m.group(1) or m.group(2))
+        if n not in out:
+            out.append(n)
+    return out
+
+
+def open_item_where(it: dict, decisions_path: str) -> list[dict]:
+    out = []
+    for rx, path in OPTION_SHEETS:
+        if rx.search(it["topic"]) and (ROOT / path).exists():
+            out.append({"kind": "sheet", "path": path, "url": f"{REPO_URL}/blob/main/{path}"})
+    for w in where(it["text"], None):
+        if not (w["kind"] == "sheet" and any(o.get("path") == w["path"] for o in out)):
+            out.append(w)
+    for n in it["issues"]:
+        out.append({"kind": "issue", "issue": n, "url": f"{REPO_URL}/issues/{n}"})
+    if not it["issues"]:
+        out.append({"kind": "sheet", "path": decisions_path, "url": f"{REPO_URL}/blob/main/{decisions_path}"})
+    return out
+
+
+def strip_left_open(data: dict) -> dict:
+    """The list without what docs/decisions.md added (see the matching rule in the module docstring)."""
+    items = []
+    for it in data.get("items", []):
+        if (it.get("source") or {}).get("kind") == "decisions":
+            continue
+        it = {k: v for k, v in it.items() if k != "left_open"}
+        it["where"] = [w for w in it["where"] if w.get("from") != "left_open"]
+        items.append(it)
+    sources = {k: v for k, v in data.get("sources", {}).items() if k != "decisions"}
+    return {**data, "sources": sources, "items": items}
+
+
+def with_left_open(data: dict, decisions_text: str, decisions_path: str = "docs/decisions.md") -> dict:
+    """data (ledgers and asks.md only) with every open item of docs/decisions.md present once."""
+    items = [dict(it, where=list(it["where"])) for it in data["items"]]
+    titles = {}
+    for it in items:
+        if it.get("issue") is not None and it["issue"] not in titles:
+            titles[it["issue"]] = (it.get("record", ""), it.get("title", ""))
+    extra = []
+    for lo in left_open_items(decisions_text):
+        if lo["settled"]:
+            continue
+        rec = {"n": lo["n"], "text": lo["text"], "issues": lo["issues"]}
+        places = open_item_where(lo, decisions_path)
+        host = next((it for it in items if lo["n"] in cited_open_items(it["ask"] + " " + it["needed"])), None)
+        if host is not None:
+            host.setdefault("left_open", []).append(rec)
+            have = {json.dumps({k: v for k, v in w.items() if k != "from"}, sort_keys=True) for w in host["where"]}
+            have_views = {w["view"] for w in host["where"] if w["kind"] == "studio"}
+            for w in places:
+                if json.dumps(w, sort_keys=True) in have or (w["kind"] == "studio" and w["view"] in have_views):
+                    continue
+                w = {**w, "from": "left_open"}
+                if w["kind"] == "issue":
+                    host["where"].append(w)
+                else:  # before the record links, so the last control stays the record itself
+                    at = next((i for i, o in enumerate(host["where"]) if o["kind"] == "issue"), len(host["where"]))
+                    host["where"].insert(at, w)
+            continue
+        issue = lo["issues"][0] if lo["issues"] else None
+        record, title = titles.get(issue, ("", ""))
+        extra.append({
+            "id": "d%d-%s" % (lo["n"], hashlib.sha1(norm(lo["text"]).encode()).hexdigest()[:10]),
+            "issue": issue,
+            "record": record,
+            "title": title,
+            "ask": f"Left open {lo['n']}",
+            "needed": lo["text"],
+            "where": places,
+            "left_open": [rec],
+            "source": {"kind": "decisions", "url": f"{REPO_URL}/blob/main/{decisions_path}", "date": ""},
+        })
+    return {**data, "sources": {**data.get("sources", {}), "decisions": decisions_path}, "items": items + extra}
+
+
 def dumps(data: dict) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
 
@@ -473,35 +651,53 @@ def main(argv=None) -> int:
     r = sub.add_parser("refresh", help="read the ledgers from GitHub with gh and write the Studio file")
     r.add_argument("--save-raw", type=Path, help="also write the ledger snapshot here (keep it out of the repository)")
     b = sub.add_parser("build", help="build from a saved ledger snapshot")
-    b.add_argument("--ledgers", type=Path, required=True)
+    b.add_argument("--ledgers", type=Path, help="ledger snapshot; without it, the committed file's ledger and asks.md "
+                   "entries are kept and only docs/decisions.md is baked in again")
     b.add_argument("--check", action="store_true", help="compare with the committed file instead of writing")
     for p in (r, b):
         p.add_argument("--asks", type=Path, default=ASKS)
+        p.add_argument("--decisions", type=Path, default=DECISIONS_MD)
         p.add_argument("--out", type=Path, default=OUT)
     a = ap.parse_args(argv)
-    if a.cmd == "refresh":
-        snap = fetch()
-        if a.save_raw:
-            a.save_raw.write_text(json.dumps(snap, ensure_ascii=False, indent=1) + "\n")
+
+    def rel(path: Path, default: str) -> str:
+        try:
+            return str(path.resolve().relative_to(ROOT))
+        except ValueError:
+            return default
+
+    decisions_text = a.decisions.read_text() if a.decisions.exists() else None
+    decisions_rel = rel(a.decisions, "docs/decisions.md")
+    if a.cmd == "build" and a.ledgers is None:
+        if not a.out.exists():
+            print(f"{a.out.name}: missing; build it with --ledgers or refresh", file=sys.stderr)
+            return 1
+        base = strip_left_open(json.loads(a.out.read_text()))
+        data = with_left_open(base, decisions_text, decisions_rel) if decisions_text else base
+        what = "the committed ledger entries and docs/decisions.md give"
     else:
-        snap = json.loads(a.ledgers.read_text())
-    asks_text = a.asks.read_text() if a.asks.exists() else None
-    try:
-        asks_rel = str(a.asks.resolve().relative_to(ROOT))
-    except ValueError:
-        asks_rel = "docs/asks.md"
-    text = dumps(build(snap, asks_text, asks_rel))
+        if a.cmd == "refresh":
+            snap = fetch()
+            if a.save_raw:
+                a.save_raw.write_text(json.dumps(snap, ensure_ascii=False, indent=1) + "\n")
+        else:
+            snap = json.loads(a.ledgers.read_text())
+        asks_text = a.asks.read_text() if a.asks.exists() else None
+        data = build(snap, asks_text, rel(a.asks, "docs/asks.md"), decisions_text, decisions_rel)
+        what = "the ledgers and docs/decisions.md give"
+    text = dumps(data)
     if getattr(a, "check", False):
         cur = a.out.read_text() if a.out.exists() else ""
         if cur != text:
-            print(f"{a.out.name}: differs from what the ledgers give; run build without --check", file=sys.stderr)
+            print(f"{a.out.name}: differs from what {what}; run build without --check", file=sys.stderr)
             return 1
         print(f"{a.out.name}: up to date")
         return 0
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(text)
     data = json.loads(text)
-    print(f"{a.out.relative_to(ROOT) if a.out.is_relative_to(ROOT) else a.out.name}: {len(data['items'])} waiting item(s) from {len(data['sources']['ledgers'])} ledger issue(s)")
+    print(f"{a.out.relative_to(ROOT) if a.out.is_relative_to(ROOT) else a.out.name}: {len(data['items'])} waiting item(s) from {len(data['sources']['ledgers'])} ledger issue(s)"
+          + (", with docs/decisions.md Left open" if data["sources"].get("decisions") else ""))
     return 0
 
 

@@ -370,6 +370,7 @@ details.tn ul{margin:4px 0;padding-left:18px}
 .wl-go .btn{display:inline-flex;align-items:center;text-decoration:none;min-height:44px;font-size:13.5px}
 .wl-go a.btn:not(.primary){color:var(--ink)}
 
+.wl-lo{font-size:13px;line-height:1.45;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
 .wl-src{font:12px/1.5 var(--mono);color:var(--muted);margin:8px 0 0}
 .wl-src a{color:inherit}
 .wl-cmd{display:block;margin:8px 0 0;padding:6px 8px;font:12.5px/1.45 var(--mono);background:var(--rule-2);border-radius:6px;overflow-wrap:anywhere;user-select:all}
@@ -2783,11 +2784,13 @@ function renderWaiting() {
       const box = h('div', { class: 'wl-item', 'data-id': it.id });
       if (it.ask) box.append(h('p', { class: 'wl-ask' }, wlText(it.ask)));
       box.append(h('p', { class: 'wl-need' }, wlText(it.needed)));
+      // Open items of docs/decisions.md this ledger entry was merged with (#422), as written there.
+      if (it.source && it.source.kind !== 'decisions') for (const lo of it.left_open || []) box.append(h('p', { class: 'wl-lo', 'data-left-open': String(lo.n) }, 'Left open ' + lo.n + ': ', wlText(lo.text)));
       const go = h('div', { class: 'wl-go' });
       it.where.forEach((w, i) => go.append(wlControl(w, i === 0)));
       box.append(go);
       for (const w of it.where) if (w.kind === 'command') box.append(h('code', { class: 'wl-cmd' }, w.command));
-      if (it.source && it.source.url) box.append(h('p', { class: 'wl-src' }, h('a', { href: it.source.url, target: '_blank', rel: 'noopener' }, it.source.kind === 'asks' ? 'docs/asks.md' : 'Ledger' + (it.source.date ? ', ' + it.source.date : ''))));
+      if (it.source && it.source.url) box.append(h('p', { class: 'wl-src' }, h('a', { href: it.source.url, target: '_blank', rel: 'noopener' }, WL.sourceLabel(it))));
       sec.append(box);
     }
     root.append(sec);
