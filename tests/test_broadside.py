@@ -9,6 +9,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -414,10 +416,38 @@ class Refusals(unittest.TestCase):
                     self.assertEqual(len(srcs), len(PIECES["p020"]["V"][PIECES["p020"]["top"]]["P"]))
                     for src in srcs:
                         self.assertFalse(src.startswith("/"), src)  # relative, never an absolute local path
-                        target = (out / html.unescape(src)).resolve()
+                        target = (out / unquote(html.unescape(src))).resolve()
                         self.assertTrue(target.is_file(), src)
                         self.assertEqual(target.parent, (ROOT / "site" / "img" / "p").resolve())
                 self.assertEqual(run("--release", rel, "--out", out, "--check")[0], 0)
+
+    def test_out_with_spaces_in_the_path_is_url_encoded(self):
+        with tempfile.TemporaryDirectory() as td:
+            # a root whose path holds a space: the link encodes it, and decoding it finds the directory
+            spaced = Path(td) / "my root"
+            (spaced / "site" / "img" / "p").mkdir(parents=True)
+            self.assertEqual(bs.img_base(spaced, Path(td) / "out"), "../my%20root/site/img/p")
+            self.assertTrue((Path(td) / "out" / unquote("../my%20root/site/img/p")).resolve().is_dir())
+            rel = Path(td) / "public.json"
+            rel.write_text(json.dumps({"pieces": ["p023"]}))
+            out = Path(td) / "with space" / "out"
+            self.assertEqual(run("--release", rel, "--out", out)[0], 0)
+            for sheet in sorted(out.iterdir()):
+                for src in re.findall(r'<img src="([^"]+)"', sheet.read_text(encoding="utf-8")):
+                    self.assertNotIn(" ", src)
+                    self.assertTrue((out / unquote(html.unescape(src))).resolve().is_file(), src)
+
+    def test_out_on_another_drive_is_refused_without_a_traceback(self):
+        with tempfile.TemporaryDirectory() as td:
+            rel, out = Path(td) / "public.json", Path(td) / "out"
+            rel.write_text(json.dumps({"pieces": ["p023"]}))
+            with mock.patch.object(bs.os.path, "relpath", side_effect=ValueError("path is on mount 'D:', start on mount 'C:'")):
+                code, _, err = run("--release", rel, "--out", out)
+            self.assertEqual(code, 2)
+            self.assertIn("refused: --out", err)
+            self.assertIn("another drive", err)
+            self.assertNotIn("Traceback", err)
+            self.assertFalse(out.exists())
 
     def test_a_released_piece_without_a_notebook_facsimile_is_refused(self):
         data = be.Data(ROOT)

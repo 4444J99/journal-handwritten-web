@@ -359,8 +359,13 @@ def img_base(root: Path, out: Path) -> str:
     """The scans directory, <root>/site/img/p, as a relative URL path from the output directory.
 
     For the default output, <root>/site/broadside, this is IMG_BASE, so the committed sheets do not
-    change. Relative, never absolute: the sheets carry no local path prefix of their own."""
-    rel = os.path.relpath(Path(root).resolve() / "site" / "img" / "p", Path(out).resolve())
+    change. Relative, never absolute: the sheets carry no local path prefix of their own. An output
+    directory with no relative path to the scans (another drive on Windows) is refused."""
+    try:
+        rel = os.path.relpath(Path(root).resolve() / "site" / "img" / "p", Path(out).resolve())
+    except ValueError:
+        raise Unbuildable(f"--out {out}: no relative path from there to the scans in site/img/p "
+                          "(another drive); write the sheets on the repository's drive") from None
     return quote(Path(rel).as_posix())
 
 

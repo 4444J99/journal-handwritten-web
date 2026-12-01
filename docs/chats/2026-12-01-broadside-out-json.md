@@ -11,6 +11,8 @@ present on main.
     `render()` take it as `img`, and the CLI passes it for every run.
   - For the default output, `site/broadside/`, the path is still `../img/p`, so committed
     sheets and `--check` are unchanged. Paths are never absolute.
+  - An output directory with no relative path to the scans (another drive on Windows) is refused
+    with exit 2 instead of a `ValueError` traceback. This came from a review finding on the PR.
   - `load_release` now refuses a release list that is not valid JSON, or is not UTF-8. It raises
     `Unbuildable` with the file name, line and column, and the CLI exits 2 with no traceback.
 - `tests/test_broadside.py`:
@@ -19,6 +21,8 @@ present on main.
   - With `--out` in two other directories, every image path is relative and resolves to the scan
     in `site/img/p/`, and `--check` against that directory matches.
   - The default directory keeps `../img/p`.
+  - A path with a space is URL-encoded and still resolves.
+  - A cross-drive output directory, simulated, is refused with exit 2 and no traceback.
 - `docs/broadside.md` is updated for both changes.
 
 ## Author decisions

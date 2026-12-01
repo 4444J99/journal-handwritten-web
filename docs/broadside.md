@@ -30,7 +30,9 @@ traceback).
 
 Images: a sheet in `site/broadside/` links its scans as `../img/p/<page>.jpg`. With `--out DIR` the
 link is the relative path from DIR to `<root>/site/img/p/` (`img_base()`), so the facsimiles still
-load wherever the sheets are written. The path is always relative, never absolute (#401).
+load wherever the sheets are written on the same drive. The path is always relative, never absolute, and
+URL-encoded (a space is `%20`). An output directory on another drive (Windows) has no relative path
+to the scans and is refused with exit 2 (#401).
 
 ## The sheet
 
