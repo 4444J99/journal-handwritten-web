@@ -270,6 +270,6 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
     });
   } finally {
     await new Promise(r => server.close(r));
-    await fs.rm(profile, {recursive: true, force: true});
+    await fs.rm(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 100}); // Chrome helpers can still be writing just after the browser exits
   }
 });

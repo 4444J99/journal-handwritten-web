@@ -24,5 +24,5 @@ test('reader bookmarks keep the public pathname across snapshot changes',{timeou
  await send('Page.navigate',{url:base+'/'});const bookmark=await address();assert.equal(bookmark,base+'/#piece/p001/v0');
  snapshot='b'.repeat(64);await send('Page.navigate',{url:bookmark});assert.equal(await address(),bookmark);
  assert.equal((await fetch(bookmark)).status,200);
- });}finally{await new Promise(r=>server.close(r));await fs.rm(profile,{recursive:true,force:true});}
+ });}finally{await new Promise(r=>server.close(r));await fs.rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
 });

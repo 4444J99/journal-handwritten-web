@@ -32,6 +32,11 @@ Causes found on `main` in a clean cloud container (after `python3 tools/bootstra
   archive volume only when it is mounted, else the system temporary directory (same rule in the
   new `studio-cf/tests/_scratch.py` for the Python tests). With wrangler installed
   (`npm install -g wrangler`) all 189 pass.
+- After rebasing onto `main`, the newly merged reader browser tests failed intermittently (about 1 run
+  in 8) with `ENOTEMPTY` while deleting the Chrome profile: Chrome helper processes can still be
+  writing just after the browser exits. `reader-coords-dialog`, `reader-deeplink` and
+  `reader-permalink` now delete the profile with `fs.rm` retries (`maxRetries: 10`); 15 consecutive
+  clean runs afterwards.
 - `ci_local.py` runs unittest with `-v` and node with the TAP reporter, and lists every skipped test
   grouped by its reason after the receipt (`skip_reasons` in the JSON receipt).
   `tools/bootstrap_env.py` notes on stderr when node or wrangler is missing.
