@@ -181,6 +181,7 @@ Conventions
 | 2026-12-01 | [Share images: a released piece's link unfurls with its catalogue card](2026-12-01-share-images.md) | Issue #342: `tools/share_cards.py` writes `share/<vf>/index.html` (Open Graph and Twitter tags, then a move to the reader) and a 1200 x 630 object-card image per released piece in every public build; nothing unreleased is emitted. |
 | 2026-12-01 | [Studio backup: download and restore](2026-12-01-studio-backup.md) | Issue #317: `studio-cf/backup.py` `export` writes every Studio collection as one dated, checksummed file; `restore` refuses another identity or a damaged file and otherwise restores exactly; realistic round-trip tests; commands on the operator page. |
 | 2026-12-01 | [Broadside](2026-12-01-broadside.md) | Issue #343: `tools/broadside.py` writes a Letter and an A4 print page per released piece: facsimile at true size or smaller, the reader's text with uncertain readings marked, the catalogue card as colophon; unreleased pieces refused. |
+| 2026-12-01 | [Verifier: reading a long version stack](2026-12-01-verify-stack-reading.md) | Issue #390: `tools/verify_site.mjs` opens the tallest multi-version stack and checks it opens on its first lines at reading size, scrolls by wheel, arrow and drag without peeling, and stops at both ends; fails on a page without the v4 fix. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
