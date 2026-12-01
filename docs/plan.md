@@ -198,7 +198,7 @@ Note (2026-10-28, updated 2026-11-05): merged-piece version 4 was edited directl
 - Goal: **100 full poems**, numbered n/100. Journal poems are edited and new poems written; every edit is kept as a version behind the newest on the canvas.
 - Participation by others is wanted in some form.
 - Free arrangements (scatter, by poem) are new every time; the spiral is notebook order.
-- Later phase: break the language down to roots and glyphs, using his linguistics repos (e.g. LingFrame).
+- Later phase: break the language down to roots and glyphs, using his linguistics repos (e.g. LingFrame). The journal side of the adapter (exact-source packet export and span verification) is built: `tools/linguistic_packet.py`, `docs/linguistic-packet.md`. Waiting on the author: language/script choice and a LingFrame change that returns source offsets.
 - Leaning: **one poem per week** (each needs edits, response end note, footnotes, endnotes, citations, academic note, social content).
 
 ## Business model (from the 2026-10-27 research; recommendations, not decisions)
