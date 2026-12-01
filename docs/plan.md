@@ -8,6 +8,8 @@ Public content audit (WANTED, "show the work alone"; author's rule: no AI-writte
 
 Reel and audio options (author, #207: "i need to see them all"; options before design; tempo is the author's to decide): `tools/media_options.py` renders every reel movement (A–E, card placement and time/space layouts), each audio loop, one stack per tempo and the MIDI files for a page, with none chosen; see `docs/media-options.md`. Open for the author: which reel options go further, where the card sits, reel length, tempo, which loops make the stack.
 
+Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
+
 ## Public-by-design repository and multi-lane corpus — 2026-11-25
 
 The author has locked two architectural decisions. `journal-handwritten-web` is public by design;
