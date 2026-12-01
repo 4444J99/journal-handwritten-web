@@ -1,5 +1,21 @@
 # Handwritten journal: plan and state
 
+## Chat records and decisions digest — 2026-12-01
+
+Every open `chat` issue now has a record in `docs/chats/` (new: #198 to #204, #206, #207), and `docs/decisions.md` is the consolidated, dated list of what the author has stated and what he has left open. Agents read it instead of asking him again; a new chat that adds or changes a decision updates it in the same change as its record. No issue is closed by this work.
+
+Next steps the records imply (suggestions unless marked author-directed; none is a decision):
+- Facsimile lane (author-directed, #207): continue posting the notebook in notebook order from `diary1` on the lighter gate; record each post in `release/facsimile/posted.json`. Still the author's: the 32 flagged pages, posting pace, tags, cover slide, and the reel, tempo and MIDI choices listed in `docs/decisions.md` under "Left open".
+- Genesis sigla (#198, #200): `C` and `S` are standardized; put the author's answer on the original-era Notes (a third siglum `N` or a source-medium tag inside `C`/`S`, #199) into this file once he gives it.
+- Variorum build (#198, #200): the validator and coordinate rules are in place; the AST store note, the Loupe and Apparatus Drawer UI prototype and the ingestion of capture metadata are the open build items. A merge decision on the builder draft rests with the author.
+- Witness harvest (#199): author-gated; needs his choice of Photos album or date range and Notes folder before any harvest runs outside this repository.
+- Generative audio (#204, #207): a score compiler from the variorum data, and the audio options sheet in `docs/media-options.md`, wait on his tempo and track choices; the licence choices named in the #204 plan are his.
+- Translation and scripts (#201): the pilot language and script, pilot poem and first collaborator type are his to choose before the schema extension is built.
+- Craft committee (#203): the choice of the first dossier is his; no dossier work starts before it.
+- Lineage and precedents (#202): the assistant's proposed design notes (transclusion, revision-layer labels, daily ledger) wait for his choice of cluster.
+- Ecosystem map (#206): README scope and visibility drift noted in the record is a documentation fix; the choice of the next area among the three proposed is his.
+- Keep `docs/decisions.md` and the chat records current at the end of every session (`CLAUDE.md`).
+
 ## Facsimile release — 2026-11-30
 
 Author decisions (issue #207, 2026-11-29): release means the facsimile (scanned page as an Instagram carousel with its catalogue card), on a lighter four-check gate, in notebook order from `diary1`, one to two a day; Reserve is dropped; verification and copyright filing gate the later typeset Edition only. Tooling: `tools/facsimile_post.py` (package per page, queue in notebook order) and `tools/facsimile_gate.py` (the four checks); see `docs/facsimile.md`. Suggestions (Claude, not decided): square 1080 x 1080 slides; cover slide is the full page; flagged pages held in the queue until the author rules; location at city and device precision, never coordinates.
