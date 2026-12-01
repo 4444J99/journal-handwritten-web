@@ -235,6 +235,18 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
       assert.ok(tapped, 'another line on the page to tap');
       await new Promise(r => setTimeout(r, 2500));
       assert.equal(await ev('window.__jc.coords()'), null, 'no stale dialog after tapping another line');
+      // Tapping away and back to the original line before the module
+      // arrives leaves the reader where it was, but still cancels the open.
+      await send('Page.navigate', {url: 'about:blank'});
+      await send('Page.navigate', {url: base + versionHash + '/' + target.word.coord});
+      await until('window.__jc && window.__jc.book && window.__jc.book().focus && document.querySelectorAll(".wl[data-k], .ln.has[data-k]").length > 1', 'reader boot (delayed module, away and back)');
+      const back = await ev(`(() => { const f = window.__jc.book().focus, all = [...document.querySelectorAll(".wl[data-k], .ln.has[data-k]")].filter(e => e.closest("[data-pid]")?.dataset.pid === f.pid);
+        const other = all.find(e => e.dataset.k !== f.k); if (!other) return null; other.click();
+        const again = [...document.querySelectorAll(".wl[data-k], .ln.has[data-k]")].find(e => e.dataset.k === f.k && e.closest("[data-pid]")?.dataset.pid === f.pid); again?.click();
+        const g = window.__jc.book().focus; return g && g.pid === f.pid && g.k === f.k; })()`);
+      assert.equal(back, true, 'focus returned to the original line');
+      await new Promise(r => setTimeout(r, 2500));
+      assert.equal(await ev('window.__jc.coords()'), null, 'no stale dialog after tapping away and back');
       // Without a source change the same delayed deep link still opens.
       await send('Page.navigate', {url: 'about:blank'});
       await send('Page.navigate', {url: base + versionHash + '/' + target.word.coord});

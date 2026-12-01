@@ -3845,7 +3845,14 @@ async function openCoords(source,address){
  // (a different source on the same page), which go through replaceState
  // and never fire hashchange.
  const where=()=>side+"|"+B.mode+"|"+B.pid+"|"+(B.focus?B.focus.pid+":"+B.focus.k:"");
- const tok=++COORDS_TOK,at=where(),M=await loadCoords();if(tok!==COORDS_TOK||where()!==at)return false;
+ // Any reader input while the module is still loading (a tap, a click or a
+ // key, even one that later returns to the same line) also cancels it:
+ // only an open nobody has interacted with since it was asked for proceeds.
+ const tok=++COORDS_TOK,at=where();let touched=false;
+ const touch=()=>{touched=true;},evs=["pointerdown","click","keydown"];
+ if(!COORDS_MOD)for(const t of evs)document.addEventListener(t,touch,true);
+ let M;try{M=await loadCoords();}finally{for(const t of evs)document.removeEventListener(t,touch,true);}
+ if(touched||tok!==COORDS_TOK||where()!==at)return false;
  const hit=M&&coordsVersion(source);if(!hit)return false;
  closeCoords(true);if(variorumClose)variorumClose();
  const origin=document.activeElement,state={pieceId:hit.pc.id,versionId:hit.version.id,address:null,quiet:false,ctl:null};B.coord=state;
