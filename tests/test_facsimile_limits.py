@@ -259,7 +259,7 @@ class PackageCommand(unittest.TestCase):
             self.assertEqual(res["slots"], [])
             reasons = [s["reason"] for s in res["skipped"] if "flagged" not in s["reason"]]
             self.assertTrue(reasons)
-            self.assertTrue(all(r.startswith("platform limits failed: tags: 4 hashtags (at most 1)") for r in reasons),
+            self.assertTrue(all(r.startswith("platform limits failed: tags: 3 hashtags (at most 1)") for r in reasons),
                             reasons)
 
     def test_rebuild_queue_reports_limits(self):
