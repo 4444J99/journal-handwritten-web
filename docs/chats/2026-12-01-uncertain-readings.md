@@ -19,6 +19,14 @@ Cloud worker session for issue #280.
 - Tests: `tests/fixtures/uncertain-readings.json` shared by `tests/test_uncertain_readings.py`
   and `tests/test_uncertain_readings.mjs`.
 
+- After merge (#297), the full gate found that a code comment added to `site/index.html` quoted
+  the short-form markup, which is also the whole text of an unpublished line, so the release
+  packet's leak check (`tools/post_poem.py` `leak_check`, run by `tests/test_release_packet.py`)
+  failed. The comments in `site/index.html` and `site/reader-coords.js` no longer quote markup.
+- Review of #297 (Codex) found two problems, both fixed before merge: problem messages echoed
+  part of the line, and the short form `[[struck: ?]]` / `[[ins: ?]]` was missed by the counts and
+  read differently by the reader and the Studio.
+
 ## Author decisions
 
 None stated in this session. Relevant earlier statements: the transcription and the author's

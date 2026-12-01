@@ -23,8 +23,8 @@
     "diary11.jpg": {"scanned": "2015-09-13T17:58", "scanned.basis": "file time"}
   },
   "scan_provenance": {
-    "_doc": "The set's scan provenance as recorded on 2026-11-29 (#207, 'Scan provenance'). Read into card.json record.scan by tools/card_fields.py.",
-    "archive": "4444J99/etceter4 img/photos/diary/diary_originals.zip",
+    "_doc": "The set's scan provenance as recorded on 2026-11-29 (#207, 'Scan provenance'). Read into card.json record.scan by tools/card_fields.py. The archive names the zip and its folder, not the source repository: that repository belongs to the music project, a different work, and no package may name it (#4; tools/facsimile_post.py refuses one that does).",
+    "archive": "diary_originals.zip, folder img/photos/diary/ of the source repository (site/data/j.json prov.repo)",
     "spread_pixels": "3300 x 2550 px",
     "resolution": "300 dpi",
     "time_zone": "unknown",
@@ -33,6 +33,5 @@
   "state": {
     "readers": "0",
     "text": "link in bio"
-  },
-  "tags": ["#manuscript", "#handwriting", "#poetry", "#archive"]
+  }
 }
