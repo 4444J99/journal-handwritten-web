@@ -170,6 +170,7 @@ Conventions
 | 2026-12-01 | [Goal of 100 full poems: progress report and new-poem ingest](2026-12-01-hundred-goal-and-new-poems.md) | `tools/hundred_goal.py`: full poems against the goal of 100, fragments under revision, new poems, and a check that journal versions stay below later ones; `ingest-photo` can start a new piece for a new poem (#63). |
 | 2026-12-01 | [The reader on a phone](2026-12-01-reader-phone.md) | Issue #315: facsimile scan zoom by pinch, double tap and keys up to true size; safe areas on all sides; 44 px targets; note panel and coordinates bar and notes drawer within thumb reach; `phone-viewports` suite in `tools/ci_local.py` at 360, 390 and 430 px, portrait and landscape. |
 | 2026-12-01 | [Thesis committee: prompts filed, seats, profile schema](2026-12-01-thesis-committee-files.md) | `docs/committee/`: the universal and eleven per-author prompts filed verbatim, `seats.json`, `schemas/operator-profile.v1.schema.json`, `tools/committee.py` (check, status, fill, profile) in `check.py`; no dossier run, Dossier #1 left to the author (#203). |
+| 2026-12-01 | [Ecosystem test: a poet's name is not a repository](2026-12-01-ecosystem-test-repo-reference.md) | `tests/test_ecosystem_doc.py` reads a one-word repository name only as a repository reference, so the committee's `chaucer` seat (#203) no longer fails it; fixes `main` after #361 (#206). |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
