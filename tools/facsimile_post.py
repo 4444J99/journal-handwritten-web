@@ -868,7 +868,19 @@ def opening_line(card: dict, set_doc: dict, template: str | None = None) -> str:
     key = "opening_with_form" if form else "opening"
     if not isinstance(tpl.get(key), str):
         raise Refused(f"set: caption.{key} is missing")
-    return tpl[key].format(form=form, **{"class": obj.get("class"), "medium": obj.get("medium")})
+    # The set's template may use any opening_fields() placeholder (so an option from
+    # tools/caption_options.py adopted there renders as previewed); class, medium and form keep
+    # their original values, so the existing templates give the same line as before.
+    fields = {**opening_fields(card), "form": form, "class": obj.get("class"), "medium": obj.get("medium")}
+    names = [n for _, n, _, _ in string.Formatter().parse(tpl[key]) if n is not None]
+    unknown = [n for n in names if n not in fields]
+    if unknown:
+        raise Refused(f"set: caption.{key} names unknown field(s) {', '.join(unknown)}; "
+                      f"known: {', '.join(sorted(fields))}")
+    missing = [n for n in names if n not in ("form", "class", "medium") and fields[n] is None]
+    if missing:
+        raise MissingField(f"set: caption.{key} names {', '.join(missing)}, which this page has no value for")
+    return tpl[key].format(**fields)
 
 
 def shown_rows(card: dict, d: str) -> list[tuple[str, str]]:
@@ -878,11 +890,11 @@ def shown_rows(card: dict, d: str) -> list[tuple[str, str]]:
 
 def caption_text(card: dict, tags: list[str], set_doc: dict | None = None, opening: str | None = None) -> str:
     """caption.txt: the opening line, the card as text, the tags. `opening` replaces the set's template
-    (option sheets only, tools/caption_options.py); an empty opening line is left out."""
+    (option sheets only, tools/caption_options.py); an empty opening line, from either, is left out."""
     if set_doc is None:
         set_doc = json.loads(SET_FILE.read_text(encoding="utf-8"))
     first = opening_line(card, set_doc, opening)
-    parts = ([first] if opening is None or first else []) + ["\n".join(f"{k}  {val}" for k, val in shown_rows(card, d))
+    parts = ([first] if first else []) + ["\n".join(f"{k}  {val}" for k, val in shown_rows(card, d))
                                              for d in DOMAINS]
     return "\n\n".join(parts) + "\n\n" + " ".join(tags) + "\n"
 

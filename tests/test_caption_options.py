@@ -117,6 +117,20 @@ class Refactor(unittest.TestCase):
         obj = dict(card["object"])
         self.assertEqual(fp.opening_line(card, inp.set), cap["opening"].format(**{"class": obj["class"], "medium": obj["medium"]}))
 
+    def test_every_option_adopted_in_the_set_file_renders_as_previewed(self):
+        """Restating caption.opening in set-C.json with an offered template gives the previewed caption."""
+        inp = fp.Inputs()
+        card, tags = co.page_card(inp, inp.order[0], "2026-11-30")
+        for o in co.OPTIONS:
+            if o["template"] is None:
+                continue
+            adopted = {**inp.set, "caption": {**inp.set["caption"], "opening": o["template"], "opening_with_form": o["template"]}}
+            self.assertEqual(fp.caption_text(card, tags, adopted), fp.caption_text(card, tags, inp.set, o["template"]), o["key"])
+        self.assertTrue(fp.caption_text(card, tags, {**inp.set, "caption": {"opening": "", "opening_with_form": ""}})
+                        .startswith("domain  object"))
+        with self.assertRaises(fp.Refused):
+            fp.opening_line(card, {"caption": {"opening": "{nosuch}", "opening_with_form": "{nosuch}"}})
+
     def test_before_gate_kinds(self):
         inp = fp.Inputs()
         first = inp.order[0]
