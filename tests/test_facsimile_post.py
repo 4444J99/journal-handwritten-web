@@ -40,7 +40,7 @@ class Package(unittest.TestCase):
     def test_files(self):
         names = set(tree(self.a))
         self.assertTrue({"caption.txt", "alt.txt", "tags.txt", "card.json", "gate.txt", "manifest.json"} <= names)
-        self.assertEqual(sorted(n for n in names if n.endswith(".jpg")), [f"vf-0001_{i:02d}.jpg" for i in range(1, 8)])
+        self.assertEqual(sorted(n for n in names if n.endswith(".jpg")), [f"vf-0001_{i:02d}.jpg" for i in range(1, 4 + len(fp.DOMAINS))])
         for n in names:
             if n.endswith(".jpg"):
                 with Image.open(self.a / n) as im:
@@ -57,23 +57,104 @@ class Package(unittest.TestCase):
         self.assertEqual(card["object"]["frame.page"], "1390 x 1959 px")
         self.assertEqual(card["time"]["entered"], "2026-11-30")
 
-    def test_card_json_carries_the_computed_record_but_no_slide_or_caption_does(self):
+    def test_card_json_carries_the_computed_record(self):
         import card_fields
         card = json.loads((self.a / "card.json").read_text())
         self.assertEqual(list(card), list(fp.DOMAINS) + ["record"])
         self.assertEqual(card_fields.validate(card["record"]), [])
         self.assertEqual(card["record"]["prosody"]["lines"]["value"], 22)
-        # the record is not drawn: the slides come from the four domains alone
-        shown = fp.build_card(self.inp, "diary1", "2026-11-30", self.inp.scan_path("diary1").read_bytes(),
-                              Image.open(self.inp.scan_path("diary1")).convert("RGB"))
-        bare = {d: shown[d] for d in fp.DOMAINS}
-        for x, y in zip(fp.card_slides(shown), fp.card_slides(bare)):
-            self.assertEqual(x.tobytes(), y.tobytes())
-        cap = (self.a / "caption.txt").read_text()
-        for word in ("provenance", "Schlyter", "Two-Clock", "unknown"):
-            self.assertNotIn(word, cap)
         man = json.loads((self.a / "manifest.json").read_text())
         self.assertIn("release/facsimile/weather-cache.json", man["inputs"])
+        self.assertEqual(man["tool"], "facsimile-post/2")
+
+    def test_displayed_card_shows_the_computed_record(self):
+        card = json.loads((self.a / "card.json").read_text())
+        rec = card["record"]
+        # prosody
+        self.assertEqual(card["prosody"]["total"], str(rec["prosody"]["syllables_total"]["value"]))
+        self.assertEqual(card["prosody"]["per.stanza"],
+                         " ".join(str(n) for n in rec["prosody"]["syllables_per_stanza"]["value"]))
+        self.assertEqual(card["prosody"]["syllables"], "".join(
+            "[" + ",".join(map(str, st)) + "]" for st in rec["prosody"]["syllables_per_line"]["value"]))
+        self.assertEqual(card["prosody"]["metre"], rec["prosody"]["metre"]["value"]["guess"])
+        self.assertEqual(card["prosody"]["confidence"], "%.3f" % rec["prosody"]["metre"]["value"]["confidence"])
+        self.assertTrue(card["prosody"]["shape"].startswith(rec["prosody"]["stanza_shape"]["value"]["kind"]))
+        # scan date
+        self.assertEqual(card["scan"]["date"], rec["scan"]["date"]["value"])
+        self.assertEqual(card["scan"]["date"], "2015-09-17")
+        self.assertEqual(card["scan"]["time"], "21:50")
+        self.assertEqual(card["scan"]["zone"], "null")   # unknown is shown as null
+        # date estimate with its evidence
+        self.assertEqual(card["time"]["earliest"], rec["date_estimate"]["earliest"]["value"])
+        self.assertEqual(card["time"]["latest"], rec["date_estimate"]["latest"]["value"])
+        self.assertEqual(card["time"]["precision"], rec["date_estimate"]["precision"]["value"])
+        self.assertEqual(card["time"]["earliest.basis"], "set estimate")
+        self.assertEqual(card["time"]["weather"], "null")
+        # planetary block: the scan's chart (the writing is not dated to the day)
+        chart = rec["planets"]["scanned"]["value"]
+        self.assertEqual(card["planets"]["event"], "scanned " + chart["stamp"])
+        for body in fp.BODIES:
+            b = chart["bodies"][body]
+            self.assertEqual(card["planets"][body.lower()],
+                             f"{b['sign']} {b['degree_in_sign']:.2f}° ±{b['uncertainty']:.2f}°")
+        self.assertEqual(card["planets"]["moon.lit"], "%d%%" % round(100 * chart["moon_illuminated"]))
+        # permanent identifier, and where it came from
+        self.assertEqual(card["object"]["id"], "vf-0001")
+        self.assertTrue(rec["card"]["object.id"]["provenance"].startswith("permanent identifier: site/data/ids.json"))
+        # the caption carries every displayed domain, but no provenance or method text
+        cap = (self.a / "caption.txt").read_text()
+        for d in fp.DOMAINS:
+            self.assertIn(f"domain  {d}\n", cap)
+        self.assertIn("sun  " + card["planets"]["sun"], cap)
+        for word in ("provenance", "Schlyter", "Two-Clock", "unknown"):
+            self.assertNotIn(word, cap)
+
+    def test_card_layout(self):
+        """#207: black with white text, equal margins, about ten fields a card grouped into domains,
+        uniform across cards, syllables one numbered row, no heat map."""
+        self.assertEqual(tuple(fp.CARD_FIELDS), fp.DOMAINS)
+        for d, keys in fp.CARD_FIELDS.items():
+            self.assertEqual(keys[0], "domain")
+            self.assertLessEqual(len(keys), 13, d)
+            self.assertGreaterEqual(len(keys), 7, d)
+            self.assertTrue(all(len(k) < fp.VAL_COL - fp.KEY_COL for k in keys), d)
+        self.assertNotIn("heat", json.dumps(fp.CARD_FIELDS))
+        card = json.loads((self.a / "card.json").read_text())
+        rows = {d: list(card[d].items()) for d in fp.DOMAINS}
+        panels = [fp.card_panel(rows[d]) for d in fp.DOMAINS]
+        self.assertEqual(len({p.width for p in panels}), 1)        # uniform
+        font = fp._font()
+        ch = font.getlength("0")
+        self.assertEqual(panels[0].width, round(2 * fp.PAD + (fp.VAL_COL + fp.WRAP) * ch))  # equal margins on the grid
+        for p in panels:
+            self.assertEqual(p.getpixel((2, 2)), fp.PANEL_BG)      # black panel
+            colours = {c for _, c in p.getcolors(1 << 16)}
+            self.assertIn(fp.INK, colours)                        # white text
+        # syllables: one numbered row; a wrapped value continues with no number of its own
+        n = len(fp.CARD_FIELDS["prosody"])
+        lines = [w for _, v in rows["prosody"] for w in fp.wrap_value(v)]
+        self.assertGreater(len(lines), n)                          # diary1's syllables wrap
+        self.assertEqual(sum(1 for _ in rows["prosody"]), n)
+
+    def test_every_page_fits_and_captions_stay_in_limit(self):
+        inp = fp.Inputs(ROOT)
+        for pid in inp.order:
+            scan = inp.scan_path(pid)
+            with Image.open(scan) as im:
+                img = im.convert("RGB")
+            card = fp.build_card(inp, pid, "2026-12-01", scan.read_bytes(), img)
+            self.assertEqual({d: tuple(k for k, _ in card[d]) for d in fp.DOMAINS}, fp.CARD_FIELDS, pid)
+            self.assertLessEqual(len(fp.caption_text(card, inp.set["tags"])), gate.CAPTION_MAX, pid)
+            for d in fp.DOMAINS:
+                fp.card_panel(card[d])   # raises Refused when a card does not fit the square
+
+    def test_permanent_identifier_from_the_registry(self):
+        import permanent_ids
+        reg = permanent_ids.load(ROOT, permanent_ids.REGISTRY)
+        pages = {e["native"]: i for i, e in reg["ids"].items() if e.get("kind") == "page" and not e.get("forward")}
+        card = json.loads((self.a / "card.json").read_text())
+        self.assertEqual(card["object"]["id"], pages["diary1"])
+        self.assertIn(str(permanent_ids.REGISTRY), card["record"]["card"]["object.id"]["provenance"])
 
     def test_numbering_is_notebook_order(self):
         self.assertEqual(self.inp.vf("diary1"), "vf-0001")
@@ -112,9 +193,9 @@ class Package(unittest.TestCase):
 
     def test_rebuild_removes_stale_slides(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "vf-0001_09.jpg").write_bytes(b"stale")
+            (Path(d) / "vf-0001_11.jpg").write_bytes(b"stale")
             fp.build(self.inp, "diary1", "2026-11-30", Path(d))
-            self.assertFalse((Path(d) / "vf-0001_09.jpg").exists())
+            self.assertFalse((Path(d) / "vf-0001_11.jpg").exists())
 
     def test_backdrop_never_enlarged(self):
         small = Image.new("RGB", (300, 400), "white")
@@ -263,6 +344,65 @@ class Queue(unittest.TestCase):
             page = json.loads((old / "manifest.json").read_text())["page"]
             res2 = fp.queue(inp, "2026-12-01", 2, 2, out)
             self.assertNotIn(page, [s["page"] for s in res2["slots"]])
+
+
+class RebuildQueue(unittest.TestCase):
+    def test_rebuilds_unposted_and_never_touches_posted(self):
+        inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "posts"
+            res = fp.queue(inp, "2026-12-01", 2, 3, out)
+            posted_dir, open_dir, open2 = (Path(s["dir"]) for s in res["slots"])
+            (posted_dir / "POSTED").write_text("2026-12-01\n")
+            # the posted package was built by an earlier tool: its bytes must stay as they are
+            (posted_dir / "card.json").write_text("{\"old\": true}\n")
+            before = tree(posted_dir)
+            mtimes = {p.name: p.stat().st_mtime_ns for p in posted_dir.iterdir()}
+            fresh = tree(open_dir)
+            # unposted packages from an older build: a stale card and an extra old slide
+            (open_dir / "card.json").write_text("{}\n")
+            (open_dir / f"{open_dir.name}_11.jpg").write_bytes(b"old")
+            (open2 / "caption.txt").write_text("old\n")
+            # an archived package is not the queue
+            sup = out / "_superseded" / "2026-11-30" / "2026-11-30" / "vf-0009"
+            sup.mkdir(parents=True)
+            (sup / "manifest.json").write_text(json.dumps({"tool": "facsimile-post/1", "page": "diary9",
+                                                           "date": "2026-11-30"}))
+            # a folder whose manifest names no page is reported, not rebuilt
+            odd = out / "2026-12-05" / "vf-0099"
+            odd.mkdir(parents=True)
+            (odd / "manifest.json").write_text(json.dumps({"tool": "facsimile-post/1", "page": "nope",
+                                                           "date": "2026-12-05"}))
+            r = fp.rebuild_queue(inp, out)
+            self.assertEqual(sorted(x["dir"] for x in r["rebuilt"]), sorted([str(open_dir), str(open2)]))
+            self.assertEqual([x["dir"] for x in r["posted"]], [str(posted_dir)])
+            self.assertEqual([x["dir"] for x in r["left"]], [str(odd)])
+            self.assertEqual(tree(open_dir), fresh)                       # identical bytes to the first build
+            self.assertEqual(tree(posted_dir), before)
+            self.assertEqual({p.name: p.stat().st_mtime_ns for p in posted_dir.iterdir()}, mtimes)
+            self.assertEqual(sorted(p.name for p in sup.iterdir()), ["manifest.json"])
+
+    def test_posted_json_page_is_left_alone(self):
+        inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            res = fp.queue(inp, "2026-12-01", 2, 2, out)
+            target = Path(res["slots"][1]["dir"])
+            (target / "caption.txt").write_text("as posted\n")
+            real = fp.posted_pages
+            fp.posted_pages = lambda root=ROOT: {res["slots"][1]["page"]: "2026-12-01"}
+            try:
+                r = fp.rebuild_queue(inp, out)
+            finally:
+                fp.posted_pages = real
+            self.assertEqual([x["dir"] for x in r["posted"]], [str(target)])
+            self.assertEqual((target / "caption.txt").read_text(), "as posted\n")
+            self.assertEqual(len(r["rebuilt"]), 1)
+
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(fp.main(["queue", "--rebuild-queue", "--out-root", d]), 0)
+            self.assertEqual(fp.main(["queue", "--out-root", d]), 64)
 
 
 class Posted(unittest.TestCase):

@@ -180,11 +180,11 @@ class Reels(unittest.TestCase):
                 span = mo.card_span(segs, fps)
                 poem, card = mo.quarter(n)
                 self.assertEqual(span["card_frames"], card, stem)
-                # the card's quarter is one block of four domains, never interrupted
+                # the card's quarter is one block of every domain, never interrupted
                 labels = [s.label for s in segs]
                 first = labels.index("card object")
-                self.assertEqual(labels[first:first + 4], ["card " + d for d in fp.DOMAINS], stem)
-                self.assertEqual(sum(1 for x in labels if x.startswith("card ")), 4, stem)
+                self.assertEqual(labels[first:first + len(fp.DOMAINS)], ["card " + d for d in fp.DOMAINS], stem)
+                self.assertEqual(sum(1 for x in labels if x.startswith("card ")), len(fp.DOMAINS), stem)
                 want = {"start": 0, "end": poem}.get(place)
                 if want is not None:
                     self.assertEqual(span["card_first_frame"], want, stem)

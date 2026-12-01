@@ -13,6 +13,7 @@ verification and copyright filing gate the later typeset **Edition** (`tools/pos
 ```
 python3 tools/facsimile_post.py page diary1 --date 2026-11-30 [--db EXPORT] [--out DIR]
 python3 tools/facsimile_post.py queue --start 2026-11-30 --per-day 2 --count 16 [--db EXPORT] [--out-root DIR] [--json FILE]
+python3 tools/facsimile_post.py queue --rebuild-queue [--db EXPORT] [--out-root DIR] [--json FILE]
 ```
 
 `page` builds one package and exits 2 when the page fails the lighter gate. `queue` walks the
@@ -41,19 +42,26 @@ folder holding `POSTED`, one for a page already in `posted.json`, or one the too
 build, is never moved; an existing archive is never overwritten (a repeat is `vf-NNNN-2`). A
 `POSTED` marker in a retired folder still counts, for both `queue` and `posted`.
 
+After a change to this tool or its inputs, `queue --rebuild-queue` rebuilds every queued package
+that is not yet posted, in place, with the page and date its own `manifest.json` names (pass the
+same `--db`). A posted package (a `POSTED` file in its folder, or its page in `posted.json`) is
+never touched: not rebuilt, cleaned or moved. The archive under `_superseded/` is not the queue
+and is left alone; a folder whose manifest names no known page and date is reported and left.
+Rebuilding with unchanged inputs gives identical bytes.
+
 ## The package
 
 | File | What |
 |---|---|
-| `vf-NNNN_01.jpg` … | 1080 x 1080 slides. 01 is the full page; 02 and 03 are the halves cut at the block gap nearest the middle (a one-block page has none); then one card per domain: object, time, text, state |
+| `vf-NNNN_01.jpg` … | 1080 x 1080 slides. 01 is the full page; 02 and 03 are the halves cut at the block gap nearest the middle (a one-block page has none); then one card per domain: object, time, scan, text, prosody, planets, state |
 | `caption.txt` | The catalogue card as `key  value` lines, domain by domain, then the tags |
 | `alt.txt` | One line per slide, generated from the metadata alone, the same wording for every page |
 | `tags.txt` | `#manuscript #handwriting #poetry #archive` (the record's proposal without `#versforms`) |
-| `card.json` | The card record: the four displayed domains, then the computed `record` (below) |
+| `card.json` | The card record: the displayed domains, then the computed `record` (below) |
 | `gate.txt` | The four-line gate report |
 | `manifest.json` | sha256 of every file and input, the tool and Pillow versions; no paths outside the repository |
 
-`vf-NNNN` is the page's permanent identifier from `site/data/ids.json` (`diary1` = `vf-0001`, `diary62a` = `vf-0121`: the numbers first given in notebook order, now frozen; a page added later takes the next free number). See `docs/contracts/permanent-ids.md`.
+`vf-NNNN` is the page's permanent identifier from `site/data/ids.json` (`diary1` = `vf-0001`, `diary62a` = `vf-0121`: the numbers first given in notebook order, now frozen; a page added later takes the next free number). See `docs/contracts/permanent-ids.md`. `record.card["object.id"]` names the registry as its source.
 
 ## Look (treatment 9)
 
@@ -61,28 +69,49 @@ From the 2026-11-29 record's v6 specification, on a square canvas: page slides h
 page itself, scaled to cover the square (never above true size), inverted, dimmed to 0.55 and
 blurred (radius 6) as the backdrop (v6 enlarged the handwriting 3.2x; the author asked for no
 enlargement past true size, so the backdrop is the whole page instead), and a hard red `rgb(214,52,40)` offset shadow (14 px; halves 22 px with an 8 px amber
-or pink sliver). Card slides: flat grey `rgb(128,128,128)`, a black panel 900 px wide fitted to
-the text, DejaVu Sans Mono 29 px (vendored in `tools/fonts/` with its licence), white text,
-grey row numbers, a shared cyan shadow with an 8 px sliver per card. The page itself is the
+or pink sliver). Card slides: flat grey `rgb(128,128,128)`, a black panel of one width for every
+card (the text grid of row number, key and a 25-character value, with 60 px on each side, so the
+margins are equal), its height fitted to the rows with the same 60 px above and below, DejaVu Sans
+Mono 29 px (vendored in `tools/fonts/` with its licence), white text, grey row numbers, a shared
+cyan shadow with an 8 px sliver per card. A value longer than 25 characters continues on the next
+line with no row number of its own (`syllables` is one numbered row). The page itself is the
 repository scan `site/img/p/<page>.jpg` and is never scaled above its true size.
+
+## Card layout (issue #248)
+
+Seven domains, one card slide each, 7 to 12 fields a card, one fact a line, unknowns printed as
+`null`. The time, scan, prosody and planets rows are drawn from the computed record (below), so
+the slide, `caption.txt` and `card.json` carry the same values; the record keeps the full form.
+
+| Domain | Fields | From |
+|---|---|---|
+| `object` | `domain id source locus class medium frame.page frame.spread original fixity` | set values, measurements; `id` the permanent identifier |
+| `time` | `domain written written.basis written.place earliest earliest.basis latest latest.basis precision weather entered` | set values; `earliest`, `latest`, `precision` from `record.date_estimate`; each `.basis` is the first item of that bound's evidence, shortened (`set estimate`, `chronology <piece> <basis>`), with `+N` when more items set it; `weather` from `record.weather` |
+| `scan` | `domain date time zone precision basis device resolution embedded` | `record.scan` |
+| `text` | `domain piece genre related stanzas lines words characters ink.cover` | Studio items, measurements |
+| `prosody` | `domain shape syllables syllables.basis per.stanza total metre confidence mode mean` | `record.prosody`: shape is the kind then the lines per stanza; syllables one bracket per stanza; metre the guess (and line length when regular); mode `<n> syl · <share>% within 1`; mean `<mean> ± <spread>` |
+| `planets` | `domain event sun moon moon.lit mercury venus mars jupiter saturn uranus neptune` | `record.planets`: the chart of the writing when it is dated to the day, else of the scan; each body `<sign> <degree in sign>° ±<uncertainty>°`; `moon.lit` the illuminated share |
+| `state` | `domain rev rev.date confirmed open readers text` | the Studio and the set |
+
+The field list stays open for the author (`docs/decisions.md`, "Left open" 4); the keys live in
+`facsimile_post.CARD_FIELDS`, which `public_audit.py` and the tests hold the package to.
 
 ## Card values
 
 Every value is metadata, a measurement or a set value in `release/facsimile/set-C.json` (the
 2026-11-29 record's findings): `frame.page` from the page's crop box on its spread; `fixity` is
-the first 16 hex digits of the sha256 of `site/img/p/<page>.jpg`; `scanned` is the file time where
+the first 16 hex digits of the sha256 of `site/img/p/<page>.jpg`; the scan `date` and `time` are the file time where
 the record gives one (`diary1`, `diary11` spreads) and otherwise the set's file date; words,
 characters and lines use the author's corrections where a review holds one; syllables are
 vowel-group counts (the card says so); `ink.cover` is the share of pixels darker than 120/255 in
-the repository scan; `open` is the number of uncertain-reading notes; `meter` and `prosody` are
-`null` on the displayed card (the measurement is in the record below). `entered` and `rev.date` are the slated day given with `--date`, never the
-clock, so the same inputs give the same bytes.
+the repository scan; `open` is the number of uncertain-reading notes. `entered` and `rev.date`
+are the slated day given with `--date`, never the clock, so the same inputs give the same bytes.
 
 ## The card record (`card.json` `record`)
 
-`card.json` carries the four displayed domains and then `record`, the computed fields
-(`tools/card_fields.py`, called by `build_card`; issue #222). No slide, caption or alt text draws
-on it, so the slides are byte-identical with or without it. Every field is
+`card.json` carries the displayed domains and then `record`, the computed fields
+(`tools/card_fields.py`, called by `build_card`; issue #222). The displayed rows above are drawn
+from it (issue #248); the record keeps every value in full with its provenance. Every field is
 `{"value": ..., "provenance": "..."}`; `weather` adds `reason` and `source`. Schema:
 `schemas/card-record.schema.json` (`versforms.card-record.v1`); `public_audit.py` checks each
 package's record against it. Deterministic: no clock, no network.
@@ -159,7 +188,10 @@ text (lines are named `page-block-line` and counted).
 - Site: every published line is compared with the reading the repository would publish now
   (`author`, `superseded`, `unreviewed`, `differs`, `withheld`: a quotation block must keep its
   placeholder); a version carrying its own text (typeset, composite) is reported, not compared; page reading notes must be
-  absent; `prov.verified` is checked against the line results; the pieces on the site are
+  absent; `prov.verified` is checked against the line results; every image `alt` in `index.html`
+  must be one of the uniform templates (`Page <label>`, `Spread, page <label>`,
+  `Photograph, version <n>`), and the About panel must not print an empty scans source line once
+  `prov.repo`/`commit`/`path` are removed; the pieces on the site are
   compared with `release/public.json`; reader-visible strings are listed with
   `post_poem.audit_strings` for the author to judge.
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly

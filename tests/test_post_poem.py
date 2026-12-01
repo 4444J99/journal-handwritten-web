@@ -753,7 +753,9 @@ class BuildTests(Base):
         self.assertEqual(self.go("p001"), 0, self.out)
         self.assertNotIn("WARNING  info panel text produced from prov: Machine transcription", self.out)
         self.assertIn("global transcription status omitted from public output", self.out)
-        self.assertIn("empty link, empty commit and empty path", self.out)
+        self.assertNotIn("empty link, empty commit and empty path", self.out)
+        self.assertNotIn("WARNING  info panel text produced from prov", self.out)
+        self.assertIn("Scans: clause omitted (source repository keys removed)", self.out)
 
     def test_already_public_piece_in_reserve_or_archive_is_a_hard_stop_even_with_force(self):
         for pool in ("reserve", "archive"):
