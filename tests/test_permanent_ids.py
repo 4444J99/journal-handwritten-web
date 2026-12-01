@@ -87,6 +87,10 @@ class Committed(unittest.TestCase):
         self.assertEqual(a["/#p001"]["id"], "vf-p001")
         self.assertEqual(a["/id/vf-0001"], {"id": "vf-0001", "to": "/#read-diary1"})
         self.assertEqual(a["/#study-diary1"]["id"], "vf-0001")
+        # A page address keeps its view: words and study links do not fall back to the scan.
+        self.assertEqual(a["/#study-diary1"]["to"], "/#study-diary1")
+        self.assertEqual(a["/#words-diary1"]["to"], "/#words-diary1")
+        self.assertEqual(a["/#read-diary1"]["to"], "/#read-diary1")
 
     def test_check_mode_passes_on_the_committed_tree(self):
         self.assertEqual(pid.main(["--root", str(ROOT)]), 0)
@@ -138,6 +142,8 @@ class Rules(unittest.TestCase):
         red = pid.build_redirects(data, reg, self.red)
         # The old page's addresses keep their owner and now lead to the page that replaced it.
         self.assertEqual(red["addresses"]["/#read-a2"], {"id": "vf-0002", "to": "/#read-b2"})
+        self.assertEqual(red["addresses"]["/#words-a2"], {"id": "vf-0002", "to": "/#words-b2"})
+        self.assertEqual(red["addresses"]["/#study-a2"], {"id": "vf-0002", "to": "/#study-b2"})
         self.assertEqual(red["addresses"]["/#piece/p001/p001-a2-0"]["to"], "/#piece/p001/p001-b2-0")
         self.assertEqual(red["addresses"]["/#read-b2"]["id"], "vf-0003")
         self.assertEqual(pid.verify(data, reg, red, [self.red, self.reg]), [])

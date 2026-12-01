@@ -39,8 +39,15 @@ test('an unknown or malformed identifier, or a missing registry, opens the reade
 
 test('the resolver page loads the registry beside the reader and only replaces itself', async () => {
   const html = await fs.readFile(new URL('../site/id/index.html', import.meta.url), 'utf8');
-  assert.match(html, /import \{readerBase, target\} from '\.\/resolve\.mjs'/);
-  assert.match(html, /readerBase\(pathname\) \+ 'data\/ids\.json'/);
+  // Module and registry come from the reader root, so /id/<ID>/ (trailing slash) still loads them.
+  assert.doesNotMatch(html, /from '\.\/resolve\.mjs'/);
+  assert.match(html, /await import\(base \+ 'id\/resolve\.mjs'\)/);
+  assert.match(html, /fetch\(base \+ 'data\/ids\.json'/);
+  const baseCode = html.slice(html.indexOf('const at = '), html.indexOf('const {target}'));
+  for (const [path, want] of [['/id/VF-P001.2/', '/'], ['/id/vf-0001', '/'], ['/id/', '/'], ['/reader/id/vf-0001/', '/reader/']]) {
+    assert.equal(runInNewContext(baseCode + 'base', {pathname: path}), want, path);
+    assert.equal(readerBase(path), want, path);
+  }
   assert.match(html, /location\.replace\(target\(/);
   assert.match(html, /<meta name="robots" content="noindex">/);
   // No visible words: the body holds the script only.
@@ -101,7 +108,9 @@ test('the reader wires forwarding into boot and hashchange', async () => {
 test('every committed redirect leads somewhere the registry knows', () => {
   for (const [address, r] of Object.entries(redirects.addresses)) {
     assert.ok(r.to.startsWith('/'), address);
-    if (r.id) assert.equal(registry.ids[r.id].href, r.to, address);
+    const view = /^\/#(read|words|study)-/.exec(address);
+    if (r.id && view) assert.ok(r.to.startsWith('/#' + view[1] + '-'), address + ' keeps its view');
+    else if (r.id) assert.equal(registry.ids[r.id].href, r.to, address);
   }
   for (const id of Object.keys(registry.ids)) assert.ok(redirects.addresses['/id/' + id], id);
 });

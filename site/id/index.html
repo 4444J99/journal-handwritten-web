@@ -2,11 +2,15 @@
 <script type="module">
 // Resolver for permanent identifiers: /id/<ID> (or /id/?<ID>, /id/#<ID>) -> the object's current address.
 // Shows nothing; it only replaces itself. See docs/contracts/permanent-ids.md.
-import {readerBase, target} from './resolve.mjs';
+// The module and the registry are found from the reader root, not from the identifier's URL,
+// so /id/<ID>/ (trailing slash, under a host rewrite) loads them from the right place.
 const {pathname, search, hash} = location;
+const at = pathname.lastIndexOf('/id/');
+const base = at >= 0 ? pathname.slice(0, at + 1) : '/';
+const {target} = await import(base + 'id/resolve.mjs');
 let registry = null;
 try {
-  const r = await fetch(readerBase(pathname) + 'data/ids.json', {cache: 'no-cache'});
+  const r = await fetch(base + 'data/ids.json', {cache: 'no-cache'});
   if (r.ok) registry = await r.json();
 } catch {}
 location.replace(target(registry, pathname, search, hash));

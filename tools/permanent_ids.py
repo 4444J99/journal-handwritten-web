@@ -232,6 +232,29 @@ def native_addresses(data: Data, registry: dict) -> dict:
     return found
 
 
+PAGE_VIEW = re.compile(r"^/#(read|words|study)-[A-Za-z0-9]+$")
+
+
+def terminal(ids: dict, ident: str) -> dict:
+    """The entry an identifier finally stands for, after following its forwards."""
+    seen = set()
+    while ids[ident].get("forward") and ident not in seen:
+        seen.add(ident)
+        ident = ids[ident]["forward"]
+    return ids[ident]
+
+
+def lead_to(ids: dict, address: str, owner: str) -> str:
+    """Where `address`, owned by identifier `owner`, leads now. A page address keeps its view
+    (scan, words or study) on the page that now stands for the owner; anything else goes to the
+    owner's current address."""
+    m = PAGE_VIEW.match(address)
+    end = terminal(ids, owner)
+    if m and end["kind"] == "page":
+        return f"/#{m.group(1)}-{end['native']}"
+    return ids[owner]["href"]
+
+
 def build_redirects(data: Data, registry: dict, prior: dict | None) -> dict:
     ids = registry["ids"]
     owners = {a: v.get("id", v.get("to")) for a, v in ((prior or {}).get("addresses") or {}).items()}
@@ -245,7 +268,7 @@ def build_redirects(data: Data, registry: dict, prior: dict | None) -> dict:
         if owner.startswith("/"):
             out[address] = {"to": owner}
         elif owner in ids:
-            out[address] = {"id": owner, "to": ids[owner]["href"]}
+            out[address] = {"id": owner, "to": lead_to(ids, address, owner)}
         else:
             raise Refused(f"redirect {address} belongs to {owner}, which is not in the registry")
     return {"_doc": REDIRECTS_DOC, "scheme": SCHEME, "addresses": out}
@@ -288,7 +311,7 @@ def verify(data: Data, registry: dict, redirects: dict, earlier: list[dict] = ()
             problems.append(f"{ident} has no /id/ address in the redirect map")
     for address, r in addresses.items():
         owner = r.get("id")
-        if owner is not None and (owner not in ids or ids[owner]["href"] != r.get("to")):
+        if owner is not None and (owner not in ids or lead_to(ids, address, owner) != r.get("to")):
             problems.append(f"redirect {address} does not lead where {owner} lives")
         if not data.opens(r.get("to", "")):
             problems.append(f"redirect {address} leads to {r.get('to')}, which the reader does not open")
