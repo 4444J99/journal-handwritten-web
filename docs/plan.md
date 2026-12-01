@@ -42,6 +42,8 @@ Facsimile colour system (#249; author, #207: page set red with a smaller sliver 
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
 
+Piece census (author, #10: how many complete poems): `tools/piece_census.py` counts the catalog in `studio/data/review.json` by kind and status (54 complete poems, 4 complete songs, 42 drafts and fragments, 7 prose and letters, 19 note pieces; drafts of one piece counted once), lists the ids in any group with `--list`, and never reads poem text. The counts are the catalog's calls; the borderline calls (a final version against drafts, possible pairs, lines that may echo other sources) remain the author's.
+
 Edition readiness (#276): `tools/edition_readiness.py` reports every piece against the Edition gates (pool, lines verified, filed batch, shared scan) from the newest Studio export, nearest to publishable first, with the one next action for each, as text and a private HTML page; read-only. See `docs/edition.md`, "Readiness of every piece".
 
 Stable addresses (author, #207: "URLs can change and that must be solved"): every page, piece, version and card has a permanent identifier (`vf-0001`, `vf-p001`, `vf-p001.2`; a card carries its page's), kept in `site/data/ids.json`; `site/data/redirects.json` holds every address the site has given out, append-only and checked against git history; `/id/<ID>` resolves (`site/id/`) and the reader forwards listed addresses. Tooling: `tools/permanent_ids.py`; see `docs/contracts/permanent-ids.md`. Suggestion (Claude, not decided): ship a copy filtered to published pieces with the public reader so `/id/` also resolves there.
@@ -162,7 +164,7 @@ No live state, private whitelist, publication, filing, merge or deployment is ch
 |---|---|---|
 | Transcription | All 123 pages + recovered spread text; machine transcription, **not yet verified by the author**; 306 uncertain-reading notes | `archive/data/journal.json`, `transcripts/` |
 | Copied reading notes | Recorded by source and opening words only (Lowry, Homer, Emerson, Bryant, Frost, Robinson, Bradstreet, Aeschylus, Shelley, Bowie, Manson, Talking Heads, etc.) | same |
-| Piece catalog | 126 pieces: 54 complete poems, 4 complete songs, 42 drafts/fragments, 7 prose/letters, 19 note pieces | `archive/data/pieces.json` |
+| Piece catalog | 126 pieces: 54 complete poems, 4 complete songs, 42 drafts/fragments, 7 prose/letters, 19 note pieces (plus 32 non-piece items on pages); the catalog's calls, not yet confirmed by the author. Recount any time: `python3 tools/piece_census.py` (#10) | `archive/data/pieces.json`; in this repository `studio/data/review.json` (`items`) |
 | Archive bundle | Web images, plain/markdown text, manifest with SHA-256 of originals | `archive/` |
 | Handwriting font | Etceter4 Diary (OTF/WOFF2); weak: X, digits, Q Z V K G ! ; " ( ) & | `font/` |
 | Merged piece | Canvas (12 combos, fresh layouts each visit) + book side (Journal, Study, Revisions, Hand↔Font) + version stacks (17 pieces with several drafts). **Version 4 (2026-10-28): interaction fixes, see below** | artifact `1Pcbgrvp7BqfmcYhzZLEss`; `app/`, `app_build/` |
