@@ -33,7 +33,6 @@ None stated in this session. The work follows issue #250.
 
 - `python3 tools/check.py` OK (`posting log: 0 problem(s)`). `tests/test_posting_log.py` 32 pass;
   `tests/test_facsimile_post.py` 32 pass.
-- `python3 tools/ci_local.py` in the cloud container, branch and unmodified `main` side by side: check,
-  studio-cf-py, release-gate PASS on both; py-tests (2 failures, 5 errors: the same seven tests by name,
-  font venv on the archive volume and git-config environment), node-tests (1) and studio-cf-node (8)
-  fail identically on both. No new failure.
+- `python3 tools/ci_local.py` in the cloud container, after rebasing on `main` (which now includes #240,
+  #248, #258): RESULT PASS on the branch (py-tests 1103, node-tests 235, studio-cf-py 69, studio-cf-node 154,
+  release-gate, check) and PASS on unmodified `main` (py-tests 1071); same skips (47) on both. No new failure.
