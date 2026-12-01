@@ -37,3 +37,7 @@ None stated in this session. The issue text (#278) set the requirement.
 
 `python3 tools/check.py` OK; `tools/ci_local.py` result in the pull request. No package was
 posted, no line confirmed, no piece sorted; no poem text, photo or local path is committed.
+
+Follow-up: `tests/test_facsimile_branches.py` (merged alongside #278) expected the page and
+rebuild-queue output from before the limits report; its two assertions now expect the seven limit
+lines and `limits pass`. No tool change.

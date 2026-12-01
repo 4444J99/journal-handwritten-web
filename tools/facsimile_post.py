@@ -38,7 +38,8 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
                         state)
     caption.txt         the catalogue card as text (every domain), then the tags
     alt.txt             one line per slide, generated from the metadata alone
-    tags.txt            the tags, one per line
+    tags.txt            the tags, one per line: the page's tag set from its metadata
+                        (tools/tag_set.py, vocabulary release/facsimile/tags.json)
     card.json           the card record: the displayed domains, then `record`, the
                         computed fields (tools/card_fields.py), each with its provenance
     gate.txt            the four-line lighter-gate report
@@ -81,11 +82,13 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import card_fields  # noqa: E402
+import date_range  # noqa: E402
 import facsimile_gate as gate  # noqa: E402
 import permanent_ids  # noqa: E402
 import posting_log  # noqa: E402
 from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # noqa: E402,F401
 import prosody  # noqa: E402
+import tag_set  # noqa: E402
 
 TOOL_VERSION = "facsimile-post/3"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
@@ -166,7 +169,8 @@ def load_palette(path: Path = PALETTE_FILE) -> dict:
     """The colour system as data (release/facsimile/palette.json), checked and normalised to tuples.
 
     Returns {"page": {frame, offset, subset}, "card": {background, frame, subset, options}}, where a
-    subset is {offset, sliver_offset, slivers}. Refused when a colour, offset or rule is malformed."""
+    subset is {offset, sliver_offset, slivers}. Refused when a colour, offset or rule is malformed, or when
+    card_set.options is not an object whose background and frame lists are non-empty and include the default."""
     try:
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -176,11 +180,15 @@ def load_palette(path: Path = PALETTE_FILE) -> dict:
     ps, cs = doc.get("page_set"), doc.get("card_set")
     if not isinstance(ps, dict) or not isinstance(cs, dict):
         raise Refused("palette: page_set and card_set are both required")
+    if not isinstance(cs.get("options"), dict):
+        raise Refused("palette: card_set.options is not an object")
     options = {}
     for kind in ("background", "frame"):
-        rows = ((cs.get("options") or {}).get(kind)) or []
+        rows = cs["options"].get(kind)
         if not isinstance(rows, list):
             raise Refused(f"palette: card_set.options.{kind} is not a list")
+        if not rows:
+            raise Refused(f"palette: card_set.options.{kind} is empty (it lists the default and its alternatives)")
         seen = set()
         options[kind] = []
         for i, r in enumerate(rows):
@@ -198,7 +206,7 @@ def load_palette(path: Path = PALETTE_FILE) -> dict:
                  "subset": _subset(cs.get("subset"), "card_set.subset"), "options": options},
     }
     for kind, default in (("background", pal["card"]["background"]), ("frame", pal["card"]["frame"])):
-        if options[kind] and default not in [o["rgb"] for o in options[kind]]:
+        if default not in [o["rgb"] for o in options[kind]]:
             raise Refused(f"palette: card_set.options.{kind} does not include the default {list(default)}")
     if len(pal["card"]["subset"]["slivers"]) < len(DOMAINS):
         raise Refused(f"palette: card_set.subset.slivers needs one per card ({len(DOMAINS)})")
@@ -275,10 +283,13 @@ class Inputs:
         self.set = json.loads((self.root / "release" / "facsimile" / SET_FILE.name).read_text())
         self.palette_path = self.root / "release" / "facsimile" / PALETTE_FILE.name
         self.palette = load_palette(self.palette_path)
+        self.tags_path = self.root / "release" / "facsimile" / tag_set.VOCAB_FILE.name
+        self.tag_vocab = tag_set.load_vocab(self.tags_path)
         self.weather_path = self.root / "release" / "facsimile" / card_fields.WEATHER_CACHE.name
         self.weather = card_fields.load_cache(self.weather_path)
         self.chronology_path = self.root / "source" / card_fields.CHRONOLOGY.name
-        self.chronology = card_fields.load_chronology(self.chronology_path)
+        self.dates_path = self.root / date_range.OUT
+        self.dates = date_range.load(self.root)  # the one computed range of every piece (#284)
         self.order = list(self.canon["order"]["pages"])
         self.pages = {p["id"]: p for p in self.canon["pages"]}
         self.blocks = {b["id"]: b for b in self.canon["blocks"]}
@@ -482,9 +493,8 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     tval.update(spread_over)
 
     record = card_fields.build_record(
-        prosody_doc=pros, tval=tval, set_doc=inp.set,
-        piece_ids=sorted(it["id"] for it in items), chron=inp.chronology, cache=inp.weather,
-        card_keys=[f"{d}.{k}" for d in DOMAINS for k in CARD_FIELDS[d]], page_id=page_id,
+        prosody_doc=pros, tval=tval, set_doc=inp.set, page_range=date_range.page_range(inp.dates, page_id),
+        cache=inp.weather, card_keys=[f"{d}.{k}" for d in DOMAINS for k in CARD_FIELDS[d]],
         provenance={"object.id": inp.vf_provenance()})
     computed = record_rows(record, date)
     card = {
@@ -718,7 +728,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     with Image.open(scan) as im:
         img = im.convert("RGB")
     card = build_card(inp, page_id, date, scan_bytes, img)
-    tags = list(inp.set["tags"])
+    tags = tag_set.page_tags(inp, page_id, inp.tag_vocab)
     caption = caption_text(card, tags)
     blocks = page_blocks(inp, page_id)
     cut = cut_fraction(blocks) if len(blocks) > 1 else None
@@ -782,8 +792,9 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
                    rel(inp.palette_path): sha256_bytes(inp.palette_path.read_bytes()),
+                   rel(inp.tags_path): sha256_bytes(inp.tags_path.read_bytes()),
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
-                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path,
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path, inp.dates_path,
                                                                      prosody.path_for(inp.root, page_id))
                       if p.is_file()}},
         "studio_export_reviews": len(inp.reviews) if inp.db_dir is not None else None,

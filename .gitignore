@@ -32,3 +32,6 @@ production/tools/.build/
 
 # Deposit bundles (tools/deposit.py): rebuilt deterministically, never committed
 /release/deposits/
+
+# Private Edition readiness report (tools/edition_readiness.py): names unpublished pages
+/edition-readiness/
