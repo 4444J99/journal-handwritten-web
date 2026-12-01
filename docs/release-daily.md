@@ -11,7 +11,56 @@ Nothing here posts anything. The tools build packages and record what the author
 posted; the post itself is made by the author. No step changes `release/public.json` or
 `exports/`, confirms or corrects a line, or sorts a piece.
 
-## The daily run
+## The one command
+
+```
+python3 studio-cf/export_db.py --from-json D1_DUMP.json --out EXPORT_DIR   # a current Studio export
+python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS              # dry run: what would change
+python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write      # do it; then the printed git add
+```
+
+`tools/release_day.py [--today D] [--per-day N] --db EXPORT [--out-root POSTS] [--write]` (issue
+#415) runs the steps below in their order, so none is skipped or done out of turn:
+
+1. the posted sweep (`facsimile_post.py posted --out-root POSTS`);
+2. the queue for today (`queue --start D --per-day N --count 16 --db EXPORT --out-root POSTS
+   --json POSTS/queue-D.json`). Without `--db` the gate cannot pass: the step is not run,
+   nothing is slated, and the run exits 2;
+3. when step 1 changed `posted.json`: `build_edition.py` and `notebook_map.py`, `--check` then
+   `--write`. Otherwise both are only checked, and a stale one is reported as failing;
+4. the posting log check (`facsimile_post.py check --out-root POSTS --per-day N`);
+5. the hand-off batch check (`facsimile_batch.py check`) for each `POSTS/batch-*` folder.
+
+It is a dry run by default: nothing in the repository or under `POSTS` is written. The sweep runs
+on a scratch copy of `posted.json`, the queue builds into a scratch copy of `POSTS`, and the
+edition and map are built into scratch folders and compared with the files on disk; each step
+prints what it would change. With `--write` the steps that write files do so, and the run ends
+with the exact `git add` list (preceded by `python3 tools/check.py --write && python3
+tools/check.py` when a file under `site/` changed). It never commits. Steps 4 and 5 are read-only
+and in a dry run read the folders as they are before the run.
+
+`--per-day` is 1, 2 or 3 (default 2; anything else exits 64); `--today` defaults to the date in
+America/New_York; `--out-root` defaults to `release/posts/`. The run ends with a summary:
+
+```
+summary
+  recorded       1
+    vf-NNNN  PAGE  YYYY-MM-DD
+  slated today   2
+    vf-NNNN  PAGE  POSTS/YYYY-MM-DD/vf-NNNN
+  held           N
+    vf-NNNN  PAGE  flagged page, held until the author rules on it
+  failing        0
+  check.py --write  needed (files under site/ changed)
+```
+
+Exit 0 when every step passed, 2 when one failed or the run had no export, 64 on a usage error.
+Like the steps it runs, it posts nothing, edits no package, and never changes
+`release/public.json` or `exports/` or confirms a line. Tests: `tests/test_release_day.py`.
+
+## The daily run, step by step (reference)
+
+What `tools/release_day.py` runs, for doing a single step by hand or reading what it does:
 
 ```
 # 0. A current Studio export (needed for a passing gate)
