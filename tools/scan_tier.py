@@ -19,9 +19,9 @@ and records the pairing in data/scans.json:
     {"format": "jhw-scan-tier", "version": 1, "type": "image/webp",
      "files": {"img/p/diary1.jpg": {"src": "img/w/3f0c...webp", "bytes": 81234, "jpg_bytes": 245678}, ...}}
 
-A WebP is kept only when it is smaller than its JPEG; otherwise the JPEG stays the only copy and the
-map does not name it. The JPEGs are never modified or removed: they remain the fallback for a browser
-that cannot decode WebP, for a host that serves no map, and for every tool that reads img/**.jpg.
+A WebP is kept only when it is smaller than its JPEG, and a file Pillow cannot decode is left alone;
+in both cases the JPEG stays the only copy, the map does not name it, and the summary lists it as skipped.
+The JPEGs are never modified or removed: they remain the fallback for a browser that cannot decode WebP, for a host that serves no map, and for every tool that reads img/**.jpg.
 
 Pixels are preserved as decoded: the image is converted to RGB (or L for greyscale) with no resize, no
 sharpening and no colour change, and no metadata (EXIF, XMP, ICC) is written. Because a name is the hash
@@ -106,7 +106,13 @@ def build(out, quality=DEFAULT_QUALITY):
     for rel in sources(out):
         jpg = out / rel
         jpg_bytes = jpg.stat().st_size
-        data = encode(jpg, quality)
+        try:
+            data = encode(jpg, quality)
+        except (OSError, SyntaxError, ValueError):
+            # Pillow cannot decode it (a placeholder or a damaged file): it stays JPEG-only, and is
+            # listed in "skipped" so the build output says so.
+            skipped.append(rel)
+            continue
         if len(data) >= jpg_bytes:
             skipped.append(rel)
             continue

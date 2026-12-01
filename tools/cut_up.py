@@ -125,6 +125,28 @@ def reserve_sources(version, pool_of, pages=None):
     return bad
 
 
+def sources_for(lines, piece_id, owner_of, method="cut-up"):
+    """Provenance for a Cut-tab save (mirrors cutUpSources in the studio).
+
+    ``lines`` is the kept line ids in order; ``owner_of`` maps a line id to
+    the piece it belongs to (None when unknown). An own line gets None; a
+    line drawn in from another piece gets ``{"piece", "line"}``. An erasure
+    only removes lines from its own piece, so a drawn-in line refuses an
+    erasure.
+    """
+    src = []
+    for line in lines:
+        owner = owner_of(line)
+        if not isinstance(owner, str) or not owner:
+            raise ValueError(f"line {line!r} belongs to no known piece")
+        src.append(None if owner == piece_id else {"piece": owner, "line": line})
+    if method == "erasure" and any(e is not None for e in src):
+        raise ValueError(
+            "an erasure keeps only its own piece's lines; strike or remove the "
+            "lines drawn from other pieces, or save as cut-up")
+    return src
+
+
 # Order provenance (#54): chance versus rule is the author's call per poem;
 # the tool records which was used and never chooses. The studio's Shuffle is
 # a seeded Fisher-Yates over mulberry32 (cutUpShuffle in studio/index.html);
@@ -168,8 +190,11 @@ def _is_index(x, n):
 
 
 def replay_order(source_lines, steps):
-    """Apply recorded steps ({op: shuffle, seed} / {op: move, from, to})
-    to the source line order, in sequence, and return the result."""
+    """Apply recorded steps ({op: shuffle, seed} / {op: move, from, to} /
+    {op: draw, line} / {op: remove, at}) to the source line order, in
+    sequence, and return the result. draw appends a line drawn in from
+    another piece; remove takes one out again. Neither is an ordering
+    choice, so neither changes the order mode."""
     order = list(source_lines)
     for s in steps:
         if isinstance(s, dict) and s.get("op") == "shuffle" and set(s) == {"op", "seed"}:
@@ -177,6 +202,13 @@ def replay_order(source_lines, steps):
         elif (isinstance(s, dict) and s.get("op") == "move" and set(s) == {"op", "from", "to"}
               and _is_index(s["from"], len(order)) and _is_index(s["to"], len(order))):
             order.insert(s["to"], order.pop(s["from"]))
+        elif (isinstance(s, dict) and s.get("op") == "draw" and set(s) == {"op", "line"}
+              and isinstance(s["line"], str) and s["line"] and s["line"] not in order):
+            # A line drawn in from another piece (#55) joins at the end.
+            order.append(s["line"])
+        elif (isinstance(s, dict) and s.get("op") == "remove" and set(s) == {"op", "at"}
+              and _is_index(s["at"], len(order))):
+            order.pop(s["at"])
         else:
             raise ValueError(f"bad order step {s!r}")
     return order

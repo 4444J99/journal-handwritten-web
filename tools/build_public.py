@@ -348,7 +348,7 @@ def load_release(path):
 
 # Reader modules copied beside index.html when present (the page or another module loads them).
 READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs", "search-layer.mjs",
-                 "reader-facsimile.mjs")
+                 "reader-facsimile.mjs", "piece-nav.mjs")
 
 
 def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None, feed_base="https://versforms.pages.dev", webp="auto"):

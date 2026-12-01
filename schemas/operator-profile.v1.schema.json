@@ -1,0 +1,218 @@
+{
+ "$id": "versforms.operator-profile.v1",
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Operator profile, craft peer (journal-handwritten-web #203)",
+ "description": "Section 7 of a thesis-committee dossier: one of the eleven poets the author named as craft peers, as a structured profile. Files live in docs/committee/profiles/<slug>.json and are written by `python3 tools/committee.py profile <slug>` from the YAML stub in docs/committee/dossiers/<slug>.md; tools/committee.py validates them with the same rules (it does not use a JSON Schema library). role is always craft_peer: committee members work inside the studio, critics (discourse) are a separate role and never use this schema. Placeholder values ('...', '<...>') of an unrun prompt are refused. See docs/committee/README.md.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "operator_id",
+  "display_name",
+  "role",
+  "language_era",
+  "prosodic_system",
+  "variorum_hooks",
+  "axioms",
+  "diagnostics",
+  "corpus_calibration",
+  "recommended_pairings"
+ ],
+ "$defs": {
+  "text": {
+   "type": "string",
+   "minLength": 1,
+   "not": {
+    "pattern": "^\\s*(\\.\\.\\.|<[^>]*>)\\s*$"
+   }
+  },
+  "snake": {
+   "type": "string",
+   "pattern": "^[a-z0-9][a-z0-9_]*$"
+  },
+  "level": {
+   "enum": [
+    ".c",
+    ".g",
+    ".m",
+    ".p",
+    ".s",
+    "L",
+    "P",
+    "S.SW",
+    "W"
+   ]
+  }
+ },
+ "properties": {
+  "operator_id": {
+   "type": "string",
+   "pattern": "^peer_[a-z0-9_]+$",
+   "description": "peer_<slug>, the seat's slug in docs/committee/seats.json."
+  },
+  "display_name": {
+   "$ref": "#/$defs/text"
+  },
+  "role": {
+   "const": "craft_peer"
+  },
+  "language_era": {
+   "$ref": "#/$defs/text"
+  },
+  "prosodic_system": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "primary_substrate",
+    "permitted_deviations",
+    "avoided_patterns",
+    "syntax_line_tension",
+    "punctuation_role"
+   ],
+   "properties": {
+    "primary_substrate": {
+     "$ref": "#/$defs/snake"
+    },
+    "permitted_deviations": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/snake"
+     }
+    },
+    "avoided_patterns": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/snake"
+     }
+    },
+    "syntax_line_tension": {
+     "$ref": "#/$defs/snake"
+    },
+    "punctuation_role": {
+     "$ref": "#/$defs/snake"
+    }
+   }
+  },
+  "variorum_hooks": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "primary_levels",
+    "best_for_strata"
+   ],
+   "properties": {
+    "primary_levels": {
+     "type": "array",
+     "minItems": 1,
+     "uniqueItems": true,
+     "items": {
+      "$ref": "#/$defs/level"
+     },
+     "description": "Variorum coordinate levels: P stanza, L line, S.SW sentence, W word, .m morpheme, .s syllable, .p punctuation, .c character, .g glyph."
+    },
+    "best_for_strata": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_]*$"
+     },
+     "description": "Strata identifiers; case is kept so corpus sigla stay as written (S_bridge_..., r0_to_r1_...)."
+    }
+   }
+  },
+  "axioms": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "statement"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^AX\\d{2}$"
+     },
+     "statement": {
+      "$ref": "#/$defs/text"
+     }
+    }
+   }
+  },
+  "diagnostics": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "target_level",
+     "signal",
+     "repair"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^DG\\d{2}$"
+     },
+     "name": {
+      "$ref": "#/$defs/text"
+     },
+     "target_level": {
+      "$ref": "#/$defs/level"
+     },
+     "signal": {
+      "$ref": "#/$defs/text"
+     },
+     "repair": {
+      "$ref": "#/$defs/text"
+     }
+    }
+   }
+  },
+  "corpus_calibration": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "public_domain_works",
+    "copyrighted_works"
+   ],
+   "properties": {
+    "public_domain_works": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/text"
+     }
+    },
+    "copyrighted_works": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/text"
+     }
+    }
+   }
+  },
+  "recommended_pairings": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "contrasting_peer",
+    "workshop_tension"
+   ],
+   "properties": {
+    "contrasting_peer": {
+     "$ref": "#/$defs/text"
+    },
+    "workshop_tension": {
+     "$ref": "#/$defs/snake"
+    }
+   }
+  }
+ }
+}
