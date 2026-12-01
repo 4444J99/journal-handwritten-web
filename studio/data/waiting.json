@@ -1,0 +1,2973 @@
+{
+ "schema": "waiting/1",
+ "sources": {
+  "ledgers": [
+   3,
+   4,
+   6,
+   8,
+   9,
+   10,
+   12,
+   13,
+   14,
+   15,
+   19,
+   20,
+   21,
+   24,
+   25,
+   27,
+   28,
+   29,
+   32,
+   33,
+   35,
+   38,
+   39,
+   40,
+   41,
+   43,
+   45,
+   46,
+   47,
+   52,
+   53,
+   54,
+   55,
+   57,
+   58,
+   60,
+   61,
+   63,
+   64,
+   66,
+   67,
+   68,
+   70,
+   71,
+   76,
+   83,
+   84,
+   90,
+   198,
+   199,
+   200,
+   201,
+   202,
+   203,
+   204,
+   206,
+   207
+  ],
+  "asks": null
+ },
+ "items": [
+  {
+   "id": "w3-2cd8a4e000",
+   "issue": 3,
+   "record": "2026-10-24-release-methods-and-standards",
+   "title": "01 · Research report: release standards, growth, protection, precedents",
+   "ask": "\"methods, standards, offensives and defensives for releasing this work; contemporaries; historical peers; how to innovate\"",
+   "needed": "(optional): the report's full text is not in the repository, and a cloud worker can't read claude.ai artifacts. If you want it kept, export it from the chat into `docs/research/` (it's technical text, so committing it is allowed).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 3,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/3"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/3#issuecomment-7320209011",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w4-e3ad5fb239",
+   "issue": 4,
+   "record": "2026-10-24-release-methods-and-standards",
+   "title": "02 · Separate identity for the handwriting work",
+   "ask": "Its own social account and its own existence, focused only on writing and handwriting",
+   "needed": "handles on other platforms and a domain are still open (`docs/decisions.md`, Left open 22). Claiming accounts or a domain is his to do.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 4,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/4"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/4#issuecomment-7321175237",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w4-9ae5ef1b7c",
+   "issue": 4,
+   "record": "2026-10-24-release-methods-and-standards",
+   "title": "02 · Separate identity for the handwriting work",
+   "ask": "He mentions it from his personal profile",
+   "needed": "a link or post on his own personal profile. Nothing in this repository can do it, and workers never post.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 4,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/4"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/4#issuecomment-7321175237",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w6-7fd77d5cfd",
+   "issue": 6,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "02 · Three paths: font, full-text preservation, dynamic presentation",
+   "ask": "\"Decide which personal pages may be public\"",
+   "needed": "The three pages this record flagged as personal (diary30a, diary55a, diary56a) are among the visibility-flagged pages in `studio/data/review.json`, and the facsimile queue holds them back. `tools/flagged_review.py sheet` (`e822ff1`, #238) builds a private sheet with one row per page and three choices: post, withhold, or remove from the public repository. Nothing is preselected. Waiting: the author marks each page and saves the sheet's JSON. This is \"Left open\" item 6 in `docs/decisions.md`.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "sec-visibility"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 6,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/6"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/6#issuecomment-7320221757",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w8-c91e3f4f3e",
+   "issue": 8,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "04 · Next steps; archive bundle, font v1, cut-off text recovery",
+   "ask": "\"Fill in one handwritten sheet of weak characters for the font\" (author)",
+   "needed": "Print `claude/fillin_sheet.pdf`, fill it in, and photograph both pages. Then `python3 tools/fillin_font.py ingest --photo P1.jpg --photo P2.jpg --out DIR --base site/fonts/handwriting.woff2` builds a separate test font (ingest rebuilt under #15).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "claude/fillin_sheet.pdf",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/claude/fillin_sheet.pdf"
+    },
+    {
+     "kind": "command",
+     "command": "python3 tools/fillin_font.py ingest --photo P1.jpg --photo P2.jpg --out DIR --base site/fonts/handwriting.woff2"
+    },
+    {
+     "kind": "issue",
+     "issue": 8,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/8"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/8#issuecomment-7322729046",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w8-a78259485e",
+   "issue": 8,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "04 · Next steps; archive bundle, font v1, cut-off text recovery",
+   "ask": "\"Review flagged pages before any public release\" (author)",
+   "needed": "`python3 tools/flagged_review.py sheet` writes the private sheet for the 32 flagged pages (#225). For each page, choose post, withhold, or remove from the public repository; nothing is preselected.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "sec-visibility"
+    },
+    {
+     "kind": "command",
+     "command": "python3 tools/flagged_review.py sheet"
+    },
+    {
+     "kind": "issue",
+     "issue": 8,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/8"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/8#issuecomment-7322729046",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w9-e233fe7dec",
+   "issue": 9,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "05 · Publish the full private prototype",
+   "ask": "Plan (Claude suggestion): \"Fill in the font sheet (X, digits, ! ? & ( ))\"",
+   "needed": "fill in and photograph the sheet, then run `python3 tools/fillin_font.py ingest` on the photographs. Also decide whether those six characters should go on the sheet.",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/fillin_font.py ingest"
+    },
+    {
+     "kind": "issue",
+     "issue": 9,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/9"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/9#issuecomment-7321770943",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w9-59a40f26c4",
+   "issue": 9,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "05 · Publish the full private prototype",
+   "ask": "Plan (author): \"Decide public/private for flagged pages before release\"",
+   "needed": "for each of the 32 flagged pages, choose post, withhold, or remove from the public repository (#207, open decision 7).",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "sec-visibility"
+    },
+    {
+     "kind": "issue",
+     "issue": 9,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/9"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/9#issuecomment-7321770943",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w10-72e85df421",
+   "issue": 10,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "06 · Remove AI text, chrome-on-tap reader; count of complete poems",
+   "ask": "Settle borderline calls (whether one piece named in the exchange document is the final version or its drafts become layers, the two possible pairs, and lines that may echo other sources)",
+   "needed": "These are classification and reading decisions. The census counts the catalog's calls as they stand. Rerun it after any reclassification in the Studio.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "sec-echo"
+    },
+    {
+     "kind": "issue",
+     "issue": 10,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/10"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/10#issuecomment-7321170110",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w12-a8dbfa72cd",
+   "issue": 12,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "08 · Merge canvas and reader; harden, smooth, fix mobile; fresh layouts",
+   "ask": "later: \"break the language down to roots and glyphs\" using his linguistics repos",
+   "needed": "(1) choose the language and script (`--language`, `--script`; there is no default); (2) pin a commit of `4444J99/linguistic-atomization-framework` and change it there to read a packet and return the output contract with source offsets (it has no offsets today); (3) decide whether roots or glyphs are ever shown in the piece, and how.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 12,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/12"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/12#issuecomment-7320599162",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w13-3d2d90816c",
+   "issue": 13,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "09 · Fold in all three versions; publish merged piece",
+   "ask": "Author: test the merged piece on a real iPhone",
+   "needed": "Follow \"On a real iPhone\" in `docs/switch-stutter.md` (iPhone + Mac Safari Web Inspector, about a minute). Then paste the printed JSON into this issue, and say whether any switch feels like a stutter and in which content. The phone checklist from #14 (`docs/phone-acceptance.md`) covers the rest of the hands-on pass.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/switch-stutter.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/switch-stutter.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/phone-acceptance.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/phone-acceptance.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 13,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/13"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/13#issuecomment-7323416404",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w14-c5dc03f004",
+   "issue": 14,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "10 · Next steps after reviewing other project chats",
+   "ask": "\"Name the new identity\"",
+   "needed": "any name, handle or domain beyond these is still open (`docs/decisions.md`, Left open #22).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 14,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/14"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/14#issuecomment-7321292679",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w14-f74bfb8ddb",
+   "issue": 14,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "10 · Next steps after reviewing other project chats",
+   "ask": "\"Build a transcript review page and author verifies transcripts\"",
+   "needed": "confirming each line in the Verify tab. The release gate currently reports that 4 of 5 Series pieces are blocked on `verified`.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "verify"
+    },
+    {
+     "kind": "issue",
+     "issue": 14,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/14"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/14#issuecomment-7321292679",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w14-34eda829d6",
+   "issue": 14,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "10 · Next steps after reviewing other project chats",
+   "ask": "\"Register first batch before posting; keep a reserve of unposted poems\"",
+   "needed": "GRUW (group registration) is still undecided (`docs/decisions.md`, Left open #18). Nothing was built for this item.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "release",
+     "sub": "copyright"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 14,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/14"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/14#issuecomment-7321292679",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w14-fd6734ac4d",
+   "issue": 14,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "10 · Next steps after reviewing other project chats",
+   "ask": "\"Real-iPhone test of the merged piece\"",
+   "needed": "going through that checklist in Safari on his iPhone and recording the result as `docs/verification/phone-YYYY-MM-DD.md`. Emulation does not establish physical-device acceptance.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 14,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/14"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/14#issuecomment-7321292679",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w15-cae1ea772f",
+   "issue": 15,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "11 · Build review studio, versions layer, font sheet, copyright prep, plan doc",
+   "ask": "",
+   "needed": "Fill in and photograph both pages of the fill-in sheet. Then run `python3 tools/fillin_font.py ingest --photo … --base site/fonts/handwriting.woff2 --out <dir>` and choose samples with `--pick`. Whether any result replaces the public font is his decision.",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/fillin_font.py ingest --photo … --base site/fonts/handwriting.woff2 --out <dir>"
+    },
+    {
+     "kind": "issue",
+     "issue": 15,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/15"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/15#issuecomment-7321151266",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w15-189b0898ac",
+   "issue": 15,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "11 · Build review studio, versions layer, font sheet, copyright prep, plan doc",
+   "ask": "",
+   "needed": "Review transcripts in the Studio (complete pieces first) and answer its Decisions tab.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "verify"
+    },
+    {
+     "kind": "studio",
+     "view": "decisions"
+    },
+    {
+     "kind": "issue",
+     "issue": 15,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/15"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/15#issuecomment-7321151266",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w15-51165551b6",
+   "issue": 15,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "11 · Build review studio, versions layer, font sheet, copyright prep, plan doc",
+   "ask": "",
+   "needed": "Test the merged piece on a real iPhone, including peeling a stack.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 15,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/15"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/15#issuecomment-7321151266",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w15-ab9109c40b",
+   "issue": 15,
+   "record": "2026-10-26-etceter4-journal-build",
+   "title": "11 · Build review studio, versions layer, font sheet, copyright prep, plan doc",
+   "ask": "",
+   "needed": "Decide whether to file a GRUW batch at all (left open in `docs/decisions.md`). If he does, run `make_deposit.py` with up to 10 ids and rename the files to the titles he enters.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "release",
+     "sub": "copyright"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 15,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/15"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/15#issuecomment-7321151266",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w19-99b5c55434",
+   "issue": 19,
+   "record": "2026-10-27-application-feedback-review",
+   "title": "01 · UX review of a screen recording of the merged piece",
+   "ask": "",
+   "needed": "Test the merged piece on a real iPhone. This has been open since 2026-10-27, and headless Chromium cannot stand in for the device.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 19,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/19"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/19#issuecomment-7322041786",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w19-a582c632ef",
+   "issue": 19,
+   "record": "2026-10-27-application-feedback-review",
+   "title": "01 · UX review of a screen recording of the merged piece",
+   "ask": "",
+   "needed": "The verifier still does not exercise the Unfold dimming, the canvas tiles, the theme-switch frame, version-stack reading or the version-strip labels. Checking those needs pixel or frame capture, which isn't built yet.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 19,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/19"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/19#issuecomment-7322041786",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w20-0fe55d8a16",
+   "issue": 20,
+   "record": "2026-10-27-application-feedback-review",
+   "title": "02 · Cross-check of Gemini's review and merged priority list",
+   "ask": "\"Nothing shines quite as brightly\": keep one final version, or keep the drafts as layers (plan item 4)",
+   "needed": "Everything up to the choice is ready: • The Studio has a Decisions card, `nothing-shines-final` (`studio/index.html:1095`). It offers each draft block, plus \"Keep drafts as layers\". • Publishing follows whatever is chosen (`tools/post_poem.py:325-342`, tested in `tests/test_post_poem.py`). If he chooses \"layers\", publishing shows only the top draft until it is run with `--include-versions`. • The decision is still empty (`docs/decisions/2026-11-14-versforms-decide.json`). To decide, he picks one option on that card in the Studio.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "nothing-shines-final"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions/2026-11-14-versforms-decide.json",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions/2026-11-14-versforms-decide.json"
+    },
+    {
+     "kind": "issue",
+     "issue": 20,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/20"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/20#issuecomment-7320488142",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w21-57f12233fe",
+   "issue": 21,
+   "record": "2026-10-27-application-feedback-review",
+   "title": "03 · Merged piece v4: all seven fixes implemented and published",
+   "ask": "Confirm on device whether the dropped Spiral click is gone",
+   "needed": "on a real iPhone, tap Spiral (and the other arrangement buttons) several times quickly and say whether any tap is dropped. The verifier shows the pressed state switching at once and a second tap interrupting a running move in all four emulated cells. Emulation cannot settle a real-device report.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 21,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/21"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/21#issuecomment-7324408224",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w24-0ebf437291",
+   "issue": 24,
+   "record": "2026-10-27-custom-synthetic-voice",
+   "title": "03 · Voice Banks buildout spec (Claude Docs)",
+   "ask": "Nine reserved decisions (read style, carrier, pronunciation authority, vowel split, performed scope, Red Room captions, eSpeak NG fallback, licence/masters, mic)",
+   "needed": "The decision sheet is `docs/audio/author-decisions.md` (D01–D14). The tools leave every choice open and flag it on each prompt.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 24,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/24"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/24#issuecomment-7324709488",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w24-6bc13c40b3",
+   "issue": 24,
+   "record": "2026-10-27-custom-synthetic-voice",
+   "title": "03 · Voice Banks buildout spec (Claude Docs)",
+   "ask": "Phase 1 pilot: script generator, prompter, alignment, cutter, minimal engine; record 50 prompts",
+   "needed": "after D01, D02, D03 and D10.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 24,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/24"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/24#issuecomment-7324709488",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w24-0a679f8a20",
+   "issue": 24,
+   "record": "2026-10-27-custom-synthetic-voice",
+   "title": "03 · Voice Banks buildout spec (Claude Docs)",
+   "ask": "Phase 2: forward bank recording",
+   "needed": "plus the carrier phrase (D02) and the vowel split (D04).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 24,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/24"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/24#issuecomment-7324709488",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w24-6bed644919",
+   "issue": 24,
+   "record": "2026-10-27-custom-synthetic-voice",
+   "title": "03 · Voice Banks buildout spec (Claude Docs)",
+   "ask": "Phase 4: performed Red Room recording",
+   "needed": "the scope choice (D05; Script C, whole poem lines, is his choice) and the recording itself.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 24,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/24"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/24#issuecomment-7324709488",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w24-72b55eb0fb",
+   "issue": 24,
+   "record": "2026-10-27-custom-synthetic-voice",
+   "title": "03 · Voice Banks buildout spec (Claude Docs)",
+   "ask": "Phase 6: release `voicebank-anthony-v1.0.0`",
+   "needed": "It needs a recorded bank, his licence terms and his decision on publishing the masters (D08, D09).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 24,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/24"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/24#issuecomment-7324709488",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w25-2de73cc7a1",
+   "issue": 25,
+   "record": "2026-10-27-image-upscaling-methods",
+   "title": "01 · Image processing and upscaling options for page scans",
+   "ask": "\"Decide whether the notebook can be rescanned at 600 dpi or more\"",
+   "needed": "Waiting on his answer: is the physical notebook available to rescan, and at what dpi? The tier pipeline takes a new master without rework (`docs/image-tiers.md`, rescan section). A related open point: only diary1, diary3 and diary62a have preserved full-resolution crops. Other pages' true size stays at the reader's 1600 px tier until the 2015 spread originals on his archive volume are cropped.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/image-tiers.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/image-tiers.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 25,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/25"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/25#issuecomment-7320257066",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w27-7fd0bb4355",
+   "issue": 27,
+   "record": "2026-10-27-product-business-model",
+   "title": "02 · Business-model research report",
+   "ask": "GRUW per 10-poem batch",
+   "needed": "Undecided (`docs/decisions.md` item 18). The Studio's Release tab has the Copyright section, and the posting path honours a recorded policy of exactly `skip`. Nothing gets filed without his decision.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "release",
+     "sub": "copyright"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 27,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/27"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/27#issuecomment-7321023901",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w27-8f06099260",
+   "issue": 27,
+   "record": "2026-10-27-product-business-model",
+   "title": "02 · Business-model research report",
+   "ask": "Membership, numbered prints, Kickstarter; font kept exclusive; web piece free; no NFTs",
+   "needed": "Each one is a business choice he hasn't made. The research is in the repository for when he wants it.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 27,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/27"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/27#issuecomment-7321023901",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w27-8ec4f185a1",
+   "issue": 27,
+   "record": "2026-10-27-product-business-model",
+   "title": "02 · Business-model research report",
+   "ask": "Attorney review of the font licence and contributor terms",
+   "needed": "He would have to engage counsel; no code can do this.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 27,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/27"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/27#issuecomment-7321023901",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w28-e9603781ac",
+   "issue": 28,
+   "record": "2026-10-27-product-business-model",
+   "title": "03 · Release plan and studio Release tab",
+   "ask": "Sort pieces into Series/Reserve/Archive and set a first-post date",
+   "needed": "Sorting is now Series or Archive (Reserve dropped, #207). Studio → Release → Sort, then a first-post date in the Calendar. Nothing was sorted or dated by this run.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "release",
+     "sub": "calendar"
+    },
+    {
+     "kind": "issue",
+     "issue": 28,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/28"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/28#issuecomment-7322578892",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w28-6af0133e88",
+   "issue": 28,
+   "record": "2026-10-27-product-business-model",
+   "title": "03 · Release plan and studio Release tab",
+   "ask": "Choose a numbering option in Decisions",
+   "needed": "The question is still open in Studio → Decisions → \"Release numbering\". `docs/decisions.md` records it as delegated to logic on 2026-11-05 with `as-posted` as the derived default, and the corpus as unbounded since 2026-11-25; confirming or changing that is his choice.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "release-numbering"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 28,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/28"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/28#issuecomment-7322578892",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w28-672de981fb",
+   "issue": 28,
+   "record": "2026-10-27-product-business-model",
+   "title": "03 · Release plan and studio Release tab",
+   "ask": "File the first GRUW batch before posting",
+   "needed": "Whether to file GRUW at all is undecided (`docs/decisions.md`, \"Left open\"). If he files: `python3 release/copyright/make_deposit.py <piece ids>` prepares the copies; filing with the Copyright Office is his act.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "release",
+     "sub": "copyright"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "command",
+     "command": "python3 release/copyright/make_deposit.py <piece ids>"
+    },
+    {
+     "kind": "issue",
+     "issue": 28,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/28"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/28#issuecomment-7322578892",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w29-38ead978c4",
+   "issue": 29,
+   "record": "2026-10-27-repository-build-and-deployment",
+   "title": "01 · Build the repository from the artifacts and push it",
+   "ask": "Export studio database collections before any studio change that alters their keys",
+   "needed": "`studio-cf/export_db.py` and the inventory are in `docs/studio-collections-inventory.md`. `notes`, `contributions` and `artifacts` have never been exported. A fresh export needs the author's Cloudflare login: run `wrangler d1 execute … --remote --json`, then `export_db.py --from-json`.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/studio-collections-inventory.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/studio-collections-inventory.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 29,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/29"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/29#issuecomment-7322770362",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w29-2f4fac8b4a",
+   "issue": 29,
+   "record": "2026-10-27-repository-build-and-deployment",
+   "title": "01 · Build the repository from the artifacts and push it",
+   "ask": "Whether the first sessions' build folders (transcripts, `archive/`, font sources, ingest/deposit scripts) exist on the author's machine",
+   "needed": "Only he can check his machine. Since this record, deposit (`tools/deposit.py`), font (`tools/font_rename.py`, `tools/fillin_font.py`) and ingest-side tools have been built against `site/data/j.json`. The transcripts and `archive/` folder, including the flagged-page reasons in `archive/MANIFEST.md`, cannot be rebuilt from the repository: they need his copy if one exists.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 29,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/29"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/29#issuecomment-7322770362",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w32-1ea9805e6d",
+   "issue": 32,
+   "record": "2026-10-28-generative-atomic-poetry",
+   "title": "01 · Research: atomic units, context sensing, tap animations",
+   "ask": "\"Every visit different, driven by location, time of day, weather and movement/gyroscope\": built in this run (#344), except location and weather. Built: `proto/alive/visit.mjs` drives the reading animation from a fresh seed each load, the time of day, the season, return visits and dwell, plus device tilt when opted in with `?motion=1`. Seeded and frozen loads (`seed=` / `t=`) give the same sprite lists as before. Tests: `tests/test_alive_visit.mjs`, unit tests plus a headless-browser run.",
+   "needed": "location and weather would mean a permission prompt and an outside weather request. The 2026-11-16 delegated default on #109 was \"not built\", so whether the piece may ask for them is his call.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 32,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/32"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/32#issuecomment-7321758801",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w32-de5660e96c",
+   "issue": 32,
+   "record": "2026-10-28-generative-atomic-poetry",
+   "title": "01 · Research: atomic units, context sensing, tap animations",
+   "ask": "\"Tap/click on a poem or word triggers animations of letters, words or handwriting around it\": built in this run (#344) for p001. Tapping a word in the reading column releases that word's own crop and its glyph crops beside the column. Tapping between words releases the line. Nothing happens under reduced motion.",
+   "needed": "the concordance bloom (the same word's crops from other pages) is still undecided. Tapping a building already opens reading (existing).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 32,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/32"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/32#issuecomment-7321758801",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w32-3b50bd21e2",
+   "issue": 32,
+   "record": "2026-10-28-generative-atomic-poetry",
+   "title": "01 · Research: atomic units, context sensing, tap animations",
+   "ask": "The seven open questions (Markov, context, stroke reconstruction, scan crop vs font, struck words, revised versions, participation)",
+   "needed": "The answers on #109 are the orchestrator's reversible defaults, not his words.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 32,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/32"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/32#issuecomment-7321758801",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w33-5b612c3e6a",
+   "issue": 33,
+   "record": "2026-10-28-learning-world-scripts",
+   "title": "01 · Research report: learning world scripts via the poem series",
+   "ask": "Suggestion, Greek first and a weekly cycle",
+   "needed": "He has to choose the first language, script and orthographic tradition, plus the first poem and version, before any pilot starts. Neither choice was made. It is \"Left open\" 15 in `docs/decisions.md`, from #201, along with which kind of collaborator to invite first.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 33,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/33"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/33#issuecomment-7320274444",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w33-a3970888ed",
+   "issue": 33,
+   "record": "2026-10-28-learning-world-scripts",
+   "title": "01 · Research report: learning world scripts via the poem series",
+   "ask": "Suggestion, extend the handwriting font to new scripts",
+   "needed": "The capture workflow exists (item 1). The glyphs have to be drawn by him for the letters his own line uses, and that waits on item 4.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 33,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/33"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/33#issuecomment-7320274444",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w33-3ec366b306",
+   "issue": 33,
+   "record": "2026-10-28-learning-world-scripts",
+   "title": "01 · Research report: learning world scripts via the poem series",
+   "ask": "\"Verify journal self-translation policies and grant deadlines directly\"",
+   "needed": "Before relying on them, he checks each journal's and funder's current terms himself. Nothing in the repository depends on them.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 33,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/33"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/33#issuecomment-7320274444",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-0d4b68e566",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "Record the ~30-minute pilot set (Phase 0)",
+   "needed": "Record the 50-prompt session in `recording/README.md` after choosing D01, D02, D03 and D10 in `docs/audio/author-decisions.md`.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "recording/README.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/recording/README.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-87fc6fc6b3",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "Sound palette after listening",
+   "needed": "D11, chosen by render ID after the pilot.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-bff41eaf27",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "iPhone silent switch",
+   "needed": "D14, decided on his own phone.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-03040a9797",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "Privacy of the raw phoneme library",
+   "needed": "D09 (held private until then).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-25112f0224",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "Sound of struck and illegible words",
+   "needed": "D12 and D13.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-24778f9b4e",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "",
+   "needed": "Pronunciation: run `python3 tools/pronunciation.py queue --out <new file>` locally and answer the queued items. Record each with `python3 tools/pronunciation.py author WORD --phones … / --silent --source …`.",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/pronunciation.py queue --out <new file>"
+    },
+    {
+     "kind": "command",
+     "command": "python3 tools/pronunciation.py author WORD --phones … / --silent --source …"
+    },
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-fa3fbce8e7",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "",
+   "needed": "Phones are still needed for the one word whose respelling #207 records.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w35-5dd18546e8",
+   "issue": 35,
+   "record": "2026-10-29-generative-audio-from-voice",
+   "title": "02 · Six-phase audio implementation plan",
+   "ask": "",
+   "needed": "The pilot recording and decisions D01–D14.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audio/author-decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audio/author-decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 35,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/35"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/35#issuecomment-7321783428",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w38-d45609d3f2",
+   "issue": 38,
+   "record": "2026-10-31-instagram-short-form-video",
+   "title": "01 · Reel content template",
+   "ask": "Author: choose the first poem to film, then the shots get laid out",
+   "needed": "open the option sheet (`python3 tools/media_options.py diary1 --date YYYY-MM-DD --db EXPORT --out OUTSIDE_REPO/...`) and name which reel goes further: movement A–E or V, card placement, and length. Before any V reel goes further, the second version's page needs the facsimile gate (`docs/facsimile.md`).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/facsimile.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/facsimile.md"
+    },
+    {
+     "kind": "command",
+     "command": "python3 tools/media_options.py diary1 --date YYYY-MM-DD --db EXPORT --out OUTSIDE_REPO/..."
+    },
+    {
+     "kind": "issue",
+     "issue": 38,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/38"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/38#issuecomment-7321636553",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w40-a49bf34aa1",
+   "issue": 40,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "01 · Launch approach and account structure",
+   "ask": "\"the website should become an app\" (long term)",
+   "needed": "(1) confirm the crown mark as the icon or name another (one constant, `MARK`); (2) a native store app, if he ever wants one, needs his developer accounts.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 40,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/40"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/40#issuecomment-7321021006",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w40-a2dd4ab314",
+   "issue": 40,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "01 · Launch approach and account structure",
+   "ask": "Separate per-domain accounts with the personal profile collaborating (an idea)",
+   "needed": "Opening accounts is his. Instagram (`vers.forms`) is the main platform (#60), and the other domains' accounts are not decided.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 40,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/40"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/40#issuecomment-7321021006",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w41-0e7fdfc50c",
+   "issue": 41,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "02 · Cadence, GRUW and account count",
+   "ask": "\"Will work on name, handles and domain\"",
+   "needed": "The account `vers.forms` and the title `versforms` are recorded. Any other handles and the domain are his to choose and register. Listed as open item 22 in `docs/decisions.md`.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 41,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/41#issuecomment-7320691004",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w41-bc1cee47a3",
+   "issue": 41,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "02 · Cadence, GRUW and account count",
+   "ask": "Skip GRUW",
+   "needed": "He has not decided. Studio → Decisions has a \"Record GRUW skip policy\" button. Until he records `skip`, every poem row shows the GRUW chip (`docs/decisions.md` open item 18).",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions"
+    },
+    {
+     "kind": "studio",
+     "view": "release",
+     "sub": "copyright"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 41,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/41#issuecomment-7320691004",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w41-ac2cb897d9",
+   "issue": 41,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "02 · Cadence, GRUW and account count",
+   "ask": "Reserve handles on every platform and post on two",
+   "needed": "Creating accounts is his.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 41,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/41#issuecomment-7320691004",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w43-21f3178988",
+   "issue": 43,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "04 · Press versus journal publication",
+   "ask": "Write a short project description in his own words",
+   "needed": "Copy `release/press/press-packet.template.json` to `release/press/press-packet.json`. Fill `project_description`, `bio` and `contact_route` with his own text, plus `author_source` and `decided_at`. Then run `python3 tools/press_readiness.py`.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "release/press/press-packet.template.json",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/release/press/press-packet.template.json"
+    },
+    {
+     "kind": "command",
+     "command": "python3 tools/press_readiness.py"
+    },
+    {
+     "kind": "issue",
+     "issue": 43,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/43"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/43#issuecomment-7322407042",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w46-9215b169f5",
+   "issue": 46,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "07 · Launch day, week and month plan",
+   "ask": "\"Name/handle, poems 1-4, bio, post frame, poem 1 transcription check\" (author): partly done, the rest",
+   "needed": "Settled by him on 2026-11-05: the public name `versforms`, with the account `vers.forms` (#75, `docs/decisions.md`). The post frame was replaced by the facsimile package: scan slides, card, caption, alt and tags from metadata only (`docs/facsimile.md`, `docs/release-daily.md`). The cadence moved to one or two a day (\"Left open\" 7, #207). Waiting on him: further names, handles and domain (\"Left open\" 22), the bio in his own words, his check of the first piece's reading in Studio, and the tags (\"Left open\" 5).",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "verify"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/facsimile.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/facsimile.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/release-daily.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/release-daily.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 46,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/46"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/46#issuecomment-7320292497",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w46-4888f595a8",
+   "issue": 46,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "07 · Launch day, week and month plan",
+   "ask": "\"Post poem 1 on Nov 1\" (author)",
+   "needed": "No post is recorded: `release/facsimile/posted.json` is empty and `release/public.json` lists no pieces. Everything up to the post is prepared in `docs/runbook-first-post-p001.md` (#196, `ae7741a`) and in the daily package tools. The posting itself, and the line in `posted.json` after it, are his.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "release/facsimile/posted.json",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/release/facsimile/posted.json"
+    },
+    {
+     "kind": "sheet",
+     "path": "release/public.json",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/release/public.json"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/runbook-first-post-p001.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/runbook-first-post-p001.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 46,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/46"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/46#issuecomment-7320292497",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w47-1cce204980",
+   "issue": 47,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "08 · Collab posting and consistent grid frame",
+   "ask": "What \"shared from your personal profile\" means",
+   "needed": "Answered in the chat (Instagram Collab). Nothing to build. Posting a piece as a Collab with the personal account is an account action",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 47,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/47"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/47#issuecomment-7323907933",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w47-fa5f2bac0e",
+   "issue": 47,
+   "record": "2026-10-31-poetry-archive-relaunch-plan",
+   "title": "08 · Collab posting and consistent grid frame",
+   "ask": "\"Mock up three cover tiles and compare as a grid\" (plan, author)",
+   "needed": "run `python3 tools/grid_preview.py --out OUTSIDE_REPO/grid` and look at the grids. Which look the account keeps is his call; `grey-4x5` matches what is already posted.",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/grid_preview.py --out OUTSIDE_REPO/grid"
+    },
+    {
+     "kind": "issue",
+     "issue": 47,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/47"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/47#issuecomment-7323907933",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w52-fc60a7ca7a",
+   "issue": 52,
+   "record": "2026-11-03-cipher-puzzles-and-handwriting",
+   "title": "01 · Research: ciphers, codes and puzzle mechanics",
+   "ask": "",
+   "needed": "The report's eight open questions: Locks: permanent, or auto-opening after a few weeks? Key sheet: cut from scans, or a font? True-crime references in the notes? What the metameta reveals. Clue style: cryptic or American. Solver credit and member hints. Readers enciphering published poems. Which strike-throughs are off-limits.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 52,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/52"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/52#issuecomment-7321471312",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w52-c57cda2958",
+   "issue": 52,
+   "record": "2026-11-03-cipher-puzzles-and-handwriting",
+   "title": "01 · Research: ciphers, codes and puzzle mechanics",
+   "ask": "",
+   "needed": "A key sheet and one test sentence, kept outside the repository. Then run `python3 tools/key_sheet.py validate …` and `encipher …` (usage in `docs/contracts/key-sheet-cipher.md`, section \"Tool\").",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/contracts/key-sheet-cipher.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/contracts/key-sheet-cipher.md"
+    },
+    {
+     "kind": "command",
+     "command": "python3 tools/key_sheet.py validate …"
+    },
+    {
+     "kind": "issue",
+     "issue": 52,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/52"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/52#issuecomment-7321471312",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w52-5d5142dc12",
+   "issue": 52,
+   "record": "2026-11-03-cipher-puzzles-and-handwriting",
+   "title": "01 · Research: ciphers, codes and puzzle mechanics",
+   "ask": "\"Start with the Key Sheet and the page:line:word book cipher\": the tool layer is built as above. Whether the first puzzle is this one",
+   "needed": "\"Start with the Key Sheet and the page:line:word book cipher\": the tool layer is built as above. Whether the first puzzle is this one",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 52,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/52"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/52#issuecomment-7321471312",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w54-050af3c6a7",
+   "issue": 54,
+   "record": "2026-11-03-cut-up-technique-research",
+   "title": "01 · Research report: cut-up technique and related methods",
+   "ask": "Framing question: \"chance vs rule per poem\" Choosing",
+   "needed": "Built in this run (#350, merged): the Studio Cut tab now records how each saved cut-up or erasure version got its order. Shuffle uses a seeded generator, and the seed is saved, so the exact order can be replayed. Hand moves (↑/↓) are recorded too, and the tab shows the order so far. Each version gets a mode: `as-written`, `chance`, `hand` or `mixed`. `tools/cut_up.py` uses the same generator and checks the saved record. Test vectors are shared between the two (`tests/test_cut_up.py`, `tests/test_cut_up.mjs`), and the format is in `docs/contracts/cut-workflow.md`. Waiting on the author: which mode a given poem uses, and whether seeds are ever published.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/contracts/cut-workflow.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/contracts/cut-workflow.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 54,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/54"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/54#issuecomment-7322553585",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w54-f935b73bb6",
+   "issue": 54,
+   "record": "2026-11-03-cut-up-technique-research",
+   "title": "01 · Research report: cut-up technique and related methods",
+   "ask": "Framing question: \"crediting borrowed lines\"",
+   "needed": "choose a credit style. The fields already exist (`credit_style` in `docs/contracts/cut-workflow.md`), and a public cut with an uncredited borrowed line is refused.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/contracts/cut-workflow.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/contracts/cut-workflow.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 54,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/54"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/54#issuecomment-7322553585",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w54-3cf5c97354",
+   "issue": 54,
+   "record": "2026-11-03-cut-up-technique-research",
+   "title": "01 · Research report: cut-up technique and related methods",
+   "ask": "Framing question: \"publishing version history\"",
+   "needed": "decide whether version history (and struck lines) are shown publicly.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 54,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/54"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/54#issuecomment-7322553585",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w54-1edd1dda9a",
+   "issue": 54,
+   "record": "2026-11-03-cut-up-technique-research",
+   "title": "01 · Research report: cut-up technique and related methods",
+   "ask": "Framing question: \"when to stop using the method\"",
+   "needed": "nothing for a tool to decide.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 54,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/54"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/54#issuecomment-7322553585",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w55-77d4273483",
+   "issue": 55,
+   "record": "2026-11-03-cut-up-technique-research",
+   "title": "02 · Incorporating cut-up methods into tools and web piece",
+   "ask": "\"Decide whether a corpus-only Markov generator is allowed under the no-AI-text rule\" (author)",
+   "needed": "a yes or no. Nothing generates text until then.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 55,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/55"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/55#issuecomment-7322737952",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w57-9d79888595",
+   "issue": 57,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "01 · Concern about posts getting no response",
+   "ask": "Concern: posts getting no audience, and how to handle that",
+   "needed": "choose D06 (A, B or C), that is, the review interval and any numeric thresholds.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 57,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/57"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/57#issuecomment-7320816878",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w57-52e11fb1d4",
+   "issue": 57,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "01 · Concern about posts getting no response",
+   "ask": "Claude suggestion: find a small group of real readers",
+   "needed": "Whom to invite is his choice. Nothing is sent on his behalf. Related decision on record: readers invited to witness, \"perhaps 3 witnesses suggests one thing--5 another\" (#207, see `docs/witnesses.md`).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/witnesses.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/witnesses.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 57,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/57"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/57#issuecomment-7320816878",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w58-a0f1834e4f",
+   "issue": 58,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "02 · Diagnosing low response: distribution vs content",
+   "ask": "Claude suggestion: use the three-case diagnosis at review time",
+   "needed": "It is kept as a proposal in `docs/audience/issue-disposition.md` (row #58) and `docs/audience/weekly-sop.md`. Classifying any post needs numeric floors, which are the author's decision D06 in `docs/audience/decisions.md` (ec473a9, #213). Needs the author's own hand: pick D06 route A, B or C. I built no classifier, because building one would mean choosing those thresholds for him.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/issue-disposition.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/issue-disposition.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/audience/weekly-sop.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/weekly-sop.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 58,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/58"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/58#issuecomment-7320831606",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w58-05c184992f",
+   "issue": 58,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "02 · Diagnosing low response: distribution vs content",
+   "ask": "Claude suggestion: test the same poem in another format before judging the poem",
+   "needed": "It is defined as a controlled same-poem comparison in the same D06 row. Needs the author's own hand: approve the exact test and clear both media variants (T03/T07). No comparison has been run on an audience.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 58,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/58"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/58#issuecomment-7320831606",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w60-9c843ceec3",
+   "issue": 60,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "04 · Meta Muse and Instagram: fit and limits",
+   "ask": "Author: interested in Meta's Muse because of the Instagram integration",
+   "needed": "decision D12 in `docs/audience/decisions.md` (leave Muse off, or a limited manual trial), then the product, region, account and permission checks that only he can do on his account. Nothing is connected.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 60,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/60"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/60#issuecomment-7320848712",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-5cdb222151",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Domain, and a new email not linked to existing Meta accounts",
+   "needed": "D01 (email and recovery) and D03 (domain). The handle `vers.forms` is already chosen.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-4ee6ff44b3",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Accounts Center option A or B",
+   "needed": "D02. It depends on D12.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-39d7619507",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Caption template and hashtag list (0–5)",
+   "needed": "final acceptance of the card-as-caption template, which he called tentative, and the five tags, including whether `#versforms` stays (`docs/decisions.md`, \"Left open\", item 5).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-d3059ad9f7",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Numeric thresholds for low reach, low response and intensity signal",
+   "needed": "D06 (route A, B or C).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-90283109d0",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Weekly posting slot (ET) and reply window",
+   "needed": "D04 and D05. The facsimile round is now planned at \"one to two a day\" (#207), and the pace is still his (`docs/decisions.md`, \"Left open\", item 7).",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-441abccb3e",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Policy for an accidentally posted unregistered or Reserve poem",
+   "needed": "D09 for a private or unregistered item.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-66d04df7d7",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Re-check the Instagram Terms licence clause at the 2027-01-20 update; decide on full scans",
+   "needed": "on or after 2027-01-20.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-1fd0649124",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Whether to pursue a Meta opt-out for AI training on public posts",
+   "needed": "D11.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w61-9846157e86",
+   "issue": 61,
+   "record": "2026-11-03-fear-of-unseen-posts",
+   "title": "05 · Primary-source research and SOP for Muse with Instagram",
+   "ask": "Whether to use Muse at all",
+   "needed": "D12. `docs/audience/muse-brief.md` holds the inactive brief, and nothing is connected.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/audience/muse-brief.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/muse-brief.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/audience/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/audience/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 61,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/61"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/61#issuecomment-7321273683",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w63-c5274ae112",
+   "issue": 63,
+   "record": "2026-11-03-poetry-release-plan",
+   "title": "02 · Goal of 100 full poems with versions",
+   "ask": "\"Goal is 100 full poems\": built in this run, #353. `python3 tools/hundred_goal.py` counts toward the goal: 54 full poems, 46 still needed, 38 poem fragments with the journal page only, 0 revised or new yet. Per the 2026-11-25 decision the 100 is a goal, not a ceiling or a numbering.",
+   "needed": "deciding when a fragment or new poem is complete, and which version of each piece is final. The catalog's `complete` label is not his confirmation.",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/hundred_goal.py"
+    },
+    {
+     "kind": "issue",
+     "issue": 63,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/63"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/63#issuecomment-7322125199",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w63-07aa0f2b34",
+   "issue": 63,
+   "record": "2026-11-03-poetry-release-plan",
+   "title": "02 · Goal of 100 full poems with versions",
+   "ask": "\"edit the journal poems\": tooling done. A photo of a revision becomes the newest version of its piece (`tools/source_foundation.py ingest-photo`, `docs/contracts/canonical-source.md`), and the report above lists fragments under revision.",
+   "needed": "the revisions themselves, then transcribing them.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/contracts/canonical-source.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/contracts/canonical-source.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 63,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/63"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/63#issuecomment-7322125199",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w63-c24ed4fe3c",
+   "issue": 63,
+   "record": "2026-11-03-poetry-release-plan",
+   "title": "02 · Goal of 100 full poems with versions",
+   "ask": "\"and write new ones\": built in this run, #362. Before, `ingest-photo` could only add to an existing piece. `\"newPiece\": true` with `\"kind\": \"poem\"` now starts a new piece from a photo, which the goal report counts under new poems in progress.",
+   "needed": "writing the poems, photographing them, and transcribing them.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 63,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/63"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/63#issuecomment-7322125199",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w63-6e1217d3eb",
+   "issue": 63,
+   "record": "2026-11-03-poetry-release-plan",
+   "title": "02 · Goal of 100 full poems with versions",
+   "ask": "\"Bank about 10–15 ready pieces before #1\": this was Claude's suggestion, not the author's ask. The Release tab shows the Reserve count.",
+   "needed": "sorting pieces.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "release",
+     "sub": "sort"
+    },
+    {
+     "kind": "issue",
+     "issue": 63,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/63"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/63#issuecomment-7322125199",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w64-f0b1354eb3",
+   "issue": 64,
+   "record": "2026-11-03-poetry-release-plan",
+   "title": "03 · Participation from others",
+   "ask": "Choose the participation type(s)",
+   "needed": "The workbench shows every type, but none is switched on as an invitation.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 64,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/64"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/64#issuecomment-7321035565",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w64-e7d8584119",
+   "issue": 64,
+   "record": "2026-11-03-poetry-release-plan",
+   "title": "03 · Participation from others",
+   "ask": "Set contributor permission and credit terms, and a reviewed way to submit, before inviting anyone",
+   "needed": "Permission, credit and review are already in every record: nothing is released without a granted permission and the author's clearance. The wording of the terms contributors agree to, and opening a public route to submit (a form, hashtag or DMs), are his. Opening a route would invite the public and need an account or channel, so it was not built without his word.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 64,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/64"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/64#issuecomment-7321035565",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w66-197c3f8d94",
+   "issue": 66,
+   "record": "2026-11-03-widget-photo-page-format",
+   "title": "01 · Review of home-screen widget screenshots as a post format",
+   "ask": "no photos of other people without consent; decide the flagged letter page separately: built as far as code can go. The gate's `people` check fails any visibility-flagged page unless the author's Studio decision `vis-<page>` is `public` (`tools/facsimile_gate.py` `check_people`). The queue holds flagged pages until he rules (`tools/facsimile_post.py`). `tools/flagged_review.py` prints a review sheet of the 32 flagged pages (`docs/facsimile.md`, \"Flagged pages\").",
+   "needed": "the `vis-<page>` ruling for each flagged page, in the Studio.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "sec-visibility"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/facsimile.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/facsimile.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 66,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/66"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/66#issuecomment-7321041525",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w66-51e48712b8",
+   "issue": 66,
+   "record": "2026-11-03-widget-photo-page-format",
+   "title": "01 · Review of home-screen widget screenshots as a post format",
+   "ask": "keep copied reading notes and widely circulated sayings out of posts",
+   "needed": "The facsimile tooling doesn't hold pages that carry copied notes, and its gate is the author's four checks. Under the archive model (#207) every page is witnessed in notebook order, so whether such pages are held is his decision. Adding a fifth gate check without it would override his choice of a lighter gate.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 66,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/66"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/66#issuecomment-7321041525",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w67-3e6b641fe6",
+   "issue": 67,
+   "record": "2026-11-03-widget-photo-page-format",
+   "title": "02 · Mockups of first-post layouts and a widget participation kit",
+   "ask": "open the canvas and report what is off",
+   "needed": "The boards are at `production/reference/mockups/`. The post look he later chose (#207, #253: grey single-image facsimile) supersedes these layouts for posts, so this matters only if he still wants the widget kit.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 67,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/67"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/67#issuecomment-7321056139",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w67-a9af812480",
+   "issue": 67,
+   "record": "2026-11-03-widget-photo-page-format",
+   "title": "02 · Mockups of first-post layouts and a widget participation kit",
+   "ask": "test on his phone whether the Photos widget can show a shared album",
+   "needed": "It takes a physical iPhone, and no device is available here. The test record waiting for his result is `production/device/widget-device-test-2026-11-05.md`.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "production/device/widget-device-test-2026-11-05.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/production/device/widget-device-test-2026-11-05.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 67,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/67"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/67#issuecomment-7321056139",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w68-23803cde8d",
+   "issue": 68,
+   "record": "2026-11-03-widget-photo-page-format",
+   "title": "03 · Kinetic 9:16 story format with three moving layers",
+   "ask": "send the Live Photo or video originals behind one screen",
+   "needed": "With them, one `kit.py` command produces the finished sample. No clip is in the repository, and none should be committed.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 68,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/68"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/68#issuecomment-7321265923",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w70-7810b751c2",
+   "issue": 70,
+   "record": "2026-11-04-profile-picture-edit",
+   "title": "02 · Remove words, extend arms, avatar and handle feedback",
+   "ask": "Remove the words from the avatar",
+   "needed": "to say which file is his avatar (D13).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 70,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/70"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/70#issuecomment-7321702132",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w76-f7facb2c62",
+   "issue": 76,
+   "record": "2026-11-05-launch-day-chat-log",
+   "title": "03 · Split public and private repos",
+   "ask": "Check whether the scans under `img/photos/diary/` in the music project's site repository are public; make them private or remove them if the split should hold",
+   "needed": "That repository is outside what these workers may read or change. Open it, check that folder, and remove it or make the repository private if the split should hold.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 76,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/76"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/76#issuecomment-7321314521",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w76-7c00f7f39c",
+   "issue": 76,
+   "record": "2026-11-05-launch-day-chat-log",
+   "title": "03 · Split public and private repos",
+   "ask": "Review the GitHub Apps connected to `versforms` by the repo-creation default",
+   "needed": "Go to GitHub → Settings → Applications → each installed app → Repository access, and remove `versforms` from every app it does not need. Per the follow-up above, only Cloudflare Workers and Pages is needed for deploys. Workers here do not touch the public site repository.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 76,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/76"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/76#issuecomment-7321314521",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w84-2308fc1056",
+   "issue": 84,
+   "record": "2026-11-05-versforms-dashboard",
+   "title": "02 · Public/private repo split and private hosting",
+   "ask": "Add the Cloudflare Access policy (author's email only) in the dashboard",
+   "needed": "In the Cloudflare dashboard, go to Zero Trust → Access → Applications. Add a self-hosted application for the Studio's `pages.dev` host with an Allow policy for his email only. Then set the Pages project variables `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` (the application's AUD tag) and `OWNER_EMAILS`, as listed in `studio-cf/README.md`.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 84,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/84"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/84#issuecomment-7321333015",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w84-35ef87f499",
+   "issue": 84,
+   "record": "2026-11-05-versforms-dashboard",
+   "title": "02 · Public/private repo split and private hosting",
+   "ask": "Claude suggestion: D1 database, API, storage swap and data import",
+   "needed": "run the remote import (`import_export.py` prints the command and does not run it), because it needs his Cloudflare credentials.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 84,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/84"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/84#issuecomment-7321333015",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w90-80a1cbee9e",
+   "issue": 90,
+   "record": "2026-11-05-local-claude-code-handoff",
+   "title": "01 · Do-now list from the handoff",
+   "ask": "Changes to the music project's site repository: its `img/photos/diary/` scans were public and Pages-served on 2026-11-05",
+   "needed": "Remove that folder or make the repository private, if the public/private split should cover it. Workers here may not open that repository.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 90,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/90"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/90#issuecomment-7321349521",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w90-54473df7c2",
+   "issue": 90,
+   "record": "2026-11-05-local-claude-code-handoff",
+   "title": "01 · Do-now list from the handoff",
+   "ask": "GitHub App removals on `versforms`",
+   "needed": "Only Cloudflare Workers and Pages is needed for deploys (see the #76 ledger for where to change it).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 90,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/90"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/90#issuecomment-7321349521",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w90-74341fee05",
+   "issue": 90,
+   "record": "2026-11-05-local-claude-code-handoff",
+   "title": "01 · Do-now list from the handoff",
+   "ask": "Releasing poem 1",
+   "needed": "Packages for the facsimile round are prepared by `tools/facsimile_post.py` (`docs/release-daily.md`). The post itself is his.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/release-daily.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/release-daily.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 90,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/90"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/90#issuecomment-7321349521",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w90-70acd8afc8",
+   "issue": 90,
+   "record": "2026-11-05-local-claude-code-handoff",
+   "title": "01 · Do-now list from the handoff",
+   "ask": "Any Cloudflare change",
+   "needed": "For the Access policy that the Studio needs, see the #84 ledger.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 90,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/90"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/90#issuecomment-7321349521",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w198-29acef30d7",
+   "issue": 198,
+   "record": "2026-11-28-variorum-architecture-review",
+   "title": "Full chat record: C/S standardization, photo metadata, MorphSeg/UD, TEI P5 & AST expansion",
+   "ask": "Author: take metadata from the photos that captured each piece \"where we can\"; combine the scan timeline with photo capture times (#198, #199)",
+   "needed": "because raw photos never enter this repository.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 198,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/198"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/198#issuecomment-7323170277",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w198-d1ff9e0ce0",
+   "issue": 198,
+   "record": "2026-11-28-variorum-architecture-review",
+   "title": "Full chat record: C/S standardization, photo metadata, MorphSeg/UD, TEI P5 & AST expansion",
+   "ask": "Step 3: capture ingestion",
+   "needed": "Done in substance by the chronology and witness tooling above. Line-level ink-row boxes are not computed. The TEI emitter accepts them when supplied (`--capture`), and producing them from the private scans is",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 198,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/198"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/198#issuecomment-7323170277",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w199-c3ff143c91",
+   "issue": 199,
+   "record": "2026-11-28-archival-civilization-witnesses",
+   "title": "Full chat record: Archival civilization, witness triangulation, Composition vs. Digitization Clock, critic-operators & macOS harvester",
+   "ask": "Pull from Photos and Notes on the MacBook",
+   "needed": "By the 2026-11-25 decision (`docs/chats/2026-11-25-witness-chronology-integration.md`), capture stays in the private capture repo and raw exports stay outside git. No harvester belongs in this public repository. Waiting on him: which Photos album or date range and which Notes folder (`docs/decisions.md` open item 13). Then the harvest, then confirming the candidate links. `source/witnesses.json` is empty until then.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/chats/2026-11-25-witness-chronology-integration.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/chats/2026-11-25-witness-chronology-integration.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 199,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/199"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/199#issuecomment-7321515221",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w200-8eed64a47c",
+   "issue": 200,
+   "record": "2026-11-28-variorum-coordinate-system",
+   "title": "Full chat record: 7-layer variorum coordinates, C/S delineation, tokenizer, check_parts.py, ci_local.py wiring & Sub-Word Loupe UI prototype",
+   "ask": "",
+   "needed": "Numbering of the original and filled-in sets toward 100, the count of originals, and other platforms (open item 14).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 200,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/200"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/200#issuecomment-7322085474",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w200-edcf24ee94",
+   "issue": 200,
+   "record": "2026-11-28-variorum-coordinate-system",
+   "title": "Full chat record: 7-layer variorum coordinates, C/S delineation, tokenizer, check_parts.py, ci_local.py wiring & Sub-Word Loupe UI prototype",
+   "ask": "",
+   "needed": "The go-ahead for posting and for the second, paired round.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 200,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/200"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/200#issuecomment-7322085474",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w201-ae12569332",
+   "issue": 201,
+   "record": "2026-11-28-self-translation-multiscript-network",
+   "title": "Full chat record: Self-translation, multi-script generative music, variorum schema extensions & collaborator network",
+   "ask": "Translate his own poems, like a self-translator, between exact and creative (\"this is something I want to do myself\")",
+   "needed": "his first translation (poem, language and script, type), written by him with `python3 tools/translations.py template …`. No translated text exists, and no tool writes one.",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/translations.py template …"
+    },
+    {
+     "kind": "issue",
+     "issue": 201,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/201"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/201#issuecomment-7322829630",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w201-e7f1444cf5",
+   "issue": 201,
+   "record": "2026-11-28-self-translation-multiscript-network",
+   "title": "Full chat record: Self-translation, multi-script generative music, variorum schema extensions & collaborator network",
+   "ask": "Reach out to speakers, writers and editors of each language to collaborate and build a network",
+   "needed": "whom to invite first, and any message to them. Nothing is sent from here.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 201,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/201"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/201#issuecomment-7322829630",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w202-b5dc631d3e",
+   "issue": 202,
+   "record": "2026-11-28-literary-lineage-and-precedents",
+   "title": "Full chat record: Leaves of Grass, Ulysses, Finnegans Wake & wider archival/variorum precedents",
+   "ask": "Montaigne-style layer label on revisions",
+   "needed": "He has to choose the vocabulary (letters, or labels derived from `r0`/`r1`/`r2`) before a field is added. It is recorded as partial on the page.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 202,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/202"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/202#issuecomment-7321903334",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w202-80c53cbdb4",
+   "issue": 202,
+   "record": "2026-11-28-literary-lineage-and-precedents",
+   "title": "Full chat record: Leaves of Grass, Ulysses, Finnegans Wake & wider archival/variorum precedents",
+   "ask": "Daily ledger (Kawara)",
+   "needed": "Is one wanted at all? The release log `release/facsimile/posted.json` exists.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "release/facsimile/posted.json",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/release/facsimile/posted.json"
+    },
+    {
+     "kind": "issue",
+     "issue": 202,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/202"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/202#issuecomment-7321903334",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w202-a439a8264b",
+   "issue": 202,
+   "record": "2026-11-28-literary-lineage-and-precedents",
+   "title": "Full chat record: Leaves of Grass, Ulysses, Finnegans Wake & wider archival/variorum precedents",
+   "ask": "Which cluster to pursue first",
+   "needed": "The chat's closing question is unanswered.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 202,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/202"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/202#issuecomment-7321903334",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w203-2b3c2c7120",
+   "issue": 203,
+   "record": "2026-11-28-thesis-committee-prosody-prompts",
+   "title": "Full chat record: 11 poetic touchstones as craft peers, standardized prosody dossier protocol, universal prompt & 11 individual author prompts",
+   "ask": "\"Individual author research, deep research on their prosody and … their bodies of work\": ready to run; the runs",
+   "needed": "The prompts, the save path (`docs/committee/dossiers/<slug>.md`) and the profile step (`python3 tools/committee.py profile <slug>`) are built and tested. No dossier has been run. Each one is a deep-research session he starts, and he chooses which seat opens as Dossier #1 (Frost, Dante or Dickinson were offered; no answer is recorded).",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/committee.py profile <slug>"
+    },
+    {
+     "kind": "issue",
+     "issue": 203,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/203"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/203#issuecomment-7323490563",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w203-24151b75a1",
+   "issue": 203,
+   "record": "2026-11-28-thesis-committee-prosody-prompts",
+   "title": "Full chat record: 11 poetic touchstones as craft peers, standardized prosody dossier protocol, universal prompt & 11 individual author prompts",
+   "ask": "\"Yes … to everything you're suggesting\" (the Turn 1 suggestions): partly built. Built: the four revision passes are recorded in `docs/committee/README.md` as accepted.",
+   "needed": "which committee form goes to which `S` slot is a creative assignment for him. Not in this repository: the LingFrame benchmark belongs in that repository.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/committee/README.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/committee/README.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 203,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/203"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/203#issuecomment-7323490563",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w204-5108105b23",
+   "issue": 204,
+   "record": "2026-11-28-variorum-generative-audio-research",
+   "title": "Full chat record: Metadata-driven generative audio scores, historical/contemporary precedents, tool benchmarks (221 sources) & interactive workbench summary",
+   "ask": "Turn 1: use \"the information we derive from the metadata / logistics of the poetry collection pieces variorum ... to create generative scores of audio for the work\"",
+   "needed": "listen and choose which option or layers go further, and the tempo (#207).",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 204,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/204"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/204#issuecomment-7322608448",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w206-e320b3f505",
+   "issue": 206,
+   "record": "2026-11-29-repo-ecosystem-interaction-map",
+   "title": "Full chat record: 9-repo ecosystem interaction map, seams & drift, and additional interacting 4444J99 repositories",
+   "ask": "",
+   "needed": "Whether to build any further seam, and which one. The chat offered three: schema contracts, a consolidation of the two Chaucer repositories with `hand-script`, or connecting the audio repositories to the variorum. None was chosen.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 206,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/206"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/206#issuecomment-7322499872",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w206-e448e0f6cd",
+   "issue": 206,
+   "record": "2026-11-29-repo-ecosystem-interaction-map",
+   "title": "Full chat record: 9-repo ecosystem interaction map, seams & drift, and additional interacting 4444J99 repositories",
+   "ask": "",
+   "needed": "Any change inside the other repositories, which this worker does not touch.",
+   "where": [
+    {
+     "kind": "issue",
+     "issue": 206,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/206"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/206#issuecomment-7322499872",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w207-6dd13a7eb2",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "Later: live writing, Twitch",
+   "needed": "Recorded in `docs/decisions.md` / `docs/plan.md`; needs the author and an audience.",
+   "where": [
+    {
+     "kind": "sheet",
+     "path": "docs/decisions.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/plan.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/plan.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/207#issuecomment-7321924992",
+    "date": "2026-12-01"
+   }
+  },
+  {
+   "id": "w207-ae099f7eb8",
+   "issue": 207,
+   "record": "2026-11-29-archive-facsimile-card-reel-audio",
+   "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
+   "ask": "",
+   "needed": "(the open decisions above; code can't make them): 1 reel options, metadata quarter and length; 2 BPM; 3 MIDI tracks; 4 cover slide (shard or full page); 5 card line, field list, grey, cyan; 6 the five tags and `#versforms`; 7 the 32 flagged pages; 8 posting pace; 9 where the notebook was written and scanned, and at what precision; 10 sharpness approach; 11 the word for people who read, and the 3/5 thresholds; 12 city/device level for photos and notes; 13 discourse publication, label and venue. Posting itself is also his.",
+   "where": [
+    {
+     "kind": "studio",
+     "view": "decisions",
+     "card": "sec-visibility"
+    },
+    {
+     "kind": "issue",
+     "issue": 207,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207"
+    }
+   ],
+   "source": {
+    "kind": "ledger",
+    "url": "https://github.com/4444J99/journal-handwritten-web/issues/207#issuecomment-7321924992",
+    "date": "2026-12-01"
+   }
+  }
+ ]
+}

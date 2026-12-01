@@ -1,0 +1,63 @@
+{
+ "issues": [
+  {
+   "number": 41,
+   "title": "[2026-10-31-relaunch-plan] 02 · Cadence and accounts",
+   "comments": [
+    {
+     "id": 1,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41#issuecomment-1",
+     "created_at": "2026-11-20T10:00:00Z",
+     "body": "## Ledger (cloud worker, 2026-11-20)\n\n- An old ask: **needs the author's own hand:** something long since replaced.\n"
+    },
+    {
+     "id": 2,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41#issuecomment-2",
+     "created_at": "2026-11-21T10:00:00Z",
+     "body": "A plain comment, not a ledger: **needs the author's own hand:** ignored."
+    },
+    {
+     "id": 3,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41#issuecomment-3",
+     "created_at": "2026-12-01T10:00:00Z",
+     "body": "## Ledger (cloud worker, 2026-12-01)\n\nChecked against `main`.\n\n| Ask | Who | State now |\n|---|---|---|\n| \"Weekly calendar with lanes\" | author | **Done.** PR #179 built it. |\n| Confirm each transcribed line | author | **Needs the author's own hand.** confirming each line in the Verify tab. |\n| Choose a numbering option | author | **Needs the author.** The question is open in Studio → Decisions → \"Release numbering\". |\n| Live readings | Claude suggestion | Recorded; needs the author and an audience. |\n| Pipe `a|b` in code | author | **Waiting for the author:** run `python3 tools/hundred_goal.py --json` and read the count. |\n"
+    },
+    {
+     "id": 4,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/41#issuecomment-4",
+     "created_at": "2026-12-01T12:00:00Z",
+     "body": "Ledger addendum: one more finding.\n\n- The echo lines: **needs the author's own hand:** settle the lines that may echo other sources.\n"
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "title": "[2026-10-26-build] 04 · Next steps",
+   "comments": [
+    {
+     "id": 5,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/7#issuecomment-5",
+     "created_at": "2026-12-01T09:00:00Z",
+     "body": "**Ledger (cloud worker, 2026-12-01)**\n\n- File the first batch: **needs the author's own hand.** Decide in Release → Copyright, then run `python3 release/copyright/make_deposit.py ID`.\n- Domain choice: **needs the author.** D03 in `docs/audience/decisions.md`.\n- Sound palette: **needs the author:** D11.\n- Optional page review: **needs the author's own hand:** nothing for a tool to decide.\n- Cloud setup: **needs the author's own hand:** nothing new from this record.\n- Sorting: **done.**\n"
+    }
+   ]
+  },
+  {
+   "number": 52,
+   "title": "Untitled record",
+   "comments": [
+    {
+     "id": 6,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/52#issuecomment-6",
+     "created_at": "2026-12-01T08:00:00Z",
+     "body": "Ledger for this record (cloud worker, 2026-12-01).\n\nBuilt nothing.\n\n**Needs the author's own hand**\n- Test the piece on a real iPhone.\n- Answer the open questions:\n  1. Locks: permanent or timed?\n  2. Clue style.\n\n- Decide the visibility of each flagged page in the Studio.\n\n**Gate:** `tools/check.py` OK.\n- This list item is not waiting.\n"
+    }
+   ]
+  },
+  {
+   "number": 60,
+   "title": "[2026-11-03-fear] 04 · No ledger yet",
+   "comments": []
+  }
+ ]
+}

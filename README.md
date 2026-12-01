@@ -172,6 +172,7 @@ site/                     the merged piece — a static site, deployable as-is
 studio/                   review studio and private workbenches (Cloudflare route below)
   index.html              page + code (v2, with the Release tab)
   data/review.json        pages, pieces, flagged-page list
+  data/waiting.json       what waits on the author, baked from the ledgers by tools/author_waiting.py (docs/waiting.md)
   img/thumbs/             thumbnails                              123
                           full scans and spreads are shared from site/img/p, site/img/s
 docs/plan.md              project plan, versioned copy of the Project doc

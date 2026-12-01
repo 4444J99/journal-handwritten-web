@@ -1,0 +1,175 @@
+// The Studio's Waiting tab in a real browser (issue #396, docs/waiting.md).
+// studio/index.html is served from the checkout with data/waiting.json replaced
+// by a fixture; window.claude is an in-memory stand-in (as in
+// test_verify_flow_browser.mjs), so every write the page makes is recorded.
+// The tab must write nothing: it only takes the author to where things are done.
+// Skipped, visibly, when Playwright or its Chromium is missing.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import silentBrowser from '../tools/silent_browser.cjs';
+
+const { silentLaunch } = silentBrowser;
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const STUDIO = path.join(ROOT, 'studio');
+
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch { chromium = null; }
+let browser = null, skip = chromium ? false : 'playwright not installed';
+if (chromium) {
+  try { browser = await silentLaunch(chromium, { headless: true }); }
+  catch (e) { skip = 'Chromium did not launch: ' + String(e.message).split('\n')[0]; }
+}
+test.after(async () => { if (browser) await browser.close(); });
+
+const R = 'https://github.com/4444J99/journal-handwritten-web';
+const iss = n => ({ kind: 'issue', issue: n, url: `${R}/issues/${n}` });
+const src = { kind: 'ledger', url: `${R}/issues/41#issuecomment-1`, date: '2026-12-01' };
+const FIXTURE = {
+  schema: 'waiting/1',
+  sources: { ledgers: [14, 28, 41], asks: null },
+  items: [
+    { id: 'w14-verify', issue: 14, record: 'rec-a', title: 'Review page', ask: 'Verify transcripts', needed: 'confirming each line in the Verify tab.', where: [{ kind: 'studio', view: 'verify' }, iss(14)], source: src },
+    { id: 'w28-card', issue: 28, record: 'rec-b', title: 'Release plan', ask: 'Numbering', needed: 'Studio → Decisions → "Release numbering".', where: [{ kind: 'studio', view: 'decisions', card: 'release-numbering' }, iss(28)], source: src },
+    { id: 'w28-batch', issue: 28, record: 'rec-b', title: 'Release plan', ask: 'File the batch', needed: 'Decide in Release → Copyright, then run `python3 release/copyright/make_deposit.py ID`.', where: [{ kind: 'studio', view: 'release', sub: 'copyright' }, { kind: 'command', command: 'python3 release/copyright/make_deposit.py ID' }, iss(28)], source: src },
+    { id: 'w41-sheet', issue: 41, record: '', title: 'Accounts', ask: '', needed: 'D03 in `docs/audience/decisions.md`.', where: [{ kind: 'sheet', path: 'docs/audience/decisions.md', url: `${R}/blob/main/docs/audience/decisions.md` }, iss(41)], source: src },
+    { id: 'w41-elsewhere', issue: 41, record: '', title: 'Accounts', ask: 'Handles', needed: 'Creating accounts is his.', where: [iss(41)], source: src },
+  ],
+};
+
+const FAKE = String.raw`
+(() => {
+  const state = {};
+  const subs = {};
+  window.__writes = [];
+  const snap = name => ({ docs: Object.entries(state[name] || {}).map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(JSON.stringify(v)) })) });
+  const fire = name => setTimeout(() => (subs[name] || []).forEach(cb => cb(snap(name))), 0);
+  const db = { collection: name => ({
+    onSnapshot(cb) { (subs[name] = subs[name] || []).push(cb); fire(name); return () => {}; },
+    doc: id => ({
+      async set(v) { window.__writes.push({ coll: name, id }); (state[name] = state[name] || {})[id] = v; fire(name); },
+      async delete() { window.__writes.push({ coll: name, id, deleted: true }); if (state[name]) delete state[name][id]; fire(name); },
+    }),
+  }) };
+  const user = { can: async () => true };
+  window.claude = { use: async name => name === 'db' ? db : name === 'user' ? user : null };
+})();`;
+
+function serve(fixture) {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+  const server = http.createServer((req, res) => {
+    const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
+    if (rel === 'data/waiting.json') {
+      if (fixture === 404) { res.statusCode = 404; return res.end(); }
+      res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(fixture));
+    }
+    const file = rel.startsWith('img/spreads/') ? path.join(ROOT, 'site/img/s', path.basename(rel))
+      : rel.startsWith('img/') && !rel.startsWith('img/thumbs/') ? path.join(ROOT, 'site/img/p', path.basename(rel))
+      : path.join(STUDIO, rel);
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.statusCode = 404; return res.end(); }
+    res.setHeader('content-type', types[path.extname(file)] || 'application/octet-stream');
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
+}
+
+async function openWaiting(t, { fixture = FIXTURE, viewport = { width: 1100, height: 900 } } = {}) {
+  const server = await serve(fixture);
+  const ctx = await browser.newContext({ viewport });
+  t.after(async () => { await ctx.close(); server.close(); });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  await ctx.route('**/*', route => (route.request().url().startsWith(base) ? route.continue() : route.abort()));
+  await ctx.addInitScript(() => { try { localStorage.clear(); } catch (e) { /* none */ } });
+  await ctx.addInitScript(FAKE);
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, [], 'no uncaught page errors'));
+  await page.goto(base + '/index.html');
+  await page.waitForFunction(() => document.querySelector('#save')?.textContent === 'Synced');
+  await page.locator('[data-view="waiting"]').click();
+  return page;
+}
+const writes = page => page.evaluate(() => window.__writes.length);
+const visibleView = page => page.evaluate(() => [...document.querySelectorAll('.view')].filter(s => !s.hidden).map(s => s.id));
+
+test('lists every waiting item by record, with what is needed and where to do it', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t);
+  await page.locator('#wl-sum').waitFor();
+  assert.equal(await page.locator('#wl-sum').textContent(), '5 waiting in 3 records · 3 in the Studio');
+  assert.deepEqual(await page.locator('.wl-rec').evaluateAll(els => els.map(e => e.dataset.issue)), ['14', '28', '41']);
+  assert.deepEqual(await page.locator('.wl-item').evaluateAll(els => els.map(e => e.dataset.id)), FIXTURE.items.map(i => i.id));
+  const batch = page.locator('.wl-item[data-id="w28-batch"]');
+  assert.equal(await batch.locator('.wl-need code').textContent(), 'python3 release/copyright/make_deposit.py ID');
+  assert.deepEqual(await batch.locator('.wl-go > *').evaluateAll(els => els.map(e => e.textContent)), ['Open Release → Copyright', 'Copy command', 'Open #28']);
+  const sheet = page.locator('.wl-item[data-id="w41-sheet"] a[data-link="sheet"]');
+  assert.equal(await sheet.getAttribute('href'), `${R}/blob/main/docs/audience/decisions.md`);
+  assert.equal(await sheet.getAttribute('target'), '_blank');
+  assert.equal(await page.locator('.wl-item .wl-src a').first().getAttribute('href'), src.url);
+  assert.equal(await page.locator("#v-waiting").evaluate(e => /\bdone\b/i.test(e.textContent)), false, 'nothing on the screen says done');
+  assert.equal(await writes(page), 0);
+});
+
+test('the verify control opens the next piece with lines to verify', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t);
+  const b = page.locator('.wl-item[data-id="w14-verify"] [data-go="verify"]');
+  assert.match(await b.textContent(), /^Verify next lines \(\d+ left\)$/);
+  await b.click();
+  assert.deepEqual(await visibleView(page), ['v-verify']);
+  await page.locator('#vf-read').waitFor();
+  assert.ok(await page.locator('#vf-read').getAttribute('data-id'), 'a line is up for verification');
+  assert.equal(await writes(page), 0, 'opening the line confirms nothing');
+});
+
+test('the decision control opens the card itself', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t);
+  await page.locator('.wl-item[data-id="w28-card"] [data-go="decisions:release-numbering"]').click();
+  assert.deepEqual(await visibleView(page), ['v-decisions']);
+  const card = page.locator('#v-decisions [data-card="release-numbering"]');
+  assert.equal(await card.evaluate(e => e.classList.contains('wl-flash')), true);
+  // In view below the sticky header (the page may be too short to bring it to the very top).
+  const [top, bottom, hdr, vh] = await card.evaluate(e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, document.querySelector('.top').getBoundingClientRect().bottom, innerHeight]; });
+  assert.ok(top >= hdr && bottom <= vh, `the card is on screen below the header (top ${top}, bottom ${bottom}, header ${hdr}, viewport ${vh})`);
+  assert.equal(await writes(page), 0);
+});
+
+test('the release control opens the right section', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t);
+  await page.locator('.wl-item[data-id="w28-batch"] [data-go="release:copyright"]').click();
+  assert.deepEqual(await visibleView(page), ['v-release']);
+  assert.equal(await page.locator('#v-release .rnav button[aria-selected="true"]').textContent(), 'Copyright');
+  assert.equal(await writes(page), 0);
+});
+
+test('filters narrow the list and are remembered', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t);
+  await page.locator('.wl-filter [data-filter="elsewhere"]').click();
+  assert.deepEqual(await page.locator('.wl-item').evaluateAll(els => els.map(e => e.dataset.id)), ['w41-elsewhere']);
+  await page.locator('[data-view="review"]').click();
+  await page.locator('[data-view="waiting"]').click();
+  assert.equal(await page.locator('.wl-filter [aria-pressed="true"]').textContent(), 'Elsewhere');
+  await page.locator('.wl-filter [data-filter="studio"]').click();
+  assert.equal(await page.locator('.wl-item').count(), 3);
+});
+
+test('a missing or malformed file says so instead of showing a list', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t, { fixture: 404 });
+  await page.locator('#v-waiting .err').waitFor();
+  assert.equal(await page.locator('#v-waiting .err').textContent(), 'Could not load data/waiting.json');
+  const bad = structuredClone(FIXTURE); bad.items[0].done = true;
+  const page2 = await openWaiting(t, { fixture: bad });
+  await page2.locator('#v-waiting .err').waitFor();
+  assert.match(await page2.locator('#v-waiting .err').textContent(), /done\/status/);
+});
+
+test('phone width: no sideways scroll, controls are 44 px tall', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t, { viewport: { width: 360, height: 780 } });
+  await page.locator('#wl-sum').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  const hs = await page.locator('.wl-go .btn').evaluateAll(els => els.map(e => e.getBoundingClientRect().height));
+  assert.ok(hs.every(x => x >= 44), hs.join(','));
+});
