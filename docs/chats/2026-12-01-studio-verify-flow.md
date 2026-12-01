@@ -28,5 +28,12 @@ None stated in this session.
 
 ## Status
 
-- `python3 tools/check.py` OK; `python3 tools/ci_local.py` run before the pull request (result in
-  the PR).
+- Finished from branch `wip/studio-verify-flow` by a cloud worker (issue #217); no code change
+  was needed beyond recording checksums (`tools/check.py --write`).
+- `python3 tools/check.py`: OK.
+- `python3 tools/ci_local.py` (Linux container, wrangler 4 and Chrome supplied through
+  `WRANGLER_BIN` / `CHROME_BIN`): check, studio-cf-py and release-gate pass; the new tests pass
+  (`tests/test_verify_flow.mjs` 12/12, `verify-flow.browser.test.mjs` 2/2). Three failures remain and
+  occur identically on `main` in the same container: `test_cdp_client.mjs` (stuck-handshake socket
+  count), `test_post_poem` (unreadable release document; runs as root) and one studio-cf-node
+  test. The pull request is left open for the author for that reason.
