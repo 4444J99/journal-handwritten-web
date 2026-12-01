@@ -992,7 +992,11 @@ class BuildTests(Base):
         self.assertIn('<meta name="robots" content="noindex">', html)
         vp = html.index("<meta name=viewport")
         self.assertEqual(html.index('<meta name="robots"'), html.index(">", vp) + 1)
-        self.assertEqual((self.work / "build" / "_headers").read_text(), "/*\n  X-Robots-Tag: noindex\n")
+        # noindex for every path; the immutable cache rule for img/w/* only when the WebP scan tier was built (#327)
+        tier = self.work / "build" / "img" / "w"
+        expected = build_public.HEADERS + (build_public.SCAN_TIER_HEADERS if tier.is_dir() and any(tier.iterdir()) else "")
+        self.assertEqual(expected.splitlines()[:2], ["/*", "  X-Robots-Tag: noindex"])
+        self.assertEqual((self.work / "build" / "_headers").read_text(), expected)
         self.assertIn("<title>versforms</title>", html)
         self.assertEqual(re.findall(r"<title>(.*?)</title>", html), ["versforms"])
         self.assertNotIn("WARNING  visible title", self.out)

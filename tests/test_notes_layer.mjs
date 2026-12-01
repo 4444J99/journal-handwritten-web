@@ -226,7 +226,8 @@ test('studio tab wiring: the Notes tab loads the workbench', () => {
 
 test('reader wiring: sidecar loads at boot and marks render on all three surfaces', () => {
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
-  assert.match(html, /await Promise\.all\(\[loadData\(\), loadPools\(\), loadNotes\(\)/);
+  // the notes sidecar loads in the same boot Promise.all as the data and pools (other loaders may sit between)
+  assert.match(html, /await Promise\.all\(\[loadData\(\), loadPools\(\),[^\]]*\bloadNotes\(\)/);
   assert.match(html, /prepData\(d\);\s*initNotes\(\);/);
   assert.match(html, /function lineNotesHTML\(p, bi, li\)/);
   assert.match(html, /\$\{lineNotesHTML\(p, bi, li\)\}/);
