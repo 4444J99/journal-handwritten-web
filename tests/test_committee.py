@@ -58,7 +58,8 @@ def dossier(stub: str = STUB_OK, drop: int | None = None) -> str:
 def tree() -> Path:
     """A temporary copy of the committee folder and schema."""
     tmp = Path(tempfile.mkdtemp())
-    shutil.copytree(ROOT / "docs" / "committee", tmp / "docs" / "committee")
+    shutil.copytree(ROOT / cm.PROMPTS, tmp / cm.PROMPTS)   # seats and prompts only: saved dossiers stay out
+    shutil.copy2(ROOT / cm.SEATS, tmp / cm.SEATS)
     return tmp
 
 
@@ -78,6 +79,8 @@ class Yaml(unittest.TestCase):
     def test_escaped_quotes_and_commas_in_flow_lists(self):
         self.assertEqual(cm.parse_yaml('a: ["A \\"quoted, title\\"", "Other"]\n'), {"a": ['A "quoted, title"', "Other"]})
         self.assertEqual(cm.parse_yaml("a: ['it''s, here', \"b\"]\n"), {"a": ["it's, here", "b"]})
+        self.assertEqual(cm.parse_yaml('a: ["A \\"quoted # title\\"", "Other"]  # note\n'), {"a": ['A "quoted # title"', "Other"]})
+        self.assertEqual(cm.parse_yaml('a: "x \\\\" # trailing\n'), {"a": "x \\"})
         for bad in ('a: ["open, "b"]\n', 'a: "x" y"\n', 'a: "x\n', "a: 'x' y'\n", 'a: "bad \\n escape"\n'):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 cm.parse_yaml(bad)

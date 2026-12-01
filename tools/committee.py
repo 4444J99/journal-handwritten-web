@@ -112,12 +112,14 @@ def yaml_stub(text: str) -> str:
 
 # ------------------------------------------------------------------ YAML subset
 def _strip_comment(line: str) -> str:
-    q = None
+    q, esc = None, False
     for i, ch in enumerate(line):
         if q:
-            if ch == "\\" and q == '"':
-                continue
-            if ch == q:
+            if esc:
+                esc = False
+            elif ch == "\\" and q == '"':
+                esc = True
+            elif ch == q:
                 q = None
         elif ch in "\"'":
             q = ch
