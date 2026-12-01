@@ -308,6 +308,8 @@ class Follows(Root):
         import posting_log as log
         cls.fp, cls.log = fp, log
         cls.inp = fp.Inputs(ROOT, DB)
+        # diary2 holds a copied passage: the author's clearance (#409) keeps it in these queues
+        cls.inp.db.setdefault("decisions", {})["quoted-diary2"] = {"choice": "post"}
         cls.order = cls.inp.order
         cls.real_posted_pages = staticmethod(fp.posted_pages)
 
