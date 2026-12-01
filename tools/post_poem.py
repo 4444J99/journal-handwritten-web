@@ -554,8 +554,9 @@ def name_scan(out):
     return dict(hits=sorted(set(hits)), fonts_checked=checked, unchecked=unchecked, undecodable=undecodable, reason=reason)
 
 
-# a 'Scans:' clause is guarded when its template literal is the branch of a condition: `cond ? `Scans: ...` or `cond && `Scans: ...`
-SCANS_GUARD_RE = re.compile(r"(?:\?|&&)\s*\(?\s*$")
+# a 'Scans:' clause is guarded when its template literal is the branch taken only when source parts exist:
+# `<list>.length ? `, `<list>.length > 0 ? `, `<list>.length !== 0 && `, or `pv.repo|commit|path ? ` directly before it
+SCANS_GUARD_RE = re.compile(r"(?<![!\w.])(?:\w+\.length(?:\s*>\s*0|\s*!==?\s*0)?|pv\.(?:repo|commit|path))\s*\)?\s*(?:\?|&&)\s*\(?\s*$")
 
 
 def scans_line_unguarded(plain):

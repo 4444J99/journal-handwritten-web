@@ -148,6 +148,10 @@ class Site(unittest.TestCase):
                         "x = src.length && `Scans: ${a}`"):
             self.assertFalse(pa.post_poem.scans_line_unguarded(guarded), guarded)
         self.assertTrue(pa.post_poem.scans_line_unguarded("a = (src.length ? `Scans: x` : ''); b = `Scans: ${repoLink}`"))
+        # a condition that renders the clause when the parts are absent is not a guard
+        for wrong in ("x = src.length === 0 ? `Scans: ${a}` : ''", "x = !src.length ? `Scans: ${a}` : ''",
+                      "x = true ? `Scans: ${a}` : ''"):
+            self.assertTrue(pa.post_poem.scans_line_unguarded(wrong), wrong)
 
     def test_report_has_no_line_text(self):
         write_site(self.d, [self.pub_page(["a note"])], [{"id": "p9"}], {})
