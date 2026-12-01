@@ -37,7 +37,9 @@ A marker's date is its own text when that is `YYYY-MM-DD`, else the day the file
 Until something is posted the schedule slips a day at a time. Each `queue` run moves the
 unposted packages it no longer slates (an earlier date for the same page, or past the new
 count) to `<out-root>/_superseded/<start>/`, intact, so every page has one dated folder. A
-folder holding `POSTED`, or one the tool did not build, is never moved.
+folder holding `POSTED`, one for a page already in `posted.json`, or one the tool did not
+build, is never moved; an existing archive is never overwritten (a repeat is `vf-NNNN-2`). A
+`POSTED` marker in a retired folder still counts, for both `queue` and `posted`.
 
 ## The package
 
