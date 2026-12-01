@@ -24,6 +24,7 @@ import build_public
 import post_poem as posting
 import release_contract
 import script_realizations
+import short_links
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_RECORD = "docs/chats/2026-11-05-local-session-finish-and-launch.md"
@@ -253,6 +254,8 @@ def expected_files(src, result):
         names.add("data/search.json")  # the search index of the released data (tools/search_index.py, #258)
     if result.get("feed") is not None:
         names.update({"feed.xml", "sitemap.xml"})  # the released pieces' Atom feed and sitemap (tools/feeds.py, #281)
+    if result.get("links"):
+        names.update(short_links.files(result["links"]))  # short links and links/index.html (tools/short_links.py, #316)
     if result.get("cards"):
         names.add("data/cards.json")  # the released pages' facsimile cards (JHW #251)
     for pid in result["pages"]:
