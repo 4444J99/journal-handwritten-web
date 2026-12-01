@@ -67,7 +67,7 @@ module only fixes and tests the method.
 |---|---|---|
 | `pitchmarks.py` | `pitch_marks`, `mean_f0` | Finds F0 by normalised autocorrelation (60–400 Hz). Voiced regions get one mark per period, at the largest-magnitude sample. Unvoiced regions get a mark every 10 ms. Uses no GPL tools. |
 | `cut_diphones.py` | `cut_diphones`, `build_bank` | Cuts each unit from the middle of phone 1, through the boundary, to the middle of phone 2. A stop's cut point is 35% into the stop, inside the closure. Each unit stores its marks, voiced flags, F0 and source take. The first occurrence of a unit wins. |
-| Engine step 7 | `td_psola` | Uses two-period Hann grains centred on the analysis marks. Synthesis marks are spaced at the target period. Grains repeat or drop to reach the target duration. |
+| Engine step 7 | `td_psola` | Uses two-period Hann grains centred on the analysis marks. Synthesis marks are spaced at the target period. Grains repeat or drop to reach the target duration. Each half of a diphone is stretched to its own phone's planned share, so the stored boundary lands where the plan puts it. |
 | Engine step 8 | `join` | Equal-power crossfade. The overlap starts at 10 ms and moves within one pitch period, held to 5–20 ms, to where the two signals correlate best. |
 | Engine step 6 | `plan` | Prosody, listed after this table. |
 | Engine steps 1–5, 9, 11 | `Voice.render` | Runs the steps listed under "How a line is rendered". Returns the buffer, the timing map and any warnings. |
@@ -88,7 +88,7 @@ module only fixes and tests the method.
 
 1. Parses the `.vmk` markup.
 2. Refuses any unknown word. It never guesses a pronunciation.
-3. Splits the line into phrases at pauses, and into runs of one mode inside each phrase.
+3. Splits the line into phrases at pauses, and into runs of one mode inside each phrase. Every pause adds its silence, including one before the first word and pauses in a row.
 4. In Red Room runs, applies the reverser rules, including lexicon `rev` overrides.
 5. Builds each run as `pau`–first … last–`pau`.
 6. Resolves the units. Mirror is `reverse(forward[Y-X])`, with the pitch marks reflected.
