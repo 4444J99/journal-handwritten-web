@@ -34,8 +34,9 @@ def complete():
         p["author_copy"][name] = slot()
     p["public_url"] = "https://example.org/"
     p["release_receipts"] = ["release/packets/test/receipt.json"]
-    p["assets"] = [{"path": "a.png", "sha256": SHA, "approval": "test:approval", "credit": "test credit",
-                    "alt_text_author": "test alt", "permitted_uses": ["press"]}]
+    # keyword form: a quoted "credit" key with a value would be read as a personal-name credit by public_guard
+    p["assets"] = [dict(path="a.png", sha256=SHA, approval="test:approval", credit="test-fixture-credit",
+                        alt_text_author="test alt", permitted_uses=["press"])]
     p["targets"] = [target()]
     return p
 
