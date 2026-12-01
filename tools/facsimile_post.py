@@ -72,6 +72,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import textwrap
 import unicodedata
 from pathlib import Path
@@ -778,19 +779,24 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
         raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4); "
                       "remove it from the inputs (release/facsimile/set-C.json, the chronology, the weather cache)")
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in [p for p in out_dir.glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name)] + [out_dir / n for n in OUTPUT_NAMES]:
-        if old.is_file():
-            old.unlink()
-    files = []
-    for i, s in enumerate(slides):
-        p = out_dir / f"{vf}_{i + 1:02d}.jpg"
-        save_jpeg(s, p)
-        files.append(p)
-    leaks = [p.name for p in files if names_music_project(p.read_bytes())]
-    if leaks:
-        for p in files:
-            p.unlink()
-        raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4)")
+    # Slides are encoded in a staging folder beside out_dir and checked there, so a refusal leaves an
+    # earlier package in out_dir exactly as it was; only then is the old package replaced.
+    with tempfile.TemporaryDirectory(dir=out_dir.parent, prefix=f".{out_dir.name}-staging-") as staging:
+        staged = []
+        for i, s in enumerate(slides):
+            p = Path(staging) / f"{vf}_{i + 1:02d}.jpg"
+            save_jpeg(s, p)
+            staged.append(p)
+        leaks = [p.name for p in staged if names_music_project(p.read_bytes())]
+        if leaks:
+            raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4)")
+        for old in [p for p in out_dir.glob("vf-*_*.jpg") if SLIDE_NAME.match(p.name)] + [out_dir / n for n in OUTPUT_NAMES]:
+            if old.is_file():
+                old.unlink()
+        files = []
+        for p in staged:
+            files.append(out_dir / p.name)
+            os.replace(p, files[-1])
     geometry = [{"slide": files[i].name, **g} for i, g in enumerate(geometry)]
     for name, body in texts.items():
         (out_dir / name).write_text(body, encoding="utf-8")

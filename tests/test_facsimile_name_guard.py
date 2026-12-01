@@ -100,13 +100,15 @@ class Build(unittest.TestCase):
             real(img, path)
             Path(path).write_bytes(Path(path).read_bytes() + NAME.encode("utf-16-le"))
 
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(fp, "save_jpeg", leaky):
-            out = Path(d)
-            with self.assertRaises(fp.Refused) as cm:
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "pkg"
+            fp.build(self.inp, "diary1", "2026-11-30", out)   # an earlier package in the folder
+            before = {p.name: p.read_bytes() for p in out.iterdir()}
+            with mock.patch.object(fp, "save_jpeg", leaky), self.assertRaises(fp.Refused) as cm:
                 fp.build(self.inp, "diary1", "2026-11-30", out)
             self.assertIn("vf-0001_01.jpg", str(cm.exception))
-            self.assertEqual(list(out.glob("*.jpg")), [])
-            self.assertFalse((out / "manifest.json").exists())
+            self.assertEqual({p.name: p.read_bytes() for p in out.iterdir()}, before)
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ["pkg"])   # no staging left behind
 
     def test_cli_exits_64_on_refusal(self):
         def change(s):
