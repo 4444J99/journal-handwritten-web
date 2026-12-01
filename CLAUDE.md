@@ -15,6 +15,9 @@ Before a session that touches this project ends, add or update its record in `do
 - Presentation interfaces show the work alone; menus and text hidden until tapped.
 - This work is not ETCETER4 (his music).
 
+## Daily facsimile release
+- Operator page: `docs/release-daily.md` (commands in `docs/facsimile.md`). Commit `release/facsimile/posted.json` after a run that added to it.
+
 ## Checks
 - `python3 tools/check.py` must pass before committing; after an intended content change, `python3 tools/check.py --write`.
 - Checksums are sharded: one `manifest/<path>.sha256` per file in `site/` and `studio/` (see `docs/manifest.md`). Commit the shards with the content; never hand-edit one. `MANIFEST.sha256` is retired: if a rebase brings it back, `git rm` it and run `--write`.
