@@ -80,13 +80,13 @@ class Build(unittest.TestCase):
         self._refuses_and_leaves_folder(self._inputs_with(change), "card.json")
 
     def test_name_in_a_tag_is_refused_before_writing(self):
-        real = fp.tag_set.page_tags
+        real = fp.tags_for   # the five launch tags (#253)
 
         def leaky(*a, **k):
             return list(real(*a, **k)) + ["#" + NAME.upper()]
 
         inp = self.inp
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(fp.tag_set, "page_tags", leaky):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(fp, "tags_for", leaky):
             with self.assertRaises(fp.Refused) as cm:
                 fp.build(inp, "diary1", "2026-11-30", Path(d) / "x")
             self.assertIn("caption.txt", str(cm.exception))
