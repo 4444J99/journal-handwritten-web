@@ -57,7 +57,7 @@ would continue on a second row under a 2 em hanging indent and the sheet is mark
 one column, 2 in two columns), and Chromium sets each line of the widest pieces on one row. The card's seven domains sit in four columns at
 the foot. A long poem continues onto a second sheet, each stanza kept whole where it fits on one.
 
-**Text.** One manuscript line is one printed line, one block one stanza; indentation follows the
+**Text.** One manuscript line is one printed line (an empty one keeps a row's height, as in the reader), one block one stanza; indentation follows the
 reader (0.3 em per leading space). Struck words print as `<del>`, inserted words as raised `<ins>`.
 Uncertain readings keep their marking exactly as the reader draws it
 ([uncertain-readings.md](uncertain-readings.md)): `[[?]]` (and `[[struck: ?]]`, `[[ins: ?]]`) is a
