@@ -21,7 +21,7 @@ Method (per the implementation plan posted on #39, comment 7076011206):
     smallest ink box is at least 8 px high.
 
 Outputs (docs/verification/jhw39/ — not a checksummed dir, so
-MANIFEST.sha256 is untouched):
+the manifest/ shards are untouched):
   - diary1-block0-line0-phone390.png — the line as it appears on a phone
     (exact phone-scale pixels, cropped from the 390 px page render).
   - diary1-block0-line0-phone390-4x.png — the same pixels magnified 4x for
