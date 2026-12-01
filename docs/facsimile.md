@@ -233,6 +233,35 @@ be outside the repository. To adopt a choice, the author's value goes into `card
 Tests: `tests/test_facsimile_palette.py` (the file against the decisions, refusal of malformed files,
 the sliver rule, where each colour lands, the option samples and their determinism).
 
+## Profile grid preview (`tools/grid_preview.py`, #47)
+
+The author asked to see cover tiles side by side as a grid, to judge whether the account reads as one
+recognizable look (#47). The tool mocks up the profile grid of the posted pages and the next ones in
+notebook order (flagged pages held, as the queue holds them), once per frame option, and chooses none
+(`"chosen": null` in the manifest):
+
+```
+python3 tools/grid_preview.py --out OUTSIDE_REPO/grid [--count 9] [--start PAGE] [--pages P1,P2,...]
+```
+
+| Option | Post | Look |
+|---|---|---|
+| `grey-4x5` | 1080 x 1350 | flat mid grey `rgb(128,128,128)`, soft shadow (offset 0/12 px, blur 18, 45%): as page 1 was posted on 2026-11-30 (#253) |
+| `grey-1x1` | 1080 x 1080 | the same look on the square |
+| `treatment-9` | 1080 x 1080 | the full-page slide this tool's packages carry today |
+
+Each grid has three columns, newest first; each tile is the centred 3:4 crop the profile grid has
+shown since early 2025 (a web-sourced fact, not Instagram's documentation). The page sits inside a
+90 px margin and is never drawn above its true size. The output is `index.html` (the grids, a key of
+grid position, id and page, and how many pixels of each page fall outside its tile on each side),
+`sheet.jpg`, `<option>/grid.jpg`, `<option>/vf-NNNN.jpg` (the full post each tile is cut from) and
+`manifest.json`. `--out` must be outside the repository. Text output carries option values, ids and
+page ids only; a file that would carry a line of a poem is refused (exit 64). The lighter gate is not
+run here, so a page the queue would skip for a failed check can appear in the grid.
+
+Tests: `tests/test_grid_preview.py` (the crop and shadow geometry, page selection, the build, its
+determinism and refusals).
+
 ## Card layout (issue #248)
 
 Seven domains, one card slide each, 7 to 12 fields a card, one fact a line, unknowns printed as
