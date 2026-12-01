@@ -12,7 +12,7 @@ and no labels. Nothing is written on screen except, on demand, the unit names (s
     node proto/alive/serve.mjs --port 8765        # prints http://127.0.0.1:8765/ ; --port 0 picks a free port
     open "http://127.0.0.1:8765/?city=p001"
 
-`serve.mjs` binds 127.0.0.1, answers GET/HEAD only and serves a whitelist: `index.html`, `alive.js`, `atoms-p001.json`,
+`serve.mjs` binds 127.0.0.1, answers GET/HEAD only and serves a whitelist: `index.html`, `alive.js`, `visit.mjs`, `atoms-p001.json`,
 `rules-diary1.json`, `city-all58.json` (all in this folder), `site/img/p/diary1.jpg` and `site/img/i/<page>.jpg`.
 Anything else is a 404; `..`, encoded separators, NUL bytes and symlinks leaving the repository are refused (400/403).
 Unlike the brief's "site/data" wording it does not serve `site/data/j.json` or `studio/data/review.json`: the page does not
@@ -30,20 +30,46 @@ writes only those two files; no line text is written to them).
 | `city` | `p001` (default), `all58` | `p001`: one building in the local prototype. `all58`: the 58 complete pieces (group g==1 in `studio/data/review.json`), in journal page order. Private, local only. |
 | `view` | `architecture` (default), `spiral`, `reading` | starting view. `reading` always shows p001. |
 | `unit` | architecture: `poem stanza line word glyph`; spiral: `line page` | pins the unit (architecture) or sets the spiral mode. |
-| `seed` | integer (default 1) | seed of the reading animation's PRNG |
+| `seed` | integer | seed of the reading animation's PRNG. Given (or with `t`), the load is deterministic and uses the neutral visit parameters; absent, every load draws a fresh seed (see "Every visit different") |
 | `t` | seconds | freezes the reading animation at simulated time `t`, simulated from 0 in fixed 1/30 s steps; the frame is identical on every load |
+| `hour`, `doy`, `visit` | 0..24, 1..366, 1.. | override the clock, the day of the year and the visit number (also in a deterministic load), to reproduce a visit |
+| `motion` | `1` | opt in to device tilt (the first touch asks for permission on iOS) |
+
+## Every visit different
+
+`visit.mjs` (pure functions, unit-tested in `tests/test_alive_visit.mjs`) turns signals that need no permission into numbers the
+reading animation already had; it writes no text and adds no picture that is not a crop of the scan.
+
+| signal | source | what it changes |
+|---|---|---|
+| seed | a fresh random seed per load (hash of visit, day, minute and `Math.random`) | the whole sprite sequence |
+| time of day | the viewer's clock: `cos(2π(hour-13)/24)`, +1 at 13:00, -1 at 01:00 | sprite target 320..480 (400 neutral), ramp 9..15 s, lifetime x0.8..1.2: fuller and quicker by day, sparser and slower at night |
+| season | the viewer's calendar: `cos(2π(doy-172)/365.25)` | rotation spread of the near-upright sprites x0.7..1.3: wider in summer |
+| return visits | `localStorage` `alive.visits` `{n, last}`; a load 30 min or more after the previous one is a new visit | over 12 visits the share of whole-line sprites falls from 0.18 to 0.09 and glyph sprites rise from 0.30 to 0.39 |
+| dwell | simulated time in READING | after 60 s the lifetime of new sprites grows smoothly to x1.5 at 180 s (a calmer field) |
+| tap on a word | the reading column | up to 24 sprites of that word's own crop and its glyph crops, placed in the dead space on the tapped side (a tap between words releases the line and its words); same keep-out rule; nothing under reduced motion |
+| movement (opt-in) | `deviceorientation` with `?motion=1` | the field shifts with tilt, larger sprites more, by at most half the keep-out margin, so it never reaches the column |
+
+A load that names `seed` or `t` uses the neutral values (the constants the prototype had before) and touches no storage, so
+frozen frames are unchanged; this was checked against the previous prototype (identical sprite lists for `seed=7&t=10`,
+`seed=3&t=40`, `t=14`). When storage is blocked the visit counts as the first. If `visit.mjs` fails to load, the neutral
+values stay in force and the failure is listed in `state().failed`.
+
+Not built: location and weather (they need a permission prompt and a network request, and this prototype makes no request beyond
+its own origin), microphone and ambient light, and the concordance bloom (crops of the same word from other pages), which stays
+undecided. The tap bloom uses only the tapped word itself.
 
 ## Test hooks: `window.__alive`
 
 `ready` (true once every piece's atlas is built; `document.body.dataset.ready` is set too), `setView(v)`,
 `setUnit(u|null)`, `setSpiralUnit('line'|'page')`, `setTime(t)` (freezes and re-simulates from 0), `state()`, `sourcesUsed()`,
 plus helpers used by the verifier: `spriteGeoms()`, `regionsRead()`, `allowedBoxes()`, `zoomToFloorPx(px)`, `setCamera(x,y,z)`,
-`focus(id)`, `fit()`, `buildings()`, `tap(x,y)`, `render()`, `atlasLeak()` (per p001 line: atlas pixels with non-zero alpha
+`focus(id)`, `fit()`, `buildings()`, `tap(x,y)`, `tilt(beta,gamma)`, `wordRects()` (p001 word boxes on screen in READING), `render()`, `atlasLeak()` (per p001 line: atlas pixels with non-zero alpha
 outside the line's region, which must be 0, and inside it) and `lineRegions()` (the region polygons as loaded).
 
 - `state()` returns `{view, city, pinned, unit, zoom, floorPx, cam, selectorOpen, time, frozen, reduced, animating, frames,
   dark, sprites:[{piece:'p001', source:'line'|'word'|'glyph', blockId, lineIndex}], spriteCount, spriteSources:{line,word,glyph}, keepOut,
-  viewport, pieces, readyPieces, failed}`. `unit` is the effective unit (the pinned one, else the zoom-driven one, clamped to
+  viewport, pieces, readyPieces, failed, visit:{deterministic, seed, hour, doy, visit, params}, motion:{optIn,x,y}, blooms, bloomSprites}`. `unit` is the effective unit (the pinned one, else the zoom-driven one, clamped to
   what the nearest building has). `frames` counts requestAnimationFrame callbacks.
 - `sourcesUsed()` lists the distinct line ids (`diary1-<block>-<line>`) the live sprites were cut from.
 - `spriteGeoms()` gives, per live sprite, its crop box in page pixels, the box of the line it belongs to and its rotated
@@ -126,7 +152,7 @@ without a jump); it pauses while `document.hidden`. `prefers-reduced-motion: red
 14 s) and never animates. Measured on the canvas (seed 7, 1280x800, light and dark): the mean luminance moves by at most 0.04 of 255 per 1/30 s step
 and at most 0.3 over 1/3 s in the t=10..11.5 s window, and by at most about 1.1 between samples 0.5 s apart over t=0..30 s
 (the ramp); total drift from empty to dense is about 12 of 255 (light) and 13 of 255 (dark). No strobing.
-Escape or a tap on dead space returns to the previous view; a tap on the column does nothing.
+Escape or a tap on dead space returns to the previous view; a tap on a word or line in the column releases its own crops beside the column (see "Every visit different").
 
 Only p001 has reading content in this prototype. Other buildings never open READING.
 

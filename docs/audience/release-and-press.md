@@ -117,6 +117,26 @@ These are empty inputs, not drafted promotional language:
 
 The integrated T06 decision register should hold the account/email/contact selection, whether full scans are permitted for a particular output, caption/hashtag template, weekly slot/reply capacity, and optional press milestone. T03 retains release/clearance decisions; T07 retains asset production. Do not duplicate these as a second set of author approvals.
 
+### Checking the packet
+
+`tools/press_readiness.py` checks a packet against sections 3 to 5 (#43). Start one from the
+committed empty template and fill it by hand; the filled file is git-ignored because it holds
+the contact route.
+
+```sh
+cp release/press/press-packet.template.json release/press/press-packet.json
+python3 tools/press_readiness.py                       # text report; exit 0 complete, 3 incomplete
+python3 tools/press_readiness.py --assets-root DIR     # also verify each asset's SHA-256
+```
+
+It reports, by field name only: author-copy slots that are missing or have no
+`author_source`/`decided_at`; a missing `https` public URL or cleared release receipt; assets
+lacking a hash, approval, credit, author alt text or permitted uses; and each outlet held
+against the criteria table (coverage evidence and official route with check dates, fee status
+`none`, coverage form, and an author priority other than `hold`). It also prints the number of
+facsimiles recorded in `release/facsimile/posted.json`, as a fact and not a trigger. It writes
+no copy, picks no outlet, and always returns `may_contact: false`.
+
 ## 6. Disposition and residual dependencies
 
 **#43 — preparation completed in this draft; milestone proposed; execution unresolved.** The task now has concrete entry criteria, target qualification fields, asset intake, author-copy placeholders, and release/production interfaces. The issue should remain open pending author choices and the later authorized milestone. No closure, pitch, submission, purchase, or press announcement occurs.
