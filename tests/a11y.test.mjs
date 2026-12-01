@@ -194,18 +194,24 @@ test('reader: names, contrast, motion, focus, keyboard paths and metadata alt te
           return imgs.map(i => i.src).join(' ');
         };
         const first = await checkAlts('journal scan');
+        const firstHash = await ev('location.hash');
         await audit(at('journal scan'));
-        // The journal opens where the reader last was, which can be the last spread; there ArrowRight has
-        // nowhere to go, so ArrowLeft must turn and ArrowRight must come back.
+        // The journal opens where the reader last was, which can be the last piece; there ArrowRight has
+        // nowhere to go, so ArrowLeft must move and ArrowRight must come back. Moving between two pieces
+        // on the same notebook page keeps the scan image while changing the piece address (#294).
+        const stateAfter = async where => ({img: await checkAlts(where), hash: await ev('location.hash')});
+        const moved = (a, b) => a.img !== b.img || a.hash !== b.hash;
+        const start = {img: first, hash: firstHash};
         await key('ArrowRight'); await sleep(600);
-        if (await checkAlts('journal after ArrowRight') !== first) {
+        const afterRight = await stateAfter('journal after ArrowRight');
+        if (moved(afterRight, start)) {
           await key('ArrowLeft'); await sleep(600);
-          assert.equal(await checkAlts('journal after ArrowLeft'), first, at('ArrowLeft turns back'));
+          assert.deepEqual(await stateAfter('journal after ArrowLeft'), start, at('ArrowLeft turns back'));
         } else {
           await key('ArrowLeft'); await sleep(600);
-          assert.notEqual(await checkAlts('journal after ArrowLeft'), first, at('at the last spread, ArrowLeft turns the page'));
+          assert.ok(moved(await stateAfter('journal after ArrowLeft'), start), at('at the last piece, ArrowLeft moves back'));
           await key('ArrowRight'); await sleep(600);
-          assert.equal(await checkAlts('journal after ArrowRight'), first, at('ArrowRight turns forward again'));
+          assert.deepEqual(await stateAfter('journal after ArrowRight'), start, at('ArrowRight moves forward again'));
         }
         await focusWalk(at('journal scan'));
 

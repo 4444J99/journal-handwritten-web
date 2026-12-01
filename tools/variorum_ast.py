@@ -107,23 +107,33 @@ class Enricher:
             phones = pronouncing.phones_for_word(clean) if clean else []
         except Exception:
             phones = []
-        if phones and self.pyphen_dic is not None:
-            stresses = pronouncing.stresses(phones[0])
-            parts = self.pyphen_dic.inserted(word).split("-")
-            if len(parts) != len(stresses):
-                parts = [word] if len(stresses) == 1 else self.pyphen_dic.inserted(word).split("-")
-            return [
-                {
-                    "id": f"s{i + 1}",
-                    "text": parts[i] if i < len(parts) else "",
-                    "stress": "/" if (i < len(stresses) and stresses[i] in ("1", "2")) else "u",
-                }
-                for i in range(max(len(parts), len(stresses)))
-            ]
-        if self.pyphen_dic is not None:
-            parts = self.pyphen_dic.inserted(word).split("-")
-            return [{"id": f"s{i + 1}", "text": p, "stress": "?"} for i, p in enumerate(parts)]
-        return [{"id": "s1", "text": word, "stress": "?"}]
+        if self.pyphen_dic is None:
+            return [{"id": "s1", "text": word, "stress": "?"}]
+        parts = self.split(word)
+        stresses = pronouncing.stresses(phones[0]) if phones else ""
+        if stresses and len(stresses) == 1:
+            parts = [word]
+        # Stress is attached only when CMU's syllable count matches the split;
+        # otherwise the split is kept and stress is "?", never padded with
+        # empty syllables (a syllable must cover characters of the word: the
+        # grammar addresses .s<n>.C<nn> inside it, JHW #200 R4).
+        aligned = bool(stresses) and len(stresses) == len(parts)
+        return [
+            {
+                "id": f"s{i + 1}",
+                "text": part,
+                "stress": ("/" if stresses[i] in ("1", "2") else "u") if aligned else "?",
+            }
+            for i, part in enumerate(parts)
+        ]
+
+    def split(self, word):
+        """pyphen's break positions applied to the word itself, so the parts
+        always concatenate back to the word exactly (an internal hyphen stays
+        in the part before it; no part is empty)."""
+        cuts = sorted({p for p in self.pyphen_dic.positions(word) if 0 < p < len(word)})
+        bounds = [0, *cuts, len(word)]
+        return [word[a:b] for a, b in zip(bounds, bounds[1:]) if b > a]
 
 
 def _morphemes_for(word_text, overlapping_tokens):

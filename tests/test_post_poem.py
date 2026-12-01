@@ -992,7 +992,10 @@ class BuildTests(Base):
         self.assertIn('<meta name="robots" content="noindex">', html)
         vp = html.index("<meta name=viewport")
         self.assertEqual(html.index('<meta name="robots"'), html.index(">", vp) + 1)
-        self.assertEqual((self.work / "build" / "_headers").read_text(), "/*\n  X-Robots-Tag: noindex\n")
+        # noindex for every path; the only other rule allowed is the immutable cache of the
+        # content-hashed WebP scans (tools/scan_tier.py, #29), present when the tier was built
+        self.assertIn((self.work / "build" / "_headers").read_text(),
+                      ("/*\n  X-Robots-Tag: noindex\n", "/*\n  X-Robots-Tag: noindex\n" + build_public.SCAN_TIER_HEADERS))
         self.assertIn("<title>versforms</title>", html)
         self.assertEqual(re.findall(r"<title>(.*?)</title>", html), ["versforms"])
         self.assertNotIn("WARNING  visible title", self.out)

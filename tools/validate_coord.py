@@ -111,6 +111,44 @@ def resolve(ast, text):
     return word, node
 
 
+def subword_span_errors(word):
+    """Sub-word span bounds (rule R4 of the #200 draft).
+
+    Syllables, when present, partition the word: each is non-empty, ids run
+    s1.., and their texts concatenate to the word exactly, so ``.s<n>.C<nn>``
+    always lands on a character of the word. A morpheme carrying a
+    ``char_span`` must lie inside the word, match the surface slice and
+    continue where the previous one ended. Morphemes without ``char_span``
+    are canonical segments (MorphSeg) and are not position-checked.
+    """
+    errors = []
+    text = word["text"]
+    syllables = word.get("syllables") or []
+    for j, s in enumerate(syllables, start=1):
+        if s.get("id") != f"s{j}":
+            errors.append(f"word {word.get('coord')}: syllable id {s.get('id')!r} != s{j}")
+        if not s.get("text"):
+            errors.append(f"word {word.get('coord')}.s{j}: empty syllable")
+    if syllables and "".join(s.get("text") or "" for s in syllables) != text:
+        errors.append(f"word {word.get('coord')}: syllables do not concatenate to the word")
+    pos = 0
+    for j, m in enumerate(word.get("morphemes") or [], start=1):
+        if m.get("id") != f"m{j}":
+            errors.append(f"word {word.get('coord')}: morpheme id {m.get('id')!r} != m{j}")
+        span = m.get("char_span")
+        if span is None:
+            continue
+        a, b = span
+        if not (0 <= a < b <= len(text)):
+            errors.append(f"word {word.get('coord')}.m{j}: char_span {span} out of bounds")
+        elif text[a:b] != m.get("text"):
+            errors.append(f"word {word.get('coord')}.m{j}: char_span {span} does not match its text")
+        if a != pos:
+            errors.append(f"word {word.get('coord')}.m{j}: char_span {span} is not contiguous")
+        pos = b
+    return errors
+
+
 def validate_ast(ast):
     """Return a list of error strings; empty means the AST is valid."""
     errors = []
@@ -155,6 +193,7 @@ def validate_ast(ast):
             seen_S.add(s_no)
             if len(word["chars"]) != len(word["text"]):
                 errors.append(f"word {word['text']!r}: chars {len(word['chars'])} != text length {len(word['text'])}")
+            errors += subword_span_errors(word)
             for j, p in enumerate(word["punct"], start=1):
                 if p["id"] != f"p{j}":
                     errors.append(f"word {word['text']!r}: punct id {p['id']!r} != p{j}")
