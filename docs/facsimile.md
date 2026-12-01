@@ -132,7 +132,8 @@ repository scan `site/img/p/<page>.jpg` and is never scaled above its true size.
 
 The colours are data, not code. `facsimile_post.load_palette()` reads and checks the file (every
 colour `[r, g, b]` in 0..255, offsets 1..64 px, the sliver inside the shared colour, one card sliver
-per domain, the defaults among the listed options) and refuses a malformed one; the package's
+per domain, `card_set.options` an object whose `background` and `frame` lists are non-empty and include
+the defaults) and refuses a malformed one; the package's
 `manifest.json` records the file's sha256 among the inputs. The author's rules (decisions.md, Look
 and Card, 2026-11-29) become two sets, each with one shared colour (`frame`) drawn as a hard offset
 shadow, and a smaller `sliver` for each slide that is a subset of its set:
