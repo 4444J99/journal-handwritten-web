@@ -1145,6 +1145,24 @@ function renderDecisions() {
   }
   root.append(vc);
 
+  // JHW #409: a page holding a copied passage is held from the facsimile queue and the hand-off
+  // batch until the author records quoted-<page> = post here. The card names each source as
+  // transcribed; it decides nothing.
+  const quoted = quotedPages();
+  if (quoted.length) {
+    root.append(h('div', { class: 'dsec', 'data-card': 'sec-quoted' }, 'Pages with copied passages'));
+    const qc = h('div', { class: 'dcard' }, h('h3', null, 'Post / hold (held until Post)'));
+    for (const q of quoted) {
+      const p = S.pages.get(q.page);
+      const img = h('img', { src: p.thumb, alt: q.page, loading: 'lazy' }); img.addEventListener('click', () => openViewer(q.page));
+      qc.append(h('div', { class: 'vis', 'data-page': q.page }, img, h('div', null,
+        h('div', { class: 'dctx', style: 'margin:0' }, h('button', { type: 'button', onclick: () => goPage(q.page) }, q.page),
+          h('span', { class: 'qsrc', style: 'font-size:13px' }, q.sources.join(' · '))),
+        dbody('quoted-' + q.page, [['post', 'Post'], ['hold', 'Hold']], null, true))));
+    }
+    root.append(qc);
+  }
+
   root.append(h('div', { class: 'dsec' }, 'Release'));
   root.append(dcard('release-numbering', 'Release numbering', [], [['fixed', 'Fixed in advance'], ['as-posted', 'Assigned as each posts']]));
   root.append(dcard('participation', 'Participation', [], [['counts', 'Counts toward the 100'], ['around', 'Sits around it'], ['undecided', 'Undecided']]));
@@ -1155,6 +1173,25 @@ function renderDecisions() {
   // 2026-11-29 (#207), so whether Reserve poems count toward the 100 no
   // longer arises. A stored answer stays in the database untouched.
   updateDecisions();
+}
+
+// The pages whose current text holds a copied passage ([[quoted passage: SOURCE; ..]]), in page
+// order, with each source up to its first semicolon (as tools/prosody.py quoted_sources reads it).
+function quotedPages() {
+  const out = [];
+  for (const pg of S.data.pages) {
+    const sources = [];
+    for (const b of pg.blocks) for (const l of b.lines || []) {
+      const r = rv(l.id);
+      const tx = r && r.status === 'corrected' ? r.text : l.tx;
+      for (const m of String(tx || '').matchAll(/\[\[quoted passage:\s*([^\]]*?)\s*\]\]/g)) {
+        const src = m[1].split(';')[0].trim();
+        if (src && !sources.includes(src)) sources.push(src);
+      }
+    }
+    if (sources.length) out.push({ page: pg.id, sources });
+  }
+  return out;
 }
 
 function dcard(key, title, pages, choices, lines) {

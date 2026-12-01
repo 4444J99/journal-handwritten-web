@@ -1,0 +1,212 @@
+"""Pages holding copied passages are held until the author clears each (journal-handwritten-web #409).
+
+The author decided (2026-10-26) that copied passages are his to review before release, and #253 left
+the pages with copied passages for him to check. The queue, the hand-off batch and the notebook map
+read the hold; only his Studio decision quoted-<page> = "post" lifts it.
+"""
+import contextlib
+import io
+import json
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import facsimile_batch as fb  # noqa: E402
+import facsimile_post as fp  # noqa: E402
+import notebook_map  # noqa: E402
+import prosody  # noqa: E402
+
+DB = ROOT / "exports" / "studio-db-delta-2026-11-14"
+QUOTED = "diary2"      # the first page in notebook order that holds a copied passage
+PLAIN = "diary2a"      # the page after it, which holds none
+
+
+def quiet(fn, *a, **kw):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        res = fn(*a, **kw)
+    return res, out.getvalue(), err.getvalue()
+
+
+def export_with(tmp: Path, decisions: dict) -> Path:
+    """A copy of the delta export with extra Studio decisions ({key: choice})."""
+    db = tmp / "db"
+    shutil.copytree(DB, db)
+    for key, choice in decisions.items():
+        (db / "decisions" / f"{key}.json").write_text(json.dumps({"choice": choice, "at": "2026-12-01T00:00:00Z"}))
+    return db
+
+
+def copied_words(inp: fp.Inputs, page_id: str) -> list[str]:
+    """What follows the source in each copied-passage marker on the page (the part never shown)."""
+    out = []
+    for ls in fp.page_blocks(inp, page_id):
+        for ln in ls:
+            for m in re.finditer(r"\[\[quoted passage:\s*([^\]]*?)\s*\]\]", fp.line_text(inp, ln)[0]):
+                rest = m.group(1).split(";", 1)[1:] if ";" in m.group(1) else []
+                out += [r.strip() for r in rest if len(r.strip()) >= 8]
+    return out
+
+
+class Detection(unittest.TestCase):
+    def test_the_fixture_pages(self):
+        inp = fp.Inputs(ROOT, DB)
+        self.assertTrue(fp.quoted_on(inp, QUOTED))
+        self.assertEqual(fp.quoted_on(inp, PLAIN), [])
+        self.assertNotIn(QUOTED, inp.flagged)
+        self.assertEqual(inp.order.index(QUOTED) + 1, inp.order.index(PLAIN))
+
+    def test_sources_match_the_card(self):
+        inp = fp.Inputs(ROOT, DB)
+        self.assertEqual(fp.quoted_on(inp, QUOTED),
+                         prosody.page_quoted_sources(inp.canon, inp.reviews, QUOTED))
+        reason = fp.quoted_reason(fp.quoted_on(inp, QUOTED))
+        self.assertTrue(reason.startswith("copied passage, held until the author clears it ("))
+        for words in copied_words(inp, QUOTED):
+            self.assertNotIn(words, reason)
+
+    def test_only_post_clears(self):
+        with tempfile.TemporaryDirectory() as d:
+            for choice, held in (("post", False), ("withhold", True), ("public", True), ("", True)):
+                db = export_with(Path(d) / (choice or "empty"), {f"quoted-{QUOTED}": choice})
+                inp = fp.Inputs(ROOT, db)
+                self.assertEqual(fp.quoted_hold(inp, QUOTED) is not None, held, choice)
+        self.assertIsNotNone(fp.quoted_hold(fp.Inputs(ROOT, DB), QUOTED))      # no decision
+        self.assertIsNotNone(fp.quoted_hold(fp.Inputs(ROOT, None), QUOTED))    # no export
+        self.assertIsNone(fp.quoted_hold(fp.Inputs(ROOT, None), PLAIN))        # nothing to hold
+
+    def test_every_real_quoted_page_is_held_without_a_decision(self):
+        inp = fp.Inputs(ROOT, None)
+        rows = fp.quoted_pages(inp)
+        self.assertTrue(rows)
+        self.assertTrue(all(r["held"] and r["decision"] is None for r in rows))
+        self.assertEqual([r["page"] for r in rows], [p for p in inp.order if fp.quoted_on(inp, p)])
+        self.assertEqual(rows[0]["page"], QUOTED)
+
+
+class Queue(unittest.TestCase):
+    def test_held_without_a_decision_and_the_next_page_takes_the_slot(self):
+        with tempfile.TemporaryDirectory() as d:
+            res, _, _ = quiet(fp.queue, fp.Inputs(ROOT, DB), "2026-12-02", 2, 2, Path(d))
+            pages = [s["page"] for s in res["slots"]]
+            self.assertNotIn(QUOTED, pages)
+            self.assertEqual(pages[0], PLAIN)
+            skip = [s for s in res["skipped"] if s["page"] == QUOTED]
+            self.assertEqual(len(skip), 1)
+            self.assertTrue(skip[0]["reason"].startswith("copied passage, held until the author clears it"))
+            self.assertNotIn("dir", skip[0])            # held pages are not built
+            self.assertFalse(any(Path(d).glob(f"*/{fp.Inputs(ROOT, DB).vf(QUOTED)}")))
+
+    def test_slated_once_the_author_clears_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            db = export_with(Path(d), {f"quoted-{QUOTED}": "post"})
+            res, _, _ = quiet(fp.queue, fp.Inputs(ROOT, db), "2026-12-02", 2, 2, Path(d) / "posts")
+            self.assertEqual([s["page"] for s in res["slots"]], [QUOTED, PLAIN])
+            self.assertFalse([s for s in res["skipped"] if s["page"] == QUOTED])
+
+    def test_rebuild_queue_reports_the_hold(self):
+        with tempfile.TemporaryDirectory() as d:
+            posts = Path(d) / "posts"
+            inp = fp.Inputs(ROOT, DB)
+            quiet(fp.build, inp, QUOTED, "2026-12-02", posts / "2026-12-02" / inp.vf(QUOTED))
+            res, _, _ = quiet(fp.rebuild_queue, inp, posts)
+            row = [r for r in res["rebuilt"] if r["page"] == QUOTED][0]
+            self.assertTrue(row["held"].startswith("copied passage"))
+
+
+class Batch(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        tmp = Path(cls.tmp.name)
+        cls.cleared = export_with(tmp / "cleared", {f"quoted-{QUOTED}": "post"})
+        cls.posts = tmp / "posts"
+        inp = fp.Inputs(ROOT, cls.cleared)
+        # the page built by hand into the queue's place, as `page` would (gate and limits pass)
+        res, _, _ = quiet(fp.build, inp, QUOTED, "2026-12-02", cls.posts / "2026-12-02" / inp.vf(QUOTED))
+        assert fp.gate.passed(res["gate"]) and fp.gate.limits_passed(res["limits"]), res["gate"]
+        quiet(fp.build, inp, PLAIN, "2026-12-02", cls.posts / "2026-12-02" / inp.vf(PLAIN))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_write_leaves_a_held_page_out(self):
+        for db in (None, DB):
+            out = Path(self.tmp.name) / f"held-{db is None}"
+            res = fb.write(ROOT, self.posts, out, db=db)
+            doc = json.loads((out / "manifest.json").read_text())
+            self.assertEqual([p["page"] for p in doc["posts"]], [PLAIN])
+            self.assertEqual(res["problems"] if db is not None else fb.check(out, db=DB), [])
+
+    def test_write_takes_a_cleared_page_and_check_reads_the_decision(self):
+        out = Path(self.tmp.name) / "cleared-batch"
+        res = fb.write(ROOT, self.posts, out, db=self.cleared)
+        doc = json.loads((out / "manifest.json").read_text())
+        self.assertEqual([p["page"] for p in doc["posts"]], [QUOTED, PLAIN])
+        self.assertEqual(res["problems"], [])
+        self.assertEqual(fb.check(out, db=self.cleared), [])
+        for db in (None, DB):        # no export, or one without his decision: the row fails
+            problems = fb.check(out, db=db)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertTrue(problems[0].startswith(f"post 1: {QUOTED}: copied passage, held"))
+            self.assertEqual("--db" in problems[0], db is None)
+        code, so, _ = quiet(fb.main, ["check", str(out)])
+        self.assertEqual(code, 2)
+        code, so, _ = quiet(fb.main, ["check", str(out), "--db", str(self.cleared)])
+        self.assertEqual((code, so.strip()), (0, "OK"))
+
+    def test_no_copied_words_in_a_problem(self):
+        out = Path(self.tmp.name) / "words-batch"
+        fb.write(ROOT, self.posts, out, db=self.cleared)
+        text = "\n".join(fb.check(out, db=None))
+        for words in copied_words(fp.Inputs(ROOT, None), QUOTED):
+            self.assertNotIn(words, text)
+
+
+class Cli(unittest.TestCase):
+    def test_quoted_lists_and_decides_nothing(self):
+        before = (ROOT / "release" / "facsimile" / "posted.json").read_bytes()
+        with tempfile.TemporaryDirectory() as d:
+            db = export_with(Path(d), {f"quoted-{QUOTED}": "post"})
+            js = Path(d) / "q.json"
+            code, so, _ = quiet(fp.main, ["quoted", "--db", str(db), "--json", str(js)])
+            self.assertEqual(code, 0)
+            rows = json.loads(js.read_text())["pages"]
+            first = rows[0]
+            self.assertEqual((first["page"], first["decision"], first["held"]), (QUOTED, "post", False))
+            self.assertTrue(all(r["held"] for r in rows[1:]))
+            self.assertIn(f"{len(rows)} page(s) hold a copied passage; {len(rows) - 1} held", so)
+            self.assertIn("cleared (post)", so)
+            inp = fp.Inputs(ROOT, None)
+            for r in rows:
+                for words in copied_words(inp, r["page"]):
+                    self.assertNotIn(words, so)
+        self.assertEqual((ROOT / "release" / "facsimile" / "posted.json").read_bytes(), before)
+
+    def test_page_builds_a_held_page_with_a_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, _, err = quiet(fp.main, ["page", QUOTED, "--date", "2026-12-02", "--db", str(DB),
+                                           "--out", str(Path(d) / "pkg")])
+            self.assertIn(code, (0, 2))
+            self.assertIn("note: copied passage, held until the author clears it", err)
+
+
+class Map(unittest.TestCase):
+    def test_copied_column(self):
+        rec = notebook_map.Records(ROOT)
+        rows = {r["page"]: r for r in notebook_map.notebook_rows(rec)}
+        self.assertEqual(rows[QUOTED]["copied"], "held")
+        self.assertEqual(rows[PLAIN]["copied"], "")
+        inp = fp.Inputs(ROOT, None)
+        self.assertEqual({p for p, r in rows.items() if r["copied"]}, {r["page"] for r in fp.quoted_pages(inp)})
+        self.assertEqual(notebook_map.summary(list(rows.values()))["copied"], len(fp.quoted_pages(inp)))
+
+
+if __name__ == "__main__":
+    unittest.main()

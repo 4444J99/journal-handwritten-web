@@ -179,6 +179,18 @@ def quoted_sources(text: str) -> list[str]:
     return out
 
 
+def page_quoted_sources(canon: dict, reviews: dict, page_id: str) -> list[str]:
+    """The sources of every copied passage on a page, in page order, each once (never the copied
+    words). Empty when the page holds no copied passage."""
+    out = []
+    for ls in page_blocks(canon, page_id):
+        for ln in ls:
+            for src in quoted_sources(line_text(reviews, ln)[0]):
+                if src not in out:
+                    out.append(src)
+    return out
+
+
 def page_blocks(canon: dict, page_id: str) -> list[list[dict]]:
     """The page's blocks that hold lines, each a list of line records, in page order."""
     pages = {p["id"]: p for p in canon["pages"]}

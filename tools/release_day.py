@@ -222,13 +222,14 @@ def step_log(out_root: Path, per_day: int) -> list:
     return lines or [tail(proc)]
 
 
-def step_batches(out_root: Path) -> dict:
-    """Step 5. {batch folder: problems} for each POSTS/batch-* folder."""
+def step_batches(out_root: Path, db: Path | None = None) -> dict:
+    """Step 5. {batch folder: problems} for each POSTS/batch-* folder. With db, the check reads the
+    author's quoted-<page> decisions (#409); without it a row holding a copied passage fails."""
     out = {}
     if not out_root.is_dir():
         return out
     for d in sorted(p for p in out_root.glob("batch-*") if p.is_dir()):
-        proc = run_tool("facsimile_batch.py", "check", d)
+        proc = run_tool("facsimile_batch.py", "check", d, *(["--db", db] if db is not None else []))
         out[str(d)] = [] if proc.returncode == 0 else (
             [ln for ln in proc.stdout.splitlines() if ln.strip() and not ln.endswith("problem(s)")] or [tail(proc)])
     return out
@@ -337,7 +338,7 @@ def main(argv=None) -> int:
             say("  (checked as the folders are now, before this run's changes)")
 
         say("\n5 hand-off batch check")
-        batches = step_batches(out_root)
+        batches = step_batches(out_root, db)
         for d, problems in batches.items():
             say(f"  {d}: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
             for p in problems:

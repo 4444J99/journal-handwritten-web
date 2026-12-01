@@ -33,6 +33,8 @@ class Base(unittest.TestCase):
     def setUpClass(cls):
         cls.inp = fp.Inputs(ROOT, DB)
         cls.order = cls.inp.order
+        # diary2 holds a copied passage: the author's clearance (#409) keeps it in these queues
+        cls.inp.db.setdefault("decisions", {})["quoted-diary2"] = {"choice": "post"}
         cls.cache = tempfile.TemporaryDirectory()
         cls.built = Path(cls.cache.name) / "posts"
         cls.queued = fp.queue(cls.inp, "2026-12-01", 2, 4, cls.built)

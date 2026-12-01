@@ -498,15 +498,17 @@ class Queue(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fp.queue(inp, "2026-12-01", 2, 0, out)
             fp.queue(inp, "2026-12-01", 2, 2, out)
-            fp.queue(inp, "2026-12-01", 2, 1, out)   # retires vf-0002
+            # diary2 (vf-0002) is held for a copied passage (#409): the queue slates diary1
+            # (vf-0001) and diary2a (vf-0003)
+            fp.queue(inp, "2026-12-01", 2, 1, out)   # retires vf-0003
             fp.queue(inp, "2026-12-01", 2, 2, out)   # rebuilds it
             res = fp.queue(inp, "2026-12-01", 2, 1, out)   # retires it again
             sup = out / "_superseded" / "2026-12-01" / "2026-12-01"
-            self.assertEqual(sorted(p.name for p in sup.iterdir()), ["vf-0002", "vf-0002-2"])
+            self.assertEqual(sorted(p.name for p in sup.iterdir()), ["vf-0003", "vf-0003-2"])
             self.assertEqual(len(res["retired"]), 1)
             # a page in posted.json is never retired, marker or not
             fp.queue(inp, "2026-12-01", 2, 2, out)
-            moved = fp.retire_stale(out, set(), "2026-12-02", posted={"diary1", "diary2"})
+            moved = fp.retire_stale(out, set(), "2026-12-02", posted={"diary1", "diary2a"})
             self.assertEqual(moved, [])
 
     def test_marker_on_a_retired_package_still_counts(self):

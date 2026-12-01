@@ -17,6 +17,13 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py repost   --page P --date D
     python3 tools/facsimile_post.py redate   --page P --was D0 --date D
     python3 tools/facsimile_post.py history  [--page P]
+    python3 tools/facsimile_post.py quoted   [--db EXPORT] [--json FILE]
+
+Pages held from the queue (#409): a visibility-flagged page until the author rules on it, and a
+page whose transcription holds a copied passage ([[quoted passage: SOURCE; ..]]) until the author's
+Studio decision quoted-<page> is exactly "post" (read from --db; without an export every such page
+is held). `quoted` lists the pages holding copied passages, in notebook order, with the sources
+named and the author's decision, for him to rule on in one sitting; it decides nothing.
 
 `queue --rebuild-queue` rebuilds every package already in the queue that is not yet posted,
 in place, with its own page and date (after a change to this tool or its inputs). A posted
@@ -114,6 +121,9 @@ JUDGEMENT_FIELDS = ("form", "mode")
 JUDGES = ("author", "readers")
 RELATED_FILE = ROOT / "release" / "facsimile" / "related.json"
 RELATED_SCHEMA = "versforms.related.v1"
+# A page holding a copied passage is held until the author's Studio decision quoted-<page> is "post" (#409).
+QUOTED_DECISION = "quoted-{page}"
+QUOTED_CLEAR = "post"
 
 # The post (#253, 2026-12-01): one 1080 x 1350 image, the full page on flat mid grey with a soft
 # natural shadow (a blurred dark copy of the page's rectangle, a little below it).
@@ -477,6 +487,46 @@ def page_blocks(inp: Inputs, page_id: str) -> list[list[dict]]:
     return prosody.page_blocks(inp.canon, page_id)
 
 
+def quoted_on(inp: Inputs, page_id: str) -> list[str]:
+    """The sources of the page's copied passages ([[quoted passage: SOURCE; ..]]), never the words."""
+    return prosody.page_quoted_sources(inp.canon, inp.reviews, page_id)
+
+
+def quoted_choice(inp: Inputs, page_id: str) -> str | None:
+    """The author's Studio decision quoted-<page> (its choice), or None when the export holds none."""
+    doc = inp.db.get("decisions", {}).get(QUOTED_DECISION.format(page=page_id)) or {}
+    choice = doc.get("choice") if isinstance(doc, dict) else None
+    return choice if isinstance(choice, str) else None
+
+
+def quoted_hold(inp: Inputs, page_id: str) -> list[str] | None:
+    """The page's copied-passage sources when it is held for them; None when nothing holds it.
+
+    A page holding a copied passage is held from the queue and the hand-off batch until the author's
+    Studio decision quoted-<page> is exactly "post" (2026-10-26: copied passages are his to review
+    before release; #253: the pages with copied passages are for him to check; #409)."""
+    src = quoted_on(inp, page_id)
+    if not src or quoted_choice(inp, page_id) == QUOTED_CLEAR:
+        return None
+    return src
+
+
+def quoted_reason(sources: list[str]) -> str:
+    return "copied passage, held until the author clears it (" + " · ".join(sources) + ")"
+
+
+def quoted_pages(inp: Inputs) -> list[dict]:
+    """Every page holding a copied passage, in notebook order: n (place in the order), page, id,
+    sources, flagged, the author's decision (or None) and whether the page is held."""
+    out = []
+    for i, pid in enumerate(inp.order):
+        src = quoted_on(inp, pid)
+        if src:
+            out.append({"n": i + 1, "page": pid, "id": inp.vf(pid), "sources": src, "flagged": pid in inp.flagged,
+                        "decision": quoted_choice(inp, pid), "held": quoted_hold(inp, pid) is not None})
+    return out
+
+
 def page_prosody(inp: Inputs, page_id: str) -> dict:
     """The page's measurements from source/prosody/<page>.json (tools/prosody.py), refused when stale."""
     try:
@@ -606,12 +656,7 @@ def build_card(inp: Inputs, page_id: str, date: str, scan_bytes: bytes, img: Ima
     open_notes = len((page.get("reader") or {}).get("u") or [])
     items = inp.items_on(page_id)
     related = sorted(inp.vf(q) for q in inp.related.get(page_id, []) if q in inp.pages)
-    quoted = []
-    for ls in page_blocks(inp, page_id):
-        for ln in ls:
-            for src in prosody.quoted_sources(line_text(inp, ln)[0]):
-                if src not in quoted:
-                    quoted.append(src)
+    quoted = quoted_on(inp, page_id)
     form = judged(inp, page_id, "form")
     judgement = {name: card_fields.field(judged(inp, page_id, name),
                                          "release/facsimile/judgement.json (author, readers, or null)")
@@ -1130,6 +1175,10 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
         if pid in inp.flagged:
             skipped.append({"page": pid, "id": inp.vf(pid), "reason": "flagged page, held until the author rules on it"})
             continue
+        held = quoted_hold(inp, pid)
+        if held is not None:
+            skipped.append({"page": pid, "id": inp.vf(pid), "reason": quoted_reason(held)})
+            continue
         res = build(inp, pid, day.isoformat(), out_root / day.isoformat() / inp.vf(pid))
         if not gate.passed(res["gate"]):
             failed = [f"{k}: {v[1]}" for k, v in res["gate"].items() if not v[0]]
@@ -1175,9 +1224,11 @@ def rebuild_queue(inp: Inputs, out_root: Path) -> dict:
             left.append({"dir": str(d), "reason": "manifest names no known page and date"})
             continue
         res = build(inp, pid, date, d)
+        held = quoted_hold(inp, pid)
         rebuilt.append({"day": date, "page": pid, "id": res["id"], "dir": res["dir"], "slides": res["slides"],
                         "gate": "pass" if gate.passed(res["gate"]) else "fail",
-                        "limits": "pass" if gate.limits_passed(res["limits"]) else "fail"})
+                        "limits": "pass" if gate.limits_passed(res["limits"]) else "fail",
+                        "held": quoted_reason(held) if held is not None else None})
     return {"rebuilt": rebuilt, "posted": kept, "left": left}
 
 
@@ -1368,6 +1419,9 @@ def main(argv=None) -> int:
         c.add_argument("--recorded", help="the day this is written down (default: today, America/New_York)")
     hi = sub.add_parser("history", help="every step of the release list")
     hi.add_argument("--page")
+    qu = sub.add_parser("quoted", help="the pages holding copied passages, their sources and the author's decision")
+    qu.add_argument("--db", type=Path, help="Studio export, for the author's quoted-<page> decisions")
+    qu.add_argument("--json", type=Path, help="also write the list here")
     for name, hlp in (("report", "text summary of the posting log"),
                       ("dashboard", "private HTML page of the posting log"),
                       ("check", "exit 2 when two packages share a slot or a posted package was rebuilt")):
@@ -1415,6 +1469,16 @@ def main(argv=None) -> int:
         return 0
     try:
         inp = Inputs(ROOT, args.db)
+        if args.cmd == "quoted":
+            rows = quoted_pages(inp)
+            for r in rows:
+                state = "cleared (post)" if not r["held"] else "held" + (f" (decision: {r['decision']})" if r["decision"] else "")
+                print(f"{r['n']:>3}  {r['id']}  {r['page']}  {state}" + ("  flagged" if r["flagged"] else "")
+                      + "  " + " · ".join(r["sources"]))
+            print(f"{len(rows)} page(s) hold a copied passage; {sum(1 for r in rows if r['held'])} held")
+            if args.json:
+                args.json.write_text(json.dumps({"pages": rows}, indent=1, ensure_ascii=False) + "\n")
+            return 0
         if args.cmd == "page":
             out = args.out or ROOT / "release" / "posts" / args.date / inp.vf(args.page)
             if args.page in posted_pages(ROOT) or any(
@@ -1422,6 +1486,9 @@ def main(argv=None) -> int:
                     for d in _package_dirs(ROOT / "release" / "posts", retired=True)):
                 raise Refused(f"{args.page} is posted: a posted package is never rebuilt")
             res = build(inp, args.page, args.date, out)
+            held = quoted_hold(inp, args.page)
+            if held is not None:
+                print(f"note: {quoted_reason(held)}; the queue and the hand-off batch leave it out", file=sys.stderr)
             print((Path(res["dir"]) / "gate.txt").read_text(), end="")
             print("limits")
             print((Path(res["dir"]) / "limits.txt").read_text(), end="")
@@ -1432,7 +1499,8 @@ def main(argv=None) -> int:
         if args.rebuild_queue:
             res = rebuild_queue(inp, args.out_root)
             for s in res["rebuilt"]:
-                print(f"rebuilt  {s['day']}  {s['id']}  {s['page']}  gate {s['gate']}  limits {s['limits']}  {s['dir']}")
+                print(f"rebuilt  {s['day']}  {s['id']}  {s['page']}  gate {s['gate']}  limits {s['limits']}  {s['dir']}"
+                      + (f"  held: {s['held']}" if s["held"] else ""))
             for s in res["posted"]:
                 print(f"posted, untouched  {s['page']}  {s['dir']}")
             for s in res["left"]:
