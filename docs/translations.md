@@ -111,8 +111,46 @@ build's own binding for it. `translations-layer.mjs` is one of its `READER_ASSET
 the build wrote it). `preview` translations stay in this repository's reader. The site's
 release list (`release/public.json`) is not changed by any of this.
 
+## Audio from a translation
+
+The author expects a poem's generated music to "sound completely different" in each script he
+translates it into (#201). `tools/translation_audio.py` writes, for one contributor file, the same
+measurements file that `tools/poem_audio.py` renders every audio option from
+(`docs/audio/poem-audio.md`), so each option plays from the translation:
+
+```
+python3 tools/translation_audio.py measure source/translations/<versionId>/<id>.json \
+    --out OUTSIDE_REPO/translation-audio/<id>.json
+python3 tools/poem_audio.py options OUTSIDE_REPO/translation-audio/<id>.json --out OUTSIDE_REPO/...
+```
+
+| Measured on the translation's text | Kept from the source page |
+|---|---|
+| syllables per line (the pulse grid, the line and stanza layers), words, characters, stanzas, line count | line boxes, ink and 64-column ink profiles (aligned by `source`), the scan checksum, page ink cover |
+
+- **Clusters**: a base character with its combining marks, variation selectors, characters joined
+  by U+200D, and an Indic consonant after a virama joined to the cluster before it.
+- **Syllables, by writing system**: alphabets (Latin, Greek, Cyrillic, Armenian, Georgian) one per
+  run of vowel letters in a word, at least one per word; abugidas one per letter cluster not
+  ending in a virama; kana one per mora (small kana join the mora before them; っ and ー count);
+  Hangul, other syllabaries and Han one per character; abjads one per letter with a vowel mark or a
+  long-vowel letter, else half the word's letters rounded up. These are counting rules, not a
+  pronunciation; the measurements file states them in `definitions`.
+- **Words**: whitespace tokens holding a letter; each Han character counts as one word.
+- **Alignment**: a translated line's box is the union of its source lines' boxes, its ink their
+  mean; a line the translation adds takes the box of the nearest anchored line and no ink, and the
+  stanza of the line before it. `direction: rtl` mirrors every box and reverses every ink profile,
+  so the page-reading layer reads right to left and the geometry pan swaps sides.
+- The file carries numbers only. The tool refuses a file that would carry a translated line, and
+  refuses a test fixture unless `--allow-fixture` is given. Translations from `source/translations/`
+  are measured whatever their status, since nothing is published.
+
+`tests/test_translation_audio.py` covers each writing system with neutral sample words, the
+alignment and mirroring, and rendering every option from a fixture.
+
 ## Not done here
 
 No translated text, no choice of language, script, poem or collaborator, no outreach. Studio editing
-of translations, translations at word level (micro-addresses), and audio realizations of a
-translation are not built; the line coordinates leave room for word-level anchors later.
+of translations and translations at word level (micro-addresses) are not built; the line
+coordinates leave room for word-level anchors later. Vertical writing is not a direction the
+contributor format has.
