@@ -26,3 +26,6 @@ production/tools/.build/
 
 # Facsimile post packages (tools/facsimile_post.py): rebuilt deterministically, never committed
 /release/posts/
+
+# Private flagged-page review sheet (tools/flagged_review.py): never published, never committed
+/release/review/

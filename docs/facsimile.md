@@ -88,6 +88,39 @@ clock, so the same inputs give the same bytes.
 
 Tests: `tests/test_facsimile_post.py` (builds `diary1` twice and compares every byte).
 
+## Flagged pages (`tools/flagged_review.py`)
+
+`studio/data/review.json` flags 32 pages for visibility with no recorded reasons, and the queue
+holds them until the author rules (issue #207, open decision 7: post, withhold, or remove from the
+public repository). This tool reports checkable facts and decides nothing.
+
+    python3 tools/flagged_review.py report --db EXPORT [--date YYYY-MM-DD] [--pages A,B] [--json FILE]
+    python3 tools/flagged_review.py sheet  --db EXPORT [--date YYYY-MM-DD] [--pages A,B] [--out FILE]
+
+For each flagged page, in notebook order:
+
+- **share**: the pieces and non-poem items written on the page (id and kind), the other pages
+  each piece also appears on (and whether those are flagged), the facing page of the same spread
+  and its pieces, and the flag keys naming the page or its spread (`vis-<page>`, `vis-<page>-spread`).
+- **gate**: the four lighter-gate checks, from a real package built for the page into a temporary
+  folder and deleted. `people` fails for every flagged page until the author's Studio decision
+  `vis-<page>` is `public`; without `--db`, `exposure` fails (the Studio sort is not read).
+- **files**: for `site/img/p`, `site/img/i`, `site/img/m` and `studio/img/thumbs`: pixel size,
+  bytes, the first 16 hex digits of the sha256, and any Exif/XMP, ICC, IPTC, other APPn or comment
+  segments; plus the image-lineage status of the archival original.
+- the author's `vis-<page>` decision when the export holds one.
+
+`sheet` writes one self-contained HTML file, by default `release/review/flagged-pages.html`
+(git-ignored, `noindex`, no external requests, nothing links to it). It refuses to write under
+`site/`, `studio/`, `studio-cf/`, `playground/` or `release/posts/`. One row per page: the
+thumbnail (embedded), the facts, and three choices: post, withhold, remove from the public
+repository. None is preselected. Marks are kept in that browser; **Save choices** downloads
+`flagged-pages-choices.json` (`{"choices": {"<page>": "post" | "withhold" | "remove" | null}}`).
+Acting on the choices (Studio `vis-<page>` decisions, removing files) is a separate, author-run step.
+
+No poem text is read into the report or the sheet. Exit codes: 0 written, 3 inputs unreadable,
+64 usage. Tests: `tests/test_flagged_review.py`.
+
 ## Auditing what readers see (`tools/public_audit.py`)
 
 A read-only check of the author's rule that nothing a reader sees is AI-written creative or
