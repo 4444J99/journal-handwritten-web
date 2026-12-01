@@ -734,6 +734,10 @@ def check_output(src, out, effective, published, texts_ok, pieces_expected, scan
     res.append(("data/j.json has no prov.repo, prov.commit, prov.path", not ({"repo", "commit", "path"} & set(j.get("prov", {}))), ""))
     res.append(("data/j.json lists exactly the expected pieces", [p["id"] for p in j["pieces"]] == pieces_expected, ""))
     missing = [f"img/{s}/{p['id']}.jpg" for p in j["pages"] for s in ("p", "i", "m") if not (out / "img" / s / f"{p['id']}.jpg").is_file()]
+    # The reader offers a scan's narrower copies (JHW #274) for every width narrower than the scan.
+    missing += [f"img/p{w}/{p['id']}.jpg" for p in j["pages"] if not p.get("derivedRender") for w in (480, 800)
+                if w < int(p.get("iw") or 0) and (src.site / "img" / f"p{w}" / f"{p['id']}.jpg").is_file()
+                and not (out / "img" / f"p{w}" / f"{p['id']}.jpg").is_file()]
     missing += [f"img/a/{k}0.jpg" for k in ("t", "k") if j["pages"] and not (out / "img" / "a" / f"{k}0.jpg").is_file()]
     res.append(("every image the data asks for is in the output", not missing, ", ".join(missing[:5])))
     leaks = leak_check(src, out, published, texts_ok)

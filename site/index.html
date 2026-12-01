@@ -1,8 +1,9 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style>.variorum-dialog{width:calc(100vw - 24px);max-width:none;height:calc(100dvh - 24px);box-sizing:border-box;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:16px;overflow:auto}.variorum-dialog::backdrop{background:var(--desk)}.variorum-dialog button{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);padding:8px}.vf-grid{display:grid;overflow:visible;gap:0 20px;font-family:var(--f-hand);align-items:stretch}.vf-cell{padding:12px;border-bottom:1px solid var(--rule);white-space:pre-wrap;min-width:260px}.vf-cell p{margin:0;font-size:1.3rem;line-height:1.8}.vf-column-label,.vf-part-label{visibility:hidden;font-family:var(--f-ui);font-size:.75rem}.vf-labels .vf-column-label,.vf-labels .vf-part-label{visibility:visible}.vf-cell[data-state]{color:var(--ink-2)}.vf-comparison{background:var(--hl-soft)}body.hastrans #dock-ver{display:flex}body.haswit #dock-ver{display:flex}body.hasdates #dock-ver{display:flex}body.hastrans:not(.stk):not(.hasver) #dock-ver>:not(h3):not(#v-trans-btn):not(#v-coords):not(#v-wit-btn):not(#v-dates-btn),body.haswit:not(.stk):not(.hasver) #dock-ver>:not(h3):not(#v-trans-btn):not(#v-coords):not(#v-wit-btn):not(#v-dates-btn),body.hasdates:not(.stk):not(.hasver) #dock-ver>:not(h3):not(#v-trans-btn):not(#v-coords):not(#v-wit-btn):not(#v-dates-btn){display:none}.wit-table{border-collapse:collapse;font-family:var(--f-ui);font-size:.85rem}.wit-table th,.wit-table td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top}.tr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tr-grid .vf-cell{min-width:0}.tr-meta{font-family:var(--f-ui);font-size:.75rem;color:var(--ink-2);margin:8px 0}</style></head><body>
 <title>Journal, 2014–2015</title>
+<link rel="preload" href="fonts/handwriting.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-@font-face{font-family:"Etceter4 Diary";src:url("fonts/handwriting.woff2") format("woff2");font-display:block}
+@font-face{font-family:"Etceter4 Diary";src:url("fonts/handwriting.woff2") format("woff2");font-display:swap}
 :root{
   --desk:#e6e0d2; --sheet:#f7f4ec; --ink:#2b2a27; --ink-2:#696255; --ink-ins:#3d5a94; --mark:#a59d8b; --rule:#e2dac8;
   --tint:#efe6d3; --shadow:rgba(60,48,30,.30); --hl:rgba(226,156,0,.30); --hl-soft:rgba(226,156,0,.13); --amber:#b67f14;
@@ -1275,7 +1276,22 @@ function onWk(e){
 }
 const queued = []; // jobs waiting for the worker to be ready
 function flushQueued(){ while (queued.length) postJob(queued.shift()); }
+/* JHW #274: while a book page opens, the hidden canvas's atlases wait until the
+   page's scans have arrived (or ATLAS_HOLD_MS), so on a slow connection the page
+   does not share it with images nobody can see yet. Closing the book releases
+   them at once. */
+const HELD = [], ATLAS_HOLD_MS = 8000; let atlasHold = null;
+function holdAtlases(root){
+  const h = atlasHold = {};
+  const ims = root ? [...root.querySelectorAll("img")].filter(im => !im.complete) : [];
+  later("atlashold", () => releaseAtlases(h), ATLAS_HOLD_MS);
+  if (root && !ims.length){ releaseAtlases(h); return; }
+  let left = ims.length;
+  for (const im of ims){ const f = () => { im.removeEventListener("load", f); im.removeEventListener("error", f); if (--left <= 0) releaseAtlases(h); }; im.addEventListener("load", f); im.addEventListener("error", f); }
+}
+function releaseAtlases(h = atlasHold){ if (!h || h !== atlasHold) return; atlasHold = null; cancel("atlashold"); for (const j of HELD.splice(0)) postJob(j); }
 function postJob(j){
+  if (j.atlas && atlasHold){ HELD.push(j); return; }
   if (WK && wkReady){ JOBS.set(j.id, j); WK.postMessage({op:"job", j:{id:j.id, url:j.url, crop:j.crop, max:j.max, dark:j.dark, tint:j.tint, feather:j.feather}}); }
   else if (WK){ queued.push(j); JOBS.set(j.id, j); }
   else mainJob(j);
@@ -1311,7 +1327,7 @@ function resetImages(){
   for (const v of SP.values()) closeBm(v.b); SP.clear(); sprPx = 0; PEND.clear(); WANT.clear();
   for (const k of ["t", "k"]) for (let n = 0; n < 2; n++){ closeBm(ATL[k][n]); ATL[k][n] = null; }
   if (WK && wkReady){ const ids = [...JOBS.keys()]; WK.postMessage({op:"cancel", ids}); }
-  JOBS.clear(); queued.length = 0; mq.length = 0;
+  JOBS.clear(); queued.length = 0; mq.length = 0; HELD.length = 0;
   tileGen++; clearTiles();
   loadAtlases();
 }
@@ -2062,7 +2078,7 @@ function pageSrc(it, need, tile, prio){
   if (!a){
     const key = "P" + it.pi + ":source", saved = SP.get(key);
     if (saved){ saved.u = frameNo; return [saved.b, 0, 0, saved.w, saved.h]; }
-    need_(key, {url:absURL(`img/p/${p.id}.jpg`), crop:c, max:800, feather:false}, prio); return null;
+    need_(key, {url:pageSpriteURL(p, c), crop:c, max:800, feather:false}, prio); return null;
   }
   const at = ATL.t[a[0]];
   const raw = at ? [at, a[1] + c[0] * a[3], a[2] + c[1] * a[4], (c[2] - c[0]) * a[3], (c[3] - c[1]) * a[4]] : null;
@@ -2073,7 +2089,7 @@ function pageSrc(it, need, tile, prio){
   const key = "P" + it.pi + ":" + big;
   let s = SP.get(key);
   if (s){ s.u = frameNo; return [s.b, 0, 0, s.w, s.h]; }
-  if (!DEAD.has(url)) need_(key, {url, crop:c, max:big === 8 ? 800 : 0, feather:false}, prio);
+  if (!DEAD.has(url)) need_(key, {url:big === 8 ? pageSpriteURL(p, c) : url, crop:c, max:big === 8 ? 800 : 0, feather:false}, prio);
   const o = SP.get("P" + it.pi + ":" + (big === 8 ? 16 : 8)); if (o){ o.u = frameNo; return [o.b, 0, 0, o.w, o.h]; }
   return raw;
 }
@@ -2838,11 +2854,36 @@ function rectsSVG(p, cls = ""){
     r += `<rect data-k="${b}-${l}" x="${(x0 * p.iw).toFixed(1)}" y="${(y0 * p.ih).toFixed(1)}" width="${((x1 - x0) * p.iw).toFixed(1)}" height="${((y1 - y0) * p.ih).toFixed(1)}" rx="${(.004 * p.iw).toFixed(1)}"></rect>${rectMarkSVG(p, b, l, x1, y0, y1)}`; }
   return `<svg viewBox="0 0 ${p.iw} ${p.ih}" preserveAspectRatio="none" aria-hidden="true" class="${cls}">${r}</svg>`;
 }
+// Narrower copies of each scan (JHW #274, tools/image_tiers.py sizes,
+// images-sizes.json): a width exists exactly when it is narrower than the
+// scan. The browser picks from srcset the smallest copy that still covers
+// the drawn size in device pixels, so a scan is never shown above true size.
+// Each URL still goes through scanURL (the WebP tier, JHW #29), which keeps
+// the pixel size, so the w descriptors hold. A page made from a photograph
+// has no copies and keeps its single file.
+const SIZE_W = [480, 800];
+const sizeURL = (p, w) => `img/p${w}/${p.id}.jpg`;
+const sizesOf = p => p.derivedRender ? [] : SIZE_W.filter(w => w < p.iw);
+function scanImgAttrs(p, cssW){
+  const full = esc(scanURL(`img/p/${p.id}.jpg`));
+  const set = sizesOf(p).map(w => `${esc(scanURL(sizeURL(p, w)))} ${w}w`).concat(`${full} ${p.iw}w`).join(", ");
+  return `src="${full}" srcset="${set}" sizes="${Math.max(1, Math.ceil(cssW))}px" width="${p.iw}" height="${p.ih}"`;
+}
+// The canvas cuts an 800px-high page sprite from the scan (pageSrc); a
+// narrower copy serves when its crop is still at least that tall.
+function pageSpriteURL(p, c){
+  const full = absURL(`img/p/${p.id}.jpg`), ch = (c[3] - c[1]) * p.ih;
+  for (const w of sizesOf(p)){
+    if (ch * w / p.iw < 800) continue;
+    const u = absURL(sizeURL(p, w)); if (!DEAD.has(u)) return u;
+  }
+  return full;
+}
 function leafHTML(g){
   const p = g.p;
   if(p.derivedRender)return `<div class="leaf" data-pid="${esc(p.id)}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px;overflow:auto;background:var(--sheet)">${p.photo?.url?`<img src="${esc(p.photo.url)}" alt="Photograph, version ${(p.B[0].v ?? 0) + 1}" style="width:100%;height:100%;object-fit:contain">`:wordsHTML(p)}</div>`;
   return `<div class="leaf" data-pid="${p.id}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px;width:${g.w.toFixed(1)}px;height:${g.h.toFixed(1)}px">` +
-    `<img src="${esc(scanURL(`img/p/${p.id}.jpg`))}" alt="Page ${esc(label(p.id))}" decoding="async" draggable="false">${rectsSVG(p)}</div>`;
+    `<img ${scanImgAttrs(p, g.w)} alt="Page ${esc(label(p.id))}" decoding="async" draggable="false">${rectsSVG(p)}</div>`;
 }
 function wordsHTML(p){
   if (!p) return `<div class="sheet blank"></div>`;
@@ -2880,12 +2921,28 @@ function studyTextHTML(p){
   });
   return h;
 }
-function thumbStyle(p, H){
+/* JHW #274: a thumbnail names its image in --tb and only paints it (and so only
+   fetches it) once it comes within reach of the screen; a strip that is closed
+   or a link list below the fold costs nothing. */
+const BG_IO = window.IntersectionObserver ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting){ BG_IO.unobserve(e.target); e.target.style.backgroundImage = "var(--tb)"; } }, {rootMargin:"300px"}) : null;
+function observeBgs(root){
+  if (!root || !root.querySelectorAll) return;
+  const els = root.matches && root.matches('[style*="--tb"]') ? [root] : [];
+  for (const el of [...els, ...root.querySelectorAll('[style*="--tb"]')]){
+    if (el.style.backgroundImage) continue;
+    if (BG_IO) BG_IO.observe(el); else el.style.backgroundImage = "var(--tb)";
+  }
+}
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) observeBgs(n); }).observe(document.documentElement, {childList:true, subtree:true});
+function thumbStyle(p, H, single = false){
   if(p.derivedRender==='photo' && p.photo?.url)return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${esc(JSON.stringify(p.photo.url))});background-size:contain;background-position:center;background-repeat:no-repeat`;
   if(p.derivedRender){const c=document.createElement("canvas");c.width=p.iw;c.height=p.ih;const g=c.getContext("2d");g.fillStyle=TH.sheet;g.fillRect(0,0,c.width,c.height);g.fillStyle=TH.ink;g.font='34px "Etceter4 Diary"';g.textBaseline="top";p.B[0].L.forEach((t,i)=>{const b=p.box['0-'+i];g.fillText(t,b[2]*p.iw,b[3]*p.ih);});return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${c.toDataURL()});background-size:contain`;}
-  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;background-image:url(${esc(scanURL(`img/m/${p.id}.jpg`))});background-size:contain;background-position:center`;
+  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;--tb:url(${esc(scanURL(`img/m/${p.id}.jpg`))});background-size:contain;background-position:center`;
   const a = p.a, AW = ATLAS_SZ[a[0]], f = H / a[4];
-  return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;background-image:url(${esc(scanURL(`img/a/t${a[0]}.jpg`))});background-size:${(AW[0] * f).toFixed(1)}px ${(AW[1] * f).toFixed(1)}px;background-position:${(-a[1] * f).toFixed(1)}px ${(-a[2] * f).toFixed(1)}px`;
+  // One thumbnail on its own (a study link): the page's own small scan fills
+  // the same box instead of a whole page atlas (about 1 MB) fetched for it.
+  if (single) return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;--tb:url(${esc(scanURL(`img/m/${p.id}.jpg`))});background-size:100% 100%`;
+  return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;--tb:url(${esc(scanURL(`img/a/t${a[0]}.jpg`))});background-size:${(AW[0] * f).toFixed(1)}px ${(AW[1] * f).toFixed(1)}px;background-position:${(-a[1] * f).toFixed(1)}px ${(-a[2] * f).toFixed(1)}px`;
 }
 function curPage(){ return BYID[B.pid] || P[0] || null; }
 function renderBook(dir = 0){
@@ -2914,6 +2971,7 @@ function swapView(el, dir){
     old.forEach(o => { o.classList.add("leave", dir > 0 ? "to-l" : "to-r"); setTimeout(() => o.remove(), 420); });
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter", "from-r", "from-l")));
   } else { old.forEach(o => o.remove()); bst.appendChild(el); }
+  if (atlasHold) holdAtlases(el);
   applyFocus(el, true);
 }
 function pageChanged(pages){
@@ -2949,13 +3007,13 @@ function renderStudy(dir = 0){
     scan = `<div class="leaf" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="${esc(scanURL(`img/s/${sp.f}.jpg`))}" alt="Spread, page ${esc(label(p.id))}" draggable="false" style="height:100%">` +
       `<svg viewBox="0 0 3300 2550" preserveAspectRatio="none" aria-hidden="true">${cb ? `<rect class="crop" x="${cb[0]}" y="${cb[1]}" width="${cb[2] - cb[0]}" height="${cb[3] - cb[1]}"></rect>` : ""}</svg></div>`;
   } else {
-    scan = `<div class="leaf tap${B.outline ? " ol" : ""}" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="${esc(scanURL(`img/p/${p.id}.jpg`))}" alt="Page ${esc(label(p.id))}" draggable="false" style="height:100%">${rectsSVG(p)}</div>`;
+    scan = `<div class="leaf tap${B.outline ? " ol" : ""}" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img ${scanImgAttrs(p, sw)} alt="Page ${esc(label(p.id))}" decoding="async" draggable="false" style="height:100%">${rectsSVG(p)}</div>`;
   }
   // other pages of the same poem; a way into its revision replay
   const others = new Set();
   for (const g of GROUPS) if (g.includes(p.id)) g.forEach(x => { if (x !== p.id && BYID[x]) others.add(x); });
   const pal = PAL.find(s => s.witnesses.some(w => w.some(([pid]) => pid === p.id)));
-  let links = [...others].map(id => `<button type="button" class="tb" data-go="${id}" aria-label="Page ${esc(label(id))}"><i style="${thumbStyle(BYID[id], 40)}"></i></button>`).join("");
+  let links = [...others].map(id => `<button type="button" class="tb" data-go="${id}" aria-label="Page ${esc(label(id))}"><i style="${thumbStyle(BYID[id], 40, true)}"></i></button>`).join("");
   if (pal) links += `<button type="button" class="b" data-pal="${pal.id}" aria-label="Revisions"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h9"/><path d="M4 12.5h16"/><path d="M4 17h7"/><path d="M15 5.5l3 3.5"/><path d="M14.5 9l4-4"/></svg></button>`;
   el.innerHTML = `<div class="study" style="left:${narrow ? 12 : Math.max(16, W * .04)}px;right:${narrow ? 12 : Math.max(16, W * .04)}px;top:${top}px;height:${avH}px">` +
     `<div class="sscan" style="width:${sw.toFixed(1)}px">${scan}</div>` +
@@ -3317,9 +3375,10 @@ function renderPal(anim){
     const sw = Math.min(maxW, avH * pg.iw / pg.ih);
     scanEl.style.width = sw + "px"; scanEl.style.alignSelf = "center";
     if (scanEl.dataset.page !== pg.id){
-      scanEl.innerHTML = `<div class="leaf" data-pid="${pg.id}"><img src="${esc(scanURL(`img/p/${pg.id}.jpg`))}" alt="Page ${esc(label(pg.id))}" draggable="false"><svg viewBox="0 0 ${pg.iw} ${pg.ih}" preserveAspectRatio="none" aria-hidden="true"></svg></div>`;
+      scanEl.innerHTML = `<div class="leaf" data-pid="${pg.id}"><img ${scanImgAttrs(pg, sw)} alt="Page ${esc(label(pg.id))}" decoding="async" draggable="false"><svg viewBox="0 0 ${pg.iw} ${pg.ih}" preserveAspectRatio="none" aria-hidden="true"></svg></div>`;
       scanEl.dataset.page = pg.id;
     }
+    { const im = $("img", scanEl); if (im) im.sizes = Math.max(1, Math.ceil(sw)) + "px"; } // a kept scan follows its box (JHW #274)
     let r = "";
     for (const li of (last ? last.lines : [])){
       const L = w.lines[li], bx = BYID[L.page].box[L.b + "-" + L.l]; if (!bx) continue;
@@ -3580,6 +3639,7 @@ function finishToBook(){
 function pinchClose(){ if (side === "book" && !xfer){const source=variorumSource();if(source&&PIECES.find(p=>p.id===source.pieceId)?.n>1)openVariorum(source.pieceId,source.versionId);else closeBook();} }
 function closeBook(){
   if (xfer || side !== "book") return;
+  releaseAtlases();
   closePanels(); hideUI(true); stopPlay(); stopHF(); sourceChanged(); B.unavailableHash = null; B.pieceSource = null;
   // anchor: the highlighted line, else the page in view
   let pid = B.mode === "journal" ? B.pid : B.mode === "hf" ? B.hfId : (() => { const Pp = B.pal; if (!Pp) return B.pid; const s = Pp.steps[Math.max(0, B.palStep - 1)]; return s ? Pp.W[s.k].lines[s.lines[0]].page : B.pid; })();
@@ -4518,6 +4578,7 @@ async function boot(){
   B.lastHash = location.hash || "";
   forwardHash();
   const h = readHash();
+  if (h.side === "book") holdAtlases(null);
   if (h.side === "canvas"){ content = h.c; arr = h.a; seed = h.seed || newSeed(); }
   else seed = newSeed();
   applyLayout(false);
@@ -4525,6 +4586,7 @@ async function boot(){
   syncControls();
   setDirty(); interacted();
   if (h.side === "book" || h.unavailable) applyHash(h, false); else setHash();
+  if (atlasHold) holdAtlases(bst); // the view the hash opened (a journal page, revisions or a plate)
   // Pre-roll eagerly now that the first layout is applied: the worker cost is
   // off-thread, so the old 1200ms idle wait only made the first switch cold.
   prefetchLayouts();
