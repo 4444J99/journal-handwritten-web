@@ -214,26 +214,38 @@ def mirror_unit(forward_unit):
 
 # ---------------------------------------------------------------- synthesis
 
-def td_psola(samples, marks, voiced, sr, *, duration, f0=None):
+def td_psola(samples, marks, voiced, sr, *, duration, f0=None, mid=None, first=None):
     """Re-time one unit to `duration` seconds and, in voiced parts, to `f0` Hz.
 
     Grains are two analysis periods long under a Hann window, centred on the analysis marks.
     Synthesis marks are spaced at the target period (voiced) or the analysis spacing (unvoiced);
-    each takes the grain whose analysis mark is nearest in stretched time, so grains repeat or
-    drop for duration.
+    each takes the grain whose analysis mark is nearest in mapped time, so grains repeat or
+    drop for duration. With `mid` (the unit's phone boundary, in samples) and `first` (seconds
+    planned for the part before it), each half is stretched to its own phone's planned share, so
+    the boundary lands at `first` seconds; otherwise the stretch is uniform.
     """
     x = _audio(samples)
     marks = np.asarray(marks, dtype=np.int64)
     if not len(marks):
         raise EngineError("a unit needs pitch marks")
     n_out = max(1, int(round(duration * sr)))
-    stretch = n_out / len(x)
+    if mid is not None and first is not None:
+        if not (0 < mid < len(x)) or not (0 < first < duration):
+            raise EngineError("the boundary must fall inside the unit and inside the duration", mid=mid, first=first)
+        out_mid = min(n_out - 1, max(1, int(round(first * sr))))
+        def source_time(t):
+            if t < out_mid:
+                return t * mid / out_mid
+            return mid + (t - out_mid) * (len(x) - mid) / (n_out - out_mid)
+    else:
+        def source_time(t):
+            return t * len(x) / n_out
     spacing = np.diff(np.concatenate(([0], marks, [len(x)])))
     out = np.zeros(n_out + 2 * len(x))
     norm = np.zeros_like(out)
     t = 0.0
     while t < n_out:
-        src = t / stretch
+        src = source_time(t)
         k = int(np.argmin(np.abs(marks - src)))
         m = int(marks[k])
         left = int(spacing[k]) if k > 0 else int(spacing[min(k + 1, len(spacing) - 1)])
@@ -352,14 +364,16 @@ class Voice:
         return self.units.get(key)
 
     def _runs(self, items, mode):
-        """Split a line into phrases (at pauses) and, inside them, runs of one rendering mode."""
+        """Split a line into segments in order: ("words", run of one rendering mode) and
+        ("pause", length). Every pause is kept, including one before the first word and pauses in a row."""
         runs, current = [], []
         word_index = 0
         for item in items:
             if item["type"] == "pause":
                 if current:
-                    runs.append((current, item["length"]))
+                    runs.append(("words", current))
                     current = []
+                runs.append(("pause", item["length"]))
                 continue
             if item["type"] != "word":
                 continue
@@ -369,11 +383,11 @@ class Voice:
                  "punct": item["punct"], "f0": item["f0"], "rate": item["rate"], "mode": m}
             word_index += 1
             if current and current[-1]["mode"] != m:
-                runs.append((current, None))
+                runs.append(("words", current))
                 current = []
             current.append(w)
         if current:
-            runs.append((current, None))
+            runs.append(("words", current))
         return runs
 
     def _render_run(self, words, mode, seed, warnings):
@@ -397,10 +411,12 @@ class Voice:
             if unit is None:
                 missing.append(key)
                 continue
-            dur = full[i]["seconds"] / 2 + full[i + 1]["seconds"] / 2
+            first = full[i]["seconds"] / 2
+            dur = first + full[i + 1]["seconds"] / 2
             f0s = [f for f in (full[i]["f0"], full[i + 1]["f0"]) if f]
             f0 = sum(f0s) / len(f0s) if f0s else None
-            part = td_psola(unit["samples"], unit["marks"], unit["voiced"], self.sr, duration=dur, f0=f0)
+            part = td_psola(unit["samples"], unit["marks"], unit["voiced"], self.sr, duration=dur, f0=f0,
+                             mid=unit["mid"] if 0 < unit["mid"] < len(unit["samples"]) else None, first=first)
             if buf is None:
                 buf = part
             else:
@@ -447,16 +463,19 @@ class Voice:
                 if item["perf"]:
                     warnings.append({"code": "no_performed_units", "word": item["key"]})
         runs = self._runs(items, mode)
-        if not runs:
+        if not any(kind == "words" for kind, _ in runs):
             raise EngineError("nothing to render")
         out, phones_t = np.zeros(0), []
-        for n, (words, pause) in enumerate(runs):
-            buf, timing = self._render_run(words, words[0]["mode"], seed * 1009 + n, warnings)
+        n = 0  # index of the word run, which seeds its plan
+        for kind, value in runs:
+            if kind == "pause":
+                out = np.concatenate((out, np.zeros(int(PAUSE_SECONDS[value] * self.sr))))
+                continue
+            buf, timing = self._render_run(value, value[0]["mode"], seed * 1009 + n, warnings)
+            n += 1
             offset = len(out) / self.sr
             phones_t += [{**p, "start": round(p["start"] + offset, 6)} for p in timing]
             out = np.concatenate((out, buf))
-            if pause:
-                out = np.concatenate((out, np.zeros(int(PAUSE_SECONDS[pause] * self.sr))))
         word_t = {}
         for p in phones_t:
             if p["word"] not in word_t or p["start"] < word_t[p["word"]]:

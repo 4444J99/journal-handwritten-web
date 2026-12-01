@@ -121,6 +121,23 @@ class SynthesisTests(unittest.TestCase):
         y = E.td_psola(self.x, self.marks, self.voiced, SR, duration=0.4)
         self.assertAlmostEqual(E.mean_f0(y, SR), 120.0, delta=6)
 
+    def test_each_half_takes_its_own_planned_duration(self):
+        voiced = resonate(pulses(0.1, 120.0), 700, 80)
+        unit = np.concatenate((voiced / np.max(np.abs(voiced)), np.zeros(int(0.1 * SR))))
+        marks, flags = E.pitch_marks(unit, SR)
+        mid = int(0.1 * SR)
+        # A short first phone and a long second one: the boundary must land at 0.04 s, not halfway.
+        y = E.td_psola(unit, marks, flags, SR, duration=0.3, f0=120.0, mid=mid, first=0.04)
+        edge = int(0.04 * SR)
+        period = int(SR / 120)
+        self.assertGreater(np.max(np.abs(y[:edge - period])), 0.2)
+        self.assertLess(np.max(np.abs(y[edge + 2 * period:])), 0.05)
+        uniform = E.td_psola(unit, marks, flags, SR, duration=0.3, f0=120.0)
+        self.assertGreater(np.max(np.abs(uniform[int(0.1 * SR):int(0.14 * SR)])), 0.2)
+        for kw in ({"mid": 0, "first": 0.04}, {"mid": mid, "first": 0.3}):
+            with self.assertRaises(E.EngineError):
+                E.td_psola(unit, marks, flags, SR, duration=0.3, **kw)
+
     def test_join_is_equal_power_and_click_free(self):
         a = resonate(pulses(0.1, 120.0), 700, 80)
         b = resonate(pulses(0.1, 120.0), 750, 80)
@@ -187,6 +204,17 @@ class RenderTests(EngineFixture):
         # The short pause sits between "see" and "me".
         self.assertGreater(starts[2] - timing["phones"][4]["start"], E.PAUSE_SECONDS["short"])
         self.assertEqual(warnings, [])
+
+    def test_every_pause_is_kept(self):
+        plain, t0, _ = self.voice.render("me", seed=1)
+        lead, t1, _ = self.voice.render("/ me", seed=1)
+        short = int(E.PAUSE_SECONDS["short"] * SR)
+        self.assertEqual(len(lead), len(plain) + short)
+        self.assertTrue(np.array_equal(lead[short:], plain))
+        self.assertAlmostEqual(t1["words"][0]["start"], t0["words"][0]["start"] + short / SR, places=5)
+        one, _, _ = self.voice.render("me / me", seed=1)
+        both, _, _ = self.voice.render("me / // me", seed=1)
+        self.assertEqual(len(both) - len(one), int(E.PAUSE_SECONDS["long"] * SR))
 
     def test_mirror_mode(self):
         buf, timing, _ = self.voice.render("mass see", mode="mirror", seed=1)
