@@ -108,7 +108,7 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 | `vf-NNNN_01.jpg` … | 1080 x 1080 slides. 01 is the full page; 02 and 03 are the halves cut at the block gap nearest the middle (a one-block page has none); then one card per domain: object, time, scan, text, prosody, planets, state |
 | `caption.txt` | The catalogue card as `key  value` lines, domain by domain, then the tags |
 | `alt.txt` | One line per slide, generated from the metadata alone, the same wording for every page |
-| `tags.txt` | `#manuscript #handwriting #poetry #archive` (the record's proposal without `#versforms`) |
+| `tags.txt` | The page's tag set from its metadata (`tools/tag_set.py`, below), one per line; for `diary1` `#poetry #handwriting #manuscript` |
 | `card.json` | The card record: the displayed domains, then the computed `record` (below) |
 | `gate.txt` | The four-line gate report |
 | `limits.txt` | The platform-limits report, one line per limit (below) |
@@ -230,6 +230,35 @@ are used for the request and are not stored):
 
 To print a chart: `python3 tools/card_fields.py planets 2015-09-17T21:50`. Tests: `tests/test_card_fields.py`.
 
+## Tags (`tools/tag_set.py`)
+
+Each piece's tags come from its metadata only (issue #287, following the record's proposal in #207),
+through the vocabulary `release/facsimile/tags.json`. Facets are read in a fixed order:
+
+| Facet | Value read | Source |
+| --- | --- | --- |
+| `form` | stanza shape, e.g. `uniform quatrain` | `source/prosody/<page>.json` `lines_per_stanza.kind` |
+| `meter` | metre guess and length, e.g. `regular trimeter` | `source/prosody/<page>.json` `metre` |
+| `discipline` | the piece's kind, e.g. `poem` | `studio/data/review.json` |
+| `genre` | the piece's kind (a second map), e.g. `song lyric` | `studio/data/review.json` |
+| `medium` | `ink on ruled paper` | `release/facsimile/set-C.json` `object.medium` |
+| `notebook` | `C · notebook` | `release/facsimile/set-C.json` `object.source` |
+
+A value with an entry in its facet's map gives that tag; a value with none gives no tag. The result is
+de-duplicated, in facet order, never contains `#versforms` (or anything else in `forbidden`), and is cut
+at `max` (5, Instagram's limit and the gate's). A package carries the tags of every piece on its page
+(`page_tags()`, used by `facsimile_post.py` and `deposit.py`; `public_audit.py` checks `tags.txt` against
+it). The words are the record's proposal (`#manuscript #handwriting #poetry`); `#archive` has no
+metadata facet and is not derived. Which tags to use is still open decision 5 (`docs/decisions.md`):
+change the vocabulary file, not the code. Changing the vocabulary changes the packages built after it.
+
+    python3 tools/tag_set.py piece p001          # one piece's tags
+    python3 tools/tag_set.py page diary1         # what the page's package carries
+    python3 tools/tag_set.py report [--json F]   # pieces with fewer than `min` (3) tags, and the facets that gave none
+    python3 tools/tag_set.py check               # the vocabulary is valid (exit 2 when not)
+
+Tests: `tests/test_tag_set.py`.
+
 ## The lighter gate (`tools/facsimile_gate.py`)
 
 1. **exposure**: the slide image is this page's own crop (not a whole spread, not byte-identical to another page's scan), and no piece on the page is in Reserve, Archive or an unreadable pool in the Studio export.
@@ -332,7 +361,7 @@ text (lines are named `page-block-line` and counted).
   `post_poem.audit_strings` for the author to judge.
 - Packages: file hashes against `manifest.json`, `card.json` fields exactly
   `facsimile_post.CARD_FIELDS` then a `record` that matches `schemas/card-record.schema.json` and
-  gives the provenance of every displayed field, caption = card + tags, tags = the set's list, alt text = the
+  gives the provenance of every displayed field, caption = card + tags, tags = the page's tag set (`tools/tag_set.py`), alt text = the
   machine template filled from the card, four PASS lines in `gate.txt`, every limit PASS in
   `limits.txt` and the limits re-checked from the files. `_superseded/` is skipped.
   The card's `fixity` must be this repository's scan of the manifest's page. Other card values are

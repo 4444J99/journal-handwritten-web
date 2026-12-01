@@ -38,7 +38,8 @@ A package (default folder release/posts/<date>/vf-NNNN/, git-ignored):
                         state)
     caption.txt         the catalogue card as text (every domain), then the tags
     alt.txt             one line per slide, generated from the metadata alone
-    tags.txt            the tags, one per line
+    tags.txt            the tags, one per line: the page's tag set from its metadata
+                        (tools/tag_set.py, vocabulary release/facsimile/tags.json)
     card.json           the card record: the displayed domains, then `record`, the
                         computed fields (tools/card_fields.py), each with its provenance
     gate.txt            the four-line lighter-gate report
@@ -86,6 +87,7 @@ import permanent_ids  # noqa: E402
 import posting_log  # noqa: E402
 from posting_log import DAY_DIR, VF_DIR, _iso_day, _manifest, _package_dirs  # noqa: E402,F401
 import prosody  # noqa: E402
+import tag_set  # noqa: E402
 
 TOOL_VERSION = "facsimile-post/3"
 FONT = ROOT / "tools" / "fonts" / "DejaVuSansMono.ttf"
@@ -275,6 +277,8 @@ class Inputs:
         self.set = json.loads((self.root / "release" / "facsimile" / SET_FILE.name).read_text())
         self.palette_path = self.root / "release" / "facsimile" / PALETTE_FILE.name
         self.palette = load_palette(self.palette_path)
+        self.tags_path = self.root / "release" / "facsimile" / tag_set.VOCAB_FILE.name
+        self.tag_vocab = tag_set.load_vocab(self.tags_path)
         self.weather_path = self.root / "release" / "facsimile" / card_fields.WEATHER_CACHE.name
         self.weather = card_fields.load_cache(self.weather_path)
         self.chronology_path = self.root / "source" / card_fields.CHRONOLOGY.name
@@ -718,7 +722,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     with Image.open(scan) as im:
         img = im.convert("RGB")
     card = build_card(inp, page_id, date, scan_bytes, img)
-    tags = list(inp.set["tags"])
+    tags = tag_set.page_tags(inp, page_id, inp.tag_vocab)
     caption = caption_text(card, tags)
     blocks = page_blocks(inp, page_id)
     cut = cut_fraction(blocks) if len(blocks) > 1 else None
@@ -782,6 +786,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
                    rel(inp.palette_path): sha256_bytes(inp.palette_path.read_bytes()),
+                   rel(inp.tags_path): sha256_bytes(inp.tags_path.read_bytes()),
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
                    **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path,
                                                                      prosody.path_for(inp.root, page_id))

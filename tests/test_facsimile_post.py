@@ -144,7 +144,9 @@ class Package(unittest.TestCase):
                 img = im.convert("RGB")
             card = fp.build_card(inp, pid, "2026-12-01", scan.read_bytes(), img)
             self.assertEqual({d: tuple(k for k, _ in card[d]) for d in fp.DOMAINS}, fp.CARD_FIELDS, pid)
-            self.assertLessEqual(len(fp.caption_text(card, inp.set["tags"])), gate.CAPTION_MAX, pid)
+            tags = fp.tag_set.page_tags(inp, pid, inp.tag_vocab)
+            self.assertLessEqual(len(tags), gate.TAGS_MAX, pid)
+            self.assertLessEqual(len(fp.caption_text(card, tags)), gate.CAPTION_MAX, pid)
             for d in fp.DOMAINS:
                 fp.card_panel(card[d])   # raises Refused when a card does not fit the square
 
@@ -174,7 +176,9 @@ class Package(unittest.TestCase):
     def test_caption_is_card_then_tags(self):
         cap = (self.a / "caption.txt").read_text()
         self.assertTrue(cap.startswith("domain  object\nid  vf-0001\n"))
-        self.assertTrue(cap.rstrip().endswith("#manuscript #handwriting #poetry #archive"))
+        # the page's tag set from its metadata (tools/tag_set.py): discipline, medium, notebook
+        self.assertTrue(cap.rstrip().endswith("\n#poetry #handwriting #manuscript"))
+        self.assertEqual((self.a / "tags.txt").read_text(), "#poetry\n#handwriting\n#manuscript\n")
         self.assertNotIn("#versforms", cap)
 
     def test_without_export_exposure_fails(self):
