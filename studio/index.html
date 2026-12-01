@@ -4,9 +4,9 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap');
 :root{
-  --bg:#f5f3ed; --surface:#fffdf8; --ink:#1d2129; --muted:#666b74; --faint:#8d9199;
+  --bg:#f5f3ed; --surface:#fffdf8; --ink:#1d2129; --muted:#666b74; --faint:#666a72;
   --rule:#d5dde7; --rule-2:#e6ebf1; --margin:#c0503a; --margin-soft:rgba(192,80,58,.10);
-  --ok:#2f6a4a; --ok-soft:rgba(47,106,74,.10); --warn:#9a5d12; --warn-soft:rgba(154,93,18,.11);
+  --ok:#2f6a4a; --ok-soft:rgba(47,106,74,.10); --warn:#85500f; --warn-soft:rgba(154,93,18,.11);
   --btn:#1d2129; --btn-ink:#fffdf8; --scan:#fff; --shade:rgba(20,22,26,.55);
   --serif:"Source Serif 4","Iowan Old Style","Georgia",serif;
   --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
@@ -17,7 +17,7 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#141619; --surface:#1b1e22; --ink:#e6e2d8; --muted:#a2a5ab; --faint:#7d8087;
+    --bg:#141619; --surface:#1b1e22; --ink:#e6e2d8; --muted:#a2a5ab; --faint:#8a8d94;
     --rule:#2c333d; --rule-2:#23292f; --margin:#d9735e; --margin-soft:rgba(217,115,94,.14);
     --ok:#86bd99; --ok-soft:rgba(134,189,153,.13); --warn:#e0ac62; --warn-soft:rgba(224,172,98,.14);
     --btn:#e6e2d8; --btn-ink:#141619; --scan:#d9d6cf; --shade:rgba(0,0,0,.7);
@@ -25,7 +25,7 @@
   }
 }
 :root[data-theme="dark"]{
-  --bg:#141619; --surface:#1b1e22; --ink:#e6e2d8; --muted:#a2a5ab; --faint:#7d8087;
+  --bg:#141619; --surface:#1b1e22; --ink:#e6e2d8; --muted:#a2a5ab; --faint:#8a8d94;
   --rule:#2c333d; --rule-2:#23292f; --margin:#d9735e; --margin-soft:rgba(217,115,94,.14);
   --ok:#86bd99; --ok-soft:rgba(134,189,153,.13); --warn:#e0ac62; --warn-soft:rgba(224,172,98,.14);
   --btn:#e6e2d8; --btn-ink:#141619; --scan:#d9d6cf; --shade:rgba(0,0,0,.7);
@@ -1204,8 +1204,8 @@ function renderVersions() {
   if (!S.assets || !canWrite()) {
     up.append(h('p', { class: 'note', style: 'margin:0' }, S.dbState === 'connecting' ? 'Connecting…' : 'Uploads unavailable in this view.'));
   } else {
-    const cam = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', id: 'f-cam' });
-    const lib = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', id: 'f-lib' });
+    const cam = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', id: 'f-cam', 'aria-label': 'Take photo', tabindex: '-1', 'aria-hidden': 'true' });
+    const lib = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', id: 'f-lib', 'aria-label': 'Choose images', tabindex: '-1', 'aria-hidden': 'true' });
     for (const inp of [cam, lib]) inp.addEventListener('change', () => { for (const f of inp.files) stage(f); inp.value = ''; renderStaged(); });
     up.append(cam, lib, h('div', { class: 'up-row' },
       h('button', { class: 'btn primary', type: 'button', onclick: () => cam.click() }, 'Take photo'),
