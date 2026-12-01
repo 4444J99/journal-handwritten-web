@@ -23,6 +23,7 @@ from pathlib import Path
 import build_public
 import post_poem as posting
 import release_contract
+import scan_tier
 import script_realizations
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -251,8 +252,11 @@ def expected_files(src, result):
         names.add("data/translations.json")  # written only when public translations of this release exist
     if result.get("search") is not None:
         names.add("data/search.json")  # the search index of the released data (tools/search_index.py, #258)
+    if result.get("feed") is not None:
+        names.update({"feed.xml", "sitemap.xml"})  # the released pieces' Atom feed and sitemap (tools/feeds.py, #281)
     if result.get("cards"):
         names.add("data/cards.json")  # the released pages' facsimile cards (JHW #251)
+    names.update(result.get("app") or [])  # installable app: manifest, icons, service worker (tools/web_app.py, #40)
     for pid in result["pages"]:
         names.update(f"img/{s}/{pid}.jpg" for s in ("p", "i", "m"))
         page = src.jpages[pid]
@@ -260,6 +264,12 @@ def expected_files(src, result):
             names.add(f"img/s/{page['sp']['f']}.jpg")
         if (src.site / "img/h" / f"{pid}.jpg").is_file():
             names.add(f"img/h/{pid}.jpg")
+    scans = result.get("scans")
+    if scans is not None:
+        # The WebP scan tier (tools/scan_tier.py, #29): the map, and one WebP for each JPEG that is
+        # itself on this list. A WebP made from any other file is an extra and fails the whitelist.
+        names.add("data/scans.json")
+        names.update(entry["src"] for rel, entry in (scans.get("files") or {}).items() if rel in names)
     return names
 
 
@@ -280,13 +290,21 @@ def audit_preview(src, db, pid, indices, out):
     expected = expected_files(src, result)
     checks.append({"check": "exact file whitelist, including images, spreads and plates",
                    "pass": actual == expected, "detail": {"extra": sorted(actual - expected), "missing": sorted(expected - actual)}})
+    from PIL import Image
+    tier_problems = scan_tier.verify(out) if result.get("scans") is not None else []
+    tier_sizes = []
+    for rel, entry in sorted(((result.get("scans") or {}).get("files") or {}).items()):
+        with Image.open(out / rel) as jpg, Image.open(out / entry["src"]) as webp:
+            if jpg.size != webp.size:
+                tier_sizes.append({"path": rel, "webp": entry["src"], "jpg_size": list(jpg.size), "webp_size": list(webp.size)})
+    checks.append({"check": "every WebP scan is its listed JPEG re-encoded at the same size, named by its hash",
+                   "pass": not tier_problems and not tier_sizes, "detail": {"problems": tier_problems, "size_mismatch": tier_sizes}})
     exposure = exposure_map(src, {pid: indices})
     checks.append({"check": "no catalogued withheld block visible in any included image",
                    "pass": not exposure["withheld_blocks_visible"],
                    "detail": [{"page": b["page_id"], "block": b["block"]} for b in exposure["withheld_blocks_visible"]]})
     pub = json.loads((out / "data/j.json").read_text())
     images = []
-    from PIL import Image
     for f in files:
         p = out / f["path"]
         if p.suffix != ".jpg":

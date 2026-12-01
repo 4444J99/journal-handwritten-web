@@ -19,8 +19,10 @@ assert.ok(i >= 0 && j > i, 'helper block markers not found in studio/index.html'
 assert.equal(html.indexOf(begin, i + 1), -1, 'helper block appears more than once');
 
 const ctx = vm.createContext({ URL });
-vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions;', ctx);
-const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions } = ctx;
+vm.runInContext(html.slice(i + begin.length, j) + '\nthis.CUT_UP_METHODS = CUT_UP_METHODS; this.CUT_UP_WITHHELD_POOLS = CUT_UP_WITHHELD_POOLS; this.cutUpMethod = cutUpMethod; this.cutUpValidate = cutUpValidate; this.cutUpReserveSources = cutUpReserveSources; this.cutUpRecord = cutUpRecord; this.cutUpWarningText = cutUpWarningText; this.cutUpBadVersions = cutUpBadVersions; this.cutUpShuffle = cutUpShuffle; this.cutUpReplayOrder = cutUpReplayOrder; this.cutUpOrderMode = cutUpOrderMode; this.cutUpOrder = cutUpOrder;', ctx);
+const { CUT_UP_METHODS, CUT_UP_WITHHELD_POOLS, cutUpMethod, cutUpValidate, cutUpReserveSources, cutUpRecord, cutUpWarningText, cutUpBadVersions, cutUpShuffle, cutUpReplayOrder, cutUpOrderMode, cutUpOrder } = ctx;
+// vm arrays come from another realm; compare as plain JSON.
+const plain = x => JSON.parse(JSON.stringify(x));
 
 // Pages for the length check: one block of three lines each.
 const PAGES = { pg2: { B: [{ L: ['a', 'b', 'c'] }] }, pg3: { B: [{ L: ['a', 'b', 'c'] }] } };
@@ -121,4 +123,41 @@ test('cutTopVersionId names V[top], not the last V entry', async () => {
   assert.equal(await f('p004'), null, 'no top field: name nothing rather than guess');
   assert.equal(await f('p005'), null, 'top out of range');
   assert.equal(await f('p999'), null);
+});
+
+// #54: chance versus rule is the author's call per poem; the record says which
+// was used. These vectors are pinned in tests/test_cut_up.py too, so the
+// studio's Shuffle and tools/cut_up.py stay one generator.
+const SRC = ['pg2-0-0', 'pg2-0-1', 'pg2-0-2'];
+
+test('seeded shuffle matches the shared vectors and rejects bad seeds', () => {
+  const ten = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  assert.deepEqual(plain(cutUpShuffle(ten, 17)), [2, 5, 7, 9, 3, 0, 8, 4, 1, 6]);
+  assert.deepEqual(plain(cutUpShuffle(ten, 4294967295)), [3, 0, 9, 4, 2, 7, 6, 5, 1, 8]);
+  assert.deepEqual(plain(cutUpShuffle(['a', 'b', 'c'], 0)), ['b', 'c', 'a']);
+  assert.deepEqual(ten, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 'input is not mutated');
+  for (const seed of [-1, 2 ** 32, 1.5, '17', null]) assert.throws(() => cutUpShuffle([1, 2], seed), /seed/);
+});
+
+test('order mode names chance, hand, both or neither', () => {
+  assert.equal(cutUpOrderMode([]), 'as-written');
+  assert.equal(cutUpOrderMode([{ op: 'shuffle', seed: 1 }]), 'chance');
+  assert.equal(cutUpOrderMode([{ op: 'move', from: 0, to: 1 }]), 'hand');
+  assert.equal(cutUpOrderMode([{ op: 'shuffle', seed: 1 }, { op: 'move', from: 0, to: 1 }]), 'mixed');
+});
+
+test('replay applies moves and refuses bad steps', () => {
+  assert.deepEqual(plain(cutUpReplayOrder(SRC, [{ op: 'move', from: 2, to: 0 }])), ['pg2-0-2', 'pg2-0-0', 'pg2-0-1']);
+  for (const bad of [{ op: 'move', from: 3, to: 0 }, { op: 'move', from: 0 }, { op: 'shuffle' }, { op: 'shuffle', seed: 1, x: 2 }, { op: 'remix' }, 'shuffle'])
+    assert.throws(() => cutUpReplayOrder(SRC, [bad]), /order step|seed/);
+});
+
+test('record carries a replayable order, struck lines dropped, and refuses a mismatch', () => {
+  const steps = [{ op: 'shuffle', seed: 0 }, { op: 'move', from: 0, to: 2 }];
+  const kept = plain(cutUpReplayOrder(SRC, steps)).filter(x => x !== 'pg2-0-1');
+  const rec = cutUpRecord('p001', kept, kept.map(() => null), '2026-12-01T00:00:00Z', { order: { source: SRC, steps } });
+  assert.deepEqual(plain(rec.order), { mode: 'mixed', source: SRC, steps });
+  assert.equal(cutUpRecord('p001', ['pg2-0-0'], [null]).order, undefined);
+  assert.throws(() => cutUpOrder(SRC, [], ['pg2-0-1', 'pg2-0-0']), /do not replay/);
+  assert.throws(() => cutUpRecord('p001', ['pg2-0-1', 'pg2-0-0'], [null, null], null, { order: { source: SRC, steps: [] } }), /do not replay/);
 });

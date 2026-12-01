@@ -106,6 +106,66 @@ class ValidateAstTest(unittest.TestCase):
         self.assertEqual(node, {"id": "C03", "g": "m"})
 
 
+class SubwordSpanTest(unittest.TestCase):
+    """Rule R4 of the #200 draft: syllables partition the word; a morpheme
+    char_span lies inside the word, matches its text and is contiguous."""
+
+    def word(self, **extra):
+        w = {"coord": "P01.S01.L01.W01", "text": "unmasked", "chars": [{}] * 8,
+             "syllables": [{"id": "s1", "text": "un", "stress": "u"},
+                           {"id": "s2", "text": "masked", "stress": "/"}],
+             "morphemes": [{"id": "m1", "text": "un", "char_span": [0, 2]},
+                           {"id": "m2", "text": "mask", "char_span": [2, 6]},
+                           {"id": "m3", "text": "ed", "char_span": [6, 8]}]}
+        w.update(extra)
+        return w
+
+    def test_a_partitioned_word_passes(self):
+        self.assertEqual(validate_coord.subword_span_errors(self.word()), [])
+        self.assertEqual(validate_coord.subword_span_errors(self.word(morphemes=[], syllables=[])), [])
+
+    def test_an_empty_syllable_is_rejected(self):
+        w = self.word(syllables=[{"id": "s1", "text": "unmasked", "stress": "/"},
+                                 {"id": "s2", "text": "", "stress": "u"}])
+        errors = validate_coord.subword_span_errors(w)
+        self.assertTrue(any("empty syllable" in e for e in errors), errors)
+
+    def test_syllables_that_do_not_rejoin_the_word_are_rejected(self):
+        w = self.word(text="well-known", chars=[{}] * 10,
+                      syllables=[{"id": "s1", "text": "well", "stress": "?"},
+                                 {"id": "s2", "text": "known", "stress": "?"}], morphemes=[])
+        self.assertTrue(any("do not concatenate" in e for e in validate_coord.subword_span_errors(w)))
+
+    def test_syllable_ids_must_run_in_order(self):
+        w = self.word()
+        w["syllables"][1]["id"] = "s3"
+        self.assertTrue(any("!= s2" in e for e in validate_coord.subword_span_errors(w)))
+
+    def test_morpheme_spans_are_bounded_matching_and_contiguous(self):
+        cases = {
+            "out of bounds": [{"id": "m1", "text": "unmasked", "char_span": [0, 9]}],
+            "does not match": [{"id": "m1", "text": "um", "char_span": [0, 2]},
+                               {"id": "m2", "text": "masked", "char_span": [2, 8]}],
+            "not contiguous": [{"id": "m1", "text": "un", "char_span": [0, 2]},
+                               {"id": "m2", "text": "ked", "char_span": [5, 8]}],
+            "!= m2": [{"id": "m1", "text": "un", "char_span": [0, 2]},
+                      {"id": "m5", "text": "masked", "char_span": [2, 8]}],
+        }
+        for message, morphemes in cases.items():
+            with self.subTest(message):
+                errors = validate_coord.subword_span_errors(self.word(morphemes=morphemes))
+                self.assertTrue(any(message in e for e in errors), errors)
+
+    def test_canonical_morphemes_without_spans_are_not_position_checked(self):
+        w = self.word(morphemes=[{"id": "m1", "text": "man"}, {"id": "m2", "text": "ly"}])
+        self.assertEqual(validate_coord.subword_span_errors(w), [])
+
+    def test_validate_ast_reports_a_bad_syllable(self):
+        ast = build_example()
+        ast["lines"][0]["words"][0]["syllables"].append({"id": "s2", "text": "", "stress": "u"})
+        self.assertTrue(any("empty syllable" in e for e in validate_ast(ast)))
+
+
 class CliTest(unittest.TestCase):
     def test_cli_validates_p001(self):
         p = subprocess.run(

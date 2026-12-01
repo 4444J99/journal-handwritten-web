@@ -11,7 +11,13 @@ Nothing else leaves this repository. For the released pieces the build copies:
   - a new line atlas holding only those pages (the private atlases hold every page),
   - data/j.json with only those pages, pieces and page groups,
   - data/cards.json (the reader's facsimile view, #251) with only those pages' cards and no
-    edition links (edition pages are not copied).
+    edition links (edition pages are not copied),
+  - feed.xml (Atom) and sitemap.xml of the released pieces, made from the two files above by
+    tools/feeds.py (#281).
+  - img/w/<sha16>.webp and data/scans.json: a WebP copy of every copied scan that is smaller
+    than its JPEG, named by the hash of its bytes (tools/scan_tier.py, #29). Built when Pillow
+    has WebP support (--webp requires it, --no-webp skips it); the JPEGs stay as the fallback,
+    and _headers marks img/w/* immutable.
 On a released page, text blocks that belong to unreleased pieces (or to versions that are
 not published) are emptied, lose their piece link, and the uncertain-reading notes are
 dropped. The scan itself is a whole page: anything else written on that page is visible in
@@ -23,6 +29,8 @@ A non-empty build also
   - drops prov.repo, prov.commit and prov.path from data/j.json (the engine only prints
     them in the info panel and tolerates their absence),
   - renumbers the piece links of published blocks to the published piece list,
+  - writes manifest.webmanifest, icons/ (from the author's traced crown mark) and sw.js and
+    links them from index.html, so the site installs as an app (tools/web_app.py, #40),
   - sets the page title to "versforms" and renames the handwriting font family to
     "ajp-scribbles" in index.html (CSS, canvas font strings, the font-load call, visible text)
     and, through tools/font_rename.py run with the font venv python, inside the font
@@ -55,6 +63,9 @@ SITE = ROOT / "site"
 
 NOINDEX_META = '<meta name="robots" content="noindex">'
 HEADERS = "/*\n  X-Robots-Tag: noindex\n"
+# Content-hashed WebP scans (tools/scan_tier.py, #29): a name is the hash of its bytes, so the
+# file under a name never changes and can be cached for a year without revalidation.
+SCAN_TIER_HEADERS = "/img/w/*\n  Cache-Control: public, max-age=31536000, immutable\n"
 PUBLIC_TITLE = "versforms"
 PUBLIC_FONT_FAMILY = "ajp-scribbles"
 PUBLIC_FONT_FULL = PUBLIC_FONT_FAMILY + " Regular"
@@ -313,6 +324,21 @@ def remove_public_transcription_status(html):
     return html
 
 
+def build_scan_tier(out, mode="auto"):
+    """Write the content-hashed WebP scan tier into a built site (tools/scan_tier.py, #29).
+
+    mode "auto": build it when Pillow has WebP support, otherwise leave the build JPEG-only and
+    say so in the result; True: build it or raise; False: never. -> scan_tier summary, or
+    {"mapped": 0, "skipped_reason": ...} when not built (data/scans.json is then the empty map)."""
+    import scan_tier
+    if mode is not False and not scan_tier.webp_available() and mode is True:
+        raise scan_tier.TierUnavailable("Pillow with WebP support is not available; the WebP scan tier was required")
+    if mode is False or not scan_tier.webp_available():
+        scan_tier.write_map(out)  # the empty map: the reader asks for it and loads the JPEGs
+        return {"mapped": 0, "files": {}, "skipped_reason": "disabled" if mode is False else "Pillow with WebP support is not available"}
+    return scan_tier.build(out)
+
+
 def load_release(path):
     p = Path(path)
     return json.loads(p.read_text()) if p.exists() else {"pieces": []}
@@ -323,7 +349,7 @@ READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer
                  "reader-facsimile.mjs")
 
 
-def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None):
+def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None, feed_base="https://versforms.pages.dev", webp="auto"):
     """Write the public site for the pieces in `want` into `out`; returns a summary dict.
 
     select       {piece id: [indices into the piece's V]} versions to publish; default all
@@ -346,6 +372,8 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
                  else from this callable (post_poem.py passes its own, so the real
                  publish path is gated). A selected version that names source lines
                  while neither is available is a hard stop, never a silent pass.
+    feed_base    the public site's address, for the absolute addresses in feed.xml and
+                 sitemap.xml (tools/feeds.py, #281); both are written for every non-empty build
     """
     pools = None
     out, site = Path(out), Path(site)
@@ -664,8 +692,9 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         root = site.parent
         canon_path = root / "source" / "canonical.json"
         canon = json.loads(canon_path.read_text(encoding="utf-8")) if canon_path.is_file() else {}
-        posted_path = root / "release" / "facsimile" / "posted.json"
-        posted = (json.loads(posted_path.read_text(encoding="utf-8")).get("posted") or {}) if posted_path.is_file() and canon else {}
+        # pages up now, with their current posting day: a withdrawn page's card is not indexed (#293)
+        import release_list
+        posted = release_list.current(release_list.load(root)) if canon else {}
         index = search_index.build(pub, dict((canon.get("reviews") or {}).get("current") or {}), posted,
                                    source_pages=source_pages, pools=None, root=root)
         (out / "data" / "search.json").write_text(search_index.text(index), encoding="utf-8")
@@ -692,6 +721,15 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
                 ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             cards_written = len(kept)
 
+    # Atom feed and sitemap (JHW #281): written from the data/j.json and data/cards.json just
+    # written, so they hold exactly the released pieces and are rebuilt with every build.
+    feed = None
+    if want:
+        import feeds
+        reg_path = site / "data" / "ids.json"
+        registry = (json.loads(reg_path.read_text(encoding="utf-8")).get("ids") or {}) if reg_path.is_file() else {}
+        feed = feeds.write(out, root=site.parent, base=feed_base, registry=registry)
+
     fonts, font_error = [], None
     if want:
         html = rebrand((site / "index.html").read_text(encoding="utf-8"))
@@ -707,9 +745,15 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
                 html, fonts = rename_embedded_fonts(html, site=site)
             except FontToolError as e:
                 font_error = str(e)
+        # Installable app (JHW #40): manifest, icons from the author's mark, service worker.
+        import web_app
+        app = web_app.write(out, site=site)
+        html = web_app.link_tags(html, icons=any(f.startswith("icons/") for f in app))
         (out / "index.html").write_text(add_noindex(html), encoding="utf-8")
-        (out / "_headers").write_text(HEADERS)
+        scans = build_scan_tier(out, webp)
+        (out / "_headers").write_text(HEADERS + (SCAN_TIER_HEADERS if scans and scans["mapped"] else ""))
     else:
+        scans = None
         # the engine needs at least one page; until poem 1 posts, serve blank paper only
         shutil.rmtree(out / "data")
         (out / "index.html").write_text(SHELL)
@@ -718,7 +762,7 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
             "pools": pools, "translations": translations_written, "search": search_entries,
-            "cards": cards_written}
+            "cards": cards_written, "feed": feed, "app": app if want else [], "scans": scans}
 
 
 def main():
@@ -729,16 +773,31 @@ def main():
                     help="studio database export directory (COLLECTION/DOCID.json); when given, every whitelisted piece must be in Series and shared scans are checked (issue #65)")
     ap.add_argument("--accept-shared-scan", action="append", default=[], metavar="IDS",
                     help="ids of Series pieces / other-line items whose writing may show in a shared scan")
+    tier = ap.add_mutually_exclusive_group()
+    tier.add_argument("--webp", dest="webp", action="store_const", const=True, default="auto",
+                      help="require the WebP scan tier (tools/scan_tier.py); default: build it when Pillow supports WebP")
+    tier.add_argument("--no-webp", dest="webp", action="store_const", const=False,
+                      help="leave the build JPEG-only")
     a = ap.parse_args()
 
     want = list(dict.fromkeys(load_release(a.release).get("pieces", [])))
-    res = build(a.out, want, pool_db=a.pool_db, accept_shared_scan=a.accept_shared_scan)
+    res = build(a.out, want, pool_db=a.pool_db, accept_shared_scan=a.accept_shared_scan, webp=a.webp)
     print(f"released pieces: {len(want)}; pages: {len(res['pages'])}")
+    scans = res.get("scans")
+    if scans and scans.get("mapped"):
+        print(f"  scans: {scans['mapped']} WebP files, {scans['jpg_bytes']} -> {scans['webp_bytes']} bytes (data/scans.json)")
+    elif scans and scans.get("skipped_reason"):
+        print(f"  scans: JPEG only ({scans['skipped_reason']})")
     if res.get("pools") is not None:
         for pid in want:
             print(f"  pool: {pid}: {res['pools'][pid]}")
     for pg in sorted(res["shared"]):
         print(f"  note: {pg} also carries unreleased {sorted(res['shared'][pg])} — visible in the scan, text withheld")
+    if res.get("feed"):
+        print(f"  feed.xml: {res['feed']['dated']} entries; sitemap.xml: {len(res['feed']['pieces'])} addresses")
+        for pid in res["feed"]["undated"]:
+            print(f"  note: {pid} has no recorded release date (release/schedule-log.json or a production exposure "
+                  "in studio/data/poem-records.json); it is in sitemap.xml and not in feed.xml")
     if res["font_error"]:
         print(f"  WARNING: the embedded font was not renamed: {res['font_error']}")
         print("  The output still carries the old font name inside the embedded font; do not publish it. Install the font venv (VERSFORMS_FONT_PYTHON) and run again.")

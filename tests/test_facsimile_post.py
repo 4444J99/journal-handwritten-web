@@ -77,7 +77,7 @@ class Package(unittest.TestCase):
         self.assertEqual(card["record"]["prosody"]["lines"]["value"], 22)
         man = json.loads((self.a / "manifest.json").read_text())
         self.assertIn("release/facsimile/weather-cache.json", man["inputs"])
-        self.assertEqual(man["tool"], "facsimile-post/3")
+        self.assertEqual(man["tool"], "facsimile-post/4")
 
     def test_displayed_card_shows_the_computed_record(self):
         card = json.loads((self.a / "card.json").read_text())
@@ -156,7 +156,9 @@ class Package(unittest.TestCase):
                 img = im.convert("RGB")
             card = fp.build_card(inp, pid, "2026-12-01", scan.read_bytes(), img)
             self.assertEqual({d: tuple(k for k, _ in card[d]) for d in fp.DOMAINS}, fp.CARD_FIELDS, pid)
-            self.assertLessEqual(len(fp.caption_text(card, inp.set["tags"])), gate.CAPTION_MAX, pid)
+            tags = fp.tag_set.page_tags(inp, pid, inp.tag_vocab)
+            self.assertLessEqual(len(tags), gate.TAGS_MAX, pid)
+            self.assertLessEqual(len(fp.caption_text(card, tags)), gate.CAPTION_MAX, pid)
             for d in fp.DOMAINS:
                 fp.card_panel(card[d])   # raises Refused when a card does not fit the square
 
@@ -186,7 +188,9 @@ class Package(unittest.TestCase):
     def test_caption_is_card_then_tags(self):
         cap = (self.a / "caption.txt").read_text()
         self.assertTrue(cap.startswith("domain  object\nid  vf-0001\n"))
-        self.assertTrue(cap.rstrip().endswith("#manuscript #handwriting #poetry #archive"))
+        # the page's tag set from its metadata (tools/tag_set.py): discipline, medium, notebook
+        self.assertTrue(cap.rstrip().endswith("\n#poetry #handwriting #manuscript"))
+        self.assertEqual((self.a / "tags.txt").read_text(), "#poetry\n#handwriting\n#manuscript\n")
         self.assertNotIn("#versforms", cap)
 
     def test_without_export_exposure_fails(self):
@@ -288,6 +292,38 @@ class Gate(unittest.TestCase):
         self.assertEqual(len(lines), 4)
         self.assertIn("FAIL", lines[1])
         self.assertFalse(gate.passed(r))
+
+
+class PaletteOptions(unittest.TestCase):
+    """load_palette refuses a malformed card_set.options instead of crashing (#288)."""
+
+    def load(self, mutate):
+        doc = json.loads(fp.PALETTE_FILE.read_text(encoding="utf-8"))
+        mutate(doc)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "palette.json"
+            p.write_text(json.dumps(doc), encoding="utf-8")
+            return fp.load_palette(p)
+
+    def test_options_not_an_object_is_refused(self):
+        for bad in ([{"label": "grey", "rgb": [128, 128, 128]}], [1], "grey", 3, None, []):
+            with self.subTest(options=bad), self.assertRaisesRegex(fp.Refused, r"^palette: card_set.options is not an object$"):
+                self.load(lambda d: d["card_set"].__setitem__("options", bad))
+        with self.assertRaisesRegex(fp.Refused, r"^palette: card_set.options is not an object$"):
+            self.load(lambda d: d["card_set"].pop("options"))
+
+    def test_empty_option_lists_are_refused(self):
+        for kind in ("background", "frame"):
+            with self.subTest(kind=kind), self.assertRaisesRegex(fp.Refused, rf"card_set.options.{kind} is empty"):
+                self.load(lambda d: d["card_set"]["options"].__setitem__(kind, []))
+            with self.subTest(kind=kind, missing=True), \
+                    self.assertRaisesRegex(fp.Refused, rf"card_set.options.{kind} is not a list"):
+                self.load(lambda d: d["card_set"]["options"].pop(kind))
+
+    def test_the_repository_palette_still_loads(self):
+        pal = self.load(lambda d: None)
+        self.assertTrue(pal["card"]["options"]["background"])
+        self.assertTrue(pal["card"]["options"]["frame"])
 
 
 class Queue(unittest.TestCase):
