@@ -2,8 +2,8 @@
 // fixtures only; they are never written to the hosted author's database.
 import {spawnSync} from 'node:child_process';
 import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';
-import {makeKey,signRS256,claims,startJwks} from './helpers/jwt.mjs';import {startPagesDev,STUDIO_CF,SCRATCH} from './helpers/wrangler.mjs';import {createPublishClient} from '../../studio/publish-client.mjs';
-test('authenticated free build, immutable preview, confirm, and separate public reader work through local bindings', {timeout:180000},async()=>{
+import {makeKey,signRS256,claims,startJwks} from './helpers/jwt.mjs';import {startPagesDev,STUDIO_CF,SCRATCH,skipWithoutWrangler} from './helpers/wrangler.mjs';import {createPublishClient} from '../../studio/publish-client.mjs';
+test('authenticated free build, immutable preview, confirm, and separate public reader work through local bindings', {timeout:180000,skip:skipWithoutWrangler()},async()=>{
  await fs.mkdir(SCRATCH,{recursive:true});
  const buildRoot=await fs.mkdtemp(path.join(SCRATCH,'publish-build-'));
  const dist=path.join(buildRoot,'studio');

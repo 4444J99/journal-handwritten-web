@@ -16,9 +16,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import export_db as ed  # noqa: E402
 import import_export as ie  # noqa: E402
+from _scratch import default_scratch  # noqa: E402
 import sqlguard  # noqa: E402
 
-SCRATCH = Path(os.environ.get("STUDIO_CF_SCRATCH", "/Volumes/Archive4T/Temporary/versforms-work/studio-cf"))
+SCRATCH = default_scratch()
 REAL_EXPORT = Path(os.environ.get("STUDIO_CF_REAL_EXPORT", str(SCRATCH / "pr73" / "exports" / "studio-db-2026-11-05")))
 
 

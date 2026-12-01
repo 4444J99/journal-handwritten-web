@@ -11,6 +11,7 @@ from build_public import filter_reader_metadata
 from build_public import build, rename_embedded_fonts, run_font_tool, DATA_URI_RE, is_font
 import base64
 from script_realizations import source_snapshot
+from test_post_poem import needs_venv
 from source_fingerprint import source_binding
 
 
@@ -93,6 +94,7 @@ class MetadataFiltering(unittest.TestCase):
             self.assertNotIn('"diary53a"', html)
             self.assertNotIn('"diary21a"', html)
 
+    @needs_venv
     def test_public_font_blanks_journal_provenance_and_preserves_glyphs(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "site/index.html").read_text()
@@ -116,6 +118,7 @@ class MetadataFiltering(unittest.TestCase):
                 self.assertEqual(before[key], after[key])
         self.assertEqual(rename_embedded_fonts(output, site=root / "site")[0], output)
 
+    @needs_venv
     def test_public_font_scrub_preserves_license_text_and_url(self):
         import subprocess
         from build_public import font_python, FONT_TOOL

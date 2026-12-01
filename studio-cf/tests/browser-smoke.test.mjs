@@ -8,11 +8,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { makeKey, signRS256, claims, startJwks } from './helpers/jwt.mjs';
-import { startPagesDev, freePort, SCRATCH } from './helpers/wrangler.mjs';
+import { startPagesDev, freePort, SCRATCH, skipWithoutWrangler } from './helpers/wrangler.mjs';
 import silentBrowser from '../../tools/silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
 
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const HAVE_CHROME = fs.existsSync(CHROME);
+const SKIP = (!HAVE_CHROME && 'Chrome not installed') || skipWithoutWrangler();
 const AUD = 'smoke-aud';
 const OWNER = 'owner@example.test';
 const READER = 'reader@example.test';
@@ -46,7 +47,7 @@ async function waitFor(ev, expr, ms = 15000) {
 }
 
 before(async () => {
-  if (!HAVE_CHROME) return;
+  if (SKIP) return;
   key = makeKey('smoke-kid');
   jwks = await startJwks({ keys: [key] });
   const team = `127.0.0.1:${jwks.port}`; iss = `https://${team}`;
@@ -68,7 +69,7 @@ after(async () => {
   if (jwks) await jwks.close();
 });
 
-test('owner: page connects, confirms a piece\'s lines through the adapter, state survives a reload', { skip: !HAVE_CHROME && 'Chrome not installed', timeout: 120000 }, async () => {
+test('owner: page connects, confirms a piece\'s lines through the adapter, state survives a reload', { skip: SKIP, timeout: 120000 }, async () => {
   const p = await openPage(OWNER);
   try {
     await waitFor(p.ev, `document.querySelector('#save') && document.querySelector('#save').textContent === 'Synced'`);
@@ -105,7 +106,7 @@ test('owner: page connects, confirms a piece\'s lines through the adapter, state
   } finally { p.cdp.close(); }
 });
 
-test('read-only email: the page shows its read-only state and cannot change data', { skip: !HAVE_CHROME && 'Chrome not installed', timeout: 60000 }, async () => {
+test('read-only email: the page shows its read-only state and cannot change data', { skip: SKIP, timeout: 60000 }, async () => {
   const p = await openPage(READER);
   try {
     await waitFor(p.ev, `document.querySelector('#save') && document.querySelector('#save').textContent === 'Read-only'`);
@@ -119,7 +120,7 @@ test('read-only email: the page shows its read-only state and cannot change data
   } finally { p.cdp.close(); }
 });
 
-test('no token: the browser gets nothing', { skip: !HAVE_CHROME && 'Chrome not installed', timeout: 60000 }, async () => {
+test('no token: the browser gets nothing', { skip: SKIP, timeout: 60000 }, async () => {
   const cdp = new Cdp(wsUrl); await cdp.opened;
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });

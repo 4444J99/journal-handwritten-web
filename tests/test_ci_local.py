@@ -136,7 +136,7 @@ class SkippedCoverageIsVisible(unittest.TestCase):
                 " def test_skip(self): pass\n")
             (tests / "fixture.mjs").write_text(
                 "import {test} from 'node:test';\n"
-                "test('runs',()=>{}); test.skip('dependency absent',()=>{});\n")
+                "test('runs',()=>{}); test('needs a tool',{skip:'the tool is not installed here'},()=>{});\n")
             receipt = Path(base) / "receipt.json"
             p = subprocess.run([sys.executable, str(TOOLS / "ci_local.py"), "--root", str(repo),
                                 "--only", "py-tests", "--only", "node-tests", "--json", str(receipt)],
@@ -146,6 +146,35 @@ class SkippedCoverageIsVisible(unittest.TestCase):
             self.assertIn("1 pass, 0 fail, 1 skipped", p.stdout)
             self.assertIn("RESULT: PASS (2 skipped)", p.stdout)
             self.assertEqual([r["skipped"] for r in json.loads(receipt.read_text())["suites"]], [1, 1])
+            # each skip is listed with the reason the test gave
+            self.assertIn("skipped in py-tests:", p.stdout)
+            self.assertIn("1 x fixture dependency is absent", p.stdout)
+            self.assertIn("skipped in node-tests:", p.stdout)
+            self.assertIn("1 x the tool is not installed here", p.stdout)
+            reasons = [r["skip_reasons"] for r in json.loads(receipt.read_text())["suites"]]
+            self.assertEqual(reasons, [{"fixture dependency is absent": 1}, {"the tool is not installed here": 1}])
+
+
+class FontInterpreterFallback(unittest.TestCase):
+    """With VERSFORMS_FONT_PYTHON unset and the default font venv absent, the suites get the gate's own
+    interpreter when it has fontTools and brotli; an explicit setting or an existing default is left alone."""
+
+    def root_with_default(self, base, default):
+        root = Path(base) / "r"
+        (root / "tools").mkdir(parents=True)
+        (root / "tools" / "build_public.py").write_text(f'FONT_PYTHON_DEFAULT = "{default}"\n')
+        return root
+
+    def test_fallback_only_when_unset_and_default_absent(self):
+        with tempfile.TemporaryDirectory() as base:
+            have = subprocess.run([sys.executable, "-c", "import fontTools, brotli"], capture_output=True).returncode == 0
+            root = self.root_with_default(base, "/nonexistent/font/python")
+            self.assertEqual(ci_local.font_python_fallback(root, sys.executable, {}), sys.executable if have else None)
+            self.assertIsNone(ci_local.font_python_fallback(root, sys.executable, {"VERSFORMS_FONT_PYTHON": "/x/python"}))
+            self.assertIsNone(ci_local.font_python_fallback(self.root_with_default(base + "/2", sys.executable), sys.executable, {}))
+            import venv
+            venv.EnvBuilder(with_pip=False).create(Path(base) / "bare")
+            self.assertIsNone(ci_local.font_python_fallback(root, str(Path(base) / "bare" / "bin" / "python"), {}))
 
 
 class InterpreterAndPreflight(unittest.TestCase):

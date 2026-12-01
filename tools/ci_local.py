@@ -19,6 +19,14 @@ Suites (each runs only if its files exist):
     studio-cf-py    python3 -m unittest discover -s studio-cf/tests -p "test_*.py"
     studio-cf-node  node --test --test-concurrency=1 studio-cf/tests/*.test.mjs   (starts wrangler dev)
 
+Skipped tests are listed after the receipt, grouped by the reason each test gave, so a pass with
+skips says what it did not cover and why (for example: wrangler or a browser is not installed).
+
+The font step of the build tools runs under VERSFORMS_FONT_PYTHON (default: the author's font venv,
+see FONT_PYTHON_DEFAULT in tools/build_public.py). When that variable is unset and the default does
+not exist on this machine, the suites get VERSFORMS_FONT_PYTHON set to their own interpreter if it
+imports fontTools and brotli (both are in requirements.txt), and the receipt says so.
+
 Exit status: 0 every suite passed, 1 a suite failed, 2 refused (bad arguments, dirty tree,
 HEAD not pushed). Nothing is written to the repository. A status is only ever posted for a
 clean tree whose HEAD exists on the remote, because a status on a commit you did not test would
@@ -98,6 +106,37 @@ def count_node(out):
     return (int(ok.group(1)) if ok else None), (int(bad.group(1)) if bad else None)
 
 
+SKIP_UNITTEST_RE = re.compile(r"\.\.\. skipped '(.*)'$", re.M)
+SKIP_NODE_RE = re.compile(r"^\s*ok \d+ - .*? # SKIP\b ?(.*)$", re.M)
+FONT_DEFAULT_RE = re.compile(r'^FONT_PYTHON_DEFAULT\s*=\s*"([^"]+)"', re.M)
+
+
+def skip_reasons(out, counter):
+    """{reason: count} for the tests a suite skipped, read from unittest -v or node's TAP output."""
+    rx = SKIP_UNITTEST_RE if counter == "unittest" else SKIP_NODE_RE if counter == "node" else None
+    reasons = {}
+    for m in (rx.finditer(out) if rx else ()):
+        why = m.group(1).strip() or "(no reason given)"
+        reasons[why] = reasons.get(why, 0) + 1
+    return reasons
+
+
+def font_python_fallback(root, python, env):
+    """The interpreter to export as VERSFORMS_FONT_PYTHON, or None to leave the environment alone: only when
+    the variable is unset, the root's FONT_PYTHON_DEFAULT is not an executable here, and `python` has fontTools
+    and brotli."""
+    if env.get("VERSFORMS_FONT_PYTHON"):
+        return None
+    try:
+        m = FONT_DEFAULT_RE.search((root / "tools" / "build_public.py").read_text())
+    except OSError:
+        return None
+    if not m or (os.path.isfile(m.group(1)) and os.access(m.group(1), os.X_OK)):
+        return None
+    p = subprocess.run([python, "-I", "-c", "import fontTools, brotli"], capture_output=True)
+    return python if p.returncode == 0 else None
+
+
 def pick_python(root, override=None):
     """The interpreter the suites run under: --python, else <root>/.venv, else the one running this script."""
     if override:
@@ -127,15 +166,15 @@ def plan(root, python=None):
     python = python or sys.executable
     out = [("check", [python, str(root / "tools" / "check.py")], None)]
     if glob.glob(str(root / "tests" / "test_*.py")):
-        out.append(("py-tests", [python, "-m", "unittest", "discover", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
+        out.append(("py-tests", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
     node_files = sorted(glob.glob(str(root / "tests" / "*.mjs")))
     if node_files:
-        out.append(("node-tests", ["node", "--test", *node_files], "node"))
+        out.append(("node-tests", ["node", "--test", "--test-reporter=tap", *node_files], "node"))
     if glob.glob(str(root / "studio-cf" / "tests" / "test_*.py")):
-        out.append(("studio-cf-py", [python, "-m", "unittest", "discover", "-s", str(root / "studio-cf" / "tests"), "-p", "test_*.py"], "unittest"))
+        out.append(("studio-cf-py", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "studio-cf" / "tests"), "-p", "test_*.py"], "unittest"))
     cf_node = sorted(glob.glob(str(root / "studio-cf" / "tests" / "*.test.mjs")))
     if cf_node:
-        out.append(("studio-cf-node", ["node", "--test", "--test-concurrency=1", *cf_node], "node"))
+        out.append(("studio-cf-node", ["node", "--test", "--test-reporter=tap", "--test-concurrency=1", *cf_node], "node"))
     if (root / "tools" / "release_gate.py").exists():
         out.append(("release-gate", [python, str(root / "tools" / "release_gate.py")], None))
     return out
@@ -203,6 +242,12 @@ def main():
             print(f"refused: {python} lacks {', '.join(miss)}.\nSet up the environment once with:  python3 tools/bootstrap_env.py\n(or pass --python PATH, or --no-preflight to run anyway)", file=sys.stderr)
             return 2
 
+    notes = []
+    font_py = font_python_fallback(root, python, env)
+    if font_py:
+        env["VERSFORMS_FONT_PYTHON"] = font_py
+        notes.append(f"VERSFORMS_FONT_PYTHON unset and the default font venv is absent here; using {font_py} (has fontTools and brotli)")
+
     selected = [s for s in plan(root, python) if (not a.only or s[0] in a.only) and s[0] not in a.skip]
     results = []
     for name, cmd, counter in selected:
@@ -228,7 +273,8 @@ def main():
         if skipped:
             detail += f", {skipped} skipped"
         results.append({"suite": name, "ok": code == 0, "exit": code, "seconds": round(secs, 1), "detail": detail,
-                        "skipped": skipped, "tail": out.strip().splitlines()[-12:] if code else []})
+                        "skipped": skipped, "skip_reasons": skip_reasons(out, counter),
+                        "tail": out.strip().splitlines()[-12:] if code else []})
 
     if not results:
         print("refused: no suite selected", file=sys.stderr)
@@ -241,9 +287,19 @@ def main():
         for line in r["tail"]:
             print("        " + line)
     total_skipped = sum(r["skipped"] for r in results)
+    for r in results:
+        if r["skipped"] or r["skip_reasons"]:
+            print(f"  skipped in {r['suite']}:")
+            for why, n in sorted(r["skip_reasons"].items(), key=lambda kv: (-kv[1], kv[0])):
+                print(f"    {n:>4} x {why}")
+            listed = sum(r["skip_reasons"].values())
+            if listed < r["skipped"]:
+                print(f"    {r['skipped'] - listed:>4} x (reason not printed by the runner)")
+    for note in notes:
+        print("  note: " + note)
     print("RESULT:", ("PASS" if passed else "FAIL") + (f" ({total_skipped} skipped)" if total_skipped else ""))
 
-    receipt = {"sha": sha, "branch": branch, "tree": "dirty" if dirty else "clean", "passed": passed, "suites": results}
+    receipt = {"sha": sha, "branch": branch, "tree": "dirty" if dirty else "clean", "passed": passed, "notes": notes, "suites": results}
     if a.json_out:
         Path(a.json_out).write_text(json.dumps(receipt, indent=2) + "\n")
 

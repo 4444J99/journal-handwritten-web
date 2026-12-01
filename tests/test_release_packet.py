@@ -87,7 +87,8 @@ class PacketDryRun(unittest.TestCase):
             self.assertEqual(first["preview"]["engine_metadata_exposure"]["withheld_page_ids"], [])
             self.assertEqual(first["database_documents"]["release"], 0)
             self.assertEqual(first["preview"]["files"], second["preview"]["files"])
-            self.assertEqual(len(first["preview"]["files"]), 10)
+            self.assertEqual(len(first["preview"]["files"]), 11)  # 10 + translations-layer.mjs (#227)
+            self.assertIn("translations-layer.mjs", [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]])
             self.assertIn("site/reader-packages.js", first["code_sha256"])
             self.assertEqual((Path(tmp) / "one/preview/reader-packages.js").read_bytes(),
                              (ROOT / "site/reader-packages.js").read_bytes())
