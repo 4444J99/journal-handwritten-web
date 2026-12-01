@@ -84,7 +84,7 @@ Python packages in `requirements.txt` (Pillow, fonttools, brotli, Markdown, nump
 ```
 python3 tools/bootstrap_env.py     # once per checkout: creates .venv and installs requirements.txt
 npm install -g wrangler            # once per machine, if `wrangler` is not on PATH (studio-cf suites)
-python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, studio-cf-py, studio-cf-node
+python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, phone-viewports, studio-cf-py, studio-cf-node
 ```
 
 `ci_local.py` uses `.venv/bin/python` automatically, or `--python PATH`; with required packages
@@ -100,6 +100,10 @@ In a clean container (no author volume, no Homebrew) the gate still runs:
 - Studio-cf scratch files go to `STUDIO_CF_SCRATCH`, else the author's archive volume when it is
   mounted, else the system temporary directory.
 - WebKit and Chrome tests skip when those browsers are not installed.
+- The `phone-viewports` suite (`tests/reader-phone-viewports.test.mjs`, issue #315) drives the reader in headless Chrome
+  as a touch phone at 360, 390 and 430 px wide, portrait and landscape, with notch and home-bar safe areas.
+  It finds Chrome via `CHROME_BIN`, then Playwright's headless shell under `~/.cache/ms-playwright` or
+  `/opt/pw-browsers`, then the macOS Chrome app, and skips with that reason when none is present.
 
 The `public-guard` suite (`tools/public_guard.py`, issue #299) fails a change that adds image files
 carrying metadata, raw photos, notes or OCR exports, local filesystem paths, text of an unreleased or
@@ -189,6 +193,7 @@ tools/studio_files.py     file map for republishing the studio artifact
 tools/build_public.py     builds the public site (released pieces only) for 4444J99/versforms
 tools/feeds.py            feed.xml (Atom) and sitemap.xml of released pieces, written by every public build (docs/feeds.md)
 tools/scan_tier.py        content-hashed WebP copies of the scans in a public build, data/scans.json (docs/scan-tier.md)
+tools/short_links.py      a short link per released piece (/p001/) and the link-in-bio index links/ (docs/short-links.md)
 release/public.json       the released pieces — the only content that leaves this repository
 exports/                  studio database exports, one JSON file per document (rebuild input)
 docs/chats/               one plan record per Project chat
@@ -323,6 +328,20 @@ retrievable form. This repository was seeded from the published outputs of the t
 2026-10-27. If copies exist on the author's machine they belong in `archive/`, `font/`
 and `tools/`; otherwise the tooling is rebuilt here against `site/data/j.json`.
 
+Rebuilt so far:
+
+- **Archive bundle** — `python3 tools/archive_bundle.py build` writes the bundle to the
+  git-ignored `archive-bundle/` folder from `source/canonical.json`, `studio/data/review.json` and
+  the page images: one plain-text and one Markdown file per page, the whole notebook in one file of
+  each, `journal.json` (pages, blocks and lines in notebook order; every piece with its draft group),
+  `flagged.json` (the 32 visibility-flagged pages), copies of the page images and the 2015 spreads,
+  and `MANIFEST.sha256`. Author corrections from the studio replace the transcribed text and are
+  marked; the writing recovered from the spreads on the 8 cut-off pages is marked as such.
+  `python3 tools/archive_bundle.py verify` checks a bundle against its manifest. The bundle carries
+  unpublished line text: it is never written under a published folder and is not committed. The
+  SHA-256 of the 2015 originals cannot be recomputed here: those files are not in this repository;
+  the manifest covers the preserved page images instead.
+
 ## Rights
 
 All poems, journal pages, handwriting and the handwriting font: © Anthony James Padavano.
@@ -346,6 +365,9 @@ repository:
   statuses and piece IDs. Raw note text, raw OCR text, private titles/folders and `local_path`
   never cross into them.
 
+Every related `4444J99` repository and its actual seam with this one (wired, contract or none) is in
+[docs/ecosystem.md](docs/ecosystem.md).
+
 The published site lives in **`4444J99/versforms`** and is deployed by Cloudflare Pages. Only
 pieces listed in `release/public.json` go there:
 
@@ -354,7 +376,9 @@ python3 tools/build_public.py ../versforms/site     # then commit and push versf
 ```
 
 The same build writes `feed.xml` (Atom) and `sitemap.xml` listing the released pieces with their
-reader addresses, release dates and catalogue cards ([docs/feeds.md](docs/feeds.md)).
+reader addresses, release dates and catalogue cards ([docs/feeds.md](docs/feeds.md)), a short
+link per released piece (`/p001/`, opening it in the reader) and `links/`, one page listing the
+released pieces newest first for the account's profile link ([docs/short-links.md](docs/short-links.md)).
 
 The build copies only the pages those pieces sit on, a fresh atlas holding only those pages,
 and data for those pieces. Other pieces' text on a shared page is withheld, but the page scan

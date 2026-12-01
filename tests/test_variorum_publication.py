@@ -1,5 +1,6 @@
 """Independent Python/JavaScript composite output parity and hard-stop tests."""
 import copy
+import io
 import hashlib
 import json
 from pathlib import Path
@@ -118,7 +119,14 @@ console.log(JSON.stringify(outputs));
 
     def test_photo_bytes_checked_before_existing_output_changes(self):
         db = copy.deepcopy(self.f['db'])
-        blob = b'synthetic-technical-photo-fixture'
+        # a real (synthetic) JPEG: the public build re-encodes every scan to the WebP tier (#29)
+        # (without Pillow the tier is skipped and any bytes do)
+        try:
+            from PIL import Image
+            buffer = io.BytesIO(); Image.new('RGB', (8, 8), (250, 250, 245)).save(buffer, 'JPEG')
+            blob = buffer.getvalue()
+        except ImportError:
+            blob = b'synthetic-technical-photo-fixture'
         photo = {'assetId': 'a' * 32, 'sha256': hashlib.sha256(blob).hexdigest(), 'size': len(blob), 'contentType': 'image/jpeg'}
         db['composites']['r.comp'].update(render='photo', photo=photo)
         effective = model.assemble_effective_source(self.f['source'], db, ['p001'])

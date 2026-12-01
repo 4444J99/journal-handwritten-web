@@ -43,6 +43,15 @@ How to read it
 - 2026-11-29 · A template for posting each artifact, with the metadata as the post text; tentative ("I don't know if that's wise or not. We need to decide that") (#207).
 - 2026-11-29 · Once an artifact set starts on Instagram, the posts are only that set until it is done. Which batch (scans, photos, notes) goes first was left to be worked out from what exists (#207).
 - 2026-11-29 · Later, with an audience: live writing, Twitch, and mediums aligned with the content (#207).
+- 2026-11-30 · Page 1 (`diary1`, `vf-0001`) posted to Instagram `versforms` as a single image with the catalogue card as the caption (recorded in `release/facsimile/posted.json`) (#253).
+- 2026-12-01 · Posts only for now; reels, audio and MIDI wait (#253).
+- 2026-12-01 · One image per page: the two half-page slides are not posted, "it doesn't increase the legibility." (replaces the two shards of 2026-11-29) (#253).
+- 2026-12-01 · Archive by page for now; a page can hold several things, pieces are decided later and `piece` is provisional (#253).
+- 2026-12-01 · Typeset is a separate post type with its own look, not extra slides on the facsimile post; reference: typeset as the Woolfs would have (#253).
+- 2026-12-01 · Release in sets of three; cadence undecided ("one every three hours" floated) (#253).
+- 2026-12-01 · Order across lanes (notes and photos interleaved by date, or one set at a time): "we'll decide that as we go." (#253).
+- 2026-12-01 · Hand-off test: prepare the whole first set in one format so it can be checked as a batch and handed to Meta's Muse agent to post on a schedule (#253).
+- 2026-12-01 · The corpus is not one notebook: photos, iOS notes and other elements belong to it; profile-level text must not describe a single notebook. Profile name, bio and links he writes himself (#253).
 
 ## Card and metadata
 
@@ -65,6 +74,11 @@ How to read it
 - 2026-11-29 · Cards can be added to later; when a second point of reference arrives, missing fields are estimated "like archaeologists" (#207).
 - 2026-11-29 · Card look: black with white text, "real simple, real clean", like the plain text file view; equal margins; about 10 fields per card, grouped into domains; roughly square, centred with space above and below; syllables on one line with no extra line numbers (#207).
 - 2026-11-29 · Card colour: one shared colour around the card set plus a smaller sliver per card, so that one line can be removed (replaces "each card a different colour", same day) (#207).
+- 2026-12-01 · Metadata lives in the caption only; no card slides (replaces the card as image slides of 2026-11-29) (#253).
+- 2026-12-01 · Tags come from the record's metadata, not chosen per post; five are required (#253).
+- 2026-12-01 · Form and prosody (free verse, blank verse, iambic, stress) and mode (aphorism, romantic, expressionist, modernist) go on the record. Judgement fields are filled three ways: he assigns them, readers assign them, or they stay `null`; he noted that the measured fields also rest on judgement (#253).
+- 2026-12-01 · Later evidence changes metadata: a phone photo of page 1 suggests an earlier writing date than "2014/2015"; its date is in his Photos library, not yet given (#253).
+- 2026-12-01 · `related` shows only links he has confirmed (today `diary1` and `diary62a`) (#253).
 
 ## Look
 
@@ -77,6 +91,7 @@ How to read it
 - 2026-11-29 · Card set: the colour scheme of treatment 6 on a solid grey background, grey still to be worked out ("I don't know. We need to work on that") (#207).
 - 2026-11-29 · High quality, no pixelation (#207).
 - 2026-11-29 · "these little tweaks are not that important, and just getting it out's important" (#207).
+- 2026-12-01 · Launch with style 6, not treatment 9: asked which variant looked most like a museum display, he approved page 1 as flat mid grey `rgb(128,128,128)` with a soft natural shadow, no coloured shadow or sliver, on a 1080 x 1350 canvas (replaces treatment 9 and the page-set red of 2026-11-29 for posts) (#253).
 
 ## Reel
 
@@ -167,11 +182,11 @@ The author has stated these as undecided, or has asked to be shown options first
 
 1. Reel: which of movements A to E go further, where the metadata quarter sits (end, between stanzas, start) and the reel length (#207).
 2. Audio: BPM, and which MIDI tracks make the stack (#207).
-3. Cover slide: a shard or the full page (#207).
+3. Cover slide: settled 2026-12-01, one image per page (#253).
 4. Card: whether the line removed was the repeated `id` (not `domain`), the final field list, the grey value, cyan as the card-set colour (#207).
-5. Tags: the five tags, and whether `#versforms` stays (#207).
+5. Tags: settled 2026-12-01, five derived from the record (#253). Still open: the form of each page, which sets the fifth tag and the caption's opening line.
 6. The 32 flagged pages: post, withhold or remove from the public repository (#207).
-7. Posting pace: one a day runs to late March, two a day ends late January; `docs/plan.md` records "one to two a day" (#207).
+7. Posting pace: sets of three (2026-12-01); cadence and start undecided, the proposed 09:00 / 12:00 / 15:00 schedule not confirmed (#253).
 8. Where the notebook was written and scanned, and at what precision; whether location and device appear at city or device level for photos and notes (#207).
 9. Sharpness: never above true size, trace ink to outlines, or enlarge only for deliberately blurred backdrops (#207).
 10. The word for people who read ("witness" already means a source document) and the 3 and 5 thresholds (#207).
@@ -187,3 +202,5 @@ The author has stated these as undecided, or has asked to be shown options first
 20. Business model: all product types and models are open, nothing ruled out (#27).
 21. First posting date and the first poem for the Edition (`docs/plan.md`, rec:2026-11-05-t03-release-preparation).
 22. Name, handles and domain beyond the account `vers.forms` and the title `versforms` (#41, #51).
+23. The 22 pages holding copied passages (to check) and whether a photo witness becomes a second slide where one exists (#253).
+24. The date of the phone photo of page 1, and whether the posted page 1 caption is edited to the revised caption (#253).

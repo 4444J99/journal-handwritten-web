@@ -33,10 +33,16 @@ python3 tools/poem_audio.py render audio_build/measurements/diary1.json --option
 | The syllable pulse is a timing agent; not a kick, an auto-pan or LFO ducking the other sounds | The pulse writes no notes. It is rendered as CC11 (expression) ducking and CC10 pan on the layer channels, and as gain and pan curves in the WAV. Three modes are offered: `duck-pan`, `lfo`, `pan`. |
 | Tempo is the author's; "could be slowed down a lot" | Tempo is a parameter. Each option is written as MIDI at 20, 30, 40, 60 and 100 BPM; `render --bpm` writes any other. Scores say `"decided": false`. |
 | MIDI with pitch, duration, velocity and all other parameters defined | Every note has start, duration, pitch, velocity and release velocity; every layer channel sets bank, program, pitch-bend range, volume, pan, expression, reverb and chorus send and an initial pitch bend (table below). |
-| Other methods of deriving audio data welcome | Seven layers from different measurements (table below); the OPTIONS combine them in different ways. |
-| Options before anything is fixed | Four OPTIONS, each labelled `OPTION n` with its layers and pulse mode; `"status": "option; not chosen"`. |
+| Other methods of deriving audio data welcome | Nine layers from different measurements (table below); the OPTIONS combine them in different ways. |
+| #204: the variorum's metadata used "to create generative scores of audio for the work" | `measure` counts each line's struck, inserted, illegible and uncertain passages and each piece's versions and pages (section "Variorum counts"); the `revisions` and `witnesses` layers sound them; OPTION 5. |
+| Options before anything is fixed | Five OPTIONS, each labelled `OPTION n` with its layers and pulse mode; `"status": "option; not chosen"`. |
 
 ## Measurements (`audio_build/measurements/<page>.json`)
+
+A translation has the same kind of file, written by `tools/translation_audio.py` from its own
+text (`docs/translations.md`, "Audio from a translation"); every option renders from it unchanged.
+Its `variorum` block has a zero row for every line (a translation has no revision marks) and the
+translated piece's versions and pages, so OPTION 5 renders from it with a silent revisions layer.
 
 | Field | Definition |
 |---|---|
@@ -56,6 +62,29 @@ For `diary1` the totals equal the #207 record: 6 stanzas, 22 lines, 90 words, 35
 ink-cover definition must be fixed before it is used as data; here it is stated in the file
 (threshold 120 on the 1135 x 1600 repository image, 5.64%; #207 gives 6.1% on the 1390 px
 original, which is not in the repository). Changing the definition means re-running `measure`.
+
+## Variorum counts (`variorum` in the measurements file, #204)
+
+Counted from each measured line's current reading (the text `tools/prosody.py` counts), with the
+marks of [uncertain-readings.md](../uncertain-readings.md). Numbers and piece ids only.
+
+| Field | Definition |
+|---|---|
+| `variorum.lines[]` | one row per measured line, in the same order as `lines` |
+| `.struck` / `.inserted` | `[[struck: ...]]` / `[[ins: ...]]` passages, short forms included |
+| `.illegible` | `[[?]]` marks plus each `[[struck: ?]]` / `[[ins: ?]]` short form |
+| `.uncertain` | `[[? reading]]` marks |
+| `.struck_chars` / `.inserted_chars` | non-space characters inside those passages, markup removed |
+| `variorum.totals` | the sums of the rows |
+| `variorum.pieces[]` | each piece or item on the page (`source/canonical.json`): `id`, `kind`, `versions`, `pages` (distinct pages of its versions) |
+
+Nested marks are counted as well, and an unclosed mark ends the count. A measurements file
+without `variorum` (one written before #204) still builds OPTIONS 1 to 4; OPTION 5 refuses it
+until `measure` has been run again.
+
+`diary1`: no marks; one piece (`p001`) with 2 versions on 2 pages. `diary62a` (`vf-0121`, the
+other witness of `p001`): 2 struck passages (38 characters) and 1 inserted passage (6
+characters); pieces `p001` (2 versions, 2 pages) and `p126` (1, 1).
 
 ## Time and pitch
 
@@ -94,6 +123,8 @@ end of the step (so rests are not ducked, as in the WAV), and CC10 at each line
 | `geometry` | 6 | 92 | each line box | degree(line number mod 10) from C3 (48) | half note | box height, scaled | CC10 pan = left edge (leftmost 0, rightmost 127); pitch bend = (width − 0.5) x 2 x 8191 |
 | `totals` | 7 | 12 | page totals | each digit of stanzas, lines, words, characters, syllables, ink cover in permille: degree(digit) from E4 (64) | eighth; 0 is a rest | digit / 9, scaled | eighth rest between numbers |
 | `fixity` | 8 | 9 | SHA-256 of the scan, 32 bytes | degree(high nibble mod 10) from D4 (62) | (low two bits + 1) sixteenths | 40 + 5 x low nibble | |
+| `revisions` | 9 | 109 | each line's variorum counts | struck: falling from degree 9 above A2 (45); inserted: rising from E3 (52); illegible: from degree 5 above A4 (69); uncertain: from A4 | one sixteenth per mark, from the line's start, at most one per step | struck / inserted: their characters, scaled to the line with most; illegible 40; uncertain 64 | a line's span is its span in the pulse (syllables + 1 steps, + 3 at a stanza end), so the layer is phase-locked to the syllables; a line with no marks is silent |
+| `witnesses` | 11 | 53 | each piece on the page | degree(versions − 1) from A3 (57) | versions x quarter note | pages of its versions, scaled to the piece on most | quarter rest between pieces |
 
 Release velocity is 64 on every note.
 
@@ -112,7 +143,12 @@ a marker at each pulse cycle.
 | 1 | line, score, totals | duck-pan | 48,960 | 306 / 204 / 153 / 102 / 61 s | 30 and 60 BPM |
 | 2 | stanza, line, chars | lfo | 51,000 | 319 / 213 / 159 / 106 / 64 s | 60 BPM |
 | 3 | geometry, score, fixity | pan | 42,240 | 264 / 176 / 132 / 88 / 53 s | 60 BPM |
-| 4 | all seven | duck-pan | 51,000 | 319 / 213 / 159 / 106 / 64 s | 60 BPM |
+| 4 | stanza, line, chars, score, geometry, totals, fixity | duck-pan | 51,000 | 319 / 213 / 159 / 106 / 64 s | 60 BPM |
+| 5 | line, revisions, witnesses | duck-pan | 48,960 | 306 / 204 / 153 / 102 / 61 s | 60 BPM |
+
+On diary1 the `revisions` layer of OPTION 5 is silent (the page has no marks). OPTION 5 is also
+rendered for diary62a, where it sounds: `audio_build/options/diary62a/option-5/` (made with
+`render audio_build/measurements/diary62a.json --option 5`).
 
 Each option folder holds `score.json`, `vf-0001_option-<n>_<bpm>bpm.mid` for each MIDI tempo and
 `vf-0001_option-<n>_<bpm>bpm.wav` for each preview tempo; `index.json` lists every file's
@@ -138,3 +174,10 @@ the pulse has no notes and ducks or pans; every channel parameter is set in the 
 note count matches the score; committed files match `index.json`; scores and MIDI reproduce
 byte for byte; WAV rendering is deterministic, well formed and normalised; rendering imports
 no numpy, Pillow or MIDI package.
+
+`tests/test_poem_audio_variorum.py`: mark counting (each kind, short forms, nesting, unclosed);
+the diary1 and diary62a counts; `measure` reproduces both committed files; malformed or text-bearing
+variorum blocks are refused; older measurements still build OPTIONS 1 to 4; the revisions layer
+stays inside each line's pulse span and sounds only marked lines; the witnesses layer; OPTION 5
+is unchosen; the committed diary62a OPTION 5 reproduces; no line of either page appears in the
+written files.
