@@ -84,7 +84,13 @@ class Committed(unittest.TestCase):
         for ident, e in ids.items():
             if e["kind"] == "version":
                 self.assertTrue(ident.startswith(e["piece"] + "."), ident)
-                self.assertEqual(self.data.versions[e["native"]][0]["id"], ids[e["piece"]]["native"])
+                if e.get("forward"):
+                    # A forwarded version's native id is gone; it lives on through its replacement,
+                    # which verify() already requires the reader to open.
+                    self.assertIn(e["forward"], ids)
+                    continue
+                piece = pid.terminal(ids, e["piece"])["native"]
+                self.assertEqual(self.data.versions[e["native"]][0]["id"], piece)
 
     def test_addresses_given_out_by_hand_are_kept(self):
         a = self.redirects["addresses"]
@@ -152,6 +158,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(red["addresses"]["/#piece/p001/p001-a2-0"]["to"], "/#piece/p001/p001-b2-0")
         self.assertEqual(red["addresses"]["/#read-b2"]["id"], "vf-0003")
         self.assertEqual(pid.verify(data, reg, red, [self.red, self.reg]), [])
+
+    def test_committed_checks_accept_a_forwarded_version(self):
+        data = fake_data({"a1": 2, "a2": 1}, {"p001": [("p001-a1-1", "a1"), ("p001-a2-0", "a2")],
+                                              "p002": [("p002-a2-0", "a2")]})
+        prior = copy.deepcopy(self.reg)
+        prior["ids"]["vf-p001.1"]["forward"] = "vf-p001.3"
+        reg = pid.build_registry(data, prior)
+        red = pid.build_redirects(data, reg, self.red)
+        self.assertEqual(pid.verify(data, reg, red, [self.red, self.reg]), [])
+        case = Committed("test_versions_belong_to_their_piece")
+        case.registry, case.data = reg, data
+        case.test_versions_belong_to_their_piece()
 
     def test_forward_loops_and_unknown_forwards_are_refused(self):
         data = fake_data({"a1": 2}, {"p001": [("p001-a1-0", "a1")]})
