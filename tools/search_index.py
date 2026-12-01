@@ -18,8 +18,9 @@ line data. The index is generated from the same data the reader is served, and h
     the line itself; when it is not exactly the verified reading the line is left out. Machine
     readings that no author review settles are never indexed.
   * cards: the displayed fields of the catalogue card of every page in the data that has been
-    posted (release/facsimile/posted.json), as tools/facsimile_post.py builds it with the
-    posted date: the card that went out with the post.
+    posted and is up now (release/facsimile/posted.json, read through tools/release_list.py:
+    a withdrawn page is left out), as tools/facsimile_post.py builds it with its current
+    posting day: the card that went out with the post.
 
 Each entry carries the address it opens: a line opens `#study-<page>-<block>-<line>` and a card
 opens `#read-<page>`. Both are addresses the redirect map (site/data/redirects.json) keeps
@@ -204,8 +205,8 @@ def load_inputs(root: Path = ROOT) -> dict:
     canon = json.loads((root / "source" / "canonical.json").read_text(encoding="utf-8"))
     pools_path = root / "site" / "data" / "pools.json"
     pools = (json.loads(pools_path.read_text(encoding="utf-8")).get("pools") or {}) if pools_path.is_file() else {}
-    posted_path = root / "release" / "facsimile" / "posted.json"
-    posted = (json.loads(posted_path.read_text(encoding="utf-8")).get("posted") or {}) if posted_path.is_file() else {}
+    import release_list
+    posted = release_list.current(release_list.load(root))
     return {"data": data, "reviews": dict((canon.get("reviews") or {}).get("current") or {}), "pools": pools,
             "posted": posted}
 

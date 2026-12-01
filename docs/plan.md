@@ -38,6 +38,8 @@ Audio and MIDI from a page's measurements (#219; #207 "Audio": every loop comple
 
 Prosody (#256): `tools/prosody.py` writes one measurements file per transcribed page, `source/prosody/<page>.json` (syllables per line by stanza, CMU stress per syllable with stated confidence, line and stanza counts, rhyme letters, caesura candidates; measurements only, no text). The card, its record, `tools/poem_audio.py` and `tools/media_options.py` read it and count nothing themselves; `tools/check.py` fails on a missing or stale file. See `docs/prosody.md`.
 
+Pronunciation (#35 Phase 3; author: voice and ambience only from his own recorded voice): `tools/pronunciation.py` looks up every transcribed word in the CMU dictionary and never guesses; words with several pronunciations, unknown words, illegible readings and non-word tokens go to a Sound review queue that only his `audio_build/pronunciation/author.json` entries resolve. The committed `summary.json` is text-free (counts, forward and reversed diphone needs); the queue and the renderer's lexicon are local files. See `docs/audio/pronunciation.md`. Open for the author: the queued pronunciations (D03, D07, D13), and phones for "Minotaur" (respelled MIN-uh-tor in #207).
+
 Facsimile colour system (#249; author, #207: page set red with a smaller sliver for the halves; card set one shared colour plus a smaller sliver per card): the colours are data in `release/facsimile/palette.json` with a `by_position` sliver rule, read by `tools/facsimile_post.py`; slides unchanged with the defaults. `tools/palette_options.py` renders the open choices (the grey value; cyan as the card-set colour) as labelled samples beside the default, none chosen; see `docs/facsimile.md`, "Colour system". Open for the author: the grey and the card-set colour.
 
 Typeset edition (author, #207: "we'd want a publication version"; issue #220): `tools/build_edition.py` writes `site/edition/<piece>.html` for pieces whose top version has every line confirmed or corrected by the author (today `p001`), from the reader's data only, with the facsimile and catalogue card beneath, hidden until tapped, and a print stylesheet; pieces with any unverified line get no edition. See `docs/edition.md`. Suggestion (Claude, not decided): a link from the reader to the edition page.
@@ -302,7 +304,9 @@ Work is in an isolated branch `t08/source-regions-pilot-2026-11-05`; nothing is 
 - **Evidence**: owner prototype reproduced headless — 0 atlas pixels outside 22 line regions, all 22
   source line ids used, no console errors (`docs/pilots/t08-p001/evidence/`).
 - **Hand-offs**: Cut and Key Sheet/page:line:word cipher contracts are prepared for author-operated
-  tools and staged through the studio integrator; no UI is built. T02's identifier/deposit contract
+  tools and staged through the studio integrator; no UI is built. The Key Sheet contract now has its private tool,
+  `tools/key_sheet.py` (validate, encipher, resolve; 2026-12-01, issue #52); it waits for the author's
+  key sheet and sentence. T02's identifier/deposit contract
   was not located, so ids stay provisional. T03's clearance contract is a draft (PR #119), not
   authority.
 - **Open artistic questions** remain as mapped in `docs/pilots/t08-p001/decision-map.md`: chance vs
