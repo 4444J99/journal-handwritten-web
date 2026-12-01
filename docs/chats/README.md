@@ -134,6 +134,7 @@ Conventions
 | 2026-11-15 | [versforms decisions p006-p010](2026-11-15-versforms-decide-p006-p010.md) | Series orders 5-9 decided with evidence; per-line confidence for 76 lines; posting-time findings (no spread stops; p007 versions stop on p088); data only, no D1 write |
 | 2026-11-15 | [versforms D1 write: Series orders p006-p010](2026-11-15-versforms-d1-write-p006-p010.md) | Release docs p006-p010 written to D1 as Series 5-9 in one batch; read-back and checksums match; inverse SQL kept; no deploy |
 | 2026-12-01 | [Feeds: Atom feed and sitemap](2026-12-01-feeds.md) | `tools/feeds.py` writes `feed.xml` and `sitemap.xml` into every non-empty public build from its own data: released pieces only, each with its reader address, permanent identifier, recorded release date and catalogue card; fixture with unreleased, flagged and dated-but-unreleased pieces (#281). |
+| 2026-12-01 | [Profile grid preview](2026-12-01-profile-grid-preview.md) | `tools/grid_preview.py`: the profile grid of posted and next pages, once per frame option (grey 4:5 as posted, grey square, treatment 9), 3:4 tile crops with a cut report, nothing chosen (#47). |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
