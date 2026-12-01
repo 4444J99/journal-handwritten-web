@@ -134,10 +134,13 @@ class JHWSandbox:
                 _hardlink_or_copy(jpg, root / "site" / "img" / "p" / jpg.name)
 
         if self.include_full_check_assets:
-            for rel_file in ("MANIFEST.sha256", "CLAUDE.md"):
+            for rel_file in ("CLAUDE.md",):
                 rf = self.source_jhw / rel_file
                 if rf.is_file():
                     shutil.copy2(rf, root / rel_file)
+            manifest_dir = self.source_jhw / "manifest"  # sharded checksums (JHW #241)
+            if manifest_dir.is_dir():
+                shutil.copytree(manifest_dir, root / "manifest")
             site_html = self.source_jhw / "site" / "index.html"
             if site_html.is_file():
                 (root / "site").mkdir(parents=True, exist_ok=True)
