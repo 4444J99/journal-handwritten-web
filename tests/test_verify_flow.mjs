@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import {
   lineState, isVerified, nextUp, queueTotals, nextOpen, firstOpen, step, leftIn,
   balanced, isQuoteLine, confirmDoc, correctionDoc, keyAction, KEYS,
+  lastSession, sessionSummary, SESSION_GAP_MS,
 } from '../studio/verify-flow.mjs';
 
 const AT = '2026-12-01T12:00:00.000Z';
@@ -127,4 +128,72 @@ test('studio/index.html: the Verify tab writes one line per action and never in 
   assert.ok(!/confirmRest|Confirm all/.test(block), 'no bulk confirmation in the Verify tab');
   assert.ok(HTML.includes("try { VF = await import('./verify-flow.mjs'); }"));
   assert.ok(HTML.includes('data-view="verify"'));
+});
+
+/* ------------------------------------------------------------ session summary */
+
+test('last session: the run of review times ending at the newest, split by a gap', () => {
+  const min = 60 * 1000;
+  assert.equal(lastSession([]), null);
+  assert.equal(lastSession([NaN]), null);
+  assert.deepEqual(lastSession([5 * min]), { start: 5 * min, end: 5 * min });
+  // 0 .. 100 min, then a 2-hour gap, then 220, 240, 265 min (gaps 20 and 25 min)
+  const t = [0, 100 * min, 220 * min, 240 * min, 265 * min, NaN];
+  assert.deepEqual(lastSession(t), { start: 220 * min, end: 265 * min });
+  assert.deepEqual(lastSession(t, 200 * min), { start: 0, end: 265 * min });
+  assert.equal(SESSION_GAP_MS, 30 * min);
+  // a gap of exactly the limit stays in the session
+  assert.deepEqual(lastSession([0, SESSION_GAP_MS]), { start: 0, end: SESSION_GAP_MS });
+});
+
+test('session summary: counts, completed pieces, nearest, next start; reads only', () => {
+  const OLD = '2026-11-01T09:00:00.000Z';
+  const T1 = '2026-12-01T12:00:00.000Z', T2 = '2026-12-01T12:20:00.000Z';
+  const reading = id => 'r-' + id;
+  const docs = {
+    a1: { status: 'confirmed', original: 'r-a1', at: OLD },
+    a2: { status: 'confirmed', original: 'r-a2', at: T1 },          // completes A
+    b1: { status: 'corrected', text: 'x', original: 'r-b1', at: T2 },
+    b2: { status: 'confirmed', original: 'old reading', at: T2 },    // stale: not counted, not verified
+    c1: { status: 'corrected', original: 'r-c1', at: T2 },           // incomplete: not counted
+    d1: { status: 'confirmed', original: 'r-d1', at: OLD },          // D was already complete
+    o1: { status: 'confirmed', original: 'r-o1', at: T1 },           // a line outside any piece still counts
+  };
+  const frozen = JSON.stringify(docs);
+  const pieces = [
+    { id: 'A', index: 0, lineIds: ['a1', 'a2'] },
+    { id: 'B', index: 1, lineIds: ['b1', 'b2', 'b3'] },
+    { id: 'C', index: 2, lineIds: ['c1', 'c2'] },
+    { id: 'D', index: 3, lineIds: ['d1'] },
+    { id: 'E', index: 4, lineIds: ['e1', 'e2', 'e3', 'e4'] },
+  ];
+  const lineIds = [...pieces.flatMap(p => p.lineIds), 'o1', 'a1'];
+  const s = sessionSummary({ lineIds, pieces, review: id => docs[id] || null, reading, nearest: 2 });
+  assert.equal(JSON.stringify(docs), frozen, 'nothing is changed');
+  assert.equal(s.start, Date.parse(T1));
+  assert.equal(s.end, Date.parse(T2));
+  assert.equal(s.confirmed, 2);   // a2, o1
+  assert.equal(s.corrected, 1);   // b1
+  assert.deepEqual(s.completed, [{ id: 'A', index: 0, total: 2 }]);
+  // ties keep the Studio's item order, as in nextUp()
+  assert.deepEqual(s.nearest, [{ id: 'B', index: 1, left: 2, total: 3 }, { id: 'C', index: 2, left: 2, total: 2 }]);
+  assert.deepEqual(s.next, { id: 'B', index: 1, left: 2, total: 3, lineId: 'b2' }, 'b1 is verified; b2 is stale');
+
+  const none = sessionSummary({ lineIds, pieces, review: () => null, reading });
+  assert.equal(none, null, 'no review with a time: no summary');
+  const all = Object.fromEntries(lineIds.map(id => [id, { status: 'confirmed', original: reading(id), at: T1 }]));
+  const fin = sessionSummary({ lineIds, pieces, review: id => all[id], reading });
+  assert.equal(fin.next, null);
+  assert.deepEqual(fin.nearest, []);
+  assert.equal(fin.completed.length, 5);
+});
+
+test('studio/index.html: the session summary reads reviews and writes nothing', () => {
+  const a = HTML.indexOf('function vfSummary()');
+  const b = HTML.indexOf('function renderVerifyList(');
+  assert.ok(a > 0 && b > a);
+  const block = HTML.slice(a, b);
+  assert.ok(block.includes('VF.sessionSummary('));
+  assert.ok(!/\bwrite\(/.test(block), 'no write in the summary');
+  assert.ok(HTML.includes('renderVerifySummary(root);'));
 });
