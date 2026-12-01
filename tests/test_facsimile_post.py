@@ -278,6 +278,38 @@ class Gate(unittest.TestCase):
         self.assertFalse(gate.passed(r))
 
 
+class PaletteOptions(unittest.TestCase):
+    """load_palette refuses a malformed card_set.options instead of crashing (#288)."""
+
+    def load(self, mutate):
+        doc = json.loads(fp.PALETTE_FILE.read_text(encoding="utf-8"))
+        mutate(doc)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "palette.json"
+            p.write_text(json.dumps(doc), encoding="utf-8")
+            return fp.load_palette(p)
+
+    def test_options_not_an_object_is_refused(self):
+        for bad in ([{"label": "grey", "rgb": [128, 128, 128]}], [1], "grey", 3, None, []):
+            with self.subTest(options=bad), self.assertRaisesRegex(fp.Refused, r"^palette: card_set.options is not an object$"):
+                self.load(lambda d: d["card_set"].__setitem__("options", bad))
+        with self.assertRaisesRegex(fp.Refused, r"^palette: card_set.options is not an object$"):
+            self.load(lambda d: d["card_set"].pop("options"))
+
+    def test_empty_option_lists_are_refused(self):
+        for kind in ("background", "frame"):
+            with self.subTest(kind=kind), self.assertRaisesRegex(fp.Refused, rf"card_set.options.{kind} is empty"):
+                self.load(lambda d: d["card_set"]["options"].__setitem__(kind, []))
+            with self.subTest(kind=kind, missing=True), \
+                    self.assertRaisesRegex(fp.Refused, rf"card_set.options.{kind} is not a list"):
+                self.load(lambda d: d["card_set"]["options"].pop(kind))
+
+    def test_the_repository_palette_still_loads(self):
+        pal = self.load(lambda d: None)
+        self.assertTrue(pal["card"]["options"]["background"])
+        self.assertTrue(pal["card"]["options"]["frame"])
+
+
 class Queue(unittest.TestCase):
     def test_queue_skips_flagged_and_posted_and_paces(self):
         inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")

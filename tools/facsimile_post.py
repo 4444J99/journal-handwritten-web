@@ -166,7 +166,8 @@ def load_palette(path: Path = PALETTE_FILE) -> dict:
     """The colour system as data (release/facsimile/palette.json), checked and normalised to tuples.
 
     Returns {"page": {frame, offset, subset}, "card": {background, frame, subset, options}}, where a
-    subset is {offset, sliver_offset, slivers}. Refused when a colour, offset or rule is malformed."""
+    subset is {offset, sliver_offset, slivers}. Refused when a colour, offset or rule is malformed, or when
+    card_set.options is not an object whose background and frame lists are non-empty and include the default."""
     try:
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -176,11 +177,15 @@ def load_palette(path: Path = PALETTE_FILE) -> dict:
     ps, cs = doc.get("page_set"), doc.get("card_set")
     if not isinstance(ps, dict) or not isinstance(cs, dict):
         raise Refused("palette: page_set and card_set are both required")
+    if not isinstance(cs.get("options"), dict):
+        raise Refused("palette: card_set.options is not an object")
     options = {}
     for kind in ("background", "frame"):
-        rows = ((cs.get("options") or {}).get(kind)) or []
+        rows = cs["options"].get(kind)
         if not isinstance(rows, list):
             raise Refused(f"palette: card_set.options.{kind} is not a list")
+        if not rows:
+            raise Refused(f"palette: card_set.options.{kind} is empty (it lists the default and its alternatives)")
         seen = set()
         options[kind] = []
         for i, r in enumerate(rows):
@@ -198,7 +203,7 @@ def load_palette(path: Path = PALETTE_FILE) -> dict:
                  "subset": _subset(cs.get("subset"), "card_set.subset"), "options": options},
     }
     for kind, default in (("background", pal["card"]["background"]), ("frame", pal["card"]["frame"])):
-        if options[kind] and default not in [o["rgb"] for o in options[kind]]:
+        if default not in [o["rgb"] for o in options[kind]]:
             raise Refused(f"palette: card_set.options.{kind} does not include the default {list(default)}")
     if len(pal["card"]["subset"]["slivers"]) < len(DOMAINS):
         raise Refused(f"palette: card_set.subset.slivers needs one per card ({len(DOMAINS)})")

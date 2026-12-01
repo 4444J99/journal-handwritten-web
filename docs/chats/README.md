@@ -19,6 +19,7 @@ Conventions
 | Date | Chat | Status |
 |---|---|---|
 | 2026-12-01 | [Uncertain readings: one marking](2026-12-01-uncertain-readings.md) | Issue #280: `[[?]]` / `[[? reading]]` checked in `tools/check.py`, named the same in reader, coordinates, Studio and edition; per-piece counts in readiness; `u` notes left unconverted for the author. |
+| 2026-12-01 | [Palette options refusals](2026-12-01-palette-options.md) | Issue #288: `load_palette` refuses a non-object `card_set.options` instead of crashing and refuses empty option lists; tests added. |
 | 2026-12-01 | [Verify tab: session summary](2026-12-01-verify-session-summary.md) | Issue #275: Last session panel on the Verify list (lines confirmed/corrected, pieces verified, nearest to done, Start for the next session); read-only over reviews. |
 | 2026-12-01 | [Release packages: platform limits](2026-12-01-release-limits.md) | Issue #278: `limits.txt` per facsimile package (square 1080 slides, never above the scan's true size, caption ≤ 2,200, ≤ 30 tags, ≤ 10 slides, alt per slide, no metadata); `page` names the failing check; byte-identical rebuilds tested. |
 | 2026-12-01 | [Witness model](2026-12-01-witness-model.md) | Issue #268: witness record schema, `tools/witnesses.py` (validate, chronology with earliest/latest bounds and evidence, sidecar), reader Witnesses view; register empty, nothing confirmed by code. |
