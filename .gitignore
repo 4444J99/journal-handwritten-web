@@ -38,3 +38,5 @@ production/tools/.build/
 
 # Lock file of tools/corrections.py add (held only while an entry is written)
 /source/corrections/.add.lock
+# Copyright deposit copies (release/copyright/make_deposit.py): carry poem text, never committed
+/release/copyright/out/

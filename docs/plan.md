@@ -262,7 +262,7 @@ Photo → `app_build/ingest_version.py <photo> --piece <id|new>` (straighten, cl
 - Group registration for unpublished works (GRUW): up to 10 unpublished works, same author(s) as claimant(s), same administrative class (poems are literary works), one file per work with file name matching its title, no collection title; fee $85. Sources: copyright.gov/gruw, Circular 24, copyright.gov/about/fees.html.
 - Register each batch of 10 **before** posting. Log which version each filing covered; later revisions add new material.
 - Group registration for two-dimensional artwork exists (2–20 *published* works, same calendar year, $85; available since 17 Feb 2026). Relevant only if the handwritten pages are registered as visual art after posting.
-- Deposit generator: `release/copyright/make_deposit.py <up to 10 piece ids>` builds one PDF per poem (text + page scan) and a manifest; refuses unverified pieces unless overridden. The Release tab prints this command per batch.
+- Deposit generator: `release/copyright/make_deposit.py <up to 10 piece ids>` builds one PDF per poem (text + page scan) and a manifest; refuses unverified pieces unless overridden. The Release tab prints this command per batch. Rebuilt 2026-12-01 (the original was lost): the text is the author-verified reading under the Edition's rule, then the page scans; `--allow-unverified` gives a scan-only copy, never machine transcription; output under the git-ignored `release/copyright/out/`. See [docs/copyright-deposit.md](copyright-deposit.md). Whether to file is still the author's decision.
 
 ## Rebuild order (technical)
 
