@@ -4,9 +4,9 @@
 <style>
 @font-face{font-family:"Etceter4 Diary";src:url("fonts/handwriting.woff2") format("woff2");font-display:block}
 :root{
-  --desk:#e6e0d2; --sheet:#f7f4ec; --ink:#2b2a27; --ink-2:#7a7262; --ink-ins:#3d5a94; --mark:#a59d8b; --rule:#e2dac8;
+  --desk:#e6e0d2; --sheet:#f7f4ec; --ink:#2b2a27; --ink-2:#696255; --ink-ins:#3d5a94; --mark:#a59d8b; --rule:#e2dac8;
   --tint:#efe6d3; --shadow:rgba(60,48,30,.30); --hl:rgba(226,156,0,.30); --hl-soft:rgba(226,156,0,.13); --amber:#b67f14;
-  --chrome:rgba(240,236,226,.86); --chrome-solid:#efeadf; --ui:#2a2824; --ui-2:#6e6a61; --ui-3:#9b968a; --ui-line:rgba(42,40,36,.13);
+  --chrome:rgba(240,236,226,.86); --chrome-solid:#efeadf; --ui:#2a2824; --ui-2:#66625a; --ui-3:#9b968a; --ui-line:rgba(42,40,36,.13);
   --focus:#1d5fd6; --blend:multiply; --scan-filter:none;
   --sh-1:rgba(60,48,30,.12); --sh-2:rgba(60,48,30,.28);
   --f-hand:"Etceter4 Diary","Segoe Print","Bradley Hand",cursive;
@@ -166,7 +166,7 @@ del{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration
 .apparatus h3{font-family:var(--f-ui);font-size:12px;color:var(--ink-2);margin:10px 0 2px}
 .apparatus p{margin:0 0 6px;font-size:1.02rem;line-height:1.45;white-space:pre-wrap}
 .apparatus .apparatus-meta{font-family:var(--f-ui);font-size:11px;color:var(--ink-2);white-space:normal}
-.notes-meta{font-size:12px;color:var(--ui-3)}
+.notes-meta{font-size:12px;color:var(--ui-2)}
 
 /* revisions */
 .revwrap{position:absolute;display:flex;gap:var(--gap,40px);justify-content:center;align-items:stretch}
@@ -178,7 +178,7 @@ del{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration
 .prow{display:grid;grid-template-columns:1.1rem minmax(0,1fr) minmax(0,1.25fr);gap:0 1rem;align-items:baseline;min-height:var(--lh)}
 .prow.one{grid-template-columns:1.1rem minmax(0,1fr)}
 .prow.gap{margin-top:var(--lh)}
-.mk{font-size:.8rem;color:var(--ui-3);text-align:center;line-height:var(--lh)}
+.mk{font-size:.8rem;color:var(--ui-2);text-align:center;line-height:var(--lh)}
 .mk.chg{color:var(--amber)}
 .pl{font-family:var(--f-hand);font-size:1.45rem;line-height:var(--lh);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .pl.focus{background:linear-gradient(to right,var(--hl-soft),transparent 85%);box-shadow:inset 2px 0 0 var(--amber);padding-left:.4rem;margin-left:-.4rem}
@@ -282,7 +282,7 @@ body.side-book.m-journal.hascoords:not(.hasver) #dock-ver>:not(h3):not(#v-coords
 #vdots .vm{font-size:9px;line-height:1;letter-spacing:.06em;text-transform:uppercase;color:var(--amber);border:1px solid var(--amber);border-radius:3px;padding:2px 4px;white-space:nowrap}
 #vsrc{font-size:12px;line-height:1.5;color:var(--ui-2);padding:4px 0}
 #vfold{font-size:13px;line-height:1.6;color:var(--ui-2);max-height:40vh;overflow:auto}
-#vfold h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-3);margin:8px 0 4px}
+#vfold h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-2);margin:8px 0 4px}
 #vfold ul{margin:0 0 4px;padding-left:1rem}
 #vfold del{opacity:.6}
 #vdots .chip[aria-current="true"] .vn{color:var(--ui)}
@@ -317,14 +317,14 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .sbox{display:flex;align-items:center;gap:6px;padding:0 0 0 10px;color:var(--ui-2)}
 .sbox input{flex:1;min-width:0;border:0;background:none;outline:0;font-size:16px;color:var(--ui);padding:10px 0;font-family:var(--f-hand);font-size:1.3rem}
 .sbox input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
-.sbox:focus-within{box-shadow:inset 0 -1px 0 var(--ui-2)}
+.sbox:focus-within{box-shadow:inset 0 -2px 0 var(--focus)}
 #results ol{list-style:none;margin:4px 0 0;padding:0}
 #results li{display:flex;align-items:center;gap:2px}
 #results .go{flex:1 1 auto;display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:8px;cursor:pointer;align-items:center;min-height:44px}
 #results .go:hover,#results .go:focus-visible{background:var(--ui-line)}
 #results .t{font-family:var(--f-hand);font-size:1.15rem;line-height:1.25;color:var(--ui);min-width:0;overflow-wrap:anywhere}
 #results mark{background:var(--hl);color:inherit;border-radius:2px}
-#results .cnt{padding:4px 10px;color:var(--ui-3);font-size:11px;font-variant-numeric:tabular-nums}
+#results .cnt{padding:4px 10px;color:var(--ui-2);font-size:11px;font-variant-numeric:tabular-nums}
 #results .alt{opacity:.7}
 #results a.go{color:inherit;text-decoration:none}
 #results .t.card{font-family:inherit;font-size:.95rem}
@@ -333,7 +333,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .panel-heading{padding:10px 14px;gap:10px}
 .panel-content{padding:4px 18px 18px;overflow-wrap:anywhere}
 .panel-content li+li{margin-top:6px}
-#infop h3,#helpp h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-3);margin:14px 0 4px}
+#infop h3,#helpp h3{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-2);margin:14px 0 4px}
 #infop h3:first-child,#helpp h3:first-child{margin-top:0}
 #infop p,#infop ul,#helpp p,#helpp ul{margin:0 0 4px}
 #infop ul,#helpp ul{padding-left:1rem}
@@ -744,7 +744,7 @@ function parse(s){
       if (d !== 0){ buf += s.slice(i); break; }
       if (buf){ out.push({t:"x", s:buf}); buf = ""; }
       const inner = s.slice(i + 2, j); let m;
-      // [[struck: ?]] / [[ins: ?]] is an illegible struck or inserted passage (docs/uncertain-readings.md)
+      // a struck or inserted '?' alone is an illegible passage (docs/uncertain-readings.md, short form)
       if ((m = inner.match(/^struck:\s?([\s\S]*)$/))) out.push({t:"st", c:m[1] === "?" ? [{t:"ill"}] : parse(m[1])});
       else if ((m = inner.match(/^ins:\s?([\s\S]*)$/))) out.push({t:"in", c:m[1] === "?" ? [{t:"ill"}] : parse(m[1])});
       else if (inner.trim() === "?") out.push({t:"ill"});
@@ -847,7 +847,32 @@ function makeShadow(){
    ===================================================================================== */
 let DATA = null, P = [], BYID = {}, LN = [], LNK = {}, GROUPS = [], ATLAS_SZ = [], PIECES = [], NJP = 0;
 const PAGE_H = 1000;
-function absURL(u){ return new URL(u, document.baseURI).href; }
+function absURL(u){ return new URL(scanURL(u), document.baseURI).href; }
+
+/* ---------- WebP scan tier (JHW #29): site/data/scans.json, written into a built site by
+   tools/scan_tier.py (run by tools/build_public.py), maps each img/....jpg the reader asks for
+   to a smaller WebP named by the hash of its bytes (img/w/<sha16>.webp). The map is used only
+   when this browser decodes WebP; without the map (the repository's own site/, or an older
+   build) every scan loads as its JPEG, exactly as before. */
+let SCAN_TIER = {};
+function scanURL(u){ const e = Object.prototype.hasOwnProperty.call(SCAN_TIER, u) ? SCAN_TIER[u] : null; return e && typeof e.src === "string" ? e.src : u; }
+function webpDecodes(){
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => res(im.width === 1 && im.height === 1);
+    im.onerror = () => res(false);
+    im.src = "data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=";
+  });
+}
+async function loadScans(){
+  try {
+    const r = await fetch("data/scans.json", {cache:"no-cache"});
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d || d.format !== "jhw-scan-tier" || !d.files || typeof d.files !== "object") return;
+    if (await webpDecodes()) SCAN_TIER = d.files;
+  } catch(e){ /* no map: the JPEGs serve */ }
+}
 async function loadData(){
   let err;
   for (let k = 0; k < 3; k++){
@@ -2692,7 +2717,7 @@ function leafHTML(g){
   const p = g.p;
   if(p.derivedRender)return `<div class="leaf" data-pid="${esc(p.id)}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px;overflow:auto;background:var(--sheet)">${p.photo?.url?`<img src="${esc(p.photo.url)}" alt="Photograph, version ${(p.B[0].v ?? 0) + 1}" style="width:100%;height:100%;object-fit:contain">`:wordsHTML(p)}</div>`;
   return `<div class="leaf" data-pid="${p.id}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px;width:${g.w.toFixed(1)}px;height:${g.h.toFixed(1)}px">` +
-    `<img src="img/p/${p.id}.jpg" alt="Page ${esc(label(p.id))}" decoding="async" draggable="false">${rectsSVG(p)}</div>`;
+    `<img src="${esc(scanURL(`img/p/${p.id}.jpg`))}" alt="Page ${esc(label(p.id))}" decoding="async" draggable="false">${rectsSVG(p)}</div>`;
 }
 function wordsHTML(p){
   if (!p) return `<div class="sheet blank"></div>`;
@@ -2733,9 +2758,9 @@ function studyTextHTML(p){
 function thumbStyle(p, H){
   if(p.derivedRender==='photo' && p.photo?.url)return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${esc(JSON.stringify(p.photo.url))});background-size:contain;background-position:center;background-repeat:no-repeat`;
   if(p.derivedRender){const c=document.createElement("canvas");c.width=p.iw;c.height=p.ih;const g=c.getContext("2d");g.fillStyle=TH.sheet;g.fillRect(0,0,c.width,c.height);g.fillStyle=TH.ink;g.font='34px "Etceter4 Diary"';g.textBaseline="top";p.B[0].L.forEach((t,i)=>{const b=p.box['0-'+i];g.fillText(t,b[2]*p.iw,b[3]*p.ih);});return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${c.toDataURL()});background-size:contain`;}
-  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;background-image:url(img/m/${esc(p.id)}.jpg);background-size:contain;background-position:center`;
+  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;background-image:url(${esc(scanURL(`img/m/${p.id}.jpg`))});background-size:contain;background-position:center`;
   const a = p.a, AW = ATLAS_SZ[a[0]], f = H / a[4];
-  return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;background-image:url(img/a/t${a[0]}.jpg);background-size:${(AW[0] * f).toFixed(1)}px ${(AW[1] * f).toFixed(1)}px;background-position:${(-a[1] * f).toFixed(1)}px ${(-a[2] * f).toFixed(1)}px`;
+  return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;background-image:url(${esc(scanURL(`img/a/t${a[0]}.jpg`))});background-size:${(AW[0] * f).toFixed(1)}px ${(AW[1] * f).toFixed(1)}px;background-position:${(-a[1] * f).toFixed(1)}px ${(-a[2] * f).toFixed(1)}px`;
 }
 function curPage(){ return BYID[B.pid] || P[0]; }
 function renderBook(dir = 0){
@@ -2795,10 +2820,10 @@ function renderStudy(dir = 0){
     scan=leafHTML({p,x:0,y:0,w:sw,h:sh});
   } else if (useSpread){
     const cb = sp.cb;
-    scan = `<div class="leaf" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="img/s/${sp.f}.jpg" alt="Spread, page ${esc(label(p.id))}" draggable="false" style="height:100%">` +
+    scan = `<div class="leaf" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="${esc(scanURL(`img/s/${sp.f}.jpg`))}" alt="Spread, page ${esc(label(p.id))}" draggable="false" style="height:100%">` +
       `<svg viewBox="0 0 3300 2550" preserveAspectRatio="none" aria-hidden="true">${cb ? `<rect class="crop" x="${cb[0]}" y="${cb[1]}" width="${cb[2] - cb[0]}" height="${cb[3] - cb[1]}"></rect>` : ""}</svg></div>`;
   } else {
-    scan = `<div class="leaf tap${B.outline ? " ol" : ""}" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="img/p/${p.id}.jpg" alt="Page ${esc(label(p.id))}" draggable="false" style="height:100%">${rectsSVG(p)}</div>`;
+    scan = `<div class="leaf tap${B.outline ? " ol" : ""}" data-pid="${p.id}" style="width:${sw.toFixed(1)}px;height:${sh.toFixed(1)}px"><img src="${esc(scanURL(`img/p/${p.id}.jpg`))}" alt="Page ${esc(label(p.id))}" draggable="false" style="height:100%">${rectsSVG(p)}</div>`;
   }
   // other pages of the same poem; a way into its revision replay
   const others = new Set();
@@ -3145,7 +3170,7 @@ function renderPal(anim){
     const sw = Math.min(maxW, avH * pg.iw / pg.ih);
     scanEl.style.width = sw + "px"; scanEl.style.alignSelf = "center";
     if (scanEl.dataset.page !== pg.id){
-      scanEl.innerHTML = `<div class="leaf" data-pid="${pg.id}"><img src="img/p/${pg.id}.jpg" alt="Page ${esc(label(pg.id))}" draggable="false"><svg viewBox="0 0 ${pg.iw} ${pg.ih}" preserveAspectRatio="none" aria-hidden="true"></svg></div>`;
+      scanEl.innerHTML = `<div class="leaf" data-pid="${pg.id}"><img src="${esc(scanURL(`img/p/${pg.id}.jpg`))}" alt="Page ${esc(label(pg.id))}" draggable="false"><svg viewBox="0 0 ${pg.iw} ${pg.ih}" preserveAspectRatio="none" aria-hidden="true"></svg></div>`;
       scanEl.dataset.page = pg.id;
     }
     let r = "";
@@ -3198,7 +3223,7 @@ function layoutHF(){
   const top = Math.max(20, vh * .05), avW = vw - 2 * Math.max(12, vw * .05), avH = vh - top - Math.max(40, Math.min(dockH, vh * .3)) - 12;
   const s = Math.min(avW / W, avH / H);
   st.style.cssText = `width:${W * s}px;height:${H * s}px;left:${(vw - W * s) / 2}px;top:${top + (avH - H * s) / 2}px`;
-  let h = `<img class="plate" src="img/h/${esc(id)}.jpg" alt="Page ${esc(label(id))}" draggable="false">`;
+  let h = `<img class="plate" src="${esc(scanURL(`img/h/${id}.jpg`))}" alt="Page ${esc(label(id))}" draggable="false">`;
   const L = [];
   p.validBoxes.forEach((e, i) => {
     const [b, l, x0, y0, x1, y1, core, xhF] = e, xh = xhF * H;
@@ -3206,7 +3231,7 @@ function layoutHF(){
     const ex1 = Math.min(W, Math.floor(x1 * W + 1.2 * xh)), ey1 = Math.min(H, Math.floor(y1 * H + 1.1 * xh));
     const pct = (v, t) => (100 * v / t).toFixed(3) + "%";
     const bw = ex1 - ex0, bh = ey1 - ey0;
-    h += `<div class="hl" data-i="${i}" style="left:${pct(ex0, W)};top:${pct(ey0, H)};width:${pct(bw, W)};height:${pct(bh, H)};background-image:url('img/p/${esc(id)}.jpg');background-size:${(100 * W / bw).toFixed(3)}% ${(100 * H / bh).toFixed(3)}%;background-position:${(100 * ex0 / (W - bw || 1)).toFixed(3)}% ${(100 * ey0 / (H - bh || 1)).toFixed(3)}%"></div>`;
+    h += `<div class="hl" data-i="${i}" style="left:${pct(ex0, W)};top:${pct(ey0, H)};width:${pct(bw, W)};height:${pct(bh, H)};background-image:url('${esc(scanURL(`img/p/${id}.jpg`))}');background-size:${(100 * W / bw).toFixed(3)}% ${(100 * H / bh).toFixed(3)}%;background-position:${(100 * ex0 / (W - bw || 1)).toFixed(3)}% ${(100 * ey0 / (H - bh || 1)).toFixed(3)}%"></div>`;
     const text = cleanText(p.B[b]._n[l]);
     const fs = 0.86 * xh / 0.4, base = core * H + xh / 2, tp = base - 0.5705 * fs;
     h += `<div class="fl" data-i="${i}" aria-hidden="true" style="left:${pct(x0 * W, W)};top:${pct(tp, H)};font-size:${(100 * fs / W).toFixed(4)}cqw;color:${ink};opacity:0">${esc(text)}</div>`;
@@ -4287,7 +4312,7 @@ async function boot(){
   body.classList.add("side-canvas", "m-journal");
   let d;
   try {
-    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), loadWitnesses(), loadDates(), loadSearch(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
+    [d] = await Promise.all([loadData(), loadPools(), loadScans(), loadNotes(), loadTranslations(), loadRedirects(), loadWitnesses(), loadDates(), loadSearch(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
   } catch(e){ $("#err").hidden = false; return; }
   $("#err").hidden = true;
   prepData(d);
