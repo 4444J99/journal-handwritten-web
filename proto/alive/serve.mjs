@@ -5,7 +5,7 @@
 //
 // Serves an explicit whitelist and nothing else:
 //   /                     proto/alive/index.html
-//   /alive.js, /atoms-p001.json, /rules-diary1.json, /city-all58.json     (files next to this script)
+//   /alive.js, /visit.mjs, /atoms-p001.json, /rules-diary1.json, /city-all58.json     (files next to this script)
 //   /site/img/p/diary1.jpg                                                (full-resolution page of p001)
 //   /site/img/i/<page>.jpg                                                (keyed 0.75 tier, city=all58 only)
 // Path traversal, encoded separators, NUL bytes, symlinks that leave the repository, directory
@@ -28,10 +28,10 @@ const PORT = pi >= 0 ? Number(argv[pi + 1]) : Number(process.env.ALIVE_PORT || 8
 if (!Number.isInteger(PORT) || PORT < 0 || PORT > 65535) { console.error("bad --port"); process.exit(2); }
 
 const OWN = new Map([
-  ["/", "index.html"], ["/index.html", "index.html"], ["/alive.js", "alive.js"],
+  ["/", "index.html"], ["/index.html", "index.html"], ["/alive.js", "alive.js"], ["/visit.mjs", "visit.mjs"],
   ["/atoms-p001.json", "atoms-p001.json"], ["/rules-diary1.json", "rules-diary1.json"], ["/city-all58.json", "city-all58.json"],
 ]);
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".jpg": "image/jpeg" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".jpg": "image/jpeg" };
 
 // returns [absolute path, allowed root] or null
 function resolve(pathname) {
