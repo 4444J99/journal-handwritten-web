@@ -196,6 +196,11 @@ details.tn ul{margin:4px 0;padding-left:18px}
 .vis{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--rule-2)}
 .vis img{width:64px;border-radius:3px;border:1px solid var(--rule);background:var(--scan);cursor:zoom-in}
 .vis .choices{margin:4px 0}
+.jrow{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--rule-2)}
+.jrow img{width:48px;border-radius:3px;border:1px solid var(--rule);background:var(--scan);cursor:zoom-in}
+.jrow .dctx{margin-bottom:4px}
+.jfields{display:flex;flex-wrap:wrap;gap:8px}
+.jfields .field{flex:1 1 160px;min-width:0;margin:0}
 .dsec{font:600 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 10px}
 
 /* versions */
@@ -1162,6 +1167,8 @@ function renderDecisions() {
     }
     root.append(qc);
   }
+  root.append(h('div', { class: 'dsec', 'data-card': 'sec-form' }, 'Form and mode of each page'));
+  root.append(formCard());
 
   root.append(h('div', { class: 'dsec' }, 'Release'));
   root.append(dcard('release-numbering', 'Release numbering', [], [['fixed', 'Fixed in advance'], ['as-posted', 'Assigned as each posts']]));
@@ -1242,7 +1249,46 @@ function saveNote(key, ta) {
   const d = dv(key) || {};
   write('decisions', key, { choice: d.choice || '', note: ta.value, at: nowISO() });
 }
+// Form and mode of each page (#410). The author types them; nothing is prefilled or proposed.
+// Each saves as decision form-<page> / mode-<page>, {choice, by: 'author'}; an emptied field deletes
+// it. tools/facsimile_post.py reads them from the export (--db); `facsimile_post.py judgement --db`
+// writes them into release/facsimile/judgement.json. The lists hold only the author's examples (#253).
+const JFIELDS = [
+  ['form', 'Form', ['free verse', 'blank verse', 'iambic', 'stress']],
+  ['mode', 'Mode', ['aphorism', 'romantic', 'expressionist', 'modernist']],
+];
+function formCard() {
+  const c = h('div', { class: 'dcard', id: 'jf' }, h('h3', null, 'Form · mode'), h('p', { class: 'dmeta', style: 'margin:0 0 6px' }, 'Saved when you leave a field. Empty is not set.'));
+  for (const [f, , ex] of JFIELDS) c.append(h('datalist', { id: 'jf-' + f + '-list' }, ex.map(v => h('option', { value: v }))));
+  const pages = [...S.data.pages].sort((a, b) => a.seq - b.seq);
+  for (const p of pages) {
+    const img = h('img', { src: p.thumb, alt: p.id, loading: 'lazy' }); img.addEventListener('click', () => openViewer(p.id));
+    const fields = h('div', { class: 'jfields' });
+    for (const [f, label] of JFIELDS) {
+      const key = f + '-' + p.id, id = 'jf-' + key;
+      const inp = h('input', { id, type: 'text', list: 'jf-' + f + '-list', autocomplete: 'off', spellcheck: 'false', 'data-jkey': key });
+      inp.addEventListener('change', () => saveJudgement(key, inp));
+      fields.append(h('div', { class: 'field' }, h('label', { for: id }, label), inp));
+    }
+    c.append(h('div', { class: 'jrow', 'data-page': p.id }, img, h('div', null,
+      h('div', { class: 'dctx' }, h('button', { type: 'button', onclick: () => goPage(p.id) }, p.id)), fields)));
+  }
+  return c;
+}
+function saveJudgement(key, inp) {
+  if (!canWrite()) return;
+  const v = inp.value.trim(), cur = ((dv(key) || {}).choice || '');
+  if (v === cur) { inp.value = cur; return; }
+  write('decisions', key, v ? { choice: v, by: 'author', at: nowISO() } : null);
+}
+function updateFormFields() {
+  for (const inp of $$('#v-decisions [data-jkey]')) {
+    if (document.activeElement !== inp) inp.value = ((dv(inp.dataset.jkey) || {}).choice || '');
+    inp.disabled = !canWrite();
+  }
+}
 function updateDecisions() {
+  updateFormFields();
   for (const box of $$('#v-decisions .dbody')) {
     const key = box.dataset.key; const d = dv(key);
     for (const b of $$('.choice', box)) { b.setAttribute('aria-pressed', String(!!d && d.choice === b.dataset.v)); b.disabled = !canWrite(); }

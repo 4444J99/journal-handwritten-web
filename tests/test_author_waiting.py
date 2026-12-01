@@ -105,6 +105,11 @@ class Places(unittest.TestCase):
         self.assertEqual(places(by_need(self.d, "settle the lines that may echo"))[0], ("studio", "decisions", "sec-echo"))
         self.assertEqual(places(by_need(self.d, "Decide the visibility of each flagged page"))[0], ("studio", "decisions", "sec-visibility"))
 
+    def test_form_of_each_page_opens_the_form_section(self):
+        # #410: the Decisions tab's "Form and mode of each page" section.
+        for text in ("the form of each page. The file is empty.", "Record the form and mode in the Studio."):
+            self.assertEqual(aw.where(text, 253)[0], {"kind": "studio", "view": "decisions", "card": "sec-form"}, text)
+
     def test_release_section_and_command(self):
         p = places(by_need(self.d, "Decide in Release → Copyright"))
         self.assertEqual(p[0], ("studio", "release", "copyright"))

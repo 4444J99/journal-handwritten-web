@@ -359,6 +359,120 @@ class LaunchDecisions(unittest.TestCase):
         self.assertIn("\nquoted  " + quoted + "\n", fp.caption_text(card, tags, inp.set))
 
 
+
+class StudioJudgement(unittest.TestCase):
+    """#410: the form and mode the author records in the Studio (decisions form-<page>, mode-<page>)."""
+
+    EXPORT = ROOT / "exports" / "studio-db-delta-2026-11-14"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def export(self, decisions):
+        """A copy of the committed export with these decision documents added."""
+        import shutil
+        out = self.d / "export"
+        shutil.copytree(self.EXPORT, out)
+        for key, doc in decisions.items():
+            (out / "decisions" / f"{key}.json").write_text(json.dumps(doc))
+        return out
+
+    def package(self, inp, name):
+        out = self.d / name
+        fp.build(inp, "diary2", "2026-12-01", out)
+        return out
+
+    def test_author_form_from_the_export_sets_poetry_and_the_caption(self):
+        db = self.export({"form-diary2": {"choice": " free verse ", "by": "author", "at": "2026-12-01T00:00:00Z"},
+                          "mode-diary2": {"choice": "aphorism", "by": "author"}})
+        inp = fp.Inputs(ROOT, db)
+        self.assertEqual(inp.judgement["diary2"], {"form": {"value": "free verse", "by": "author"},
+                                                   "mode": {"value": "aphorism", "by": "author"}})
+        out = self.package(inp, "with")
+        tags = (out / "tags.txt").read_text().split()
+        self.assertEqual(tags[-1], "#poetry")
+        self.assertEqual(len(tags), fp.TAG_COUNT)
+        cap = (out / "caption.txt").read_text()
+        self.assertTrue(cap.startswith("free verse. "), cap[:40])
+        self.assertIn("\nform  free verse\n", cap)
+        self.assertNotIn("aphorism", cap)  # the judgement mode is on the record; the card's mode row is the syllable mode
+        card = json.loads((out / "card.json").read_text())
+        self.assertEqual(card["record"]["judgement"]["form"]["provenance"], "Studio decision form-diary2 (author)")
+        self.assertEqual(card["record"]["judgement"]["mode"]["value"], {"value": "aphorism", "by": "author"})
+        self.assertRegex((out / "gate.txt").read_text(), r"\n4 caption +PASS ")
+
+    def test_studio_entry_takes_precedence_over_a_reader_assignment(self):
+        db = self.export({"form-diary2": {"choice": "blank verse", "by": "author"}})
+        jf = self.d / "judgement.json"
+        jf.write_text(json.dumps({"schema": fp.JUDGEMENT_SCHEMA, "pages": {
+            "diary2": {"form": {"value": "stress", "by": "readers"}, "mode": {"value": "romantic", "by": "readers"}}}}))
+        orig = fp.load_judgement
+        readers = fp.load_judgement(jf)
+        try:
+            fp.load_judgement = lambda path=None: readers
+            inp = fp.Inputs(ROOT, db)
+        finally:
+            fp.load_judgement = orig
+        self.assertEqual(inp.judgement["diary2"]["form"], {"value": "blank verse", "by": "author"})
+        self.assertEqual(inp.judgement["diary2"]["mode"], {"value": "romantic", "by": "readers"})
+
+    def test_empty_unrelated_and_malformed_decisions(self):
+        pages = {"diary2": {}, "diary3": {}}
+        self.assertEqual(fp.studio_judgement({"form-diary2": {"choice": "  ", "by": "author"},
+                                              "form-nopage": {"choice": "x"},
+                                              "release-numbering": {"choice": "fixed"}}, pages), {})
+        for bad in ({"choice": 3, "by": "author"}, {"choice": "iambic"}, {"choice": "iambic", "by": "readers"}, "iambic"):
+            with self.assertRaises(fp.Refused, msg=bad):
+                fp.studio_judgement({"form-diary3": bad}, pages)
+
+    def test_no_export_gives_the_current_output_byte_for_byte(self):
+        # The export's form never reaches a build without --db: that build is the one judgement.json alone gives.
+        plain = self.package(fp.Inputs(ROOT), "plain")
+        self.export({"form-diary2": {"choice": "free verse", "by": "author"}})
+        again = fp.Inputs(ROOT)
+        self.assertEqual(again.studio_judgement, {})
+        self.assertEqual(again.judgement, fp.load_judgement())
+        self.assertEqual(tree(plain), tree(self.package(again, "again")))
+        self.assertEqual((plain / "tags.txt").read_text().split()[-1], "#inkonpaper")
+        card = json.loads((plain / "card.json").read_text())
+        self.assertEqual(card["record"]["judgement"]["form"]["provenance"], fp.JUDGEMENT_PROVENANCE)
+        self.assertNotIn("\nform  ", (plain / "caption.txt").read_text())
+
+    def test_judgement_command_is_a_dry_run_until_write(self):
+        db = self.export({"form-diary2": {"choice": "iambic", "by": "author"},
+                          "mode-diary1": {"choice": "modernist", "by": "author"}})
+        jf = self.d / "judgement.json"
+        committed = fp.JUDGEMENT_FILE.read_text(encoding="utf-8")
+        jf.write_text(committed, encoding="utf-8")
+        inp = fp.Inputs(ROOT, db)
+        doc, changes = fp.judgement_from_export(inp, jf)
+        self.assertEqual(changes, ["diary1  mode  set  by author", "diary2  form  set  by author"])
+        self.assertEqual(list(doc["pages"]), ["diary1", "diary2"])
+        self.assertEqual(doc["pages"]["diary2"], {"form": {"value": "iambic", "by": "author"}})
+        self.assertEqual(doc["_doc"], json.loads(committed)["_doc"])
+        self.assertEqual(jf.read_text(encoding="utf-8"), committed, "judgement_from_export writes nothing")
+        jf.write_text(json.dumps(doc), encoding="utf-8")
+        self.assertEqual(fp.load_judgement(jf), {"diary1": {"mode": {"value": "modernist", "by": "author"}},
+                                                 "diary2": {"form": {"value": "iambic", "by": "author"}}})
+        self.assertEqual(fp.judgement_from_export(inp, jf)[1], [], "a second run has nothing to record")
+
+    def test_judgement_cli_dry_run_leaves_the_file(self):
+        import contextlib
+        db = self.export({"form-diary2": {"choice": "iambic", "by": "author"}})
+        before = fp.JUDGEMENT_FILE.read_bytes()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(fp.main(["judgement", "--db", str(db)]), 0)
+        self.assertIn("diary2  form  set  by author", buf.getvalue())
+        self.assertIn("dry run: 1 change(s)", buf.getvalue())
+        self.assertEqual(fp.JUDGEMENT_FILE.read_bytes(), before)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(fp.main(["judgement"]), 64)
+
 class Gate(unittest.TestCase):
     def jpeg(self, **kw):
         b = io.BytesIO()

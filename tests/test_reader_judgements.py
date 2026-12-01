@@ -300,6 +300,19 @@ class Apply(Base):
         self.assertEqual(rj.apply(self.path, self.jpath, PAGES), [])
         self.assertEqual(self.jpath.read_bytes(), before)
 
+    def test_pages_are_written_in_notebook_order(self):
+        order = rj.page_order(ROOT)
+        self.assertLess(order.index(PAGE), order.index(OTHER))
+        self.set_threshold(1)
+        self.add(OTHER, "mode", "romantic")
+        self.add(PAGE, "form", "iambic")
+        rj.apply(self.path, self.jpath, PAGES, list(reversed(order)))
+        self.assertEqual(list(self.judgement()["pages"]), [OTHER, PAGE])
+        rj.apply(self.path, self.jpath, PAGES, order)
+        self.add(PAGE, "form", "iambic")
+        rj.apply(self.path, self.jpath, PAGES, order)
+        self.assertEqual(list(self.judgement()["pages"]), [PAGE, OTHER])
+
     def test_a_tie_at_the_top_is_not_applied(self):
         self.set_threshold(2)
         for v in ("iambic", "stress", "iambic", "stress"):

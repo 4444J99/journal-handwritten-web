@@ -296,9 +296,18 @@ def load_judgement_doc(path: Path) -> dict:
     return doc
 
 
-def apply(path: Path, judgement_path: Path, pages=None) -> list[str]:
+def page_order(root: Path) -> list[str]:
+    """Notebook order (source/canonical.json order.pages), as facsimile_post's judgement writer uses."""
+    p = Path(root) / "source" / "canonical.json"
+    if not p.is_file():
+        return []
+    return list(((json.loads(p.read_text(encoding="utf-8")).get("order") or {}).get("pages")) or [])
+
+
+def apply(path: Path, judgement_path: Path, pages=None, order=None) -> list[str]:
     """Carry readers' judgements past the threshold into judgement.json. Returns one line per change
-    or held field. Writes nothing while the threshold is null; never touches a by: author field."""
+    or held field. Writes nothing while the threshold is null; never touches a by: author field.
+    Pages are written in notebook order (`order`), the order tools/facsimile_post.py judgement keeps."""
     doc = load(path, pages)
     th = doc["threshold"]
     if th is None:
@@ -324,7 +333,9 @@ def apply(path: Path, judgement_path: Path, pages=None) -> list[str]:
             changed = True
             report.append(f"{page} {field}: {top[0]} (readers, {top[1]})")
     if changed:
-        jdoc["pages"] = {p: {f: jpages[p][f] for f in FIELDS if f in jpages[p]} for p in sorted(jpages)}
+        rank = {p: i for i, p in enumerate(order or [])}
+        jdoc["pages"] = {p: {f: jpages[p][f] for f in FIELDS if f in jpages[p]}
+                         for p in sorted(jpages, key=lambda p: (rank.get(p, len(rank)), p))}
         write(judgement_path, jdoc)
     return report
 
@@ -441,7 +452,7 @@ def main(argv=None) -> int:
                 for field, values in fields.items():
                     print(f"{page}  {field}  " + "  ".join(f"{val}: {n}" for val, n in values.items()))
         elif args.cmd == "apply":
-            for line in apply(path, root / JUDGEMENT_REL, pages):
+            for line in apply(path, root / JUDGEMENT_REL, pages, page_order(root)):
                 print(line)
         elif args.cmd == "check":
             found = check(root, None if args.no_base else args.base, report=print)
