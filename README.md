@@ -346,6 +346,9 @@ repository:
   statuses and piece IDs. Raw note text, raw OCR text, private titles/folders and `local_path`
   never cross into them.
 
+Every related `4444J99` repository and its actual seam with this one (wired, contract or none) is in
+[docs/ecosystem.md](docs/ecosystem.md).
+
 The published site lives in **`4444J99/versforms`** and is deployed by Cloudflare Pages. Only
 pieces listed in `release/public.json` go there:
 
