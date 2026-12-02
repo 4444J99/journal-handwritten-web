@@ -152,9 +152,13 @@ class Page:
 
 def version_pages(inp: fp.Inputs, page_id: str) -> list:
     """Every page that carries a version of a piece on this page, in the order the pieces list their
-    versions (studio/data/review.json), each page once. The page itself is always included."""
+    versions (studio/data/review.json), each page once. The page itself is always included.
+
+    A piece with several versions sets the order: a single-version piece on the same page lists only
+    this page, and taken first it would put this page ahead of the versions before it."""
     out = []
-    for it in inp.items_on(page_id):
+    items = inp.items_on(page_id)
+    for it in sorted(items, key=lambda it: len(it["versions"]) < 2):  # stable: item order otherwise
         for v in it["versions"]:
             if v["page"] not in out and v["page"] in inp.pages:
                 out.append(v["page"])

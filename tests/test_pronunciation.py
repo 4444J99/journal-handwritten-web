@@ -109,6 +109,32 @@ class Author(unittest.TestCase):
         out = pn.author_problems(doc)
         self.assertEqual(len(out), 3, out)
 
+    def test_summary_values_are_checked(self):
+        # Review finding on #330: negative counts, text frequencies and a malformed dictionary-first
+        # inventory passed the structure check.
+        with tempfile.TemporaryDirectory() as d:
+            fixture(Path(d), ["red room the"])
+            good = json.loads(pn.dump(pn.summary(Path(d), FakePron())))
+        self.assertEqual(pn.problems(good), [])
+        cases = {
+            "counts.dictionary holds": lambda s: s["counts"]["dictionary"].update(occurrences=-1),
+            "counts.total holds": lambda s: s["counts"]["total"].update(entries=True),
+            "counts.lines is not": lambda s: s["counts"].update(lines=-2),
+            "counts.resolved_share": lambda s: s["counts"].update(resolved_share=1.5),
+            "phones holds a frequency": lambda s: s["phones"].update(R="3"),
+            "diphones.forward holds a count": lambda s: s["diphones"]["forward"].update({"pau-R": 0.5}),
+            "diphones.distinct_reversed": lambda s: s["diphones"].update(distinct_reversed=0),
+            "diphones.dictionary_first malformed": lambda s: s["diphones"].update(dictionary_first=[]),
+            "diphones.dictionary_first.forward malformed": lambda s: s["diphones"]["dictionary_first"].update(forward={"x": 1}),
+            "diphones.dictionary_first.reversed holds a count": lambda s: s["diphones"]["dictionary_first"]["reversed"].update({"R-pau": -4}),
+            "diphones.dictionary_first.distinct_forward": lambda s: s["diphones"]["dictionary_first"].update(distinct_forward=None),
+        }
+        for want, spoil in cases.items():
+            doc = json.loads(json.dumps(good))
+            spoil(doc)
+            out = pn.problems(doc)
+            self.assertTrue(any(o.startswith(want) for o in out), (want, out))
+
     def test_repository_author_file_is_well_formed(self):
         self.assertEqual(pn.author_problems(json.loads((ROOT / pn.AUTHOR).read_text())), [])
 
@@ -193,6 +219,93 @@ class Pipeline(unittest.TestCase):
         lex = pn.lexicon(self.root, self.p, "reviewed")["lexicon"]
         phones, _ = render.text_phones("red room", lex, {"id": "t", "version": "1"})
         self.assertEqual(phones, ["pau", "R", "EH", "D", "pau", "R", "UW", "M", "pau"])
+
+    def test_author_decisions_resolve_tokens_that_are_not_words(self):
+        # Review finding on #330: `12` and `[?]oom` stayed queued whatever the author said.
+        pn.set_author(self.root, "12", phones="T W EH1 L V", source="test")
+        pn.set_author(self.root, "[?]oom", silent=True, source="test")
+        with self.assertRaises(pn.Refused):
+            pn.set_author(self.root, "12 [?]oom", silent=True, source="test")   # one token at a time
+        self.assertEqual(pn.author_problems(pn.load_author(self.root)), [])
+        q = pn.queue(self.root, self.p)
+        self.assertEqual([i["state"] for i in q["items"]], ["variants", "unknown"])
+        c = pn.summary(self.root, self.p)["counts"]
+        self.assertEqual((c["unsupported"]["entries"], c["illegible"]["entries"]), (0, 0))
+        self.assertEqual((c["author"]["entries"], c["silent"]["entries"]), (1, 1))
+        doc = pn.lexicon(self.root, self.p, "reviewed")
+        self.assertEqual(doc["lexicon"]["12"], ["T", "W", "EH", "L", "V"])
+        self.assertEqual(doc["silent"], ["[?]oom"])
+        # an author file keyed by a non-token still fails its check
+        bad = {"schema": pn.AUTHOR_SCHEMA, "entries": [{"word": "two words", "source": "s", "silent": True}]}
+        self.assertTrue(pn.author_problems(bad))
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "audio_build/render.py needs numpy (requirements.txt)")
+    def test_silence_and_author_tokens_reach_the_renderer(self):
+        # Review finding on #330: a word the author marked silent left its line unrenderable.
+        import render
+        pn.set_author(self.root, "the", silent=True, source="test")
+        pn.set_author(self.root, "12", phones="T W EH1 L V", source="test")
+        doc = pn.lexicon(self.root, self.p, "reviewed")
+        self.assertEqual(doc["silent"], ["the"])
+        self.assertNotIn("the", doc["lexicon"])
+        src = {"id": "t", "version": "1"}
+        phones, toks = render.text_phones("Red room, the red", doc["lexicon"], src, doc["silent"])
+        self.assertEqual(toks, ["red", "room", "red"])
+        self.assertEqual(phones, ["pau", "R", "EH", "D", "pau", "R", "UW", "M", "pau", "R", "EH", "D", "pau"])
+        phones, _ = render.text_phones("12 red", doc["lexicon"], src, doc["silent"])
+        self.assertEqual(phones[:7], ["pau", "T", "W", "EH", "L", "V", "pau"])
+        with self.assertRaises(render.PilotError):
+            render.text_phones("Red room, the red", doc["lexicon"], src)            # without the silent list
+        with self.assertRaises(render.PilotError):
+            render.text_phones("the", doc["lexicon"], src, doc["silent"])         # nothing left to speak
+        with self.assertRaises(render.PilotError):
+            render.text_phones("red", doc["lexicon"], src, "the")                 # silent must be a list
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "audio_build/render.py needs numpy (requirements.txt)")
+    def test_renderer_keys_tokens_that_are_not_words_as_the_queue_does(self):
+        # Review finding on #475: a quoted or dash-joined number resolved in the queue but not in the renderer.
+        import render
+        fixture(self.root, ["\u201c12\u201d red", "red 12\u2014", "7, red", "12 red"])
+        pn.set_author(self.root, "12", phones="T W EH1 L V", source="test")
+        pn.set_author(self.root, "7", silent=True, source="test")
+        doc = pn.lexicon(self.root, self.p, "reviewed")
+        src = {"id": "t", "version": "1"}
+        for text in ("\u201c12\u201d red", "red 12\u2014", "12 red"):
+            phones, toks = render.text_phones(text, doc["lexicon"], src, doc["silent"])
+            self.assertIn("12", toks, text)
+            self.assertEqual(phones.count("T"), 1, text)
+        phones, toks = render.text_phones("7, red", doc["lexicon"], src, doc["silent"])
+        self.assertEqual(toks, ["red"])
+        with self.assertRaises(render.PilotError):
+            render.text_phones("[illegible]", {"illegible": ["IH"]}, src)    # brackets never make a word
+        self.assertEqual(render.QUEUE_EDGE, pn.EDGE)
+        self.assertEqual(render.RENDER_EDGE, pn.RENDER_EDGE)
+
+    def test_two_author_entries_the_renderer_reads_alike_are_refused(self):
+        # Review finding on #475: [?]OOM and [?]oom export one lexicon key with two decisions.
+        doc = {"schema": pn.AUTHOR_SCHEMA, "entries": [
+            {"word": "[?]OOM", "source": "s", "phones": "UW1 M"},
+            {"word": "[?]oom", "source": "s", "silent": True}]}
+        out = pn.author_problems(doc)
+        self.assertTrue(any("reads it like entry 0" in o for o in out), out)
+        pn.set_author(self.root, "[?]oom", silent=True, source="test")
+        with self.assertRaises(pn.Refused):
+            pn.set_author(self.root, "[?]OOM", phones="UW1 M", source="test")
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "audio_build/render.py needs numpy (requirements.txt)")
+    def test_one_decision_covers_spellings_the_renderer_reads_alike(self):
+        # Review finding on #475: with [?]oom and [?]OOM in the corpus, one decision resolved only one.
+        import render
+        fixture(self.root, ["red [?]oom", "[?]OOM, red"])
+        pn.set_author(self.root, "[?]oom", silent=True, source="test")
+        self.assertEqual(pn.queue(self.root, self.p)["items"], [])
+        c = pn.summary(self.root, self.p)["counts"]
+        self.assertEqual((c["illegible"]["entries"], c["silent"]["entries"], c["silent"]["occurrences"]), (0, 2, 2))
+        doc = pn.lexicon(self.root, self.p, "reviewed")
+        self.assertEqual(doc["silent"], ["[?]oom"])
+        for text in ("red [?]oom", "[?]OOM, red"):
+            _, toks = render.text_phones(text, doc["lexicon"], {"id": "t", "version": "1"}, doc["silent"])
+            self.assertEqual(toks, ["red"])
 
     def test_author_correction_is_the_text(self):
         fixture(self.root, ["read"], {"pg-0-0": {"original": "read", "status": "corrected", "text": "red"}})
