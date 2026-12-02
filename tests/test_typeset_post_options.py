@@ -164,6 +164,59 @@ class Fixture(unittest.TestCase):
             for s in o["slides"]:
                 self.assertEqual(s["lines"] % 4, 0, o["key"])      # whole stanzas only
 
+    def test_turnover_rows_stay_together_when_long_stanza_splits(self):
+        # Use option 06 (margins [160, 140, 160, 140], leading 54 -> capacity 19 rows) with a single
+        # 20-row stanza where the line landing on the capacity boundary has two rows.
+        opt = tp.OPTIONS[5]
+        face = tp.Face(opt["font"], opt["size"])
+        measure = tp.W - opt["margins"][1] - opt["margins"][3]
+        cap = int((tp.H - opt["margins"][0] - opt["margins"][2]) // opt["leading"])
+        n_words = 1
+        while len(tp.turn_over(face, tp.runs_of(" ".join(["field"] * n_words)), measure)) < 2:
+            n_words += 1
+        long_line = " ".join(["field"] * n_words)
+        self.assertEqual(len(tp.turn_over(face, tp.runs_of(long_line), measure)), 2)
+        stanza = [{"id": f"fx-0-{i}", "text": "hand" if i != cap - 1 else long_line} for i in range(cap)]
+        slides = tp.paginate(face, opt, [stanza], measure)
+        self.assertEqual(len(slides), 2)
+        self.assertEqual([it["line"] for it in slides[1]], [f"fx-0-{cap - 1}", f"fx-0-{cap - 1}"])
+        self.assertEqual([it["turnover"] for it in slides[1]], [False, True])
+        rec, _ = tp.render_option("06", opt, {"piece": "fx", "version": "fx-0", "pages": ["x"], "stanzas": [stanza]})
+        self.assertEqual(rec["lines"], cap)
+        self.assertEqual(rec["turnovers"], 1)
+        self.assertEqual(rec["slides"][1]["line_ids"], [f"fx-0-{cap - 1}"])
+        self.assertEqual(rec["slides"][1]["rows"], 2)
+
+    def test_oversized_token_is_refused_without_writing_output(self):
+        # Single token wider than the widest measure
+        ed_row0 = {"piece": "fx", "version": "fx-0", "pages": ["x"],
+                   "stanzas": [[{"id": "fx-0-0", "text": "x" * 120}]]}
+        with self.assertRaises(tp.Refused):
+            tp.build("fx", self.out, edition=ed_row0)
+        self.assertFalse(self.out.exists())
+        # Token that fits row 0 (> measure - face.size) or exceeds turnover measure after wrapping
+        opt = tp.OPTIONS[5]
+        face = tp.Face(opt["font"], opt["size"])
+        measure = tp.W - opt["margins"][1] - opt["margins"][3]
+        word = "a"
+        while face.width([(word, "")]) <= measure - face.size:
+            word += "a"
+        self.assertLessEqual(face.width([(word, "")]), measure)
+        with self.assertRaises(tp.Refused):
+            tp.turn_over(face, [("word " + word, "")], measure)
+
+    def test_rebuilding_shorter_edition_removes_obsolete_slides(self):
+        long_ed = fixture_edition(stanzas=tuple((4, 3) for _ in range(12)))
+        m1 = tp.build("fx", self.out, edition=long_ed)
+        self.assertTrue(all(len(o["slides"]) > 1 for o in m1["options"]))
+        short_ed = fixture_edition(stanzas=((2, 2),))
+        m2 = tp.build("fx", self.out, edition=short_ed)
+        for o in m2["options"]:
+            opt_dir = self.out / o["key"]
+            on_disk = sorted(p.name for p in opt_dir.iterdir() if p.is_file())
+            listed = sorted(Path(s["file"]).name for s in o["slides"])
+            self.assertEqual(on_disk, listed, o["key"])
+
 
 class Refusals(unittest.TestCase):
     def test_out_inside_the_repository_is_refused(self):

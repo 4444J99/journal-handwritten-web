@@ -262,12 +262,28 @@ class Cadence(unittest.TestCase):
         handoff = (out / "HANDOFF.md").read_text()
         self.assertIn("Cadence source: fixture (stated 2026-12-01)", handoff)
         self.assertNotIn("`time` is null", handoff)
+        self.assertIn(f"--cadence {self.fixture}", handoff)
+        self.assertNotIn("--cadence", fb.handoff_text(FIXTURE_CADENCE, fb.CADENCE))
         self.assertEqual(fb.check(out, self.fixture), [])
         code, text, _ = quiet(fb.main, ["check", str(out), "--cadence", str(self.fixture)])
         self.assertEqual((code, text.strip()), (0, "OK"))
         # the same batch checked against the null record: every time is an error, as before
         out_null = fb.check(out, self.null)
         self.assertEqual(sum("times are the author's" in x for x in out_null), 6)
+
+    def test_null_time_and_wrong_slot_fail_against_complete_cadence(self):
+        out = Path(self.tmp.name) / "null-against-fixture"
+        fb.write(ROOT, self.posts, out, cadence_path=self.null)
+        doc = json.loads((out / "manifest.json").read_text())
+        doc["posts"][0]["set"] = 9
+        doc["posts"][0]["day"] = "2026-12-25"
+        (out / "manifest.json").write_text(json.dumps(doc))
+        (out / "manifest.csv").write_text(fb.csv_text(doc["posts"]))
+        problems = fb.check(out, self.fixture)
+        self.assertEqual(sum("does not match the cadence" in x for x in problems), 6)
+        self.assertIn("post 1: set 9, 2026-12-25 null does not match the cadence (set 1, 2026-12-10 09:00)", problems)
+        code, _, _ = quiet(fb.main, ["check", str(out), "--cadence", str(self.fixture)])
+        self.assertEqual(code, 2)
 
     def test_a_time_that_disagrees_with_the_record_fails_check(self):
         out = Path(self.tmp.name) / "timed-bad"

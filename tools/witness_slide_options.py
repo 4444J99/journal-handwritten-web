@@ -211,6 +211,9 @@ def build(page: str, photos: list[Path], out: Path, witnesses: list[str] | None 
         raise Refused(USAGE)
     out = Path(out)
     check_out(out)
+    for path in photos:
+        if _inside(path, out):
+            raise Refused("a --photo inside --out is refused: keep source photos outside the output folder")
     witnesses = list(witnesses or [])
     if witnesses and len(witnesses) != len(photos):
         raise Refused("give --witness once per --photo, in the same order, or not at all")
@@ -232,16 +235,18 @@ def build(page: str, photos: list[Path], out: Path, witnesses: list[str] | None 
     page_geo: list[dict] = []
     page_img = fp.post_slide(scan_img, page_geo)
     options = []
+    written_files: dict[str, str] = {}
 
     def write_option(key: str, params: dict, slides: list[tuple[Image.Image, dict, str]]) -> None:
         recs, paths, geometry, alt = [], [], [], []
         for n, (img, geo, alt_text) in enumerate(slides, 1):
             name = f"{key}/slide-{n}.jpg"
             body = save(img, out / name)
+            written_files[name] = sha256(body)
             paths.append(out / name)
             geometry.append({"slide": f"slide-{n}.jpg", **geo})
             alt.append(f"Slide {n}: {alt_text}")
-            recs.append({"file": name, "sha256": sha256(body), "geometry": geo})
+            recs.append({"file": name, "sha256": written_files[name], "geometry": geo})
         res = fg.check_limits(paths, caption, tags, alt, geometry)
         options.append({"key": key, "chosen": False, "parameters": params, "slides": recs, "alt": alt,
                         "limits": {n: {"ok": res[n][0], "detail": res[n][1]} for n in fg.LIMIT_NAMES}})
@@ -276,12 +281,10 @@ def build(page: str, photos: list[Path], out: Path, witnesses: list[str] | None 
                 "post_look": {"size": [fp.POST_W, fp.POST_H], "margin": fp.POST_MARGIN, "grey": list(fp.POST_GREY),
                               "shadow_offset": list(fp.SHADOW_OFFSET), "shadow_blur": fp.SHADOW_BLUR,
                               "shadow_opacity": fp.SHADOW_OPACITY}}
-    (out / "index.html").write_text(sheet(manifest), encoding="utf-8")
-    files = {}
-    for p in sorted(out.rglob("*")):
-        if p.is_file() and p.name != "manifest.json":
-            files[str(p.relative_to(out))] = sha256(p.read_bytes())
-    manifest["files"] = files
+    sheet_bytes = sheet(manifest).encode("utf-8")
+    (out / "index.html").write_bytes(sheet_bytes)
+    written_files["index.html"] = sha256(sheet_bytes)
+    manifest["files"] = dict(sorted(written_files.items()))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return manifest
 

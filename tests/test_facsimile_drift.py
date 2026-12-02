@@ -13,7 +13,7 @@ import os
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -191,15 +191,75 @@ class Drift(unittest.TestCase):
         self.assertIn("record: package fingerprint for diary1 is malformed",
                       posting_log.record_problems(doc, self.inp.order))
 
-    def test_caption_only_entry_does_not_count_as_a_rebuild(self):
+    def test_caption_only_entry_keeps_rebuild_fallback_checks_active(self):
         fp.record_posted(self.root, self.tmp / "no-posts", "diary2", "2026-12-01", self.inp.order)
         cap = self.tmp / "as-posted-2.txt"
         cap.write_text("Opening.\n\ndomain  object\nid  vf-0002\n")
         fp.record_posted(self.root, self.tmp / "no-posts", "diary2", "2026-12-01", self.inp.order, cap)
         other = self.tmp / "other-posts"
-        fp.build(self.inp, "diary2", "2026-12-02", other / "2026-12-02" / self.inp.vf("diary2"))
-        self.assertFalse(any("is a new package" in f
-                             for f in posting_log.check(self.root, other, 2, self.inp.order)))
+        d2 = other / "2026-12-02" / self.inp.vf("diary2")
+        fp.build(self.inp, "diary2", "2026-12-02", d2)
+        findings = posting_log.check(self.root, other, 2, self.inp.order)
+        self.assertFalse(any("is a new package" in f for f in findings))
+        self.assertTrue(any("is dated 2026-12-02, after diary2 was posted on 2026-12-01" in f for f in findings), findings)
+        (d2 / "POSTED").write_text("2026-12-01\n")
+        fp.build(self.inp, "diary2", "2026-12-04", other / "2026-12-04" / self.inp.vf("diary2"))
+        findings2 = posting_log.check(self.root, other, 2, self.inp.order)
+        self.assertTrue(any("whose posted folder is marked POSTED" in f for f in findings2), findings2)
+
+    def test_posted_after_build_date_preserves_build_date_in_drift(self):
+        out = self.tmp / "later-post"
+        pkg = out / "2026-11-28" / self.inp.vf("diary1")
+        fp.build(self.inp, "diary1", "2026-11-28", pkg)
+        (pkg / "POSTED").write_text("2026-12-01\n")
+        got = []
+        added = fp.record_posted(self.root, out, order=self.inp.order, captioned=got)
+        self.assertEqual(added, {"diary1": "2026-12-01"})
+        self.assertEqual(got, ["diary1"])
+        entry = self.record()["packages"]["diary1"]
+        self.assertEqual(entry["caption"]["date"], "2026-11-28")
+        rows = fp.drift(fp.Inputs(self.root), self.root)
+        self.assertEqual([(r["page"], r["status"], r["changes"]) for r in rows], [("diary1", "unchanged", [])])
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(fp.drift_command(argparse.Namespace(db=None, strict=True, json=None), self.root), 0)
+        # Even if an existing record stored the posting date in caption.date, the card fields' own date wins.
+        doc = self.record()
+        doc["packages"]["diary1"]["caption"]["date"] = "2026-12-01"
+        (self.root / "release" / "facsimile" / "posted.json").write_text(json.dumps(doc))
+        rows2 = fp.drift(fp.Inputs(self.root), self.root)
+        self.assertEqual([(r["page"], r["status"], r["changes"]) for r in rows2], [("diary1", "unchanged", [])])
+
+    def test_altered_or_rebuilt_package_caption_is_not_recorded(self):
+        out = self.tmp / "tampered"
+        pkg = out / "2026-11-30" / self.inp.vf("diary1")
+        fp.build(self.inp, "diary1", "2026-11-30", pkg)
+        (pkg / "caption.txt").write_text(
+            (pkg / "caption.txt").read_text().replace("2026-11-30", "2099-01-01")
+        )
+        (pkg / "POSTED").write_text("2026-11-30\n")
+        got = []
+        err = io.StringIO()
+        with redirect_stderr(err):
+            fp.record_posted(self.root, out, order=self.inp.order, captioned=got)
+        self.assertEqual(got, [])
+        self.assertNotIn("caption", self.record()["packages"]["diary1"])
+        self.assertIn("differs from manifest.json", err.getvalue())
+
+        # A later sweep against an already-recorded fingerprint also refuses a rebuilt package's caption.
+        out2 = self.tmp / "rebuilt-later"
+        pkg2 = out2 / "2026-11-30" / self.inp.vf("diary1")
+        fp.build(self.inp, "diary1", "2026-11-30", pkg2)
+        (pkg2 / "POSTED").write_text("2026-11-30\n")
+        doc = self.record()
+        doc["packages"]["diary1"] = {"dir": f"2026-11-30/{self.inp.vf('diary1')}", "manifest": "0" * 64}
+        (self.root / "release" / "facsimile" / "posted.json").write_text(json.dumps(doc))
+        got2 = []
+        err2 = io.StringIO()
+        with redirect_stderr(err2):
+            fp.record_posted(self.root, out2, order=self.inp.order, captioned=got2)
+        self.assertEqual(got2, [])
+        self.assertNotIn("caption", self.record()["packages"]["diary1"])
+        self.assertIn("disagrees with recorded fingerprint", err2.getvalue())
 
 
 class RealRecord(unittest.TestCase):

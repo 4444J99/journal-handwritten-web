@@ -210,12 +210,15 @@ def cmd_inventory(root: Path, check: bool, out) -> int:
         t = inv["totals"]
         print(f"ok: {INVENTORY} current ({t['originals']} originals, {t['derived']} derived)", file=out)
         return 0
+    if problems:
+        print(f"refused: {INVENTORY} was not updated ({len(problems)} problem(s))", file=out)
+        return 1
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     t = inv["totals"]
     print(f"wrote {INVENTORY}: {t['originals']} originals ({t['original_bytes']:,} bytes), "
           f"{t['derived']} derived ({t['derived_bytes']:,} bytes)", file=out)
-    return 1 if problems else 0
+    return 0
 
 
 # ---------------------------------------------------------------- verify
