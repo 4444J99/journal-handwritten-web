@@ -123,7 +123,8 @@ export async function proposeBrowser(env,user,body) {
   for(const [n,pg]of pageOrder.entries()) {
     check(cat.tiles[pg],'missing_atlas_tile');
     for(const kind of ['t','k'])asset(`img/a/${kind}${n}.jpg`,cat.tiles[pg].files[kind]);
-    for(const kind of ['p','i','m','p480','p800'])if(cat.assets[`img/${kind}/${pg}.jpg`])asset(`img/${kind}/${pg}.jpg`);
+    asset(`img/p/${pg}.jpg`); // the reader's full-size scan is required, as in the compiler
+    for(const kind of ['i','m','p480','p800'])if(cat.assets[`img/${kind}/${pg}.jpg`])asset(`img/${kind}/${pg}.jpg`);
     if(cat.assets[`img/h/${pg}.jpg`])asset(`img/h/${pg}.jpg`);
   }
   for(const p of selectedPieces)for(const v of p.V)for(const [pg]of v.P) {

@@ -399,10 +399,15 @@ async function runCell(cdp, baseUrl, cell) {
   if (hooks && itemKey) {
     if (!isClosed(await menuState())) { await key("Escape", "Escape", 27); await sleep(400); }
     await ev(`window.__jc.open(${JSON.stringify(itemKey)})`); await sleep(1500);
-    const chips = await ev(`[...document.querySelectorAll("#vdots button[data-vi]")].map(b=>({vi:+b.dataset.vi,t:(b.querySelector(".vn")||b).textContent.trim(),expected:b.dataset.label}))`);
+    const chips = await ev(`[...document.querySelectorAll("#vdots button[data-vi]")].map(b=>({vi:+b.dataset.vi,t:(b.querySelector(".vn")||b).textContent.trim()}))`);
+    // the expected label comes from the published data, not from the page: the version's date, else n/N
+    const want = await ev(`(async()=>{const g=bookPiece(); if(g===null||g===undefined) return null; const id=PIECES[g].id;
+      const d=await (await fetch("data/j.json",{cache:"no-cache"})).json(); const pc=(d.pieces||[]).find(x=>x.id===id); if(!pc) return null;
+      return pc.V.map((v,vi)=>v.d?String(v.d):(vi+1)+"/"+pc.V.length);})()`);
     const N = chips.length;
-    const bad = chips.filter(c => !c.expected || c.t !== c.expected);
-    setCheck(cell, "strip-labels", N && !bad.length ? "EXERCISED-PASS" : N ? "EXERCISED-FAIL" : "NOT-EXERCISED", N ? `journal view opened on ${itemKey}: ${N} chip(s), labels [${chips.map(c => c.t).join(", ")}]${bad.length ? "; wrong: " + bad.map(c => `version ${c.vi + 1} shows "${c.t}"`).join(", ") : ""}` : `journal view opened on ${itemKey} showed no version chips`);
+    const bad = chips.filter(c => !want || want[c.vi] === undefined || c.t !== want[c.vi]);
+    if (want && N && N !== want.length) bad.push({ vi: -1, t: `${N} chips for ${want.length} versions` });
+    setCheck(cell, "strip-labels", N && !bad.length ? "EXERCISED-PASS" : N ? "EXERCISED-FAIL" : "NOT-EXERCISED", N ? `journal view opened on ${itemKey}: ${N} chip(s), labels [${chips.map(c => c.t).join(", ")}]${bad.length ? "; wrong: " + bad.map(c => c.vi < 0 ? c.t : `version ${c.vi + 1} shows "${c.t}"${want ? ` (expected "${want[c.vi]}")` : " (no version data found)"}`).join(", ") : ""}` : `journal view opened on ${itemKey} showed no version chips`);
     await ev(`window.__jc.close()`); await sleep(800);
   } else no("strip-labels", "test hooks absent or no item key found");
 

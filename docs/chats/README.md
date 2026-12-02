@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-02 | [PR #482: CodeRabbit review round](2026-12-02-pr482-coderabbit-round.md) | Scheduled worker: the 11 CodeRabbit findings on #482 fixed with regression tests (asks parsing and grouping, author-waiting negation, batch overlap guard, perf byte counts, strip-label check, required full scan, Waiting focus). |
 | 2026-12-02 | [Codex review findings, part 5](2026-12-02-codex-review-findings-part-5.md) | Issue #471: audited the findings on merged PRs #374, #376, #380, #382, #383, #399, #404, #405, #406 and #418; retained later fixes and completed the remaining fixes with regression coverage. |
 | 2026-12-02 | [Copied-passage scan regions](2026-12-02-copied-passage-regions.md) | Issue #456: each source in the Studio quoted-page decision row has its existing scan-tier crop and `page-block-line` coordinate; missing geometry shows "no region"; quoted JSON carries the same line and box. No copied-passage line has geometry yet, so every row shows "no region" until line boxes exist. |
 | 2026-12-01 | [Readers' judgements of form and mode](2026-12-01-reader-judgements.md) | Issue #421: `tools/reader_judgements.py` and the append-only `release/facsimile/reader-judgements.json` (vocabulary from #253, `threshold: null`, Left open 10); `apply` never overwrites the author. |

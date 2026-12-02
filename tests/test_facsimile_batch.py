@@ -193,6 +193,18 @@ class Batch(unittest.TestCase):
         self.assertEqual(quiet(fb.main, [])[0], 64)
         self.assertEqual(quiet(fb.main, ["write", "--out-root", str(self.posts), "--out", str(ROOT / "site" / "x")])[0], 64)
 
+    def test_count_never_lets_the_batch_folder_swallow_an_unselected_package(self):
+        posts = Path(self.tmp.name) / "posts-count"
+        shutil.copytree(self.posts, posts, ignore=shutil.ignore_patterns("batch-*"))
+        last = Path(self.queue["slots"][-1]["dir"])
+        day = posts / last.parent.name                      # a date folder holding a package --count leaves out
+        unselected = day / last.name
+        shutil.copy(self.out / "manifest.json", day / "manifest.json")  # it even looks like a batch folder
+        keep = (unselected / "manifest.json").read_bytes()
+        with self.assertRaisesRegex(fb.Refused, "overlaps a source package"):
+            fb.write(ROOT, posts, day, count=1)
+        self.assertEqual((unselected / "manifest.json").read_bytes(), keep)
+
     def test_handoff_names_the_rules(self):
         text = (self.out / "HANDOFF.md").read_text()
         for phrase in ("sets of three", "`time` is null", "exactly", "facsimile_batch.py check", "facsimile_post.py posted"):

@@ -3923,7 +3923,7 @@ function verUI(){
       const pg = BYID[V.s === "j" ? V.P?.[0]?.[0] : V.pg];
       const lab = V.d ? String(V.d) : `${vi + 1}/${pc.n}`; // a date when the version has one, otherwise its place in order (1 = earliest)
       const method = V.method === undefined ? 'original' : V.method; // absent = original (pre-cut-up records)
-      return `<button type="button" class="chip" data-vi="${vi}" data-label="${esc(lab)}" aria-label="Version ${vi + 1} of ${pc.n}${V.d ? ", " + esc(V.d) : ""}${method !== 'original' ? ", " + method : ""}${vi === pc.n - 1 ? ", newest" : ""}">${pg ? `<i class="th" style="${thumbStyle(pg, 34)}"></i>` : ""}<span class="vn">${esc(lab)}</span>${method !== 'original' ? `<span class="vm">${esc(method)}</span>` : ""}</button>`;
+      return `<button type="button" class="chip" data-vi="${vi}" aria-label="Version ${vi + 1} of ${pc.n}${V.d ? ", " + esc(V.d) : ""}${method !== 'original' ? ", " + method : ""}${vi === pc.n - 1 ? ", newest" : ""}">${pg ? `<i class="th" style="${thumbStyle(pg, 34)}"></i>` : ""}<span class="vn">${esc(lab)}</span>${method !== 'original' ? `<span class="vm">${esc(method)}</span>` : ""}</button>`;
     }).join("");
   }
   $$("#vdots button").forEach(b => b.setAttribute("aria-current", +b.dataset.vi === cur ? "true" : "false"));

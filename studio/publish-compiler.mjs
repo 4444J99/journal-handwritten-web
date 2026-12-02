@@ -376,7 +376,8 @@ export async function buildCandidate({source,db,shell,pieces=[],allVersions=[],a
         b.L=b.L.map((text,li)=>{const lid=`${p.id}-${bi}-${li}`,explicit=b.lineIds?.[li] || lid;selectedLineIds.add(explicit);return b.t === 4 ? text : corrections.get(lid) ?? source.j.acceptedReadings?.[explicit] ?? text;});
       });
       p.u=[];p.x=(p.x || []).filter(e=>owners.has(key(p.id,e[0])));outPages.push(p);
-      for(const k of ['p','i','m','p480','p800'])if(source.assets[`img/${k}/${p.id}.jpg`])addAsset(`img/${k}/${p.id}.jpg`);
+      addAsset(`img/p/${p.id}.jpg`); // the reader's full-size scan: a page without it is not published
+      for(const k of ['i','m','p480','p800'])if(source.assets[`img/${k}/${p.id}.jpg`])addAsset(`img/${k}/${p.id}.jpg`);
       if(p.sp?.f)addAsset(`img/s/${p.sp.f}.jpg`);
       if(source.assets[`img/h/${p.id}.jpg`])addAsset(`img/h/${p.id}.jpg`);
     }

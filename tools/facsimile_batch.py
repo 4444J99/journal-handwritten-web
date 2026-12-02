@@ -252,7 +252,8 @@ def write(root: Path, out_root: Path, out: Path | None = None, count: int | None
         posting_log.refuse_public_path(out, root)
     except ValueError as e:
         raise Refused(str(e).replace("the dashboard is private", "the batch is private"))
-    source_dirs = [Path(p["dir"]).resolve() for p in pkgs]
+    # every package under out_root, not only the --count selection: the folder is removed whole below
+    source_dirs = [Path(p["dir"]).resolve() for p in posting_log.packages(out_root)]
     resolved_out = out.resolve()
     if any(resolved_out == d or resolved_out in d.parents or d in resolved_out.parents for d in source_dirs):
         raise Refused(f"{out} overlaps a source package; refusing to overwrite it")

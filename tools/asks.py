@@ -146,7 +146,10 @@ WAIT_RE = re.compile(
     r"|waits? (?:on|for) (?:the author|him|his)|still (?:the author's|his)\b|\bauthor:"
     r"|needs a person|only the author|is the author's|are the author's|go-ahead is the author's"
     r"|his (?:call|decision|choice|go-ahead|answer|job)\b|left open|left to (?:him|the author)"
-    r"|what remains is his|\bhis hand\b",
+    r"|what remains is his"
+    # "his hand" as a label of its own ("His hand.", "...on his machine: his hand") says the author must act;
+    # inside a sentence ("Done. He wrote the dedication in his hand.") it describes finished work
+    r"|(?:^|(?<=[:;.—–(])\s*)his hand\b(?=\s*(?:[.;,)]|$))",
     re.I)
 SUPERSEDED_RE = re.compile(r"superseded|overtaken|replaced by|blocked by a newer decision|no longer applies", re.I)
 BUILT_RE = re.compile(r"built in this run|built today|this run built|added in this run|built here in this run"
@@ -324,14 +327,14 @@ def parse_ledger(body):
         if h:
             text, rest = h
             kind = section_kind(text)
-            if re.match(r"ledger\b", strip_md(text), re.I):
-                kind = "ask"
             if kind == "waiting" and rest:
                 for part in re.split(r";\s+", rest):
                     part = re.sub(r"^\d+[.)]?\s+", "", part).strip(" .")
                     if part:
                         items.append({"ask": clean_ask(part), "state": "Needs the author: " + strip_md(part),
                                       "origin": "author", "waiting_section": True})
+            if re.match(r"ledger\b", strip_md(text), re.I):
+                kind = "ask"  # the items under a ledger heading are its asks; its inline entries are kept above
         i += 1
     flush()
     return [it for it in items if it["ask"] and not NOT_AN_ASK_RE.match(it["ask"])]
@@ -366,7 +369,8 @@ def need_text(state):
         # the phrase closes its clause ("the go-ahead is the author's."): the clause is the need
         cuts = [k + 2 for k in (state.rfind(". ", 0, m.start()), state.rfind("; ", 0, m.start())) if k >= 0]
         start = max(cuts, default=0)
-        clause = state[start:m.end()].strip(" *")
+        hand = re.match(r"\W*(?:own hand|hand)\b", after)  # "needs the author's hand": the clause keeps "hand"
+        clause = state[start:m.end() + (hand.end() if hand else 0)].strip(" *")
         if len(re.findall(r"\w+", clause)) >= 5 and not re.match(r"^\W*needs?\b", clause, re.I):
             return clause.strip(" .:;,")
     after = re.sub(r"^[^\w\"“`(]*(?:\b(?:own hand|hand)\b)?[\s.:,;—–)-]*", "", after)
@@ -535,12 +539,19 @@ def group(items):
             x = parent[x]
         return x
 
+    members = {k: [k] for k in range(len(items))}  # root -> its items
     for a in range(len(items)):
         for b in range(a + 1, len(items)):
             if same_ask(items[a]["tokens"], items[b]["tokens"]):
                 ra, rb = find(a), find(b)
-                if ra != rb:
-                    parent[max(ra, rb)] = min(ra, rb)
+                # join two groups only when every ask of one is the same ask as every ask of the other:
+                # "A handwriting font" and "Extend the handwriting font to new scripts" both match
+                # "Handwriting font scripts" but never each other, so they stay apart.
+                if ra != rb and all(same_ask(items[x]["tokens"], items[y]["tokens"])
+                                    for x in members[ra] for y in members[rb]):
+                    lo, hi = min(ra, rb), max(ra, rb)
+                    parent[hi] = lo
+                    members[lo] += members.pop(hi)
     buckets = {}
     for k, it in enumerate(items):
         buckets.setdefault(find(k), []).append(it)

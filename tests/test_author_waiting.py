@@ -6,6 +6,7 @@ heading over a list, an older ledger, an addendum, a plain comment, and a docs/a
 """
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -69,6 +70,19 @@ class Parsing(unittest.TestCase):
         for text in ("Nothing in this record needs the author's own hand.",
                      "No further work is waiting for the author."):
             self.assertEqual(aw.items_from_text("- " + text), [], text)
+
+    def test_a_separate_negative_clause_keeps_the_request_after_the_marker(self):
+        got = aw.items_from_text("- No further code changes are needed; waiting for the author: choose the date")
+        self.assertEqual([i["needed"] for i in got], ["choose the date"])
+
+    def test_a_negated_bullet_under_a_waiting_heading_is_not_waiting(self):
+        heads = re.compile(r"needs the author", re.I)
+        body = ("## Needs the author\n\n- Nothing in this record needs the author's own hand.\n"
+                "- Choose the release date\n")
+        self.assertEqual([i["needed"] for i in aw.items_from_text(body, heads)], ["Choose the release date"])
+        table = ("## Needs the author\n\n| Ask | State |\n|---|---|\n"
+                 "| Font | Nothing here needs the author |\n| Date | Choose the release date |\n")
+        self.assertEqual([i["ask"] for i in aw.items_from_text(table, heads)], ["Date"])
 
     def test_only_a_ledger_heading_identifies_a_ledger(self):
         self.assertTrue(aw.is_ledger("## Ledger: worker run\n\n- item"))

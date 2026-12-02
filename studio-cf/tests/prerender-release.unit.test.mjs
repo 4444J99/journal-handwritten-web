@@ -135,3 +135,14 @@ test('encoded names in reader JavaScript are refused by the text scan, not only 
   assert.ok(c.files.some(f => f.path === path));
   await assert.rejects(render(c, async x => p.bytes[x]), /name_leak/);
 });
+
+test('a selected page needs its full-size scan; the smaller tiers are copied only when present', async () => {
+  const drop = (prefix) => { const f = fixture(); for (const k of Object.keys(f.source.assets)) if (k.startsWith(prefix)) delete f.source.assets[k]; return f; };
+  const noThumb = await build(drop('img/i/'), ['p001']);
+  assert.equal(noThumb.blocked, false, JSON.stringify(noThumb.stops));
+  assert.ok(noThumb.files.some(x => x.path === 'img/p/pg1.jpg'));
+  assert.equal(noThumb.files.some(x => x.path.startsWith('img/i/')), false);
+  const noScan = await build(drop('img/p/'), ['p001']);
+  assert.equal(noScan.blocked, true);
+  assert.ok(noScan.stops.some(s => s.name === 'missing_asset:img/p/pg1.jpg'), JSON.stringify(noScan.stops));
+});

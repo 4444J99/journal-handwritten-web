@@ -59,6 +59,12 @@ class ParseTables(unittest.TestCase):
 
 
 class ParseLists(unittest.TestCase):
+    def test_ledger_heading_that_needs_the_author_keeps_its_inline_entries(self):
+        body = "**Ledger needs the author**: 1 Choose the release date; 2 Sign the deposit\n"
+        got = asks.parse_ledger(body)
+        self.assertEqual([i["ask"] for i in got], ["Choose the release date", "Sign the deposit"])
+        self.assertTrue(all(i["waiting_section"] for i in got))
+
     def test_ledger_heading_keeps_numbered_asks_in_ask_context(self):
         body = "## Ledger: worker run, 2026-12-01\n\n1. Build the index: **done.**\n"
         self.assertEqual([i["ask"] for i in asks.parse_ledger(body)], ["Build the index"])
@@ -116,9 +122,20 @@ class States(unittest.TestCase):
             "**not built.** No kit exists.": ("not built", False),
             "**Needs the author.** D06.": ("waiting", True),
             "**His hand.** Post the prepared package.": ("waiting", True),
+            # "his hand" waits only as a label of its own; in a sentence about finished work it does not
+            "Done. The author wrote the dedication in his hand.": ("done", False),
+            "**Superseded**: the label is now in his hand.": ("superseded", False),
+            "Done: `tools/`. Any local-only folders are on his machine: his hand.": ("done", True),
+            "Done, but the go-ahead is the author's. He signs in his hand.": ("done", True),
         }
         for text, want in cases.items():
             self.assertEqual(asks.classify(text), want, text)
+
+    def test_need_text_keeps_the_hand_that_closes_the_clause(self):
+        self.assertEqual(asks.need_text("Done: `docs/x.md`. Waiting on the author: the runs need the author's hand."),
+                         "the runs need the author's hand")
+        self.assertEqual(asks.need_text("Built. The prompts for each run need the author's own hand."),
+                         "The prompts for each run need the author's own hand")
 
     def test_need_text_names_the_exact_thing(self):
         self.assertEqual(asks.need_text("Needs the author. Waiting: the author marks each page and saves the JSON."),
@@ -145,6 +162,19 @@ class Dedup(unittest.TestCase):
     def test_built_pr_is_after_the_complete_build_marker(self):
         state = "Earlier work used #212. Built in this run after a detailed explanation " + "x " * 80 + "in PR #340."
         self.assertEqual(asks.built_pr(state), "#340")
+
+    def test_a_shared_near_match_never_joins_two_distinct_asks(self):
+        def item(ask, issue):
+            return {"ask": ask, "tokens": asks.tokens(ask), "issue": issue, "record": f"r{issue}",
+                    "date": f"2026-11-{issue:02d}", "ledger_at": "", "n": 0, "origin": "author"}
+        a, mid, b = (item("A handwriting font", 1), item("Handwriting font scripts", 2),
+                     item("Extend the handwriting font to new scripts", 3))
+        self.assertTrue(asks.same_ask(a["tokens"], mid["tokens"]))
+        self.assertTrue(asks.same_ask(b["tokens"], mid["tokens"]))
+        self.assertFalse(asks.same_ask(a["tokens"], b["tokens"]))
+        for order in ([a, mid, b], [mid, a, b], [a, b, mid], [b, mid, a]):
+            groups = asks.group(list(order))
+            self.assertFalse(any({1, 3} <= set(g["issues"]) for g in groups), [g["issues"] for g in groups])
 
     def test_duplicates_merge_and_the_newest_record_wins(self):
         groups = asks.group(asks.collect(snapshot()))
