@@ -140,12 +140,19 @@ class PressReadiness(unittest.TestCase):
 
     def test_duplicate_asset_paths_are_a_packet_problem(self):
         # Review finding on #475: with two records for one path, rights fit depended on their order.
-        for uses in (["press"], ["web"]):
+        press = complete()["assets"][0]
+        web = dict(press, permitted_uses=["web"])
+        results = []
+        for order in ([press, web], [web, press]):
             p = complete()
-            p["assets"].append(dict(p["assets"][0], permitted_uses=uses))
+            p["assets"] = [dict(a) for a in order]
             r = self.ev(p)
             self.assertIn("asset-duplicate-path:a.png", r["reasons"])
             self.assertFalse(r["complete_for_author_review"])
+            self.assertEqual(r["eligible_targets"], [])
+            self.assertIn("asset-ambiguous:a.png", r["held_targets"][0]["held"])
+            results.append((r["reasons"], r["eligible_targets"], r["held_targets"]))
+        self.assertEqual(results[0], results[1], "the result does not depend on record order")
 
     def test_unparseable_urls_are_invalid_not_a_crash(self):
         # Review finding on #348: urlparse raises ValueError on an unmatched bracket.

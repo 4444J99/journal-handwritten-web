@@ -154,6 +154,7 @@ def check_rights_fit(t: dict, assets: list, copy_state: dict) -> list[str]:
     want_assets, want_copy = req.get("assets", []), req.get("copy", [])
     if not isinstance(want_assets, list) or not isinstance(want_copy, list) or not (want_assets or want_copy):
         return ["requirements"]
+    paths = [a["path"] for a in assets if isinstance(a, dict) and _text(a.get("path"))]
     by_path = {a["path"]: a for a in assets if isinstance(a, dict) and _text(a.get("path"))}
     held = []
     for r in want_assets:
@@ -161,7 +162,9 @@ def check_rights_fit(t: dict, assets: list, copy_state: dict) -> list[str]:
             held.append("requirements")
             continue
         a = by_path.get(r["asset"])
-        if a is None:
+        if paths.count(r["asset"]) > 1:
+            held.append(f"asset-ambiguous:{r['asset']}")  # two records for one file: no single answer
+        elif a is None:
             held.append(f"asset-not-in-packet:{r['asset']}")
         elif r["use"] not in (a.get("permitted_uses") if isinstance(a.get("permitted_uses"), list) else []):
             held.append(f"asset-use-not-permitted:{r['asset']}:{r['use']}")

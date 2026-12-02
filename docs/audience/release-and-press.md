@@ -137,8 +137,8 @@ against the criteria table (coverage evidence and official route with check date
 rights fit each target records the outlet's `requirements`:
 `{"assets": [{"asset": PATH, "use": USE}], "copy": [SLOT]}`. Every requested asset must be one of
 the packet's assets with that use among its `permitted_uses`, and every requested copy slot must be
-present author copy; a target without recorded requirements, or with one that does not match, is
-held. A URL that cannot be parsed counts as missing. It also prints the number of
+present author copy; a target without recorded requirements, with one that does not match, or
+asking for an asset path the packet lists twice, is held. A URL that cannot be parsed counts as missing. It also prints the number of
 facsimiles recorded in `release/facsimile/posted.json`, as a fact and not a trigger. It writes
 no copy, picks no outlet, and always returns `may_contact: false`.
 
