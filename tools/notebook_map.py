@@ -135,7 +135,7 @@ class Records:
         release = _json(self.root / "release" / "public.json", {"pieces": []})
         self.public = set(release.get("pieces") or [])
         self.public_all_versions = set(release.get("all_versions") or [])
-        self.public_pages = set()
+        self.public_pages = {}  # piece id -> pages its published version(s) sit on
         for pid in self.public:
             pc = next((p for p in canon.get("pieces") or [] if p.get("id") == pid), None)
             vids = list((pc or {}).get("versionIds") or [])
@@ -151,7 +151,7 @@ class Records:
                 vids = vids[top:top + 1]
             for vid in vids:
                 for member in (versions.get(vid) or {}).get("members") or []:
-                    self.public_pages.add(member.get("pageId"))
+                    self.public_pages.setdefault(pid, set()).add(member.get("pageId"))
         self.digests = {}
         for pg in self.order:
             scan = self.scan(pg)
@@ -216,7 +216,7 @@ def page_row(rec: Records, n: int, page_id: str, posts: Path | None) -> dict:
     released = []
     if page_id in rec.posted:
         released.append(f"posted {rec.posted[page_id]}")
-    public = [p for p in pieces if p in rec.public and page_id in rec.public_pages]
+    public = [p for p in pieces if p in rec.public and page_id in rec.public_pages.get(p, ())]
     if public:
         released.append("public: " + ", ".join(public))
     folder = latest_package(posts, vf) if posts is not None else None
