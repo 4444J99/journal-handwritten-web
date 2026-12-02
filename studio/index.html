@@ -1183,6 +1183,9 @@ function renderDecisions() {
           crop = pageCrop(p, false, `${q.page} copied passage`); crop.classList.add('qcrop');
           crop.querySelector('.zoomhint').textContent = 'no region';
         }
+        crop.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); crop.click(); }
+        });
         detail.append(h('div', { class: 'qpass', 'data-line': passage.line,
           'data-box': passage.box ? passage.box.join(',') : '' }, crop,
           h('div', null, h('div', { class: 'qsrc', style: 'font-size:13px' }, passage.source),
@@ -1220,7 +1223,7 @@ function quotedPages() {
       const tx = r && r.status === 'corrected' ? r.text : l.tx;
       for (const m of String(tx || '').matchAll(/\[\[quoted passage:\s*([^\]]*?)\s*\]\]/g)) {
         const src = m[1].split(';')[0].trim();
-        if (src) passages.push({ source: src, line: `${pg.id}-${bi}-${li}`, box: l.box || null });
+        if (src) passages.push({ source: src, line: l.id || `${pg.id}-${bi}-${li}`, box: l.box || null });
       }
     }
     if (passages.length) out.push({ page: pg.id, passages,

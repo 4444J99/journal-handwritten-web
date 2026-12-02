@@ -226,6 +226,16 @@ test('copied passages show their own scan regions and line coordinates without c
   assert.equal(await row.locator('.qcrop[data-box="0.1,0.2,0.6,0.3"]').count(), 1);
   assert.equal(await row.locator('.qcrop .zoomhint').textContent(), 'no region');
   assert.equal(await row.locator('.choice[aria-pressed="true"]').count(), 0);
+  // Keyboard: Enter on the positioned region opens the scan with that region highlighted,
+  // Space on the region-less crop opens the page.
+  for (const [sel, key, hl] of [['.qcrop[data-box]', 'Enter', 1], ['.qcrop:not([data-box])', ' ', 0]]) {
+    await row.locator(sel).focus();
+    await page.keyboard.press(key === ' ' ? 'Space' : key);
+    await page.locator('#viewer:not([hidden])').waitFor();
+    assert.equal(await page.locator('#viewer-wrap .hl').count(), hl, `${key} on ${sel}`);
+    await page.keyboard.press('Escape');
+    await page.locator('#viewer').waitFor({ state: 'hidden' });
+  }
   assert.equal(await writes(page), 0);
 });
 

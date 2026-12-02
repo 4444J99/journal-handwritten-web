@@ -678,7 +678,8 @@ from the queue and the hand-off batch until the author clears it: his Studio dec
 `quoted-<page>` with `choice` exactly `post`, read from the `--db` export like `vis-<page>`. He
 records it in Studio → Decisions → "Pages with copied passages": one row per such page with its
 thumbnail and one scan crop beside each source as transcribed. Each crop is labelled with its
-`page-block-line` coordinate and opens that highlighted region on the full scan when tapped. When
+canonical line id (`page-block-line`) and opens that highlighted region on the full scan when tapped
+or activated with Enter or Space. When
 the source line has no box, the Studio shows the full thumbnail labelled "no region" instead of
 inventing geometry. The row has two choices, Post and Hold, neither preselected. Any
 other choice, or none, holds the page; without `--db` every such page is held. The author decided
@@ -691,8 +692,9 @@ need his review before release, and #253 leaves the pages with copied passages f
 lists every page holding a copied passage in notebook order: its place, permanent id, page, whether
 it is held or cleared (and his decision when the export holds one), whether it is also flagged, and
 the sources as transcribed (up to the first semicolon; never the copied words). With `--json`, each
-page also has `passages`, one entry per marker with `source`, the `line` coordinate and its normalized
-`box` (or `null`). The Studio cuts these regions in the browser from its existing full scan tier,
+page also has `passages`, one entry per marker with `source`, the canonical `line` id (the same id the
+Studio shows, kept when an empty block precedes it) and its normalized `box` from the line's canonical
+`geometry.studioBox` (or `null` when that geometry is unavailable). The Studio cuts these regions in the browser from its existing full scan tier,
 rather than adding derived files: that keeps the private display tied to the same line-box data and
 adds no scan or crop under the public `site/` tree. The queue's skip
 line reads `copied passage, held until the author clears it (SOURCE · ...)`; `page` builds a held
