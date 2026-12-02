@@ -275,6 +275,12 @@ Tests: `tests/test_notebook_map.py`.
 | Reel options | `tools/media_options.py`, `docs/media-options.md` | None: option sheets, nothing chosen | Rendered outside the repository; never holds a facsimile post. |
 | Audio and MIDI | `tools/poem_audio.py`, `docs/audio/poem-audio.md` | None: options from the page's measurements | Built from measurements only; never holds a facsimile post. |
 
+For an Edition post, keep the public clone available to `post_poem.py`: immediately before it
+replaces `site/`, the live-piece drop guard compares the clone's current `site/data/j.json` with
+the new build. Exit 2 names any live piece that would disappear. Stop and leave the release list
+to the author; use `--withdraw PIECE` only when the author has explicitly approved that removal.
+`python3 tools/build_public.py OUT_DIR --against PUBLIC_CLONE` is the non-failing preview report.
+
 The facsimile queue reads none of their outputs. Of these tools only `build_edition.py` reads
 `posted.json` (for the card dates under each edition page; see step 3 of the daily run); the
 notebook map reads it too (its `released` column).
