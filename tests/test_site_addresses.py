@@ -106,13 +106,12 @@ class SiteAddressesTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("SHIPPED /#read-diary1: target /#read-ghost no longer opens", r.stdout)
 
-    def test_piece_version_without_a_page_fails(self):
+    def test_derived_piece_version_without_a_source_page_opens(self):
         pieces = [dict(PIECES[0])]
-        pieces[0]["V"] = [{"id": "p001-diary1-0", "s": "photo"}]
+        pieces[0]["V"] = [{"id": "p001-diary1-0", "render": "photo"}]
         self.write_json("site/data/j.json", json.dumps({"pages": PAGES, "pieces": pieces, "atlas": []}))
         r = self.run_check()
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("IDS vf-p001: address /#piece/p001/p001-diary1-0 does not open", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_two_pieces_sharing_one_address_fails(self):
         ids = {**IDS_JSON["ids"]}
@@ -148,6 +147,47 @@ class SiteAddressesTest(unittest.TestCase):
         (self.root / "site" / "index.html").write_text(html)
         r = self.run_check()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_all_html_attribute_quote_styles_are_checked(self):
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + "<a href='gone.html'>x</a><img src=lost.jpg>")
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("gone.html", r.stdout)
+        self.assertIn("lost.jpg", r.stdout)
+
+    def test_explicit_index_fragment_is_checked(self):
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="index.html#ghost">x</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no anchor", r.stdout)
+
+    def test_internal_link_follows_committed_redirect(self):
+        redirects = {**REDIRECTS_JSON, "addresses": {**REDIRECTS_JSON["addresses"],
+                     "/#read-old": {"to": "/#read-diary1"}}}
+        self.write_json("site/data/redirects.json", json.dumps(redirects))
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="#read-old">x</a>')
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_numbered_link_honors_pool_and_release_number(self):
+        self.write_json("site/data/pools.json", json.dumps({"pools": {"p001": {"pool": "reserve", "num": 1}}}))
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="#p1">x</a>')
+        self.assertEqual(self.run_check().returncode, 1)
+
+    def test_numbered_link_falls_back_to_piece_id_without_pool_num(self):
+        # The reader stamps a pool entry with no num by its pNNN id, so #p1 opens p001.
+        self.write_json("site/data/pools.json", json.dumps({"pools": {"p001": {"pool": "series", "order": 1}}}))
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="#p1">x</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_numbered_link_shared_by_explicit_and_fallback_number_fails(self):
+        # p001 falls back to 1 and p009 is stamped 1: the reader calls #p1 ambiguous.
+        self.write_json("site/data/pools.json", json.dumps({"pools": {
+            "p001": {"pool": "series"}, "p009": {"pool": "series", "num": 1}}}))
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="#p1">x</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("does not open", r.stdout)
 
     def test_address_list_entry_without_a_target_fails(self):
         targets = {**REDIRECTS_JSON["addresses"]}

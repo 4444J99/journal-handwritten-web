@@ -85,11 +85,19 @@ def load_layered(exports: Path, piece_ids: set) -> tuple[dict, dict]:
         raise pp.Stop(f"no studio export under {exports}: no folder there holds any of {', '.join(pp.COLLECTIONS)}")
     db, origin = {}, {}
     for c in pp.COLLECTIONS:
-        src = next((d for d in reversed(dirs) if (d / c).is_dir()), None)
+        src = None
+        for d in reversed(dirs):
+            readme = d / "README.md"
+            declared_empty = False
+            if readme.is_file():
+                declared_empty = re.search(rf"^\|\s*{re.escape(c)}\s*\|\s*0\s*\|$", readme.read_text(encoding="utf-8"), re.M) is not None
+            if (d / c).is_dir() or declared_empty:
+                src = d
+                break
         origin[c] = src.name if src else None
         if src is not None and c == "release":
             pp.check_export_names(src, piece_ids)
-        db[c] = read_collection(src / c) if src else {}
+        db[c] = read_collection(src / c) if src and (src / c).is_dir() else {}
     return db, origin
 
 
@@ -132,14 +140,18 @@ def line_counts(src, db, pid):
 def assess(src, db, pid):
     """One row of the report for piece `pid`. Only ids, counts and gate details."""
     pool = pp.pool_of(db, pid)
-    verified, total, stale = line_counts(src, db, pid)
+    verified, total, _ = line_counts(src, db, pid)
     batch_ok, batch_detail = pp.gate_filed(db, pid)
     findings, scan_error = [], None
     try:
         idx, _, _ = pp.select_versions(src, db, pid, False)
+        _, _, stale_ids = pp.load_corrections(src, db, pid, idx)
+        stale = len(stale_ids)
+        cut_ok, cut_detail = pp.gate_cut_up(src, db, pid, idx)
         findings = pp.shared_scan(src, db, pid, idx, set(src.public), set())
     except pp.Stop as e:
         scan_error = str(e)
+        stale, cut_ok, cut_detail = 0, False, str(e)
     stops = sorted({f["id"] for f in findings if f["status"] == "stop"})
     accepts = sorted({f["id"] for f in findings if f["status"] == "needs-accept"})
     row = dict(
@@ -154,6 +166,8 @@ def assess(src, db, pid):
         scan_stop=stops,
         scan_accept=accepts,
         scan_error=scan_error,
+        cut_ok=cut_ok,
+        cut_detail=cut_detail,
         edition_page=(src.site / "edition" / f"{pid}.html").is_file(),
         public=pid in src.public,
     )
@@ -171,6 +185,7 @@ def blockers(row) -> int:
     n += 0 if row["batch_ok"] else 1
     n += 1 if (row["scan_stop"] or row["scan_error"]) else 0
     n += 1 if row["scan_accept"] else 0
+    n += 0 if row["cut_ok"] else 1
     return n
 
 
@@ -198,9 +213,11 @@ def next_action(row) -> str:
         return "shared scan: writing of non-Series piece(s) is visible in the scan: " + ", ".join(row["scan_stop"])
     if row["scan_accept"]:
         return "author: accept the shared scan (post_poem.py --accept-shared-scan " + ",".join(row["scan_accept"]) + ")"
+    if not row["cut_ok"]:
+        return "resolve the cut-up source gate: " + row["cut_detail"]
     if row["public"]:
         return "none: already public"
-    return f"run python3 tools/post_poem.py {row['piece']} --dry-run"
+    return f"run python3 tools/post_poem.py {row['piece']} --db EXPORT_DIR --dry-run"
 
 
 def sort_key(row):
