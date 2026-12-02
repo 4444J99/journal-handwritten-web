@@ -196,6 +196,11 @@ details.tn ul{margin:4px 0;padding-left:18px}
 .vis{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--rule-2)}
 .vis img{width:64px;border-radius:3px;border:1px solid var(--rule);background:var(--scan);cursor:zoom-in}
 .vis .choices{margin:4px 0}
+.qpass{display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:10px;align-items:start;margin:7px 0}
+.qpass .crop{width:100%}
+.qpass .crop.page{height:90px;overflow:hidden}
+.qpass .crop.page img{position:static;width:auto;height:100%;max-width:100%;max-height:none;object-fit:contain}
+.qcoord{font:11px/1.4 var(--mono);color:var(--muted)}
 .jrow{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--rule-2)}
 .jrow img{width:48px;border-radius:3px;border:1px solid var(--rule);background:var(--scan);cursor:zoom-in}
 .jrow .dctx{margin-bottom:4px}
@@ -892,7 +897,7 @@ function updatePieceHead() {
 }
 
 function layoutCrops() {
-  for (const c of $$('#piece-body .crop[data-box], #v-verify .crop[data-box]')) {
+  for (const c of $$('#piece-body .crop[data-box], #v-verify .crop[data-box], #v-decisions .crop[data-box]')) {
     const p = S.pages.get(c.dataset.page);
     const [x0, y0, x1, y1] = c.dataset.box.split(',').map(Number);
     const lh = y1 - y0;
@@ -1165,10 +1170,29 @@ function renderDecisions() {
     for (const q of quoted) {
       const p = S.pages.get(q.page);
       const img = h('img', { src: p.thumb, alt: q.page, loading: 'lazy' }); img.addEventListener('click', () => openViewer(q.page));
-      qc.append(h('div', { class: 'vis', 'data-page': q.page }, img, h('div', null,
-        h('div', { class: 'dctx', style: 'margin:0' }, h('button', { type: 'button', onclick: () => goPage(q.page) }, q.page),
-          h('span', { class: 'qsrc', style: 'font-size:13px' }, q.sources.join(' · '))),
-        dbody('quoted-' + q.page, [['post', 'Post'], ['hold', 'Hold']], null, true))));
+      const detail = h('div', null, h('div', { class: 'dctx', style: 'margin:0' },
+        h('button', { type: 'button', onclick: () => goPage(q.page) }, q.page)));
+      for (const passage of q.passages) {
+        let crop;
+        if (passage.box) {
+          crop = h('div', { class: 'crop qcrop', role: 'button', tabindex: '0', 'aria-label': 'Open copied passage on full scan' },
+            h('img', { src: p.img, alt: 'Scan region on ' + q.page, loading: 'lazy', draggable: 'false' }));
+          crop.dataset.box = passage.box.join(','); crop.dataset.page = q.page; crop.dataset.pad = '0.45';
+          crop.addEventListener('click', () => openViewer(q.page, passage.box));
+        } else {
+          crop = pageCrop(p, false, `${q.page} copied passage`); crop.classList.add('qcrop');
+          crop.querySelector('.zoomhint').textContent = 'no region';
+        }
+        crop.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); crop.click(); }
+        });
+        detail.append(h('div', { class: 'qpass', 'data-line': passage.line,
+          'data-box': passage.box ? passage.box.join(',') : '' }, crop,
+          h('div', null, h('div', { class: 'qsrc', style: 'font-size:13px' }, passage.source),
+            h('div', { class: 'qcoord' }, passage.line))));
+      }
+      detail.append(dbody('quoted-' + q.page, [['post', 'Post'], ['hold', 'Hold']], null, true));
+      qc.append(h('div', { class: 'vis', 'data-page': q.page }, img, detail));
     }
     root.append(qc);
   }
@@ -1185,6 +1209,7 @@ function renderDecisions() {
   // 2026-11-29 (#207), so whether Reserve poems count toward the 100 no
   // longer arises. A stored answer stays in the database untouched.
   updateDecisions();
+  requestAnimationFrame(layoutCrops);
 }
 
 // The pages whose current text holds a copied passage ([[quoted passage: SOURCE; ..]]), in page
@@ -1192,16 +1217,17 @@ function renderDecisions() {
 function quotedPages() {
   const out = [];
   for (const pg of S.data.pages) {
-    const sources = [];
-    for (const b of pg.blocks) for (const l of b.lines || []) {
+    const passages = [];
+    for (const [bi, b] of pg.blocks.entries()) for (const [li, l] of (b.lines || []).entries()) {
       const r = rv(l.id);
       const tx = r && r.status === 'corrected' ? r.text : l.tx;
       for (const m of String(tx || '').matchAll(/\[\[quoted passage:\s*([^\]]*?)\s*\]\]/g)) {
         const src = m[1].split(';')[0].trim();
-        if (src && !sources.includes(src)) sources.push(src);
+        if (src) passages.push({ source: src, line: l.id || `${pg.id}-${bi}-${li}`, box: l.box || null });
       }
     }
-    if (sources.length) out.push({ page: pg.id, sources });
+    if (passages.length) out.push({ page: pg.id, passages,
+      sources: [...new Set(passages.map(p => p.source))] });
   }
   return out;
 }

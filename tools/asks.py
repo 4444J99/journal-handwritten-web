@@ -498,12 +498,13 @@ def collect(snapshot):
     return out
 
 
-def settled_problems(items, entries):
-    """Map entries (tools/settled_asks.py) for an issue the items hold that name no ask of that issue."""
+def settled_problems(items, entries, issues=None):
+    """Map entries (tools/settled_asks.py) that name no ask of their issue.
+    When `issues` is given, only entries for those issues are checked; when None, every entry is checked."""
     have = {(it["issue"], strip_md(it["ask"]).strip()) for it in items}
-    issues = {it["issue"] for it in items}
+    scope = set(issues) if issues is not None else None
     return [f"issue #{e['issue']} ask {e['ask']!r}: no ledger ask of #{e['issue']} reads exactly so"
-            for e in entries if e["issue"] in issues and (e["issue"], strip_md(e["ask"]).strip()) not in have]
+            for e in entries if (scope is None or e["issue"] in scope) and (e["issue"], strip_md(e["ask"]).strip()) not in have]
 
 
 def apply_settled(items, entries, decisions_text):
@@ -771,8 +772,9 @@ def main(argv=None):
             raise Stop(str(e))
         decisions = a.decisions.read_text(encoding="utf-8") if a.decisions.exists() else None
         snap = load(a.snapshot)
-        entries = settled_asks.applying(entries, {r["issue"] for r in snap.get("records") or []})
-        problems = settled_asks.item_problems(entries, decisions) + settled_problems(collect(snap), entries)
+        snap_issues = {r["issue"] for r in snap.get("records") or []}
+        entries = settled_asks.applying(entries, snap_issues)
+        problems = settled_asks.item_problems(entries, decisions) + settled_problems(collect(snap), entries, snap_issues)
         if problems:
             for p in problems:
                 print(f"asks: settled map: {p}", file=sys.stderr)

@@ -88,6 +88,39 @@ class Detection(unittest.TestCase):
         self.assertEqual([r["page"] for r in rows], [p for p in inp.order if fp.quoted_on(inp, p)])
         self.assertEqual(rows[0]["page"], QUOTED)
 
+    def test_json_rows_carry_each_passages_line_coordinates(self):
+        inp = fp.Inputs(ROOT, None)
+        rows = fp.quoted_pages(inp)
+        self.assertTrue(all(r["passages"] for r in rows))
+        for row in rows:
+            for passage in row["passages"]:
+                self.assertRegex(passage["line"], rf"^{re.escape(row['page'])}-\d+-\d+$")
+                self.assertIn("box", passage)
+        self.assertEqual(rows[0]["passages"], [{
+            "source": rows[0]["sources"][0], "line": "diary2-1-0", "box": None,
+        }])
+
+    def test_passages_keep_canonical_line_ids_after_an_empty_block(self):
+        # diary39a's block 0 holds no line, so page_blocks() drops it; the id must stay diary39a-1-0.
+        inp = fp.Inputs(ROOT, None)
+        self.assertEqual(inp.pages["diary39a"]["blockIds"][0], "diary39a-block-0")
+        self.assertEqual(inp.blocks["diary39a-block-0"].get("lineIds", []), [])
+        lines = [p["line"] for p in fp.quoted_passages(inp, "diary39a")]
+        self.assertEqual(lines[0], "diary39a-1-0")
+        self.assertTrue(all(lid in inp.lines and inp.lines[lid]["pageId"] == "diary39a" for lid in lines))
+
+    def test_passage_box_comes_from_canonical_geometry(self):
+        inp = fp.Inputs(ROOT, None)
+        ln = next(l for ls in fp.page_blocks(inp, "diary1") for l in ls
+                  if (l.get("geometry") or {}).get("status") == "available")
+        box = ln["geometry"]["studioBox"]
+        inp.reviews[ln["id"]] = {"status": "corrected", "original": ln.get("originalText") or "",
+                                 "text": "[[quoted passage: Fixture source; begins 'x'.]]"}
+        got = [p for p in fp.quoted_passages(inp, "diary1") if p["line"] == ln["id"]]
+        self.assertEqual(got, [{"source": "Fixture source", "line": ln["id"], "box": [float(v) for v in box]}])
+        self.assertIsNone(fp.line_box({"geometry": {"studioBox": None, "status": "unavailable"}}))
+        self.assertIsNone(fp.line_box({}))
+
 
 class Queue(unittest.TestCase):
     def test_held_without_a_decision_and_the_next_page_takes_the_slot(self):
@@ -181,6 +214,7 @@ class Cli(unittest.TestCase):
             first = rows[0]
             self.assertEqual((first["page"], first["decision"], first["held"]), (QUOTED, "post", False))
             self.assertTrue(all(r["held"] for r in rows[1:]))
+            self.assertEqual(first["passages"][0]["line"], "diary2-1-0")
             self.assertIn(f"{len(rows)} page(s) hold a copied passage; {len(rows) - 1} held", so)
             self.assertIn("cleared (post)", so)
             inp = fp.Inputs(ROOT, None)

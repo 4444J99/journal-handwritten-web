@@ -32,7 +32,8 @@ Line text is the transcription as recorded. Where the author corrected a line in
 (`reviews.current` with status `corrected`), the corrected text is used and the line says so in
 journal.json; confirmed lines are marked confirmed. Nothing is inferred, rewritten or summarized.
 Every repository image is checked against the sha256 recorded for it in canonical.json before it is
-copied; a mismatch stops the build.
+copied; a mismatch stops the build, and so does a recorded image missing from the checkout
+(unless --no-images).
 
 The bundle carries unpublished line text, so it is private: it is never written under a published
 folder (site/, studio/, studio-cf/, playground/, release/posts/) or inside .git, and the default
@@ -101,8 +102,11 @@ def line_reading(line: dict, reviews: dict) -> dict:
     return {"id": line["id"], "text": line["originalText"], "reading": reading}
 
 
-def collect(root: Path = ROOT) -> dict:
-    """Everything the bundle holds, as data; no file is written."""
+def collect(root: Path = ROOT, *, require_images: bool = True) -> dict:
+    """Everything the bundle holds, as data; no file is written.
+
+    With `require_images` (a build with images) every page image and spread that canonical.json records
+    must be in the checkout: a missing one is an input error, not an omission the manifest would hide."""
     canon, canon_sha = _load(root, "source/canonical.json")
     review, review_sha = _load(root, "studio/data/review.json")
     try:
@@ -130,10 +134,12 @@ def collect(root: Path = ROOT) -> dict:
 
     def image(rel: str, dest: str) -> dict | None:
         path = root / rel
+        recorded = (assets.get(rel) or {}).get("sha256")
         if not path.is_file():
+            if recorded is not None and require_images:
+                raise BundleError(f"{rel}: preserved in canonical.json but missing from the checkout")
             return None
         digest = sha256_file(path)
-        recorded = (assets.get(rel) or {}).get("sha256")
         if recorded is not None and recorded != "sha256:" + digest:
             raise BundleError(f"{rel}: sha256 {digest} differs from canonical.json {recorded}")
         files.append({"src": rel, "dest": dest, "sha256": digest})
@@ -334,7 +340,7 @@ def build(out: Path, *, root: Path = ROOT, with_images: bool = True, replace: bo
                 raise UsageError(f"{out} is not empty; pass --replace to rebuild an earlier bundle there")
             if not (out / MARKER).is_file() or not (out / "MANIFEST.sha256").is_file():
                 raise UsageError(f"{out} does not hold an archive bundle; refusing to replace it")
-    data = collect(root)
+    data = collect(root, require_images=with_images)
     texts = render(data, with_images)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".archive-bundle-", dir=out.parent))

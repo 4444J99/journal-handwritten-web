@@ -591,6 +591,32 @@ def quoted_on(inp: Inputs, page_id: str) -> list[str]:
     return prosody.page_quoted_sources(inp.canon, inp.reviews, page_id)
 
 
+def quoted_passages(inp: Inputs, page_id: str) -> list[dict]:
+    """Each copied-passage marker with its source and source-line geometry.
+
+    Coordinates are the canonical line ids (page-block-line), the ones the Studio uses.  A missing
+    box is explicit rather than inferred: only source geometry may define a crop.
+    """
+    out = []
+    for lines in page_blocks(inp, page_id):
+        for ln in lines:
+            text, _ = line_text(inp, ln)
+            for match in re.finditer(r"\[\[quoted passage:\s*([^\]]*?)\s*\]\]", text):
+                source = match.group(1).split(";", 1)[0].strip()
+                if source:
+                    out.append({"source": source, "line": ln["id"], "box": line_box(ln)})
+    return out
+
+
+def line_box(ln: dict) -> list[float] | None:
+    """The line's source geometry ([x0, y0, x1, y1] on the page, 0..1) from the canonical record, or None."""
+    geo = ln.get("geometry") or {}
+    box = geo.get("studioBox") if geo.get("status", "available") == "available" else None
+    if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) for v in box)):
+        return None
+    return [float(v) for v in box]
+
+
 def quoted_choice(inp: Inputs, page_id: str) -> str | None:
     """The author's Studio decision quoted-<page> (its choice), or None when the export holds none."""
     doc = inp.db.get("decisions", {}).get(QUOTED_DECISION.format(page=page_id)) or {}
@@ -619,10 +645,12 @@ def quoted_pages(inp: Inputs) -> list[dict]:
     sources, flagged, the author's decision (or None) and whether the page is held."""
     out = []
     for i, pid in enumerate(inp.order):
-        src = quoted_on(inp, pid)
-        if src:
+        passages = quoted_passages(inp, pid)
+        if passages:
+            src = list(dict.fromkeys(p["source"] for p in passages))
             out.append({"n": i + 1, "page": pid, "id": inp.vf(pid), "sources": src, "flagged": pid in inp.flagged,
-                        "decision": quoted_choice(inp, pid), "held": quoted_hold(inp, pid) is not None})
+                        "passages": passages, "decision": quoted_choice(inp, pid),
+                        "held": quoted_hold(inp, pid) is not None})
     return out
 
 
@@ -1455,7 +1483,8 @@ def caption_record(data: bytes, date: str) -> dict:
     fields = caption_fields(data.decode("utf-8"))
     if not fields:
         raise ValueError("the caption holds no card field lines (`domain  ...` then `key  value`)")
-    return {"sha256": sha256_bytes(data), "date": date, "fields": fields}
+    cap_day = _iso_day(fields.get("state.rev.date")) or _iso_day(fields.get("time.entered")) or date
+    return {"sha256": sha256_bytes(data), "date": cap_day, "fields": fields}
 
 
 def record_posted(root: Path, out_root: Path, page: str = None, date: str = None, order=None,
@@ -1481,6 +1510,7 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
     doc = json.loads(path.read_text()) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
+    existing_fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     found, dirs, captions = {}, {}, {}
     if caption_file is not None and page is None:
         raise ValueError("--caption-file goes with --page and --date")
@@ -1513,10 +1543,27 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
             found.setdefault(pid, when)
             dirs.setdefault(pid, d)
             if (d / "caption.txt").is_file() and pid not in captions:
-                try:
-                    captions[pid] = caption_record((d / "caption.txt").read_bytes(), when)
-                except (ValueError, UnicodeDecodeError) as e:
-                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: {e}", file=sys.stderr)
+                man = _manifest(d)
+                listed = man.get("files") if isinstance(man.get("files"), dict) else {}
+                want_sha = listed.get("caption.txt")
+                cap_bytes = (d / "caption.txt").read_bytes()
+                prev_fp = existing_fps.get(pid)
+                fp_bad = False
+                if isinstance(prev_fp, dict) and ("dir" in prev_fp or "manifest" in prev_fp):
+                    cur_fp = posting_log.fingerprint(Path(out_root), d)
+                    if prev_fp.get("dir") != cur_fp["dir"] or prev_fp.get("manifest") != cur_fp["manifest"]:
+                        fp_bad = True
+                if not isinstance(want_sha, str) or sha256_bytes(cap_bytes) != want_sha:
+                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: differs from manifest.json",
+                          file=sys.stderr)
+                elif fp_bad:
+                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: package disagrees with recorded fingerprint",
+                          file=sys.stderr)
+                else:
+                    try:
+                        captions[pid] = caption_record(cap_bytes, _iso_day(man.get("date")) or when)
+                    except (ValueError, UnicodeDecodeError) as e:
+                        print(f"warning: {d}/caption.txt not kept as the as-posted caption: {e}", file=sys.stderr)
     added = {k: v for k, v in sorted(found.items()) if k not in posted}
     fps = dict(doc.get("packages") or {})
     new_caps = [pid for pid in sorted(captions)
@@ -1567,7 +1614,11 @@ def drift(inp: Inputs, root: Path = ROOT) -> list[dict]:
         if state.startswith("withdrawn"):
             row["status"] = "withdrawn"
             continue
-        day = cap.get("date") if _iso_day(cap.get("date")) else state
+        fields = cap["fields"]
+        day = (_iso_day(fields.get("state.rev.date"))
+               or _iso_day(fields.get("time.entered"))
+               or _iso_day(cap.get("date"))
+               or state)
         try:
             with tempfile.TemporaryDirectory(prefix="facsimile-drift-") as t:
                 d = Path(t) / (vf or page)
