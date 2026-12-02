@@ -205,7 +205,7 @@ def load_author(root: Path) -> dict:
 def author_problems(doc) -> list[str]:
     if not isinstance(doc, dict) or doc.get("schema") != AUTHOR_SCHEMA or not isinstance(doc.get("entries"), list):
         return [f"not a {AUTHOR_SCHEMA} file with an entries list"]
-    out, seen = [], set()
+    out, seen, rendered = [], set(), {}
     for i, e in enumerate(doc["entries"]):
         where = f"entry {i}"
         if not isinstance(e, dict) or not isinstance(e.get("word"), str) or not e["word"]:
@@ -214,6 +214,13 @@ def author_problems(doc) -> list[str]:
         w = e["word"]
         if token_key(w) != w or w in seen:
             out.append(f"{where}: word must be one token as the queue lists it (casefolded) and appear once")
+        else:
+            # two queue keys the renderer reads alike (an illegible reading in two cases) would export one
+            # lexicon key with two decisions
+            rk = render_key(tokens(w)[0][0], w)
+            if rk in rendered:
+                out.append(f"{where}: the renderer reads it like entry {rendered[rk]}; keep one decision")
+            rendered.setdefault(rk, i)
         seen.add(w)
         if not isinstance(e.get("source"), str) or not e["source"].strip():
             out.append(f"{where}: needs the source of the author's statement")

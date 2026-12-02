@@ -138,6 +138,15 @@ class PressReadiness(unittest.TestCase):
         p["targets"] = [target(requirements={"assets": [{"asset": "a.png", "use": "press"}], "copy": ["press_note"]})]
         self.assertEqual(self.ev(p)["eligible_targets"], [{"outlet": "Test Outlet"}])
 
+    def test_duplicate_asset_paths_are_a_packet_problem(self):
+        # Review finding on #475: with two records for one path, rights fit depended on their order.
+        for uses in (["press"], ["web"]):
+            p = complete()
+            p["assets"].append(dict(p["assets"][0], permitted_uses=uses))
+            r = self.ev(p)
+            self.assertIn("asset-duplicate-path:a.png", r["reasons"])
+            self.assertFalse(r["complete_for_author_review"])
+
     def test_unparseable_urls_are_invalid_not_a_crash(self):
         # Review finding on #348: urlparse raises ValueError on an unmatched bracket.
         p = complete()

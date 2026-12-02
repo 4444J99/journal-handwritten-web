@@ -271,6 +271,19 @@ def labels_read(path, frames, take_id, *, fixture, wav_sha256):
     return data
 
 
+# The pronunciation queue's normalization (tools/pronunciation.py tokens() and render_key()): curly
+# apostrophes made straight; an illegible reading (with [?]) loses only these edge marks, any other token
+# loses the queue's edge punctuation; then casefolded. tests/test_pronunciation.py keeps the two in step.
+QUEUE_EDGE = "\"'()[]{}.,!?;:…—–-_*‘’“”"
+RENDER_EDGE = ".,!?;:\"()"
+WORD_KEY = re.compile(r"[a-z]+(?:['-][a-z]+)*")
+
+
+def nonword_key(raw):
+    s = raw.replace("\u2019", "'").replace("\u2018", "'")
+    return (s.strip(RENDER_EDGE) if "[?]" in s else s.strip(QUEUE_EDGE)).casefold()
+
+
 def text_phones(text, lexicon, text_source, silent=()):
     """Phones of `text` from the lexicon, pau between tokens. A token in `silent` (the author chose
     silence for it, tools/pronunciation.py) is left unspoken. A token that is not a word is spoken only
@@ -286,8 +299,12 @@ def text_phones(text, lexicon, text_source, silent=()):
         if not token:
             continue
         key = token.casefold()
-        if not re.fullmatch(r"[A-Za-z]+(?:['-][A-Za-z]+)*", token) and key not in lexicon and key not in silent:
-            fail("unsupported_token", "Token requires an explicit author-approved text/pronunciation treatment", token=raw, source=text_source)
+        if not re.fullmatch(r"[A-Za-z]+(?:['-][A-Za-z]+)*", token):
+            # Not a word: only the author's entry speaks it (or silences it), keyed as the pronunciation
+            # queue keys it. A key that is itself a word is refused: brackets never turn into a word here.
+            key = nonword_key(raw)
+            if WORD_KEY.fullmatch(key) or (key not in lexicon and key not in silent):
+                fail("unsupported_token", "Token requires an explicit author-approved text/pronunciation treatment", token=raw, source=text_source)
         if key in silent:
             continue
         if key not in lexicon:

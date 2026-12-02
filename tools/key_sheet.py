@@ -417,6 +417,8 @@ def main(argv: list[str] | None = None) -> int:
         context = None
         if args.release_context:
             context = sr.read_json(args.release_context)
+            if not isinstance(context, dict):
+                raise ValueError("--release-context must hold a JSON object")
             # As tools/source_regions.py evaluate: the file's snapshots are historical; resolve the current
             # source from this checkout.
             context.pop("source_snapshots", None)

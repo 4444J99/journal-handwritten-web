@@ -204,9 +204,20 @@ def check_out(out: Path) -> None:
 
 def transparent(img: Image.Image) -> bool:
     """Whether any pixel is less than fully opaque (an alpha channel or a transparency key in use)."""
-    if not (img.mode in ("RGBA", "LA", "PA", "RGBa", "La") or "transparency" in img.info):
+    if img.mode in ("RGBA", "LA", "PA", "RGBa", "La") or (img.mode == "P" and "transparency" in img.info):
+        return img.convert("RGBA").getchannel("A").getextrema()[0] < 255
+    key = img.info.get("transparency")
+    if key is None:
         return False
-    return img.convert("RGBA").getchannel("A").getextrema()[0] < 255
+    # A colour key (L, I;16, RGB): transparent only where a pixel has exactly that value in the image's own
+    # samples. Converting first would map 16-bit samples to 8 bits and match the key where it is unused.
+    import numpy as np
+    arr = np.asarray(img)
+    if img.mode in ("RGB", "RGBX") and isinstance(key, tuple):
+        return bool((arr[..., :3] == np.array(key[:3])).all(axis=-1).any())
+    if isinstance(key, int) and arr.ndim == 2:
+        return bool((arr == key).any())
+    return False
 
 
 def check_collisions(paths: list[Path], out: Path, names: list[str]) -> None:

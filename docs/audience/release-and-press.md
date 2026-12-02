@@ -131,7 +131,7 @@ python3 tools/press_readiness.py --assets-root DIR     # also verify each asset'
 
 It reports, by field name only: author-copy slots that are missing or have no
 `author_source`/`decided_at`; a missing `https` public URL or cleared release receipt; assets
-lacking a hash, approval, credit, author alt text or permitted uses; and each outlet held
+lacking a hash, approval, credit, author alt text or permitted uses, or listed twice under one path; and each outlet held
 against the criteria table (coverage evidence and official route with check dates, fee status
 `none`, coverage form, an author priority other than `hold`, and evidence and rights fit). For
 rights fit each target records the outlet's `requirements`:

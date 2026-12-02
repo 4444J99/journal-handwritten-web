@@ -317,6 +317,19 @@ class KeySheetCliTests(unittest.TestCase):
             self.assertNotIn("cipher-public: release-contract:unsupported-output-manifest", report["errors"])
             self.assertIn("cipher-public: source-binding:declared-current-source-mismatch", report["errors"])
 
+    def test_cli_refuses_a_release_context_that_is_not_an_object(self):
+        manifest = load(PILOT)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "key.json").write_text(json.dumps(synthetic_key(manifest)))
+            for body in ("[]", "null", "3"):
+                (tmp / "context.json").write_text(body)
+                done = self.run_tool("validate", "--manifest", PILOT, "--policy", POLICY, "--key", tmp / "key.json",
+                                     "--scope", "cipher-public", "--release-context", tmp / "context.json")
+                self.assertEqual(done.returncode, 2, body)
+                self.assertIn("must hold a JSON object", done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+
     def test_cli_reports_an_invalid_key(self):
         manifest = load(PILOT)
         with tempfile.TemporaryDirectory() as tmp:

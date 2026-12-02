@@ -637,13 +637,7 @@ def _load_base(path):
             font[tag].ensureDecompiled()
             layout[tag] = font[tag]
     if scale != 1 and "GDEF" in layout:
-        carets = getattr(layout["GDEF"].table, "LigCaretList", None)
-        for lig in (carets.LigGlyph if carets else []):
-            for cv in lig.CaretValue:
-                if getattr(cv, "Coordinate", None) is not None:
-                    cv.Coordinate = round(cv.Coordinate * scale)
-                if getattr(cv, "DeviceTable", None) is not None:
-                    cv.DeviceTable = None  # pixel-size adjustments do not survive a rescale
+        _rescale_carets(layout["GDEF"].table, scale)
     return {
         "order": order, "cmap": dict(font.getBestCmap() or {}), "glyphs": glyphs, "advances": adv,
         "layout": layout,
@@ -651,6 +645,20 @@ def _load_base(path):
         "ascent": round(font["hhea"].ascent * scale), "descent": round(font["hhea"].descent * scale),
         "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
     }
+
+
+def _rescale_carets(gdef, scale: float) -> None:
+    """Scale GDEF ligature caret coordinates. A format-3 caret loses its device table (pixel-size
+    adjustments do not survive a rescale) and becomes format 1, which is a coordinate alone."""
+    carets = getattr(gdef, "LigCaretList", None)
+    for lig in (carets.LigGlyph if carets else []):
+        for cv in lig.CaretValue:
+            if getattr(cv, "Coordinate", None) is not None:
+                cv.Coordinate = round(cv.Coordinate * scale)
+            if cv.Format == 3:
+                cv.Format = 1
+                if hasattr(cv, "DeviceTable"):
+                    del cv.DeviceTable
 
 
 def build_font(new_glyphs: dict, family: str, base=None, xheight=DEFAULT_XHEIGHT_UNITS):

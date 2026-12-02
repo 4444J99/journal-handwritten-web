@@ -110,12 +110,17 @@ def check_assets(packet: dict, assets_root: Path | None) -> tuple[list[str], lis
     assets = packet.get("assets")
     if not isinstance(assets, list) or not assets:
         return ["no-cleared-assets"], rows
+    seen = set()
     for i, a in enumerate(assets):
         a = a if isinstance(a, dict) else {}
         label = a.get("path") if _text(a.get("path")) else f"#{i}"
         problems = []
         if not _text(a.get("path")):
             problems.append("path")
+        elif a["path"] in seen:
+            problems.append("duplicate-path")  # one record per file, so a target's rights fit has one answer
+        else:
+            seen.add(a["path"])
         if not SHA256.match(str(a.get("sha256") or "")):
             problems.append("sha256")
         for field in ("approval", "credit", "alt_text_author"):

@@ -115,27 +115,28 @@ test('a switch made while the data is still loading is honoured at boot, not cra
 
 // Review finding on #320 (fixed by #385): the baseline frame painted before the request is kept, so a
 // synchronous stall inside setState() is the gap from it to the next frame and cannot drop out of the record.
+// The frames and the stall run on a controlled clock, so host timer delays cannot change the gaps.
 test('run counts a stall at the very start of a switch', async () => {
   const g = globalThis;
+  const perf = Object.getOwnPropertyDescriptor(g, 'performance');
   const saved = {raf: g.requestAnimationFrame, jc: g.__jc};
-  let state = 'lines-poem', calls = 0;
-  g.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 4);
+  let now = 1000, state = 'lines-poem', calls = 0;
+  Object.defineProperty(g, 'performance', {value: {now: () => now}, configurable: true, writable: true});
+  g.requestAnimationFrame = cb => setTimeout(() => { now += 16; cb(now); }, 0);
   g.__jc = {
     booted: true, side: 'canvas', seed: 1, stats: {syncLayouts: 0, workerFallbacks: 0},
     get state() { return state; },
-    setState(c, a) {
-      if (calls++ === 0) { const end = performance.now() + 150; while (performance.now() < end) { /* stall */ } }
-      state = c + '-' + a;
-    },
+    setState(c, a) { if (calls++ === 0) now += 150; state = c + '-' + a; },   // a 150 ms synchronous stall
   };
   try {
     const r = await probe.run({passes: 1, tailMs: 0, maxStallMs: 100});
     assert.equal(r.records.length, probe.plan({c: 'lines', a: 'poem'}, 1).length);
-    assert.ok(r.records[0].maxFrameGapMs >= 150, `first switch gap ${r.records[0].maxFrameGapMs} ms`);
+    assert.equal(r.records[0].maxFrameGapMs, 166, 'baseline frame to the next: the 150 ms stall plus one frame');
     assert.equal(r.summary.ok, false);
     assert.ok(r.summary.failures.some(f => f.to === r.records[0].to && /frame gap/.test(f.reason)));
-    assert.ok(r.records.slice(1).every(x => x.maxFrameGapMs < 100), 'only the stalled switch is slow');
+    for (const x of r.records.slice(1)) assert.equal(x.maxFrameGapMs, 16, 'the other switches run at frame rate');
   } finally {
+    Object.defineProperty(g, 'performance', perf);
     g.requestAnimationFrame = saved.raf;
     if (saved.jc === undefined) delete g.__jc; else g.__jc = saved.jc;
   }

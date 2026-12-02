@@ -145,6 +145,30 @@ class Options(unittest.TestCase):
         m = av.build([self.d / "opaque.png"], self.out, {})
         self.assertIsNotNone(m["candidates"][0]["measurements"]["ink_bbox"])
 
+    def test_colour_key_counts_only_where_the_key_is_used(self):
+        # Review finding on #475: a 16-bit key compared after 8-bit conversion matched unused values.
+        im = Image.new("I;16", (8, 8), 0)
+        im.putpixel((1, 1), 65535)
+        im.info["transparency"] = 255
+        self.assertFalse(av.transparent(im), "key 255 is not a sample of this image")
+        im.putpixel((2, 2), 255)
+        self.assertTrue(av.transparent(im))
+        grey = Image.new("L", (8, 8), 200)
+        grey.info["transparency"] = 10
+        self.assertFalse(av.transparent(grey))
+        grey.putpixel((0, 0), 10)
+        self.assertTrue(av.transparent(grey))
+        rgb = Image.new("RGB", (8, 8), (250, 240, 230))
+        rgb.info["transparency"] = (0, 0, 0)
+        self.assertFalse(av.transparent(rgb))
+        rgb.putpixel((3, 3), (0, 0, 0))
+        self.assertTrue(av.transparent(rgb))
+        # and through a saved 16-bit PNG with an unused key, the build accepts the candidate
+        opaque = Image.new("I;16", (400, 400), 60000)
+        ImageDraw.Draw(opaque).line((50, 200, 350, 200), fill=0, width=6)
+        opaque.save(self.d / "deep.png", transparency=255)
+        av.build([self.d / "deep.png"], self.out, {})
+
     def test_output_that_would_overwrite_a_candidate_is_refused(self):
         # Review finding on #346: a candidate at a generated destination was replaced by its preview.
         key = av.key_for(0, Path("square.png"))

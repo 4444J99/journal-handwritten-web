@@ -308,6 +308,25 @@ class ReviewFindingTests(unittest.TestCase):
                 self.assertEqual(ours, [round(c * k) for c in theirs])
 
 
+class CaretTests(unittest.TestCase):
+    def test_rescaled_format_3_caret_becomes_format_1(self):
+        # Review finding on #475: a format-3 caret without its device table is invalid GDEF.
+        from fontTools.ttLib.tables import otTables as ot
+        dev = ot.Device()
+        dev.StartSize, dev.EndSize, dev.DeltaFormat, dev.DeltaValue = 12, 12, 1, [1]
+        c1, c3 = ot.CaretValue(), ot.CaretValue()
+        c1.Format, c1.Coordinate = 1, 400
+        c3.Format, c3.Coordinate, c3.DeviceTable = 3, 1000, dev
+        lig = ot.LigGlyph()
+        lig.CaretValue, lig.CaretCount = [c1, c3], 2
+        gdef = ot.GDEF()
+        gdef.LigCaretList = ot.LigCaretList()
+        gdef.LigCaretList.LigGlyph = [lig]
+        ff._rescale_carets(gdef, 0.5)
+        self.assertEqual([(c.Format, c.Coordinate) for c in lig.CaretValue], [(1, 200), (1, 500)])
+        self.assertFalse(hasattr(c3, "DeviceTable"))
+
+
 class CliTests(unittest.TestCase):
     def test_layout_and_blank_commands(self):
         out = io.StringIO()

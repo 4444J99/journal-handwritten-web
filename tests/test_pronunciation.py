@@ -261,6 +261,37 @@ class Pipeline(unittest.TestCase):
         with self.assertRaises(render.PilotError):
             render.text_phones("red", doc["lexicon"], src, "the")                 # silent must be a list
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "audio_build/render.py needs numpy (requirements.txt)")
+    def test_renderer_keys_tokens_that_are_not_words_as_the_queue_does(self):
+        # Review finding on #475: a quoted or dash-joined number resolved in the queue but not in the renderer.
+        import render
+        fixture(self.root, ["\u201c12\u201d red", "red 12\u2014", "7, red", "12 red"])
+        pn.set_author(self.root, "12", phones="T W EH1 L V", source="test")
+        pn.set_author(self.root, "7", silent=True, source="test")
+        doc = pn.lexicon(self.root, self.p, "reviewed")
+        src = {"id": "t", "version": "1"}
+        for text in ("\u201c12\u201d red", "red 12\u2014", "12 red"):
+            phones, toks = render.text_phones(text, doc["lexicon"], src, doc["silent"])
+            self.assertIn("12", toks, text)
+            self.assertEqual(phones.count("T"), 1, text)
+        phones, toks = render.text_phones("7, red", doc["lexicon"], src, doc["silent"])
+        self.assertEqual(toks, ["red"])
+        with self.assertRaises(render.PilotError):
+            render.text_phones("[illegible]", {"illegible": ["IH"]}, src)    # brackets never make a word
+        self.assertEqual(render.QUEUE_EDGE, pn.EDGE)
+        self.assertEqual(render.RENDER_EDGE, pn.RENDER_EDGE)
+
+    def test_two_author_entries_the_renderer_reads_alike_are_refused(self):
+        # Review finding on #475: [?]OOM and [?]oom export one lexicon key with two decisions.
+        doc = {"schema": pn.AUTHOR_SCHEMA, "entries": [
+            {"word": "[?]OOM", "source": "s", "phones": "UW1 M"},
+            {"word": "[?]oom", "source": "s", "silent": True}]}
+        out = pn.author_problems(doc)
+        self.assertTrue(any("reads it like entry 0" in o for o in out), out)
+        pn.set_author(self.root, "[?]oom", silent=True, source="test")
+        with self.assertRaises(pn.Refused):
+            pn.set_author(self.root, "[?]OOM", phones="UW1 M", source="test")
+
     def test_author_correction_is_the_text(self):
         fixture(self.root, ["read"], {"pg-0-0": {"original": "read", "status": "corrected", "text": "red"}})
         self.assertEqual(pn.summary(self.root, self.p)["counts"]["variants"]["entries"], 0)
