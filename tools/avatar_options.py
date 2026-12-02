@@ -41,6 +41,7 @@ import html
 import io
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -201,6 +202,23 @@ def check_out(out: Path) -> None:
         raise Refused(f"--out is inside the repository: use a folder outside it, or under release/avatar/ (git-ignored)")
 
 
+def transparent(img: Image.Image) -> bool:
+    """Whether any pixel is less than fully opaque (an alpha channel or a transparency key in use)."""
+    if not (img.mode in ("RGBA", "LA", "PA", "RGBa", "La") or "transparency" in img.info):
+        return False
+    return img.convert("RGBA").getchannel("A").getextrema()[0] < 255
+
+
+def check_collisions(paths: list[Path], out: Path, names: list[str]) -> None:
+    """Refuse, before anything is written, an output that would land on a candidate (also through a symlink
+    or a hard link): the tool never edits a candidate."""
+    cands = [Path(p).resolve() for p in paths]
+    for name in names:
+        dest = (out / name).resolve()
+        if dest in cands or (dest.exists() and any(c.exists() and os.path.samefile(dest, c) for c in cands)):
+            raise Refused(f"--out would overwrite the candidate {dest.name} ({name}): choose another folder")
+
+
 def sheet(entries: list[dict]) -> str:
     rows = []
     for e in entries:
@@ -240,6 +258,12 @@ def build(paths: list[Path], out: Path, labels: dict[str, str]) -> dict:
             img.load()
         except (OSError, ValueError):
             raise Refused(f"{Path(p).name}: not a readable image")
+        if transparent(img):
+            # Converting to RGB drops alpha, and transparent pixels often hold black: the previews and the
+            # paper and ink measurements would describe a picture nobody sees. Which background an avatar
+            # sits on is a decision, so the tool does not pick one.
+            raise Refused(f"{Path(p).name}: has transparent pixels; flatten it onto the background it should "
+                          f"have and give that file")
         img = ImageOps.exif_transpose(img)
         square, notes = to_square(img)
         circles = {s: circle(square, s) for s in CIRCLES}
@@ -253,6 +277,7 @@ def build(paths: list[Path], out: Path, labels: dict[str, str]) -> dict:
                         "format": reopened.format, "metadata": metadata_found(reopened), "notes": notes,
                         "measurements": measure(square, circles[110])})
     files["index.html"] = sheet(entries).encode()
+    check_collisions(paths, out, [*files, "manifest.json"])
     out.mkdir(parents=True, exist_ok=True)
     for name, body in files.items():
         dest = out / name

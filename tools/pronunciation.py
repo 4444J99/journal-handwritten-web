@@ -11,7 +11,7 @@ author.json) resolves them (decisions D03, D07, D13 in docs/audio/author-decisio
     python3 tools/pronunciation.py check                 # summary present, well-formed, current
     python3 tools/pronunciation.py queue --out NEW.json  # the review queue, words and line ids (local file)
     python3 tools/pronunciation.py lexicon --out NEW.json [--policy reviewed|dictionary-first] [--stressed]
-    python3 tools/pronunciation.py author WORD (--phones "M IH1 N ..." | --silent | --respelling TEXT) --source TEXT
+    python3 tools/pronunciation.py author TOKEN (--phones "M IH1 N ..." | --silent | --respelling TEXT) --source TEXT
 
 Committed output is text-free, like source/prosody/: summary.json holds counts per state and the
 diphone inventories the corpus needs (phone symbols only, forward and reversed), so a recording plan
@@ -32,10 +32,15 @@ States of a word (key: the casefolded token, curly apostrophes made straight):
   illegible    the reading contains `[?]`; queued, kept apart from unknown (D13)
   unsupported  not a word (digits, `/`, `&`, other marks); queued, needs the author's spoken form
 
+The `author` command takes any token as the queue lists it: a word, an illegible reading or a token
+that is not a word (`12`, `&`). The author's decision resolves all three kinds alike.
+
 Lexicon policies (the `lexicon` command): `reviewed` (default) exports dictionary, compound and
-author words only; `dictionary-first` also exports the first dictionary pronunciation of a
+author entries only; `dictionary-first` also exports the first dictionary pronunciation of a
 `variants` word and labels the file a technical calibration aid, not the author's pronunciation.
-Both write the map `{word: [phones]}` that audio_build/render.py takes as a manifest's `lexicon`.
+Both write the map `{token: [phones]}` that audio_build/render.py takes as a manifest's `lexicon`,
+and the list `silent` of tokens the author chose silence for, which render.py takes as a manifest's
+`silent` and leaves unspoken. Tokens that are not words are keyed as render.py reads them.
 
 Exit codes: 0 ok, 1 check failed, 64 usage or refused.
 """
@@ -104,6 +109,21 @@ def tokens(text: str) -> list[tuple[str, str]]:
         key = tok.casefold()
         out.append(("word", key) if WORD_RE.fullmatch(key) else ("unsupported", key))
     return out
+
+
+def token_key(text: str) -> str | None:
+    """The queue key of `text` when it is exactly one token (any kind), else None."""
+    found = tokens(text)
+    return found[0][1] if len(found) == 1 else None
+
+
+# render.py strips these from a token's edges and casefolds it before the lexicon lookup.
+RENDER_EDGE = ".,!?;:\"()"
+
+
+def render_key(kind: str, key: str) -> str:
+    """The lexicon key render.py looks up for a token of this kind (words are already in that form)."""
+    return key if kind == "word" else key.strip(RENDER_EDGE).casefold()
 
 
 # ------------------------------------------------------------------ dictionary
@@ -192,8 +212,8 @@ def author_problems(doc) -> list[str]:
             out.append(f"{where}: needs a word")
             continue
         w = e["word"]
-        if w != w.casefold() or w in seen:
-            out.append(f"{where}: word must be casefolded and appear once")
+        if token_key(w) != w or w in seen:
+            out.append(f"{where}: word must be one token as the queue lists it (casefolded) and appear once")
         seen.add(w)
         if not isinstance(e.get("source"), str) or not e["source"].strip():
             out.append(f"{where}: needs the source of the author's statement")
@@ -249,16 +269,16 @@ def build(lines: list[dict], author: dict, pron) -> dict:
                 else:
                     e = classify(key, pron)
                     e["dictionary_state"] = e["state"]
-                    a = by_word.get(key)
-                    if a is not None:
-                        if a.get("silent") is True:
-                            e.update(state="silent", phones=None, stress=None)
-                        elif a.get("respelling"):
-                            e.update(state="respelled", respelling=a["respelling"])
-                        else:
-                            ph, st = parse_phones(a["phones"])
-                            e.update(state="author", phones=ph, stress=st)
-                        e["author_source"] = a["source"]
+                a = by_word.get(key)  # the author's decision resolves any kind of token
+                if a is not None:
+                    if a.get("silent") is True:
+                        e.update(state="silent", phones=None, stress=None)
+                    elif a.get("respelling"):
+                        e.update(state="respelled", respelling=a["respelling"])
+                    else:
+                        ph, st = parse_phones(a["phones"])
+                        e.update(state="author", phones=ph, stress=st)
+                    e["author_source"] = a["source"]
                 e.update(kind=kind, key=key, occurrences=[])
                 entries[(kind, key)] = e
             e["occurrences"].append({"page": ln["page"], "line": ln["id"]})
@@ -362,16 +382,18 @@ def lexicon(root: Path, pron, policy: str, stressed: bool = False) -> dict:
     lines, text_hash = corpus(root)
     entries = build(lines, load_author(root), pron)
     take = RESOLVED + (("variants",) if policy == "dictionary-first" else ())
-    lex = {e["key"]: (with_stress(e["phones"], e["stress"]) if stressed else e["phones"])
-           for e in sorted(entries.values(), key=lambda e: e["key"])
-           if e["kind"] == "word" and e["state"] in take}
+    ordered = sorted(entries.values(), key=lambda e: e["key"])
+    # Only words reach the dictionary states; any kind of token reaches `author` and `silent`.
+    lex = {render_key(e["kind"], e["key"]): (with_stress(e["phones"], e["stress"]) if stressed else e["phones"])
+           for e in ordered if e["state"] in take}
+    silent = sorted({render_key(e["kind"], e["key"]) for e in ordered if e["state"] == "silent"})
     label = ("reviewed: dictionary words with one pronunciation, hyphenated compounds of those, and the author's entries"
              if policy == "reviewed" else
              "dictionary-first: a technical calibration aid; words with several dictionary pronunciations take the "
              "first one, which is not the author's choice")
     return {"schema": "pronunciation-lexicon/1", "tool": TOOL, "policy": policy, "label": label, "stressed": stressed,
             "text_sha256": text_hash, "author_sha256": author_sha256(root), "dictionary": dictionary_label(),
-            "lexicon": lex}
+            "lexicon": lex, "silent": silent}
 
 
 # ------------------------------------------------------------------ checking
@@ -384,17 +406,55 @@ def problems(doc) -> list[str]:
         out.append("keys differ from " + ", ".join(TOP_KEYS))
         return out
     c = doc["counts"]
+    if not isinstance(c, dict):
+        return out + ["counts malformed"]
     for s in STATES + ("total", "queued"):
         if not isinstance(c.get(s), dict) or set(c[s]) != {"entries", "occurrences"}:
             out.append(f"counts.{s} malformed")
+        elif not all(_count(v) for v in c[s].values()):
+            out.append(f"counts.{s} holds a value that is not a nonnegative whole number")
+    for s in ("lines", "lines_with_a_queued_token"):
+        if not _count(c.get(s)):
+            out.append(f"counts.{s} is not a nonnegative whole number")
+    share = c.get("resolved_share")
+    if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 1:
+        out.append("counts.resolved_share is not a number from 0 to 1")
+    if not isinstance(doc["phones"], dict):
+        out.append("phones malformed")
+    else:
+        if any(p not in PHONES for p in doc["phones"]):
+            out.append("phones names a phone the renderer lacks")
+        if not all(_count(v) for v in doc["phones"].values()):
+            out.append("phones holds a frequency that is not a nonnegative whole number")
+    d = doc["diphones"]
+    if not isinstance(d, dict):
+        return out + ["diphones malformed"]
+    out += _inventory_problems(d, "diphones")
+    if not isinstance(d.get("dictionary_first"), dict):
+        out.append("diphones.dictionary_first malformed")
+    else:
+        out += _inventory_problems(d["dictionary_first"], "diphones.dictionary_first")
+    return out
+
+
+def _count(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def _inventory_problems(d: dict, where: str) -> list[str]:
+    """forward and reversed diphone inventories and their distinct counts, under `where`."""
+    out = []
     for name in ("forward", "reversed"):
-        inv = doc["diphones"].get(name)
+        inv = d.get(name)
         if not isinstance(inv, dict) or any(not re.fullmatch(r"[A-Za-z]+-[A-Za-z]+", k) for k in inv):
-            out.append(f"diphones.{name} malformed")
-        elif any(p not in PHONES and p != PAUSE for k in inv for p in k.split("-")):
-            out.append(f"diphones.{name} names a phone the renderer lacks")
-    if any(p not in PHONES for p in doc["phones"]):
-        out.append("phones names a phone the renderer lacks")
+            out.append(f"{where}.{name} malformed")
+            continue
+        if any(p not in PHONES and p != PAUSE for k in inv for p in k.split("-")):
+            out.append(f"{where}.{name} names a phone the renderer lacks")
+        if not all(_count(v) for v in inv.values()):
+            out.append(f"{where}.{name} holds a count that is not a nonnegative whole number")
+        if d.get(f"distinct_{name}") != len(inv):
+            out.append(f"{where}.distinct_{name} does not match the {name} inventory")
     return out
 
 
@@ -438,9 +498,9 @@ def write_new(path: Path, doc: dict) -> None:
 
 
 def set_author(root: Path, word: str, *, phones=None, silent=False, respelling=None, source: str) -> dict:
-    key = word.replace("’", "'").casefold().strip()
-    if not WORD_RE.fullmatch(key):
-        raise Refused(f"not a word token: {word!r}")
+    key = token_key(word)
+    if key is None:
+        raise Refused(f"not one token: {word!r}")
     if not source or not source.strip():
         raise Refused("--source is required: where the author said it")
     entry = {"word": key, "source": source.strip()}

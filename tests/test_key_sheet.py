@@ -171,6 +171,28 @@ class KeySheetTests(unittest.TestCase):
         with self.assertRaises(ks.KeySheetError):
             ks.encipher("abc", synthetic_key(self.manifest), self.manifest, self.policy, "cipher-public")
 
+    def test_cipher_public_accepts_cleared_material_with_its_release_evidence(self):
+        # Review finding on #333: the public scope needs the release evidence the engine checks.
+        sys.path.insert(0, str(ROOT / "tests"))
+        import release_fixtures as rf
+        from test_source_regions import cleared_policy
+        policy, context = cleared_policy(self.manifest), rf.regions(self.manifest)
+        self.assertTrue(sr.evaluate(self.manifest, policy, "cipher-public", release_context=context)["allowed"])
+        key = synthetic_key(self.manifest)
+        without = ks.validate_key(key, self.manifest, policy, "cipher-public")
+        self.assertFalse(without["ok"])
+        self.assertIn("cipher-public: release-contract:unsupported-output-manifest", without["errors"])
+        report = ks.validate_key(key, self.manifest, policy, "cipher-public", context)
+        self.assertTrue(report["ok"], report["errors"])
+        cipher = ks.encipher("cab", key, self.manifest, policy, "cipher-public", context)
+        self.assertEqual(cipher["scope"], "cipher-public")
+        self.assertEqual(cipher["groups"], [["diary1:2:1", "diary1:1:1", "diary1:1:2"]])
+        with self.assertRaises(ks.KeySheetError):
+            ks.encipher("cab", key, self.manifest, policy, "cipher-public")
+        # The evidence does not weaken the gate: a pool the policy refuses stays refused.
+        reserve = load(FIXTURES / "policy-reserve.json")
+        self.assertFalse(ks.validate_key(key, self.manifest, reserve, "cipher-public", context)["ok"])
+
     def test_reserve_may_be_keyed_privately_but_never_enciphered_publicly(self):
         policy = load(FIXTURES / "policy-reserve.json")
         self.assertTrue(ks.validate_key(synthetic_key(self.manifest), self.manifest, policy)["ok"])
@@ -273,6 +295,27 @@ class KeySheetCliTests(unittest.TestCase):
             done = self.run_tool("validate", "--manifest", PILOT, "--policy", POLICY, "--key", inside / "key.json")
             self.assertEqual(done.returncode, 1)
             self.assertIn("inside the repository", done.stderr)
+
+    def test_cli_passes_release_evidence_to_the_engine(self):
+        sys.path.insert(0, str(ROOT / "tests"))
+        import release_fixtures as rf
+        from test_source_regions import cleared_policy
+        manifest = load(PILOT)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "key.json").write_text(json.dumps(synthetic_key(manifest)))
+            (tmp / "policy.json").write_text(json.dumps(cleared_policy(manifest)))
+            (tmp / "context.json").write_text(json.dumps(rf.regions(manifest)))
+            base = ["validate", "--manifest", PILOT, "--policy", tmp / "policy.json", "--key", tmp / "key.json",
+                    "--scope", "cipher-public"]
+            without = json.loads(self.run_tool(*base).stdout)
+            self.assertIn("cipher-public: release-contract:unsupported-output-manifest", without["errors"])
+            done = self.run_tool(*base, "--release-context", tmp / "context.json")
+            report = json.loads(done.stdout)
+            # The output manifest now reaches the engine. Its synthetic source snapshots are dropped, as in
+            # tools/source_regions.py evaluate, so the current source of this checkout is compared with them.
+            self.assertNotIn("cipher-public: release-contract:unsupported-output-manifest", report["errors"])
+            self.assertIn("cipher-public: source-binding:declared-current-source-mismatch", report["errors"])
 
     def test_cli_reports_an_invalid_key(self):
         manifest = load(PILOT)

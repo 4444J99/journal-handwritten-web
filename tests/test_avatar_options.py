@@ -124,6 +124,48 @@ class Options(unittest.TestCase):
         self.assertFalse((ROOT / "docs" / "avatar-sheet").exists())
         av.check_out(ROOT / "release" / "avatar" / "x")      # the git-ignored folder is allowed
 
+    def test_transparent_candidate_is_refused_and_an_opaque_alpha_is_not(self):
+        # Review finding on #346: converting to RGB dropped alpha, so a black figure on transparent black
+        # pixels became a black square. The tool refuses rather than choosing a background.
+        im = Image.new("RGBA", (600, 600), (0, 0, 0, 0))
+        ImageDraw.Draw(im).line((100, 300, 500, 300), fill=(0, 0, 0, 255), width=8)
+        im.save(self.d / "clear.png")
+        with self.assertRaises(av.Refused) as cm:
+            av.build([self.d / "clear.png"], self.out, {})
+        self.assertIn("transparent", str(cm.exception))
+        self.assertFalse(self.out.exists())
+        keyed = Image.new("P", (40, 40), 0)
+        keyed.info["transparency"] = 0
+        keyed.save(self.d / "keyed.png", transparency=0)
+        with self.assertRaises(av.Refused):
+            av.build([self.d / "keyed.png"], self.out, {})
+        opaque = Image.new("RGBA", (400, 400), PAPER + (255,))
+        ImageDraw.Draw(opaque).line((50, 200, 350, 200), fill=(0, 0, 0, 255), width=6)
+        opaque.save(self.d / "opaque.png")
+        m = av.build([self.d / "opaque.png"], self.out, {})
+        self.assertIsNotNone(m["candidates"][0]["measurements"]["ink_bbox"])
+
+    def test_output_that_would_overwrite_a_candidate_is_refused(self):
+        # Review finding on #346: a candidate at a generated destination was replaced by its preview.
+        key = av.key_for(0, Path("square.png"))
+        (self.out / key).mkdir(parents=True)
+        cand = self.out / key / "square.png"
+        cand.write_bytes((self.d / "own.jpg").read_bytes())
+        before = cand.read_bytes()
+        with self.assertRaises(av.Refused):
+            av.build([cand], self.out, {})
+        self.assertEqual(cand.read_bytes(), before)
+        self.assertEqual(sorted(p.name for p in self.out.rglob("*")), [key, "square.png"], "nothing written")
+        # the same through a symlink in the output folder
+        other, own_key = self.d / "other", av.key_for(0, self.d / "own.jpg")
+        (other / own_key).mkdir(parents=True)
+        (other / own_key / "square.png").symlink_to(self.d / "own.jpg")
+        own = (self.d / "own.jpg").read_bytes()
+        with self.assertRaises(av.Refused):
+            av.build([self.d / "own.jpg"], other, {})
+        self.assertEqual((self.d / "own.jpg").read_bytes(), own)
+        self.assertEqual(av.main([str(cand), "--out", str(self.out)]), 64)
+
     def test_unreadable_candidate_and_bad_label(self):
         (self.d / "bad.jpg").write_bytes(b"not an image")
         with self.assertRaises(av.Refused):

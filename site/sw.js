@@ -7,6 +7,11 @@
 // - Page scans (img/**) are content-stable (MANIFEST.sha256 checksums them):
 //   stale-while-revalidate, so a held page stays readable offline and
 //   refreshes in the background.
+// - Except the atlases (img/a/**): every build repacks the selected pages into
+//   the same atlas URLs and writes their new coordinates to data/j.json, which
+//   is network-first. A stale atlas under fresh coordinates would show the
+//   wrong handwriting, so atlases are network-first too, with the cached copy
+//   only as the offline fallback. (Review finding on JHW #328.)
 // - Everything else (index.html, site/data/j.json, studio data): network-first
 //   and never cached by this worker, so a stale app shell or stale readings
 //   can never be served from the offline cache.
@@ -14,7 +19,8 @@
 //   requests pass through untouched.
 // The worker is best-effort: registration is guarded in site/index.html, and
 // the reader works exactly as before when registration is refused.
-const CACHE_VERSION = 'jhw-v1';
+// v2: drops the atlases v1 cached stale-while-revalidate.
+const CACHE_VERSION = 'jhw-v2';
 const FONT_URL = 'fonts/handwriting.woff2';
 
 self.addEventListener('install', (event) => {
@@ -37,6 +43,10 @@ function isFont(request) {
   return new URL(request.url).pathname.endsWith('/' + FONT_URL);
 }
 
+function isAtlas(request) {
+  return new URL(request.url).pathname.includes('/img/a/');
+}
+
 function isScan(request) {
   return new URL(request.url).pathname.includes('/img/');
 }
@@ -52,6 +62,15 @@ self.addEventListener('fetch', (event) => {
         if (res.ok) caches.open(CACHE_VERSION).then((cache) => cache.put(request, res.clone()));
         return res;
       })),
+    );
+    return;
+  }
+  if (isAtlas(request)) {
+    event.respondWith(
+      fetch(request).then((res) => {
+        if (res.ok) caches.open(CACHE_VERSION).then((cache) => cache.put(request, res.clone()));
+        return res;
+      }).catch(() => caches.match(request).then((hit) => hit || Response.error())),
     );
     return;
   }

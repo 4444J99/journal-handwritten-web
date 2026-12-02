@@ -257,6 +257,57 @@ class BaseFontTests(unittest.TestCase):
             self.assertNotEqual(m["font_sha256"], m["base"]["sha256"])
 
 
+class ReviewFindingTests(unittest.TestCase):
+    """Review findings on #324: two-level photographs, composite base glyphs, GSUB at another scale."""
+
+    def test_two_level_sheet_registers(self):
+        im = ff.render_blank(PAGES[1], 80)
+        self.assertLessEqual(max(im.size), 1000)               # no resize, so no intermediate shades
+        bw = im.convert("L").point(lambda v: 0 if v < 128 else 255)
+        self.assertEqual(np.unique(np.asarray(bw)).tolist(), [0, 255])
+        self.assertEqual(ff._otsu(np.asarray(bw)), 0.0)          # every split scores the same; the first wins
+        marks = ff.find_marks(bw)
+        self.assertEqual(len(marks), 4)
+        (x0, y0), (x1, _), (_, y2), _ = marks
+        self.assertLess(x0, bw.width / 2)
+        self.assertGreater(x1, bw.width / 2)
+        self.assertLess(y0, bw.height / 2)
+        self.assertGreater(y2, bw.height / 2)
+
+    def test_composite_base_glyphs_and_substitutions_at_another_scale(self):
+        mono = TTFont(str(MONO))
+        self.assertNotEqual(mono["head"].unitsPerEm, ff.UPM)
+        self.assertTrue(mono["glyf"]["Aacute"].isComposite())
+        self.assertIn("GSUB", mono)
+        base = ff._load_base(MONO)
+        self.assertEqual(sorted(base["layout"]), ["GDEF", "GSUB"])
+        # the composite is decomposed once and scaled once: its extent matches the source glyph's, rescaled
+        from fontTools.pens.boundsPen import BoundsPen
+        k = ff.UPM / mono["head"].unitsPerEm
+        src = BoundsPen(mono.getGlyphSet())
+        mono.getGlyphSet()["Aacute"].draw(src)
+        g = base["glyphs"]["Aacute"]
+        self.assertGreater(g.numberOfContours, 0)
+        g.recalcBounds(None)
+        for ours, theirs in zip((g.xMin, g.yMin, g.xMax, g.yMax), src.bounds):
+            self.assertAlmostEqual(ours, theirs * k, delta=3)
+        with tempfile.TemporaryDirectory(prefix="fillin-mono-") as tmp:
+            root = Path(tmp)
+            photo = root / "p1.jpg"
+            photo.write_bytes(photograph(write_on(PAGES[1], {("X", 1)}, 150), seed=11))
+            m = ff.ingest([photo], root / "out", base=MONO, dpi=200)
+            font = TTFont(str(root / "out" / m["font_file"]))
+            self.assertEqual(m["base"]["kept_tables"], ["GDEF", "GSUB"])
+            self.assertIn("GSUB", font)
+            self.assertEqual(font["GSUB"].table.LookupList.LookupCount, mono["GSUB"].table.LookupList.LookupCount)
+            carets = font["GDEF"].table.LigCaretList
+            if carets is not None and carets.LigGlyphCount:
+                ours = [cv.Coordinate for lig in carets.LigGlyph for cv in lig.CaretValue if hasattr(cv, "Coordinate")]
+                theirs = [cv.Coordinate for lig in mono["GDEF"].table.LigCaretList.LigGlyph
+                          for cv in lig.CaretValue if hasattr(cv, "Coordinate")]
+                self.assertEqual(ours, [round(c * k) for c in theirs])
+
+
 class CliTests(unittest.TestCase):
     def test_layout_and_blank_commands(self):
         out = io.StringIO()

@@ -202,6 +202,19 @@ test('browser: the prototype varies per visit and blooms on a tapped word', { sk
   assert.deepEqual(runs[0], runs[1]);
   assert.ok(runs[0].length > 0);
 
+  // past the dwell threshold a seeded, frozen load still has the neutral lifetimes (5 to 11 s, lifeScale 1), so a
+  // frame named by seed and t is the one it was before dwell existed (review finding on #344)
+  {
+    const tLate = V.DWELL_START + V.DWELL_SPAN;
+    const { page: late, errors: lateErr } = await openPage(ctx, url + `?view=reading&seed=7&t=${tLate}`);
+    const g = await late.evaluate(() => window.__alive.spriteGeoms());
+    assert.deepEqual(lateErr, []);
+    const spawned = g.filter(s => !s.bloom);
+    assert.ok(spawned.some(s => s.born > V.DWELL_START), 'sprites spawned after the dwell threshold are on screen');
+    for (const s of spawned) assert.ok(s.life >= 5 - 1e-9 && s.life <= 11 + 1e-9, `neutral lifetime, got ${s.life}`);
+    await late.close();
+  }
+
   // two free loads: different seeds; a load after the gap counts a return visit
   const free1 = await openPage(ctx, url + '?view=reading');
   const s1 = await free1.page.evaluate(() => window.__alive.state().visit);
@@ -252,7 +265,24 @@ test('browser: the prototype varies per visit and blooms on a tapped word', { sk
   const rr = await red.page.evaluate(() => window.__alive.wordRects()[3]);
   await red.page.evaluate(([x, y]) => window.__alive.tap(x, y), [(rr[0] + rr[2]) / 2, (rr[1] + rr[3]) / 2]);
   assert.equal(await red.page.evaluate(() => window.__alive.state().blooms), 0);
+  // reduced motion with tilt opted in: tilt moves nothing, and nothing is drawn offset (review finding on #344)
+  const tilted = await openPage(rctx, url + '?view=reading&seed=7&motion=1');
+  assert.deepEqual(await tilted.page.evaluate(() => window.__alive.tilt(180, 90)), { x: 0, y: 0 });
+  assert.deepEqual(await tilted.page.evaluate(() => window.__alive.state().motion), { optIn: true, x: 0, y: 0 });
+  assert.deepEqual(tilted.errors, []);
   await rctx.close();
+
+  // the preference turning on after tilt moved the field puts it back and stops following tilt
+  const mctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const moving = await openPage(mctx, url + '?view=reading&seed=7&motion=1');
+  const moved = await moving.page.evaluate(() => window.__alive.tilt(180, 90));
+  assert.ok(moved.x > 0 && moved.y > 0);
+  await moving.page.emulateMedia({ reducedMotion: 'reduce' });
+  await moving.page.waitForFunction(() => window.__alive.state().reduced === true);
+  assert.deepEqual(await moving.page.evaluate(() => { const m = window.__alive.state().motion; return [m.x, m.y]; }), [0, 0]);
+  assert.deepEqual(await moving.page.evaluate(() => window.__alive.tilt(180, 90)), { x: 0, y: 0 });
+  assert.deepEqual(moving.errors, []);
+  await mctx.close();
 
   await page.evaluate(() => window.__alive.tap(5, 5));
   assert.equal(await page.evaluate(() => window.__alive.state().view), 'architecture');

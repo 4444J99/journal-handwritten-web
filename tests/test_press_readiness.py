@@ -22,7 +22,8 @@ def target(**over):
     t = {"outlet": "Test Outlet", "beat": "test beat",
          "coverage_evidence": [{"url": "https://example.org/a", "checked": "2026-12-01"}],
          "route": {"url": "https://example.org/pitch", "checked": "2026-12-01"},
-         "fee_status": "none", "coverage_form": "process story", "author_priority": "normal"}
+         "fee_status": "none", "coverage_form": "process story", "author_priority": "normal",
+         "requirements": {"assets": [{"asset": "a.png", "use": "press"}], "copy": ["project_description"]}}
     t.update(over)
     return t
 
@@ -113,6 +114,45 @@ class PressReadiness(unittest.TestCase):
             r = self.ev(p)
             self.assertIn(reason, r["held_targets"][0]["held"], reason)
             self.assertIn("no-eligible-targets", r["reasons"])
+
+    def test_rights_fit_needs_recorded_requirements_matched_to_cleared_assets(self):
+        # Review finding on #348: an outlet asking for more than the assets permit was still eligible.
+        cases = {
+            "requirements": [target(requirements=None), target(requirements={"assets": [], "copy": []}),
+                             target(requirements={"assets": [{"asset": "a.png"}]}),
+                             target(requirements={"copy": ["not_a_slot"]})],
+            "asset-use-not-permitted:a.png:full-scan": [
+                target(requirements={"assets": [{"asset": "a.png", "use": "full-scan"}]})],
+            "asset-not-in-packet:b.png": [target(requirements={"assets": [{"asset": "b.png", "use": "press"}]})],
+            "copy-not-ready:press_note": [target(requirements={"copy": ["press_note"]})],
+        }
+        for reason, ts in cases.items():
+            for t in ts:
+                p = complete()
+                p["targets"] = [t]
+                r = self.ev(p)
+                self.assertFalse(r["complete_for_author_review"], reason)
+                self.assertIn(reason, r["held_targets"][0]["held"], reason)
+        p = complete()
+        p["author_copy"]["press_note"] = slot()
+        p["targets"] = [target(requirements={"assets": [{"asset": "a.png", "use": "press"}], "copy": ["press_note"]})]
+        self.assertEqual(self.ev(p)["eligible_targets"], [{"outlet": "Test Outlet"}])
+
+    def test_unparseable_urls_are_invalid_not_a_crash(self):
+        # Review finding on #348: urlparse raises ValueError on an unmatched bracket.
+        p = complete()
+        p["public_url"] = "https://[example.org"
+        p["targets"] = [target(coverage_evidence=[{"url": "https://[example.org/a", "checked": "2026-12-01"}],
+                               route={"url": "https://[example.org/pitch", "checked": "2026-12-01"})]
+        r = self.ev(p)
+        self.assertIn("no-stable-public-url", r["reasons"])
+        self.assertIn("coverage-evidence", r["held_targets"][0]["held"])
+        self.assertIn("official-route", r["held_targets"][0]["held"])
+        with tempfile.TemporaryDirectory() as tmp:
+            f, out = Path(tmp) / "packet.json", Path(tmp) / "result.json"
+            f.write_text(json.dumps(p))
+            self.assertEqual(pr.main(["--packet", str(f), "--json", str(out)]), 3)
+            self.assertIn("no-stable-public-url", json.loads(out.read_text())["reasons"])
 
     def test_one_eligible_target_is_enough(self):
         p = complete()

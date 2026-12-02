@@ -112,3 +112,31 @@ test('a switch made while the data is still loading is honoured at boot, not cra
     assert.equal(await ev('Number.isFinite(__jc.cam.x) && Number.isFinite(__jc.cam.s) && __jc.cam.s > 0'), true, 'boot reached the camera');
   });
 });
+
+// Review finding on #320 (fixed by #385): the baseline frame painted before the request is kept, so a
+// synchronous stall inside setState() is the gap from it to the next frame and cannot drop out of the record.
+test('run counts a stall at the very start of a switch', async () => {
+  const g = globalThis;
+  const saved = {raf: g.requestAnimationFrame, jc: g.__jc};
+  let state = 'lines-poem', calls = 0;
+  g.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 4);
+  g.__jc = {
+    booted: true, side: 'canvas', seed: 1, stats: {syncLayouts: 0, workerFallbacks: 0},
+    get state() { return state; },
+    setState(c, a) {
+      if (calls++ === 0) { const end = performance.now() + 150; while (performance.now() < end) { /* stall */ } }
+      state = c + '-' + a;
+    },
+  };
+  try {
+    const r = await probe.run({passes: 1, tailMs: 0, maxStallMs: 100});
+    assert.equal(r.records.length, probe.plan({c: 'lines', a: 'poem'}, 1).length);
+    assert.ok(r.records[0].maxFrameGapMs >= 150, `first switch gap ${r.records[0].maxFrameGapMs} ms`);
+    assert.equal(r.summary.ok, false);
+    assert.ok(r.summary.failures.some(f => f.to === r.records[0].to && /frame gap/.test(f.reason)));
+    assert.ok(r.records.slice(1).every(x => x.maxFrameGapMs < 100), 'only the stalled switch is slow');
+  } finally {
+    g.requestAnimationFrame = saved.raf;
+    if (saved.jc === undefined) delete g.__jc; else g.__jc = saved.jc;
+  }
+});

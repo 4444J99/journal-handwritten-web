@@ -133,7 +133,12 @@ It reports, by field name only: author-copy slots that are missing or have no
 `author_source`/`decided_at`; a missing `https` public URL or cleared release receipt; assets
 lacking a hash, approval, credit, author alt text or permitted uses; and each outlet held
 against the criteria table (coverage evidence and official route with check dates, fee status
-`none`, coverage form, and an author priority other than `hold`). It also prints the number of
+`none`, coverage form, an author priority other than `hold`, and evidence and rights fit). For
+rights fit each target records the outlet's `requirements`:
+`{"assets": [{"asset": PATH, "use": USE}], "copy": [SLOT]}`. Every requested asset must be one of
+the packet's assets with that use among its `permitted_uses`, and every requested copy slot must be
+present author copy; a target without recorded requirements, or with one that does not match, is
+held. A URL that cannot be parsed counts as missing. It also prints the number of
 facsimiles recorded in `release/facsimile/posted.json`, as a fact and not a trigger. It writes
 no copy, picks no outlet, and always returns `may_contact: false`.
 

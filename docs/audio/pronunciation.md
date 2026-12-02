@@ -30,9 +30,9 @@ Text is the author's correction where a review holds one, else the machine readi
 | File | Committed | Holds |
 |---|---|---|
 | `audio_build/pronunciation/summary.json` | yes, generated | Counts per state, phone and diphone inventories (phone symbols only), the text hash and the author-file hash. No word of any poem. |
-| `audio_build/pronunciation/author.json` | yes, the author's | Only what the author said: one entry per word with `phones`, `silent: true` or `respelling`, and the `source` of his statement. |
+| `audio_build/pronunciation/author.json` | yes, the author's | Only what the author said: one entry per token (a word, an illegible reading or a token that is not a word, keyed as the queue lists it) with `phones`, `silent: true` or `respelling`, and the `source` of his statement. |
 | the `queue` output | no | Every open item with its token, state, dictionary variants, line ids and review status. |
-| the `lexicon` output | no | The map `{word: [phones]}` that `audio_build/render.py` takes as a session manifest's `lexicon`. With `--stressed`, vowels keep their stress digits (`IH1`) and the file is marked `"stressed": true`; `voice_build/lexicon.py` loads that form for the voice engine and refuses the bare one. |
+| the `lexicon` output | no | The map `{token: [phones]}` that `audio_build/render.py` takes as a session manifest's `lexicon`, and the list `silent` of tokens the author chose silence for, which it takes as the manifest's `silent` and leaves unspoken. A token that is not a word reaches the lexicon only through the author's entry, and the renderer speaks such a token only when the lexicon or `silent` holds it. With `--stressed`, vowels keep their stress digits (`IH1`) and the file is marked `"stressed": true`; `voice_build/lexicon.py` loads that form for the voice engine and refuses the bare one. |
 
 `queue` and `lexicon` refuse an existing output path, like the renderer. Their files contain words
 from the transcription, so they stay on the operator's machine.

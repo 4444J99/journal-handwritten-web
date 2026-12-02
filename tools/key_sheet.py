@@ -9,14 +9,20 @@ into source coordinates, and resolves coordinates back to source regions. It
 never invents a key, a message or a clue, never stores or prints the sentence,
 and never writes its output inside the repository.
 
-    python3 tools/key_sheet.py validate --manifest M --policy P --key K [--scope S]
+    python3 tools/key_sheet.py validate --manifest M --policy P --key K [--scope S] [--release-context C]
     python3 tools/key_sheet.py encipher --manifest M --policy P --key K \
-        --plaintext-file PRIVATE.txt --out PRIVATE.json [--combinations-out PRIVATE.json] [--scope S]
+        --plaintext-file PRIVATE.txt --out PRIVATE.json [--combinations-out PRIVATE.json] [--scope S] \
+        [--release-context C]
     python3 tools/key_sheet.py resolve --manifest M diary1:1:1 diary1:2:3 ...
 
 A reference is `page:line:word` (word atoms) or `page:line:word:glyph`
 (glyph atoms). `line` counts the page's lines from 1 in reading order
 (`global_line_index`); `word` and `glyph` count from 1 within their parent.
+
+`cipher-public` is a public scope: the eligibility engine also needs the release
+evidence (the exact output manifest and its clearance), given with
+`--release-context` as for `tools/source_regions.py evaluate`. Its source
+snapshots are historical, so the current source is resolved from this checkout.
 """
 from __future__ import annotations
 
@@ -165,8 +171,12 @@ def key_sha256(key: dict) -> str:
     return hashlib.sha256(sr.canonical_bytes(key)).hexdigest()
 
 
-def validate_key(key: dict, manifest: dict, policy: dict, scope: str = "private-local") -> dict:
+def validate_key(key: dict, manifest: dict, policy: dict, scope: str = "private-local",
+                 release_context: dict | None = None) -> dict:
     """Check a key sheet against the manifest and the policy for `scope`.
+
+    `release_context` is the release evidence a public scope needs (the output
+    manifest and its clearance), passed to the eligibility engine unchanged.
 
     Returns {ok, errors, warnings, missing_symbols, entries}. A key is usable
     only when `ok`; the eligibility engine decides every pool, veto and
@@ -203,7 +213,7 @@ def validate_key(key: dict, manifest: dict, policy: dict, scope: str = "private-
 
     index = _index(manifest)
     by_id = index["by_id"]
-    report = sr.evaluate(manifest, policy, scope)
+    report = sr.evaluate(manifest, policy, scope, release_context=release_context)
     for reason in report["manifest_reasons"]:
         errors.append(f"{scope}: {reason}")
     symbol_count: dict[str, int] = {}
@@ -293,14 +303,14 @@ def _tokens(plaintext: str, alphabet: list[str], case_fold: bool) -> tuple[list[
 
 
 def encipher(plaintext: str, key: dict, manifest: dict, policy: dict,
-             scope: str = "private-local") -> dict:
+             scope: str = "private-local", release_context: dict | None = None) -> dict:
     """Encipher an author-supplied sentence with an author-supplied key.
 
     Returns the cipher record: groups of `page:line:word` references and the
     matching atom ids. The sentence itself is not in the result. Refuses an
     invalid key and stops at the first symbol the key cannot spell.
     """
-    checked = validate_key(key, manifest, policy, scope)
+    checked = validate_key(key, manifest, policy, scope, release_context)
     if not checked["ok"]:
         raise KeySheetError("key sheet is not usable for " + scope, checked)
     groups, gaps = _tokens(plaintext, key["alphabet"], bool(key.get("case_fold")))
@@ -385,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--policy", required=True, type=Path)
         p.add_argument("--key", required=True, type=Path)
         p.add_argument("--scope", default="private-local", choices=KEY_SCOPES)
+        p.add_argument("--release-context", type=Path,
+                       help="release evidence for cipher-public (output manifest and clearance), as for source_regions.py")
         if name == "encipher":
             p.add_argument("--plaintext-file", required=True, type=Path,
                            help="the sentence, in a private file outside the repository")
@@ -402,15 +414,22 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         key = _load_key(args.key)
         policy = sr.read_json(args.policy)
+        context = None
+        if args.release_context:
+            context = sr.read_json(args.release_context)
+            # As tools/source_regions.py evaluate: the file's snapshots are historical; resolve the current
+            # source from this checkout.
+            context.pop("source_snapshots", None)
+            context["source_repo"] = ROOT
         if args.command == "validate":
-            report = validate_key(key, manifest, policy, args.scope)
+            report = validate_key(key, manifest, policy, args.scope, context)
             print(json.dumps(report, indent=2))
             return 0 if report["ok"] else 1
         _private_path(args.plaintext_file, "sentence file")
         _private_path(args.out, "output")
         if args.combinations_out:
             _private_path(args.combinations_out, "combinations output")
-        cipher = encipher(args.plaintext_file.read_text(encoding="utf-8"), key, manifest, policy, args.scope)
+        cipher = encipher(args.plaintext_file.read_text(encoding="utf-8"), key, manifest, policy, args.scope, context)
         sr.write_json(args.out, cipher)
         if args.combinations_out:
             combos = cipher_combinations(manifest, cipher)

@@ -311,7 +311,9 @@ def find_marks(gray) -> list[tuple[float, float]]:
     small = gray.resize((max(1, round(W * scale)), max(1, round(H * scale)))) if scale < 1 else gray
     arr = np.asarray(small, dtype=np.uint8)
     t = _otsu(arr)
-    dark = arr < t
+    # Otsu's dark class is the values at or below the threshold (its histogram split includes bin t):
+    # a two-level sheet thresholds at 0, and a strict comparison would leave no dark pixels at all.
+    dark = arr <= t
     sh, sw = dark.shape
     found = []
     corners = [(0, 0), (sw, 0), (sw, sh), (0, sh)]
@@ -351,7 +353,7 @@ def find_marks(gray) -> list[tuple[float, float]]:
         pad = (x1 - x0) * 0.3
         X0, Y0 = max(0, int((x0 - pad) / scale)), max(0, int((y0 - pad) / scale))
         X1, Y1 = min(W, int(math.ceil((x1 + pad) / scale))), min(H, int(math.ceil((y1 + pad) / scale)))
-        win = full[Y0:Y1, X0:X1] < t
+        win = full[Y0:Y1, X0:X1] <= t
         ys, xs = np.nonzero(win)
         if len(xs) == 0:
             centres.append(((x0 + x1) / 2 / scale, (y0 + y1) / 2 / scale))
@@ -611,23 +613,37 @@ def _load_base(path):
     order = font.getGlyphOrder()
     scale = UPM / font["head"].unitsPerEm
     glyphs, adv = {}, {}
+    from fontTools.pens.recordingPen import DecomposingRecordingPen
     for name in order:
         tt = TTGlyphPen(None)
         pen = Cu2QuPen(tt, max_err=1.0, reverse_direction="CFF " in font or "CFF2" in font)
         if scale != 1:
             from fontTools.pens.transformPen import TransformPen
-            gs[name].draw(TransformPen(pen, (scale, 0, 0, scale, 0, 0)))
-        else:
-            gs[name].draw(pen)
+            pen = TransformPen(pen, (scale, 0, 0, scale, 0, 0))
+        # Composite glyphs are decomposed into outlines here: a component reference cannot be resolved
+        # without the glyph set, and passed through the scale it would be scaled a second time.
+        rec = DecomposingRecordingPen(gs)
+        gs[name].draw(rec)
+        rec.replay(pen)
         glyphs[name] = tt.glyph()
         adv[name] = round(gs[name].width * scale)
     os2 = font["OS/2"] if "OS/2" in font else None
     layout = {}
-    if scale == 1:  # positioning would need rescaling; substitution by name carries over as is
-        for tag in ("GDEF", "GSUB"):
-            if tag in font:
-                font[tag].ensureDecompiled()
-                layout[tag] = font[tag]
+    # Substitution refers to glyphs by name, and names and order are kept, so GSUB (and the GDEF glyph
+    # classes its lookup flags read) carry over at any scale; GDEF's ligature caret coordinates are
+    # rescaled with the outlines. GPOS is not kept.
+    for tag in ("GDEF", "GSUB"):
+        if tag in font:
+            font[tag].ensureDecompiled()
+            layout[tag] = font[tag]
+    if scale != 1 and "GDEF" in layout:
+        carets = getattr(layout["GDEF"].table, "LigCaretList", None)
+        for lig in (carets.LigGlyph if carets else []):
+            for cv in lig.CaretValue:
+                if getattr(cv, "Coordinate", None) is not None:
+                    cv.Coordinate = round(cv.Coordinate * scale)
+                if getattr(cv, "DeviceTable", None) is not None:
+                    cv.DeviceTable = None  # pixel-size adjustments do not survive a rescale
     return {
         "order": order, "cmap": dict(font.getBestCmap() or {}), "glyphs": glyphs, "advances": adv,
         "layout": layout,
