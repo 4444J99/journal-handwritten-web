@@ -175,5 +175,187 @@ class Sheet(unittest.TestCase):
             self.assertFalse((ROOT / "site" / "x.html").exists())
 
 
+def write_choices(path: Path, choices: dict, **extra) -> Path:
+    path.write_text(json.dumps({"tool": fr.TOOL_VERSION, "sheet": "fixture", "choices": choices, **extra}))
+    return path
+
+
+def all_null(inp) -> dict:
+    return {p: None for p in fr.flagged_pages(inp)}
+
+
+AT = "2026-12-02T12:00:00.000Z"
+
+
+class Apply(unittest.TestCase):
+    """The step after the sheet: the author's choices into a Studio import pack (#452)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.tmp.name)
+        # A fixture export: the delta export plus an existing note on one key and one choice already stored.
+        cls.db = cls.dir / "db"
+        shutil.copytree(DB, cls.db)
+        (cls.db / "decisions" / "vis-diary4a.json").write_text(
+            json.dumps({"choice": "later", "note": "fixture note", "at": "2026-11-01T00:00:00.000Z"}))
+        (cls.db / "decisions" / "vis-diary19.json").write_text(
+            json.dumps({"choice": "public", "note": "", "at": "2026-11-01T00:00:00.000Z"}))
+        cls.inp = fp.Inputs(ROOT, cls.db)
+        c = all_null(cls.inp)
+        c.update({"diary19": "post", "diary37": "post", "diary4a": "withhold", "diary55": "remove"})
+        cls.choices = write_choices(cls.dir / "choices.json", c)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_main(self, *args):
+        return fr.main(["apply", str(args[0]), "--db", str(self.db), "--at", AT, *args[1:]])
+
+    def test_exact_decision_documents(self):
+        res = fr.apply(self.inp, self.choices, AT, files=[])
+        self.assertEqual(res["docs"], {
+            "vis-diary4a": {"choice": "private", "note": "fixture note", "at": AT},
+            "vis-diary37": {"choice": "public", "note": "", "at": AT},
+            "vis-diary37-spread": {"choice": "public", "note": "", "at": AT},
+            "vis-diary55": {"choice": "private", "note": "", "at": AT},
+        })
+        acts = {r["key"]: r["action"] for r in res["rows"]}
+        self.assertEqual(acts["vis-diary19"], "unchanged")
+        self.assertEqual(acts["vis-diary4a"], "replace")
+        self.assertEqual(acts["vis-diary55"], "write")
+
+    def test_null_pages_produce_nothing(self):
+        res = fr.apply(self.inp, write_choices(self.dir / "nulls.json", all_null(self.inp)), AT, files=[])
+        self.assertEqual(res["docs"], {})
+        self.assertEqual(res["rows"], [])
+        self.assertEqual(res["plan"], [])
+        self.assertEqual(res["summary"]["counts"], {"post": 0, "withhold": 0, "remove": 0, "null": 32})
+
+    def test_summary(self):
+        s = fr.apply(self.inp, self.choices, AT, files=[])["summary"]
+        self.assertEqual(s["counts"], {"post": 2, "withhold": 1, "remove": 1, "null": 28})
+        self.assertEqual(s["queue"], {"release": ["diary19", "diary37"], "hold": ["diary4a"], "skip": ["diary55"]})
+        self.assertEqual(s["not_in_file"], [])
+        # read with the pack in place, through the queue's own pre-gate check (facsimile_post.before_gate)
+        self.assertEqual(sorted(s["still_held"]), ["diary19", "diary37"])
+        self.assertIn("flagged page, held until the author rules on it", s["still_held"]["diary19"])
+        self.assertTrue(any(w.startswith("copied passage") for w in s["still_held"]["diary37"]))
+        # the export is left as it was
+        self.assertNotIn("vis-diary37", self.inp.db["decisions"])
+
+    def test_the_gate_reads_the_pack_as_the_choice(self):
+        res = fr.apply(self.inp, self.choices, AT, files=[])
+        decisions = {**self.inp.db["decisions"], **res["docs"]}
+        flagged = self.inp.flagged
+        self.assertTrue(fp.gate.check_people("diary37", flagged, decisions)[0])
+        self.assertTrue(fp.gate.check_people("diary19", flagged, decisions)[0])
+        self.assertFalse(fp.gate.check_people("diary4a", flagged, decisions)[0])
+        self.assertFalse(fp.gate.check_people("diary55", flagged, decisions)[0])
+
+    def test_invalid_files_exit_2(self):
+        cases = {
+            "unknown": {"diary999": "post"},
+            "not-flagged": {"diary1": "post"},
+            "bad-value": {"diary55": "public"},
+            "bad-type": {"diary55": True},
+        }
+        for name, c in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_main(write_choices(self.dir / f"{name}.json", c)), 2)
+        (self.dir / "nochoices.json").write_text("{}")
+        self.assertEqual(self.run_main(self.dir / "nochoices.json"), 2)
+        (self.dir / "broken.json").write_text("{")
+        self.assertEqual(self.run_main(self.dir / "broken.json"), 2)
+        with self.assertRaisesRegex(fr.Invalid, "diary1: not a flagged page"):
+            fr.load_choices(self.dir / "not-flagged.json", self.inp)
+
+    def test_dry_run_writes_nothing(self):
+        out = self.dir / "dry-pack"
+        self.assertEqual(self.run_main(self.choices, "--out", str(out)), 0)
+        self.assertFalse(out.exists())
+
+    def test_write_writes_only_the_pack(self):
+        out = self.dir / "pack"
+        before = sorted(p for p in self.dir.rglob("*"))
+        self.assertEqual(self.run_main(self.choices, "--out", str(out), "--write"), 0)
+        after = sorted(p for p in self.dir.rglob("*"))
+        new = [p.relative_to(out).as_posix() for p in after if p not in before and p != out]
+        self.assertTrue(all(p == out or out in p.parents for p in after if p not in before))
+        self.assertEqual(sorted(new), sorted(["decisions", "decisions/vis-diary4a.json", "decisions/vis-diary37.json",
+                                              "decisions/vis-diary37-spread.json", "decisions/vis-diary55.json",
+                                              fr.PLAN_FILE]))
+        self.assertEqual(json.loads((out / "decisions" / "vis-diary55.json").read_text()),
+                         {"choice": "private", "note": "", "at": AT})
+        self.assertIn("site/img/p/diary55.jpg", (out / fr.PLAN_FILE).read_text())
+        # a second write refuses a folder that is not empty
+        self.assertEqual(self.run_main(self.choices, "--out", str(out), "--write"), 64)
+
+    def test_pack_is_what_the_studio_import_reads(self):
+        out = self.dir / "pack-import"
+        self.assertEqual(self.run_main(self.choices, "--out", str(out), "--write"), 0)
+        sys.path.insert(0, str(ROOT / "studio-cf"))
+        import import_export  # noqa: E402
+        docs, rejects = import_export.scan(out)
+        self.assertEqual(rejects, [])
+        self.assertEqual(sorted(docs["decisions"]), ["vis-diary37", "vis-diary37-spread", "vis-diary4a", "vis-diary55"])
+
+    def test_refuses_published_folders(self):
+        for d in ("site", "studio", "studio-cf", "playground", "release/posts"):
+            with self.subTest(d):
+                target = ROOT / d / "flagged-pack"
+                self.assertEqual(self.run_main(self.choices, "--out", str(target), "--write"), 64)
+                self.assertFalse(target.exists())
+        self.assertEqual(fr.check_pack_out(fr.DEFAULT_PACK, ROOT), fr.DEFAULT_PACK.resolve())
+
+    def test_removal_plan_lists_the_known_paths(self):
+        plan = fr.removal_plan(self.inp, ["diary55"])
+        self.assertEqual(len(plan), 1)
+        pg = plan[0]
+        self.assertEqual(pg["facing"], ["diary55a"])
+        for f in ("site/img/p/diary55.jpg", "site/img/i/diary55.jpg", "site/img/m/diary55.jpg",
+                  "studio/img/thumbs/diary55.jpg", "manifest/site/img/p/diary55.jpg.sha256",
+                  "manifest/studio/img/thumbs/diary55.jpg.sha256"):
+            self.assertIn(f, pg["files"])
+        for f in ("site/data/j.json", "images-sizes.json", "images-crops.json",
+                  "source/scan-inventory.json", "source/canonical.json", "studio/data/review.json"):
+            self.assertIn(f, pg["entries"])
+        self.assertFalse([f for f in pg["files"] if "diary55a" in f])
+        self.assertTrue(set(pg["files"]).isdisjoint(pg["entries"]))
+        text = fr.plan_text(plan)
+        self.assertIn("history", text)
+        self.assertIn("nothing has been deleted", text)
+
+    def test_removal_plan_on_a_fixture_tree(self):
+        root = self.dir / "tree"
+        for rel, data in {"site/img/p/pg1.jpg": b"\xff\xd8\0\0", "site/img/p/pg1a.jpg": b"\xff\xd8\0\0",
+                          "manifest/site/img/p/pg1.jpg.sha256": b"x  site/img/p/pg1.jpg\n",
+                          "site/data/j.json": b'{"pages":["pg1","pg1a"]}', "notes.md": b"pg1a only",
+                          ".git/objects/pg1": b"pg1"}.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(data)
+        files = fr.tracked_files(root)
+        self.assertNotIn(".git/objects/pg1", files)
+        inp = fp.Inputs.__new__(fp.Inputs)
+        inp.root, inp.order, inp.pages = root, ["pg1", "pg1a"], {"pg1": {}, "pg1a": {}}
+        inp.vf = lambda p: "vf-x"
+        pg = fr.removal_plan(inp, ["pg1"], files)[0]
+        self.assertEqual(pg["files"], ["manifest/site/img/p/pg1.jpg.sha256", "site/img/p/pg1.jpg"])
+        self.assertEqual(pg["entries"], ["site/data/j.json"])
+
+    def test_nothing_is_ever_deleted(self):
+        tracked = fr.tracked_files(ROOT)
+        snap = {f: (ROOT / f).stat().st_mtime_ns for f in tracked if "diary55" in f}
+        self.assertTrue(snap)
+        out = self.dir / "pack-nodelete"
+        self.assertEqual(self.run_main(self.choices, "--out", str(out), "--write"), 0)
+        self.assertEqual({f: (ROOT / f).stat().st_mtime_ns for f in snap}, snap)
+        self.assertEqual(fr.tracked_files(ROOT), tracked)
+        src = (ROOT / "tools" / "flagged_review.py").read_text()
+        for call in ("unlink(", "rmtree(", "os.remove(", "rmdir(", "git rm"):
+            self.assertNotIn(call, src)
+
+
 if __name__ == "__main__":
     unittest.main()

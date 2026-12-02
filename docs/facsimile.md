@@ -676,6 +676,7 @@ public repository). This tool reports checkable facts and decides nothing.
 
     python3 tools/flagged_review.py report --db EXPORT [--date YYYY-MM-DD] [--pages A,B] [--json FILE]
     python3 tools/flagged_review.py sheet  --db EXPORT [--date YYYY-MM-DD] [--pages A,B] [--out FILE]
+    python3 tools/flagged_review.py apply  CHOICES.json --db EXPORT [--out PACK_DIR] [--at ISO] [--write]
 
 For each flagged page, in notebook order:
 
@@ -696,7 +697,48 @@ For each flagged page, in notebook order:
 thumbnail (embedded), the facts, and three choices: post, withhold, remove from the public
 repository. None is preselected. Marks are kept in that browser; **Save choices** downloads
 `flagged-pages-choices.json` (`{"choices": {"<page>": "post" | "withhold" | "remove" | null}}`).
-Acting on the choices (Studio `vis-<page>` decisions, removing files) is a separate, author-run step.
+Acting on the choices is `apply` (below); removing files stays the author's own step.
+
+### Carrying the choices into the Studio (`apply`)
+
+    python3 tools/flagged_review.py apply CHOICES.json --db EXPORT [--out PACK_DIR] [--at ISO] [--write]
+
+A dry run unless `--write` is given. It reads the saved `flagged-pages-choices.json` and:
+
+- **validates** it: only the 32 flagged pages, only `post`, `withhold`, `remove` or `null`. An
+  unknown page, a page that is not flagged, any other value, or a file without a `choices` object
+  exits 2 and names the entry. A `null` page is left as it is; a flagged page missing from the
+  file is listed as not in the file and left as it is.
+- **Studio decisions**: the decision documents the choices imply, in the form the Studio writes
+  (`{"choice", "note", "at"}`): `post` → `public`, `withhold` → `private`, `remove` → `private`
+  (a page to be removed is held like a withheld one until its files are gone). One document for
+  `vis-<page>` (the key the gate reads) and one for each flag key naming the page (the Studio's
+  card, e.g. `vis-diary37-spread`). A key already holding that choice gets none; an existing note
+  is kept. `--at` sets the timestamp (default now, UTC). With `--write` the documents go to
+  `PACK_DIR/decisions/<key>.json` (default `release/review/flagged-pages-pack`, git-ignored; the
+  folder must be missing or empty). Nothing is uploaded and no database is written: the author
+  imports the pack with `python3 studio-cf/import_export.py PACK_DIR --dry-run`, then
+  `--sql-out FILE --remote` and the printed command. `--out` is refused under `site/`, `studio/`,
+  `studio-cf/`, `playground/` or `release/posts/`.
+- **Removal plan**, for each page marked `remove`: every tracked file named for the page (the image
+  tiers under `site/img/`, `studio/img/thumbs/`, their `manifest/` shards, playground snapshots,
+  `source/prosody/<page>.json`, ...) and every tracked text file that names the page as a whole
+  token (`site/data/*.json`, `images-*.json`, `source/scan-inventory.json`, `source/canonical.json`,
+  `studio/data/review.json`, docs, tests, ...), with the page's spread scan and facing page, and the
+  git-history fact: a file deleted now stays in every earlier commit of this public repository (and
+  of the published site repository); a full removal needs a history rewrite, which is the author's
+  call. The plan is printed; with `--write` it is also saved as `PACK_DIR/REMOVAL-PLAN.txt`
+  (`import_export.py` passes over `.txt` files). **Nothing is ever deleted**, with or without
+  `--write`.
+- **Summary**: counts per choice, and the pages the queue would then release (`public`: the gate's
+  `people` check passes), hold (`withhold`) or skip (`remove`). For each page marked post it names
+  whatever the queue would still hold it for, read with the pack's decisions in place through the
+  queue's own pre-gate check (`facsimile_post.before_gate`): today that check holds every flagged
+  page whatever its `vis-<page>` decision, and a page with a copied passage stays held until
+  `quoted-<page>` is `post`.
+
+Exit codes for `apply`: 0 done, 2 choices file invalid, 3 inputs unreadable, 64 usage or refused
+output folder.
 
 No poem text is read into the report or the sheet. Exit codes: 0 written, 3 inputs unreadable,
 64 usage. Tests: `tests/test_flagged_review.py`.

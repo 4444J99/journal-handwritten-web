@@ -16,6 +16,7 @@ rules. This tool decides nothing. For each flagged page it reports:
 
     python3 tools/flagged_review.py report [--db EXPORT] [--date YYYY-MM-DD] [--pages A,B] [--json FILE]
     python3 tools/flagged_review.py sheet  [--db EXPORT] [--date YYYY-MM-DD] [--pages A,B] [--out FILE]
+    python3 tools/flagged_review.py apply  CHOICES.json --db EXPORT [--out PACK_DIR] [--at ISO] [--write]
 
 `sheet` writes one self-contained HTML file (default release/review/flagged-pages.html,
 git-ignored): one row per flagged page with its thumbnail, the facts, and three
@@ -24,8 +25,24 @@ author's marks stay in that browser and can be saved as a JSON file from the she
 The sheet is never written under a published folder (site/, studio/, studio-cf/,
 playground/, release/posts/) and nothing links to it.
 
-No poem text is read into the report or the sheet: pieces are named by id and kind.
-Exit codes: 0 written, 3 inputs unreadable, 64 usage.
+`apply` carries the author's saved choices (flagged-pages-choices.json from the sheet) into
+the Studio, as a dry run unless --write is given (#452). It validates the file (only flagged
+pages; only post, withhold, remove or null; anything else exits 2 naming the entry), then:
+
+  pack      the Studio decision documents the choices imply, in the form the Studio writes
+            ({"choice", "note", "at"}): post -> "public", withhold -> "private",
+            remove -> "private", one per flag key naming the page plus vis-<page> (the key
+            the gate reads). A null page, or a key already holding that choice, gets none.
+            --write writes them to PACK_DIR/decisions/<key>.json (default
+            release/review/flagged-pages-pack, git-ignored) for the author to import with
+            studio-cf/import_export.py. Nothing is uploaded and no database is written.
+  removal   for each page marked remove, every tracked repository path named for the page
+            and every tracked text file that names it, plus the git-history fact. Printed;
+            with --write also PACK_DIR/REMOVAL-PLAN.txt. Nothing is ever deleted.
+  summary   counts per choice, and which pages the queue would release, hold or skip.
+
+No poem text is read into the report, the sheet or the plan: pieces are named by id and kind.
+Exit codes: 0 written, 2 choices file invalid, 3 inputs unreadable, 64 usage.
 """
 from __future__ import annotations
 
@@ -35,6 +52,9 @@ import datetime as dt
 import hashlib
 import html
 import json
+import os
+import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -48,6 +68,7 @@ import facsimile_post as fp  # noqa: E402
 
 TOOL_VERSION = "flagged-review/1"
 DEFAULT_OUT = ROOT / "release" / "review" / "flagged-pages.html"
+DEFAULT_PACK = ROOT / "release" / "review" / "flagged-pages-pack"
 PUBLISHED = ("site", "studio", "studio-cf", "playground", "release/posts")
 CHOICES = (("post", "post"), ("withhold", "withhold"), ("remove", "remove from the public repository"))
 IMAGE_TIERS = (("p", "site/img/p/{}.jpg"), ("i", "site/img/i/{}.jpg"), ("m", "site/img/m/{}.jpg"),
@@ -334,6 +355,272 @@ def write_sheet(inp: fp.Inputs, rep: dict, out: Path) -> Path:
     return out
 
 
+# ------------------------------------------------------------------ apply (#452)
+
+# The sheet's choice -> the Studio visibility decision (studio/index.html, "Visibility of flagged
+# pages": public / private / later). A page to be removed must not be posted meanwhile, so it is
+# held exactly as a withheld page is; the removal itself is the author's own step.
+VIS_CHOICE = {"post": "public", "withhold": "private", "remove": "private"}
+SHEET_CHOICES = tuple(v for v, _ in CHOICES)
+QUEUE_EFFECT = {"post": "release", "withhold": "hold", "remove": "skip"}
+PLAN_FILE = "REMOVAL-PLAN.txt"
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+MAX_SCAN_BYTES = 64 * 1024 * 1024
+
+
+class Invalid(Exception):
+    """The choices file is not what the sheet saves (exit 2)."""
+
+
+def load_choices(path: Path, inp: fp.Inputs) -> dict[str, str | None]:
+    """The author's choices by page, in notebook order. Raises Invalid naming the bad entry."""
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Invalid(f"{path}: not readable JSON ({e})") from e
+    if not isinstance(doc, dict) or not isinstance(doc.get("choices"), dict):
+        raise Invalid(f"{path}: no \"choices\" object")
+    if "tool" in doc and doc["tool"] != TOOL_VERSION:
+        raise Invalid(f"tool: {doc['tool']!r} is not {TOOL_VERSION}")
+    flagged = set(flagged_pages(inp))
+    out = {}
+    for page, val in doc["choices"].items():
+        if page not in inp.pages:
+            raise Invalid(f"{page}: unknown page")
+        if page not in flagged:
+            raise Invalid(f"{page}: not a flagged page")
+        if val is not None and val not in SHEET_CHOICES:
+            raise Invalid(f"{page}: {val!r} is not one of post, withhold, remove or null")
+        out[page] = val
+    return {p: out[p] for p in inp.order if p in out}
+
+
+def decision_keys(inp: fp.Inputs, page_id: str) -> list[str]:
+    """vis-<page> (the key the gate reads) and every flag key naming the page (the Studio's cards)."""
+    keys = [f"vis-{page_id}"]
+    for f in flag_keys(inp, page_id):
+        if f["key"] not in keys:
+            keys.append(f["key"])
+    return keys
+
+
+def now_iso() -> str:
+    """The Studio's timestamp form (new Date().toISOString())."""
+    t = dt.datetime.now(dt.timezone.utc)
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
+
+
+def pack_docs(inp: fp.Inputs, choices: dict, at: str) -> tuple[dict[str, dict], list[dict]]:
+    """(docs to write by key, one row per key considered). A null page yields nothing; a key whose
+    stored choice already matches is left alone. An existing note is kept, as the Studio keeps it."""
+    decisions = inp.db.get("decisions") or {}
+    docs, rows = {}, []
+    for page, val in choices.items():
+        if val is None:
+            continue
+        want = VIS_CHOICE[val]
+        for key in decision_keys(inp, page):
+            cur = decisions.get(key)
+            cur = cur if isinstance(cur, dict) else {}
+            had = cur.get("choice") if isinstance(cur.get("choice"), str) and cur.get("choice") else None
+            row = {"page": page, "key": key, "sheet": val, "choice": want, "was": had}
+            if had == want:
+                row["action"] = "unchanged"
+            else:
+                note = cur.get("note") if isinstance(cur.get("note"), str) else ""
+                docs[key] = {"choice": want, "note": note, "at": at}
+                row["action"] = "write" if had is None else "replace"
+            rows.append(row)
+    return docs, rows
+
+
+def check_pack_out(out: Path, root: Path) -> Path:
+    out = Path(out).resolve()
+    for d in PUBLISHED:
+        base = (root / d).resolve()
+        if out == base or base in out.parents:
+            raise Refused(f"the pack is private: not written under {d}/")
+    return out
+
+
+def write_pack(docs: dict[str, dict], plan_text: str | None, out: Path, root: Path) -> Path:
+    out = check_pack_out(out, root)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise Refused(f"--out must be missing or an empty folder: {out}")
+    d = out / "decisions"
+    d.mkdir(parents=True, exist_ok=True)
+    for key, doc in docs.items():
+        (d / f"{key}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if plan_text:
+        (out / PLAN_FILE).write_text(plan_text, encoding="utf-8")
+    return out
+
+
+def tracked_files(root: Path) -> list[str]:
+    """Every file the public repository carries (git ls-files), or every file under root when it is
+    not a git working tree (a test fixture)."""
+    try:
+        r = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True)
+        files = [f for f in r.stdout.decode("utf-8", "surrogateescape").split("\0") if f]
+        if files and (Path(root).resolve() / ".git").exists():
+            return sorted(f for f in files if (Path(root) / f).is_file())
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    out = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(n for n in dirnames if n not in SKIP_DIRS)
+        for n in filenames:
+            out.append(Path(dirpath, n).relative_to(root).as_posix())
+    return sorted(out)
+
+
+def page_word(page_id: str) -> re.Pattern:
+    """The page id as a whole token: page "d5" matches d5.jpg and "d5", not d5a."""
+    return re.compile(rb"(?<![A-Za-z0-9_])" + re.escape(page_id.encode()) + rb"(?![A-Za-z0-9_])")
+
+
+def removal_plan(inp: fp.Inputs, pages: list[str], files: list[str] | None = None) -> list[dict]:
+    """For each page: the files named for it (whole files to remove) and the files that name it
+    (entries to take out). Reads files; changes none."""
+    if not pages:
+        return []
+    files = tracked_files(inp.root) if files is None else files
+    pats = {p: page_word(p) for p in pages}
+    named = {p: [] for p in pages}
+    mention = {p: [] for p in pages}
+    for rel in files:
+        base = rel.rsplit("/", 1)[-1]
+        stem = base.split(".", 1)[0]
+        hit_named = [p for p in pages if stem == p]
+        for p in hit_named:
+            named[p].append(rel)
+        path = inp.root / rel
+        try:
+            if path.stat().st_size > MAX_SCAN_BYTES:
+                continue
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if b"\0" in data[:8192]:
+            continue  # an image or other binary file: matched by name only
+        for p, pat in pats.items():
+            if p not in hit_named and pat.search(data):
+                mention[p].append(rel)
+    out = []
+    for p in pages:
+        sp = spread_of(inp, p)
+        k = sp.get("k")
+        facing = [q for q in inp.order if q != p and k and spread_of(inp, q).get("k") == k]
+        out.append({"page": p, "id": inp.vf(p), "spread_file": k, "facing": facing,
+                    "files": named[p], "entries": mention[p]})
+    return out
+
+
+HISTORY_FACT = (
+    "Git history: deleting these files in a new commit removes them from the current tree only. Every\n"
+    "earlier commit of this public repository still holds them, and anyone with a clone or fork keeps\n"
+    "them. A full removal needs a rewrite of the repository's history (and of the published site\n"
+    "repository 4444J99/versforms, which carries site/ as built), followed by a force-push. Whether\n"
+    "to rewrite history is the author's call; this tool does not do it.\n"
+    "Source scans: the notebook scans originate in 4444J99/etceter4 (img/photos/diary/, recorded in\n"
+    "site/data/j.json prov); that repository is outside this plan.\n")
+
+
+def plan_text(plan: list[dict]) -> str:
+    if not plan:
+        return ""
+    lines = ["Removal plan (nothing has been deleted; the author removes these himself)", ""]
+    for pg in plan:
+        lines.append(f"{pg['page']} ({pg['id']})")
+        if pg["spread_file"]:
+            lines.append(f"  spread scan {pg['spread_file']}; facing page: {', '.join(pg['facing']) or 'none'}")
+        lines.append(f"  files named for the page ({len(pg['files'])}):")
+        lines += [f"    {f}" for f in pg["files"]] or ["    none"]
+        lines.append(f"  files with entries naming the page ({len(pg['entries'])}):")
+        lines += [f"    {f}" for f in pg["entries"]] or ["    none"]
+        lines.append("")
+    lines.append("Removing a page's files changes content: run python3 tools/check.py --write afterwards and")
+    lines.append("commit the manifest/ shards.")
+    lines.append("")
+    return "\n".join(lines) + "\n" + HISTORY_FACT
+
+
+def queue_summary(inp: fp.Inputs, choices: dict, docs: dict | None = None) -> dict:
+    """Counts per choice, and what the queue would do with each marked page once the pack is imported:
+    release (vis-<page> public: the gate's people check passes), hold (withhold: private) or skip
+    (remove: private until the files are gone). For a page marked post, still_held names whatever
+    else the queue would still hold it for, read with the pack's decisions in place
+    (facsimile_post.before_gate: the queue's own pre-gate holds)."""
+    counts = {c: 0 for c in SHEET_CHOICES}
+    counts["null"] = 0
+    effect = {"release": [], "hold": [], "skip": []}
+    notes = {}
+    saved = inp.db
+    inp.db = {**saved, "decisions": {**(saved.get("decisions") or {}), **(docs or {})}}
+    try:
+        posted = fp.posted_pages(inp.root)
+        for page, val in choices.items():
+            counts["null" if val is None else val] += 1
+            if val is None:
+                continue
+            effect[QUEUE_EFFECT[val]].append(page)
+            if val != "post":
+                continue
+            still = []
+            why = fp.before_gate(inp, page, posted)
+            if why is not None:
+                still.append(why[1] or why[0])
+                if why[0] == "held" and page in inp.flagged:
+                    held = fp.quoted_hold(inp, page)  # before_gate stops at the first hold
+                    if held is not None:
+                        still.append(fp.quoted_reason(held))
+            if still:
+                notes[page] = still
+    finally:
+        inp.db = saved
+    unmarked = [p for p in flagged_pages(inp) if p not in choices]
+    return {"counts": counts, "not_in_file": unmarked, "queue": effect, "still_held": notes}
+
+
+def apply(inp: fp.Inputs, choices_path: Path, at: str | None = None, files: list[str] | None = None) -> dict:
+    choices = load_choices(choices_path, inp)
+    docs, rows = pack_docs(inp, choices, at or now_iso())
+    plan = removal_plan(inp, [p for p, v in choices.items() if v == "remove"], files)
+    return {"choices": choices, "docs": docs, "rows": rows, "plan": plan,
+            "summary": queue_summary(inp, choices, docs)}
+
+
+def apply_text(res: dict, out: Path, written: bool) -> str:
+    s = res["summary"]
+    c = s["counts"]
+    lines = [f"choices: post {c['post']}, withhold {c['withhold']}, remove {c['remove']}, null {c['null']}"
+             + (f"; not in the file {len(s['not_in_file'])}" if s["not_in_file"] else "")]
+    for name, how in (("release", "vis public: the gate's people check passes"),
+                      ("hold", "vis private: withheld"), ("skip", "vis private until the author removes the files")):
+        pages = s["queue"][name]
+        lines.append(f"queue would {name} ({len(pages)}, {how}): {', '.join(pages) or 'none'}")
+    for page, why in s["still_held"].items():
+        lines.append(f"  {page} is still held by the queue: {'; '.join(why)}")
+    lines.append("")
+    lines.append(f"Studio decisions ({len(res['docs'])} to import):")
+    for r in res["rows"]:
+        was = r["was"] or "none"
+        lines.append(f"  {r['action']:9} {r['key']}  {was} -> {r['choice']}  ({r['page']}: {r['sheet']})")
+    if not res["rows"]:
+        lines.append("  none")
+    lines.append("")
+    if written:
+        lines.append(f"wrote {len(res['docs'])} decision document(s) under {out}/decisions")
+        lines.append(f"next: python3 studio-cf/import_export.py {out} --dry-run   # then --sql-out FILE --remote")
+    else:
+        lines.append(f"dry run: nothing written (--write writes the pack to {out})")
+    text = "\n".join(lines) + "\n"
+    pt = plan_text(res["plan"])
+    if pt:
+        text += "\n" + pt
+    return text
+
+
 # ------------------------------------------------------------------ cli
 
 def today() -> str:
@@ -352,10 +639,18 @@ def main(argv=None) -> int:
             s.add_argument("--json", type=Path, help="write the report here instead of stdout")
         else:
             s.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    s = sub.add_parser("apply", help="carry the saved sheet choices into a Studio import pack (dry run by default)")
+    s.add_argument("choices", type=Path, help="flagged-pages-choices.json saved from the sheet")
+    s.add_argument("--db", type=Path, required=True, help="a Studio export (studio-cf/export_db.py)")
+    s.add_argument("--out", type=Path, default=DEFAULT_PACK, help="an empty folder for the import pack")
+    s.add_argument("--at", help="the documents' \"at\" timestamp (default: now, UTC)")
+    s.add_argument("--write", action="store_true", help="write the import pack (nothing else is ever written)")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return 64 if e.code else 0
+    if a.cmd == "apply":
+        return apply_main(a)
     date = a.date or today()
     try:
         dt.date.fromisoformat(date)
@@ -382,6 +677,32 @@ def main(argv=None) -> int:
         print(f"refused: {e}", file=sys.stderr)
         return 64 if isinstance(e, Refused) else 3
     except (OSError, ValueError) as e:
+        print(f"inputs unreadable: {e}", file=sys.stderr)
+        return 3
+    return 0
+
+
+def apply_main(a) -> int:
+    try:
+        out = check_pack_out(a.out, ROOT)
+        if a.at is not None:
+            try:
+                dt.datetime.fromisoformat(a.at.replace("Z", "+00:00"))
+            except ValueError:
+                print(f"--at: not an ISO timestamp: {a.at}", file=sys.stderr)
+                return 64
+        inp = fp.Inputs(ROOT, a.db)
+        res = apply(inp, a.choices, a.at)
+        if a.write:
+            write_pack(res["docs"], plan_text(res["plan"]) or None, out, ROOT)
+        sys.stdout.write(apply_text(res, out, a.write))
+    except Invalid as e:
+        print(f"invalid choices: {e}", file=sys.stderr)
+        return 2
+    except Refused as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 64
+    except (fp.Refused, OSError, ValueError) as e:
         print(f"inputs unreadable: {e}", file=sys.stderr)
         return 3
     return 0
