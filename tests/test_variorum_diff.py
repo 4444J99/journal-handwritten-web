@@ -77,6 +77,50 @@ class DiffOps(unittest.TestCase):
         self.assertEqual(d["ops"][0]["parent_text"], ["now,"])
         self.assertEqual(d["ops"][0]["child_text"], ["now;"])
 
+    def test_leading_punctuation_is_compared(self):
+        a = ast([("P01", "“go now")])
+        b = ast([("P01", "go now")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([o["op"] for o in d["ops"]], ["repunctuate"])
+        self.assertEqual(d["ops"][0]["parent_text"], ["“go"])   # surface order: the quote opens the word
+        self.assertEqual(d["ops"][0]["child_text"], ["go"])
+
+    def test_leading_and_trailing_punctuation_are_kept_apart(self):
+        a = ast([("P01", "“go")])
+        b = ast([("P01", "go“")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["parent_text"], o["child_text"]) for o in d["ops"]],
+                         [("repunctuate", ["“go"], ["go“"])])
+
+    def test_substitution_text_keeps_leading_punctuation(self):
+        a = ast([("P01", "“go now")])
+        b = ast([("P01", "“run now")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["parent_text"], o["child_text"]) for o in d["ops"]],
+                         [("substitute", ["“go"], ["“run"])])
+
+    def test_punctuation_only_lines_are_compared(self):
+        a = ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")])
+        b = ast([("P01", "one"), ("P02", "— — —"), ("P03", "two")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["at"], o["parent_text"], o["child_text"]) for o in d["ops"]],
+                         [("repunctuate", 0, ["one\n***"], ["one\n———"])])
+        first = ast([("P01", "* * *"), ("P02", "one")])
+        later = ast([("P01", "— — —"), ("P02", "one")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(first, later)
+        self.assertEqual([(o["op"], o["parent_text"]) for o in d["ops"]], [("repunctuate", ["***\none"])])
+        same = ast([("P01", "one"), ("P02", "* * *")], stratum="r1", parent="r0")
+        self.assertEqual(variorum_diff.diff_asts(ast([("P01", "one"), ("P02", "* * *")]), same)["ops"], [])
+
+    def test_pieces_of_punctuation_only_are_compared(self):
+        a = ast([("P01", "* * *")])
+        b = ast([("P01", "— — —")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["at"], o["parent"], o["child"], o["parent_text"], o["child_text"])
+                          for o in d["ops"]], [("repunctuate", 0, [], [], ["***"], ["———"])])
+        self.assertEqual((d["summary"]["parent_words"], d["summary"]["child_words"]), (0, 0))
+        self.assertEqual(variorum_diff.diff_asts(a, ast([("P01", "* * *")], stratum="r1", parent="r0"))["ops"], [])
+
     def test_relineation_keeps_matches_and_counts_moves(self):
         a = ast([("P01", "one two three four")])
         b = ast([("P01", "one two"), ("P01", "three four")], stratum="r1", parent="r0")
@@ -142,6 +186,10 @@ class CanonicalPair(unittest.TestCase):
         one = json.dumps(variorum_diff.diff_asts(self.parent, self.child), sort_keys=True)
         p2, c2 = variorum_diff.build_pair(ROOT, "p001", "p001-diary1-0", "p001-diary62a-0")
         self.assertEqual(one, json.dumps(variorum_diff.diff_asts(p2, c2), sort_keys=True))
+
+    def test_build_pair_refuses_version_from_another_piece(self):
+        with self.assertRaisesRegex(variorum_diff.DiffError, "does not belong"):
+            variorum_diff.build_pair(ROOT, "p001", "p001-diary1-0", "p002-diary2-0")
 
     def test_cli_writes_diff_and_embedded_child(self):
         with tempfile.TemporaryDirectory() as tmp:
