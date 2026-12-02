@@ -266,6 +266,9 @@ def corpus(root: Path) -> tuple[list[dict], str]:
 def build(lines: list[dict], author: dict, pron) -> dict:
     """{entries: {(kind, key): entry}} with occurrences and the resolved state of every token."""
     by_word = {e["word"]: e for e in author["entries"]}
+    # One decision per rendered form (author_problems refuses two): it also covers the other spellings
+    # the renderer reads alike, such as an illegible reading in another case.
+    by_render = {render_key(tokens(w)[0][0], w): e for w, e in by_word.items() if tokens(w)}
     entries: dict[tuple[str, str], dict] = {}
     for ln in lines:
         for kind, key in tokens(ln["text"]):
@@ -276,7 +279,7 @@ def build(lines: list[dict], author: dict, pron) -> dict:
                 else:
                     e = classify(key, pron)
                     e["dictionary_state"] = e["state"]
-                a = by_word.get(key)  # the author's decision resolves any kind of token
+                a = by_word.get(key) or by_render.get(render_key(kind, key))  # any kind of token
                 if a is not None:
                     if a.get("silent") is True:
                         e.update(state="silent", phones=None, stress=None)

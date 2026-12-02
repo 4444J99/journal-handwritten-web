@@ -292,6 +292,21 @@ class Pipeline(unittest.TestCase):
         with self.assertRaises(pn.Refused):
             pn.set_author(self.root, "[?]OOM", phones="UW1 M", source="test")
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "audio_build/render.py needs numpy (requirements.txt)")
+    def test_one_decision_covers_spellings_the_renderer_reads_alike(self):
+        # Review finding on #475: with [?]oom and [?]OOM in the corpus, one decision resolved only one.
+        import render
+        fixture(self.root, ["red [?]oom", "[?]OOM, red"])
+        pn.set_author(self.root, "[?]oom", silent=True, source="test")
+        self.assertEqual(pn.queue(self.root, self.p)["items"], [])
+        c = pn.summary(self.root, self.p)["counts"]
+        self.assertEqual((c["illegible"]["entries"], c["silent"]["entries"], c["silent"]["occurrences"]), (0, 2, 2))
+        doc = pn.lexicon(self.root, self.p, "reviewed")
+        self.assertEqual(doc["silent"], ["[?]oom"])
+        for text in ("red [?]oom", "[?]OOM, red"):
+            _, toks = render.text_phones(text, doc["lexicon"], {"id": "t", "version": "1"}, doc["silent"])
+            self.assertEqual(toks, ["red"])
+
     def test_author_correction_is_the_text(self):
         fixture(self.root, ["read"], {"pg-0-0": {"original": "read", "status": "corrected", "text": "red"}})
         self.assertEqual(pn.summary(self.root, self.p)["counts"]["variants"]["entries"], 0)
