@@ -106,8 +106,19 @@ def _script_word(ch: str) -> str:
     return unicodedata.name(ch, "").split(" ", 1)[0]
 
 
+# Indic_Conjunct_Break=Linker (Unicode 15.1, UAX #29 GB9c): only these six
+# viramas join conjuncts. Tamil, Gurmukhi, Kannada and other viramas do not.
+_LINKERS = frozenset({0x094D, 0x09CD, 0x0ACD, 0x0B4D, 0x0C4D, 0x0D4D})
+
+
 def _linker(ch: str) -> bool:
-    return "VIRAMA" in unicodedata.name(ch, "")
+    return ord(ch) in _LINKERS
+
+
+def _conjunct_extend(ch: str) -> bool:
+    """Indic_Conjunct_Break=Extend: the Extend set minus ZWNJ, which ends a
+    conjunct (क्\u200cष is two clusters)."""
+    return ord(ch) != 0x200C and _extends(ch)
 
 
 def _consonant(ch: str) -> bool:
@@ -131,7 +142,7 @@ def _conjunct(text: str, i: int) -> bool:
         return False
     script = _script_word(after)
     j, linked = i - 1, False
-    while j >= 0 and (_extends(text[j]) or _linker(text[j])):
+    while j >= 0 and (_conjunct_extend(text[j]) or _linker(text[j])):
         if _linker(text[j]):
             if _script_word(text[j]) != script:
                 return False
