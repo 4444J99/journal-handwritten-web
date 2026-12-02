@@ -5,7 +5,15 @@ Date: 2026-12-02 (America/New_York). Scheduled vers.forms lane run (operator pag
 
 ## Produced
 
-Nothing in the repository changed except this record; the packages are local state outside it.
+The packages are local state outside the repository. In the repository: this record, and one
+gate fix found while running `tools/ci_local.py`:
+
+- `.gitignore` re-includes `/manifest/`. A global git ignore holding `MANIFEST` matches the
+  `manifest/` directory on a case-insensitive disk, so `git add -A` would silently leave a new checksum
+  shard out of a commit (an existing shard was unaffected, being tracked).
+- `tests/test_manifest_shards.py` runs its scratch repositories with `core.excludesFile` set to
+  the null device, so the two merge tests no longer depend on the machine's global ignores (they
+  failed here for the same reason).
 
 - A current Studio export from the production database (`studio-cf/export_db.py --from-json`,
   read-only query): reviews 49, decisions 4, release 10, publish 12, versions 1; the same documents

@@ -6,6 +6,7 @@ Each test builds a tiny repository in a temporary folder (a copy of tools/check.
 lint beside it plus the minimum site/ and studio/), so the real tree is never touched.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -46,7 +47,8 @@ class ShardedManifestTest(unittest.TestCase):
 
     def git(self, *args, cwd=None):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                               "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", *args],
+                               "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false",
+                               "-c", "core.excludesFile=" + os.devnull, *args],
                               cwd=str(cwd or self.root), capture_output=True, text=True)
 
     # --- layout -----------------------------------------------------------------------
