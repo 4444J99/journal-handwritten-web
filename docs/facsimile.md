@@ -623,12 +623,12 @@ posted as it is. The report is `limits.txt`, `N name PASS|FAIL  detail`, one lin
 
 | # | Limit | Fails when |
 |---|---|---|
-| 1 | `size` | a slide is not 1080 x 1350 (read from the JPEG frame header) or is not a readable JPEG |
+| 1 | `size` | a slide is not 1080 x 1350 (read from the JPEG frame header), is not a readable JPEG, or is over 8,000,000 bytes |
 | 2 | `scale` | a slide shows the scan above its true size: the drawn page is larger than the part of the scan it shows, or (where a slide has one) the backdrop's scan is larger than the scan; or a page slide has no geometry |
 | 3 | `caption` | `caption.txt` is over 2,200 characters |
-| 4 | `tags` | more than 5 hashtags, counted in `tags.txt` and in the caption (the larger count); five on posts and reels since December 2025, from web sources (#253 findings) |
+| 4 | `tags` | more than 5 hashtags, counted in `tags.txt` and in the caption (the larger count); five on posts and reels since December 2025, from secondary sources only (see "Sources for the limits") |
 | 5 | `slides` | no slides, or more than 10 |
-| 6 | `alt` | `alt.txt` lacks a non-empty `Slide N: ...` line for a slide, has one for a slide that does not exist, repeats one, is out of order, or a text is over 100 characters (the composer's limit, #253 findings) |
+| 6 | `alt` | `alt.txt` lacks a non-empty `Slide N: ...` line for a slide, has one for a slide that does not exist, repeats one, is out of order, or a text is over 100 characters (the composer's limit, secondary source only; see "Sources for the limits") |
 | 7 | `metadata` | a slide carries Exif/XMP, ICC, IPTC, another APPn or a comment segment (the gate's parser) |
 
 The build records each page slide's geometry in `manifest.json` `slides`: `scan` (the scan's true
@@ -641,6 +641,33 @@ from the manifest; it exits 0 when every limit passes, 2 when one fails (each na
 posting log holds a package whose manifest says `"limits": "fail"` as it holds a gate failure;
 `public_audit.py` requires a `limits.txt` with every limit `PASS` and re-checks the files.
 Rebuilding the same page with the same inputs gives byte-identical files, `limits.txt` included.
+
+### Sources for the limits (#453)
+
+One row per limit constant in `tools/facsimile_gate.py`; `tests/test_facsimile_limits.py` fails when a
+constant has no row or its figure here differs from the code. Primary sources are Meta's own
+developer documentation: the IG User Media reference
+(<https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media>,
+"media" below) and the Content Publishing guide
+(<https://developers.facebook.com/docs/instagram-platform/content-publishing>, "publishing" below).
+The Instagram Help Center pages (help.instagram.com) are rendered by script and could not be read
+from the cloud session on the date below, so none is cited. Where a primary figure is looser than the code,
+the code keeps its figure: nothing is loosened.
+
+| Constant | In code | Primary source says | Source | Date read | Note |
+|---|---|---|---|---|---|
+| `CAPTION_MAX` | 2200 | "Maximum 2200 characters, 30 hashtags, and 20 @ tags." | media, `caption` | 2026-12-02 | Same figure. |
+| `TAGS_MAX` | 5 | 30 hashtags (the `caption` line above) | media, `caption` | 2026-12-02 | Looser in the API; five on posts and reels since December 2025 (Adam Mosseri's announcement, reported by Social Media Today and Betanews, 2025-12-19): **secondary source only**. Kept at 5. |
+| `PLATFORM_TAGS_MAX` | 5 | 30 hashtags (the `caption` line above) | media, `caption` | 2026-12-02 | As `TAGS_MAX`: **secondary source only** for five. Kept at 5. |
+| `SLIDES_MAX` | 10 | "Carousels can have up to 20 total images, videos, or a mix of the two." / "Carousels are limited to 20 images, videos, or a mix of the two." | media; publishing | 2026-12-02 | Looser (20). Kept at 10; the post format is one image (#253). |
+| `ALT_MAX` | 100 | "Alternative text, up to 1000 character, for an image." | media, `alt_text` | 2026-12-02 | Looser in the API (1,000). The composer's "about 100" is **secondary source only** (#253 findings). Kept at 100; `facsimile_post.ALT_MAX` is the same figure. |
+| `SLIDE_SIZE` | 1080 x 1350 | "Must be within a 4:5 to 1.91:1 range"; "Minimum width: 320"; "Maximum width: 1440"; "Format: JPEG" | media, image specifications | 2026-12-02 | 1080 x 1350 is exactly 4:5 and inside the width range; the code is stricter (one exact size, JPEG only). |
+| `SLIDE_BYTES_MAX` | 8,000,000 | "File size: 8 MB maximum." | media, image specifications | 2026-12-02 | Added by #453: no file-size limit was enforced before. 8 MB read as 8,000,000 bytes, the stricter reading. |
+
+Also in the sources and not a constant here: the caption's 20 @ tags (the caption the build writes holds
+none), and "Instagram accounts are limited to 100 API-published posts within a 24-hour moving period"
+(publishing; the same page also says 50 for carousels). The author posts by hand, a few a day. `scale` and
+`metadata` are this tool's own rules, not platform limits.
 
 Tests: `tests/test_facsimile_limits.py`.
 

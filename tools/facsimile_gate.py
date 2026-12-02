@@ -166,7 +166,8 @@ def passed(results: dict[str, tuple[bool, str]]) -> bool:
 # may go out; the limits say whether the package as built can be posted as it is. The report is
 # written to limits.txt, one line per check, in the same `N name PASS|FAIL  detail` form.
 #
-#   size      every slide is the size the tooling targets (SLIDE_SIZE) and a readable JPEG
+#   size      every slide is the size the tooling targets (SLIDE_SIZE), a readable JPEG and at most
+#             SLIDE_BYTES_MAX bytes (Meta's IG User Media reference: "File size: 8 MB maximum", #453)
 #   scale     no slide shows the scan above its true size: the page art (and a backdrop made
 #             from it, where a slide has one) is never enlarged (from the slide geometry the build records)
 #   caption   at most CAPTION_MAX characters
@@ -179,6 +180,8 @@ def passed(results: dict[str, tuple[bool, str]]) -> bool:
 
 SLIDE_SIZE = (1080, 1350)
 SLIDES_MAX = 10
+# 8 MB read as 8,000,000 bytes, the stricter reading of "8 MB maximum" (docs/facsimile.md, "Platform limits": sources).
+SLIDE_BYTES_MAX = 8_000_000
 PLATFORM_TAGS_MAX = 5
 ALT_MAX = 100
 LIMIT_NAMES = ("size", "scale", "caption", "tags", "slides", "alt", "metadata")
@@ -223,16 +226,22 @@ def _dims(x) -> tuple[int, int] | None:
 
 def check_slide_size(paths: list[Path], size: tuple[int, int] = SLIDE_SIZE) -> tuple[bool, str]:
     problems = []
+    too_big = []
     for p in paths:
         try:
-            got = _jpeg_size(Path(p).read_bytes())
+            data = Path(p).read_bytes()
+            got = _jpeg_size(data)
         except (OSError, ValueError) as e:
             problems.append(f"{Path(p).name}: {e}")
             continue
         if got != tuple(size):
             problems.append(f"{Path(p).name}: {got[0]} x {got[1]}")
-    if problems:
-        return False, f"not {size[0]} x {size[1]}: " + "; ".join(problems)
+        if len(data) > SLIDE_BYTES_MAX:
+            too_big.append(f"{Path(p).name}: {len(data)} bytes")
+    if problems or too_big:
+        parts = ([f"not {size[0]} x {size[1]}: " + "; ".join(problems)] if problems else []) + (
+            [f"over {SLIDE_BYTES_MAX} bytes: " + "; ".join(too_big)] if too_big else [])
+        return False, "; ".join(parts)
     return True, f"{len(paths)} slide(s), each {size[0]} x {size[1]}"
 
 
