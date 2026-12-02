@@ -401,7 +401,7 @@ async function runCell(cdp, baseUrl, cell) {
     await ev(`window.__jc.open(${JSON.stringify(itemKey)})`); await sleep(1500);
     const chips = await ev(`[...document.querySelectorAll("#vdots button[data-vi]")].map(b=>({vi:+b.dataset.vi,t:(b.querySelector(".vn")||b).textContent.trim()}))`);
     // the expected label comes from the published data, not from the page: the version's date, else n/N
-    const want = await ev(`(async()=>{const g=bookPiece(); if(g===null||g===undefined) return null; const id=PIECES[g].id;
+    const want = await ev(`(async()=>{const id=window.__jc.bookPieceId&&window.__jc.bookPieceId(); if(!id) return null;
       const d=await (await fetch("data/j.json",{cache:"no-cache"})).json(); const pc=(d.pieces||[]).find(x=>x.id===id); if(!pc) return null;
       return pc.V.map((v,vi)=>v.d?String(v.d):(vi+1)+"/"+pc.V.length);})()`);
     const N = chips.length;

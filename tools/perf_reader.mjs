@@ -163,7 +163,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     if (m.method === "Network.requestWillBeSent" && /^(blob|data):/.test(p.request.url)) return; // made in the page, never on the network, and never reported finished
     if (m.method === "Network.requestWillBeSent" && !reqs.has(key)) { reqs.set(key, { url: p.request.url, type: p.type, bytes: 0, done: false }); inflight++; lastNet = Date.now(); }
     else if (m.method === "Network.responseReceived") { const r = reqs.get(key); if (r) { r.type = p.type || r.type; r.status = p.response.status; r.mime = p.response.mimeType; } }
-    else if (m.method === "Network.dataReceived") { const r = reqs.get(key); if (r && !r.done) r.bytes += p.encodedDataLength || 0; // wire bytes only: a decoded dataLength would overstate them }
+    else if (m.method === "Network.dataReceived") { const r = reqs.get(key); if (r && !r.done) r.bytes += p.encodedDataLength || 0; /* wire bytes only: a decoded dataLength would overstate them */ }
     else if (m.method === "Network.loadingFinished") { const r = reqs.get(key); if (r && !r.done) { r.bytes = p.encodedDataLength; r.done = true; r.at = Date.now(); inflight--; lastNet = Date.now(); } }
     else if (m.method === "Network.loadingFailed") { const r = reqs.get(key); if (r && !r.done) { r.done = true; r.failed = p.errorText; inflight--; lastNet = Date.now(); } }
     else if (m.method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails?.exception?.description || "exception");

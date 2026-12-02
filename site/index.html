@@ -4788,7 +4788,7 @@ window.__jc = {openVariorum, erasure(){ return {versionId:ERASE.versionId, maske
   readDrafts(){ return [...READ_DRAFTS]; },
   layoutSig(){ const m = layoutFor(content, arr); let s = 0, n = 0; for (const [k, v] of m){ if (n++ > 40) break; s += Math.round(v.x) * 7 + Math.round(v.y); } return s; },
   mem(){ return {sprites:SP.size, sprPx, tiles:TILES.size, worker:!!(WK && wkReady), pend:PEND.size, dead:DEAD.size}; },
-  ui(on){ on ? showUI() : hideUI(true); }, open(k){ openBookFrom(BY[k]); }, close(){ closeBook(); }, get xfer(){ return xfer; }, drawNow(){ draw(performance.now()); },
+  ui(on){ on ? showUI() : hideUI(true); }, open(k){ openBookFrom(BY[k]); }, bookPieceId(){ const g = bookPiece(); return g === null || g === undefined ? null : PIECES[g].id; }, close(){ closeBook(); }, get xfer(){ return xfer; }, drawNow(){ draw(performance.now()); },
   focusOn(k){ const it = BY[k]; if (it) focusOn(it); },
   stack(){ const S = focus && !focus.out && focus.stk; if (!S) return null; const pc = PIECES[S.g];
     return {piece:pc.id, n:S.layers.length, p:+S.p.toFixed(3), pt:S.pt, front:pc.V[pc.st[S.layers[clamp(Math.round(S.p), 0, S.layers.length - 1)].v]].id,
