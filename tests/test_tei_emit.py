@@ -4,6 +4,7 @@ Fixture lines are neutral test sentences, not poem text. The p001 tests read
 the two real versions from source/canonical.json and assert structure only
 (well-formed, unique ids, both witnesses rebuild), never line text.
 """
+import copy
 import json
 import subprocess
 import sys
@@ -55,6 +56,39 @@ def witness(root, wit):
     return out
 
 
+def surface(root, wit):
+    """Every character one witness reads, whitespace removed: shared text and
+    tails, plus the lem (r0) or rdg (r1) of each <app>."""
+    skip = "rdg" if wit == "lem" else "lem"
+
+    def walk(el):
+        out = el.text or ""
+        for kid in el:
+            if kid.tag != f"{{{tei_emit.TEI_NS}}}{skip}":
+                out += walk(kid)
+            out += kid.tail or ""
+        return out
+
+    body = root.find(".//t:body", NS)
+    return "".join(walk(body).split())
+
+
+def same_reading(app):
+    """True when the <lem> and <rdg> of an <app> read the same, ignoring
+    witness attributes and generated ids."""
+    def payload(el):
+        el = copy.deepcopy(el)
+        for node in el.iter():
+            node.attrib.clear()
+        el.tag = "r"
+        return ET.tostring(el, encoding="unicode")
+    return payload(app.find("t:lem", NS)) == payload(app.find("t:rdg", NS))
+
+
+def source_surface(tree):
+    return "".join("".join(ln["text"] for ln in tree["lines"]).split())
+
+
 def forms(tree):
     return [w["text"] + "".join(p["g"] for p in w["punct"]) for ln in tree["lines"] for w in ln["words"]]
 
@@ -85,6 +119,14 @@ class Single(unittest.TestCase):
         self.assertEqual([s.text for s in ws[1].findall("t:seg", NS)], ["un", "mask", "ed"])
         self.assertEqual(ws[2].findall("t:seg", NS), [])
         self.assertEqual(ws[2].text, "face")
+
+    def test_mixed_content_and_leading_punctuation_round_trip(self):
+        a = ast([("P01", "“unmasked,”")])
+        a["lines"][0]["words"][0]["morphemes"] = [
+            {"id": "m1", "text": "un"}, {"id": "m2", "text": "mask"}, {"id": "m3", "text": "ed"}]
+        root = parse(tei_emit.emit(a))
+        line = root.find(".//t:l", NS)
+        self.assertEqual("".join(line.itertext()), "“unmasked,”")
 
     def test_deterministic(self):
         a = ast([("P01", "one two three")])
@@ -124,6 +166,81 @@ class Apparatus(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         for line in lines:
             self.assertTrue(line.findall(".//t:w", NS))
+
+    def check_surfaces(self, a, b):
+        root = self.check_witnesses(a, b)
+        self.assertEqual(surface(root, "lem"), source_surface(a))
+        self.assertEqual(surface(root, "rdg"), source_surface(b))
+        for app in root.iter(f"{{{tei_emit.TEI_NS}}}app"):
+            self.assertFalse(same_reading(app), "an <app> with no difference")
+        return root
+
+    def test_same_reading_detects_identical_payloads(self):
+        app = ET.fromstring(f'<app xmlns="{tei_emit.TEI_NS}" xmlns:xml="http://www.w3.org/XML/1998/namespace">'
+                            '<lem wit="#r0">“<w xml:id="a">go</w></lem><rdg wit="#r1">“<w>go</w></rdg></app>')
+        self.assertTrue(same_reading(app))
+        app.find("t:rdg", NS).text = None
+        self.assertFalse(same_reading(app))
+
+    def test_child_only_mark_line_between_words_of_one_parent_line(self):
+        root = self.check_surfaces(ast([("P01", "one two")]),
+                                   ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")], stratum="r1", parent="r0"))
+        self.assertEqual(len(root.findall(".//t:l", NS)), 1)
+
+    def test_mark_lines_keep_their_place_around_changed_words(self):
+        cases = [
+            (["one", "* * *"], ["one two", "* * *"]),
+            (["one", "* * *"], ["one", "* * *", "two"]),
+            (["one", "* * *", "two"], ["one three", "— — —", "four two"]),
+            (["one two", "* * *", "three"], ["one", "three"]),
+            (["one", "* * *", "two"], ["one", "* * *", "five", "— — —", "two"]),
+            (["* * *", "one"], ["two", "* * *", "one"]),
+            (["one two three"], ["one", "* *", "four", "— —", "three"]),
+        ]
+        for parent, child in cases:
+            with self.subTest(parent=parent, child=child):
+                self.check_surfaces(ast([(f"P{i + 1:02d}", t) for i, t in enumerate(parent)]),
+                                    ast([(f"P{i + 1:02d}", t) for i, t in enumerate(child)], stratum="r1", parent="r0"))
+
+    def test_leading_punctuation_change_is_inside_the_apparatus(self):
+        a = ast([("P01", "“go now")])
+        b = ast([("P01", "go now")], stratum="r1", parent="r0")
+        root = self.check_surfaces(a, b)
+        line = root.find(".//t:l", NS)
+        self.assertIsNone(line.text)
+        (app,) = root.findall(".//t:app", NS)
+        self.assertEqual(app.find("t:lem", NS).text, "“")
+        self.assertIsNone(app.find("t:rdg", NS).text)
+        self.check_surfaces(ast([("P01", "go now")]), ast([("P01", "“go now")], stratum="r1", parent="r0"))
+
+    def test_shared_leading_punctuation_stays_on_the_line(self):
+        a = ast([("P01", "“go now")])
+        b = ast([("P01", "“go later")], stratum="r1", parent="r0")
+        root = self.check_surfaces(a, b)
+        self.assertEqual(root.find(".//t:l", NS).text, "“")
+        c = ast([("P01", "“run go now")], stratum="r1", parent="r0")
+        self.check_surfaces(a, c)
+
+    def test_punctuation_only_line_change_is_on_that_line(self):
+        a = ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")])
+        b = ast([("P01", "one"), ("P02", "— — —"), ("P03", "two")], stratum="r1", parent="r0")
+        root = self.check_surfaces(a, b)
+        lines = root.findall(".//t:l", NS)
+        self.assertEqual([len(ln.findall("t:app", NS)) for ln in lines], [0, 1, 0])
+        app = lines[1].find("t:app", NS)
+        self.assertEqual((app.find("t:lem", NS).text, app.find("t:rdg", NS).text), ("***", "———"))
+
+    def test_punctuation_only_lines_added_removed_and_alone(self):
+        a = ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")])
+        self.check_surfaces(a, ast([("P01", "one"), ("P03", "two")], stratum="r1", parent="r0"))
+        root = self.check_surfaces(ast([("P01", "one"), ("P03", "two")]),
+                                   ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")], stratum="r1", parent="r0"))
+        self.assertEqual(len(root.findall(".//t:l", NS)), 3)
+        self.check_surfaces(ast([("P01", "* * *"), ("P02", "one")]),
+                            ast([("P01", "— — —"), ("P02", "one")], stratum="r1", parent="r0"))
+        self.check_surfaces(ast([("P01", "* * *")]), ast([("P01", "— — —")], stratum="r1", parent="r0"))
+        self.check_surfaces(ast([("P01", "one two"), ("P02", "* * *"), ("P03", "three")]),
+                            ast([("P01", "one four"), ("P02", "— — —"), ("P03", "three")], stratum="r1", parent="r0"))
 
     def test_repunctuation(self):
         a = ast([("P01", "go now, quickly")])

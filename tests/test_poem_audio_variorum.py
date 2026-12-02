@@ -74,10 +74,30 @@ class Measurements(unittest.TestCase):
         refused(lambda m: m["variorum"]["lines"][0].update(struck=True))
         refused(lambda m: m["variorum"]["lines"][0].update(struck=m["variorum"]["lines"][0]["struck"] + 1))
         refused(lambda m: m["variorum"]["pieces"][0].update(id="a line of words"))
-        refused(lambda m: m["variorum"]["pieces"][0].update(pages=3))
+        refused(lambda m: m["variorum"]["pieces"][0].update(pages=0))
         refused(lambda m: m["variorum"]["pieces"][0].update(note="x"))
         refused(lambda m: m["variorum"].update(extra=1))
         refused(lambda m: m.update(variorum=[]))
+
+    def test_witnesses_count_canonical_versions_not_legacy_page_entries(self):
+        # Studio's legacy item.versions has one entry per continuation page.
+        item = {"id": "p900", "kind": "poem", "versions": [{"page": "a"}, {"page": "b"}]}
+        canon = {"pieces": [{"id": "p900", "versionIds": ["p900-a-0"]}],
+                 "versions": [{"id": "p900-a-0", "members": [{"pageId": "a"}, {"pageId": "b"}]}]}
+        self.assertEqual(pa.piece_witnesses(item, canon), {"id": "p900", "kind": "poem", "versions": 1, "pages": 2})
+        canon["pieces"][0]["versionIds"].append("p900-c-0")
+        canon["versions"].append({"id": "p900-c-0", "members": [{"pageId": "c"}]})
+        self.assertEqual(pa.piece_witnesses(item, canon)["versions"], 2)
+        self.assertEqual(pa.piece_witnesses(item, canon)["pages"], 3)
+
+    def test_one_version_across_two_pages_is_one_witness(self):
+        # p028 has one canonical version whose members are diary19 and diary19a.
+        v = pa.measure_with_ids("diary19")[0]["variorum"]
+        piece = next(p for p in v["pieces"] if p["id"] == "p028")
+        self.assertEqual((piece["versions"], piece["pages"]), (1, 2))
+        m = load("diary62a")
+        m["variorum"]["pieces"][0].update(versions=1, pages=2)
+        pa.check_measurements(m)  # more pages than versions is a valid count
 
     def test_older_measurements_still_build_the_other_options(self):
         m = load("diary1")
