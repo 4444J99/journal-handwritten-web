@@ -18,10 +18,14 @@ This is not ETCETER4. Scans originate from `4444J99/etceter4` (commit `dfcbf0f`,
 The physical notebook is one lane in a growing, unbounded corpus. Piece identities are not
 a fixed `001..100` slot list:
 
-- `C` — Codex: the handwritten journal pages (`diary1`…`diary63a`).
+- `C` — the notebook: the handwritten journal pages (`diary1`…`diary63a`).
 - `N` — standalone original-era Apple Notes drafts.
 - `P` — photographic witnesses with no matched handwritten page.
 - Further lanes can be added without renumbering existing pieces.
+
+These are lane letters. The genesis sigla `C` (Codex) and `S` (Supplementum) of the variorum
+coordinates are a second system that also uses `C`; [docs/sigla.md](docs/sigla.md) sets the two
+side by side, with the open question on `N` ("Left open" 12).
 
 `source/chronology.json` is the **Grand Chronology** across all lanes: `physical_codex_order`
 keeps the unbroken notebook sequence and `amalgamated_chronological_order` interleaves confirmed

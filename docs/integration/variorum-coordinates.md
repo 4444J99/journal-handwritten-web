@@ -10,6 +10,8 @@ implements exactly this grammar; anything it rejects is not a coordinate.
 1. **Genesis siglum: C/S only.** `C` = Codex (original notebook),
    `S` = Supplementum (later interpolations). `A`/`I` are retired and never
    appear in a coordinate, a caption, or a hashtag.
+   These are genesis sigla, not the corpus lanes `C`/`N`/`P` of the README;
+   [`docs/sigla.md`](../sigla.md) sets the two systems side by side.
 2. **Sentence indexing is poem-global.** `S01`, `S02`, … run across the whole
    piece and are never restarted per stanza. Sentence IDs are unique and
    stable within a stratum: a sentence's words are one contiguous run in
