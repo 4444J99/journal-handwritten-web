@@ -185,6 +185,39 @@ class GuardTest(unittest.TestCase):
         self.repo.commit("remove the notes")
         self.assertEqual([w for w, _, _ in self.repo.guard() if "notes.md" in w], [])
 
+    def test_disclosure_edited_out_of_a_kept_file_is_still_found(self):
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from " + HOME + "\n")
+        self.repo.commit("plan")
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from the repository\n")
+        self.repo.commit("drop the path")
+        found = [(w, r) for w, r, _ in self.repo.guard()]
+        self.assertTrue(any(w.startswith("commit:") and "docs/plan.md" in w and r == "local-path" for w, r in found), found)
+
+    def test_line_still_in_the_final_file_is_reported_once(self):
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from " + HOME + "\n")
+        self.repo.commit("plan")
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from " + HOME + "\nmore\n")
+        self.repo.commit("more")
+        found = [w for w, r, _ in self.repo.guard() if r == "local-path"]
+        self.assertEqual(found, ["docs/plan.md:3"])
+
+    def test_private_export_committed_then_deleted_is_found(self):
+        self.repo.write("docs/notes.enex", "<en-export></en-export>\n")
+        self.repo.commit("export")
+        (self.repo.root / "docs" / "notes.enex").unlink()
+        self.repo.commit("remove export")
+        found = [(w, r) for w, r, _ in self.repo.guard()]
+        self.assertIn("private-export", {r for _, r in found})
+        self.assertTrue(all(w.startswith("commit:") for w, r in found if r == "private-export"))
+
+    def test_image_metadata_in_a_replaced_version_is_found(self):
+        self.repo.write("site/img/x.jpg", jpeg(exif=True))
+        self.repo.commit("image with metadata")
+        self.repo.write("site/img/x.jpg", jpeg())
+        self.repo.commit("strip the metadata")
+        found = [(w, r) for w, r, _ in self.repo.guard()]
+        self.assertTrue(any(w.startswith("commit:") and r == "image-metadata" for w, r in found), found)
+
     def test_json_escaped_windows_path_is_found(self):
         value = "C:" + chr(92) + "Users" + chr(92) + "someone" + chr(92) + "notes.txt"
         self.repo.write("docs/config.json", json.dumps({"path": value}))
