@@ -9,6 +9,7 @@ so a date alone must not release a piece. Every unreleased id must be absent fro
     python3 -m unittest tests.test_feeds -v
 """
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -202,6 +203,22 @@ class ToolTests(Base):
     def test_release_dates_read_only_asked_pieces_and_earliest_wins(self):
         self.assertEqual(feeds.release_dates(self.root, ["p001", "p003"]), {"p001": "2026-11-06"})
         self.assertEqual(feeds.release_dates(self.root, ["p006"]), {"p006": "2026-11-02"})
+
+    def test_the_publication_in_progress_dates_its_piece(self):
+        # schedule_publish passes the date of the run it is making: the piece published now is
+        # in the feed of the build that publishes it (#306); a recorded earlier date still wins.
+        from unittest import mock
+        env = {"VERSFORMS_PUBLICATION_PIECE": "p003", "VERSFORMS_PUBLICATION_DATE": "2026-12-01"}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(feeds.release_dates(self.root, ["p001", "p003"]),
+                             {"p001": "2026-11-06", "p003": "2026-12-01"})
+            self.assertEqual(feeds.release_dates(self.root, ["p001"]), {"p001": "2026-11-06"})
+        with mock.patch.dict(os.environ, dict(env, VERSFORMS_PUBLICATION_PIECE="p001")):
+            self.assertEqual(feeds.release_dates(self.root, ["p001"]), {"p001": "2026-11-06"})
+        with mock.patch.dict(os.environ, dict(env, VERSFORMS_PUBLICATION_DATE="2026-02-30")):
+            with self.assertRaises(feeds.FeedError):
+                feeds.release_dates(self.root, ["p003"])
+        self.assertEqual(feeds.release_dates(self.root, ["p003"]), {})
 
     def test_a_bad_recorded_date_is_refused(self):
         (self.root / "studio/data/poem-records.json").write_text(json.dumps({"pieces": [
