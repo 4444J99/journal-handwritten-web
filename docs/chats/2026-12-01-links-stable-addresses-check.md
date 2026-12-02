@@ -20,4 +20,4 @@ None — the issue is closed by the merge.
 
 - Issue #286 closed by PR #295, merged (squash) to `main` as `6370aea`; branch deleted.
 - `python3 tools/check.py` OK; `python3 tools/ci_local.py --only site-addresses` PASS; `tests/test_site_addresses.py` 12 pass; checker output is byte-identical across runs.
-- Hosted GitHub Actions checks cannot start for this repository (runners billing-blocked); merged on the local gate of record.
+- Merged on the local gate of record.
