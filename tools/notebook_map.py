@@ -101,6 +101,7 @@ class Records:
             raise MapError("more than one notebook set (" + ", ".join(sorted(self.sets)) + ") and no record of "
                            "which pages belong to which; source/canonical.json order.pages is one notebook's order")
         canon = _json(self.root / "source" / "canonical.json")
+        versions = {v["id"]: v for v in canon.get("versions") or []}
         self.order = list(canon["order"]["pages"])
         self.canon_pages = {p["id"]: p for p in canon["pages"]}
         piece_rank = {pid: i for i, pid in enumerate(canon["order"].get("pieces") or [])}
@@ -131,7 +132,26 @@ class Records:
         listed = _json(fac / "posted.json", {"posted": {}})
         self.posted = release_list.current(listed)
         self.withdrawn = release_list.withdrawn(listed)
-        self.public = set(_json(self.root / "release" / "public.json", {"pieces": []}).get("pieces") or [])
+        release = _json(self.root / "release" / "public.json", {"pieces": []})
+        self.public = set(release.get("pieces") or [])
+        self.public_all_versions = set(release.get("all_versions") or [])
+        self.public_pages = {}  # piece id -> pages its published version(s) sit on
+        for pid in self.public:
+            pc = next((p for p in canon.get("pieces") or [] if p.get("id") == pid), None)
+            vids = list((pc or {}).get("versionIds") or [])
+            if not vids:  # legacy/synthetic canonical fixtures carry pieceId on versions only
+                vids = [v["id"] for v in versions.values() if v.get("pieceId") == pid]
+            if pid not in self.public_all_versions and vids:
+                # post_poem publishes the top of the stack (reader.top, an
+                # index into versionIds) unless the release record says the
+                # whole stack.
+                top = ((pc or {}).get("reader") or {}).get("top", 0)
+                if not isinstance(top, int) or isinstance(top, bool) or not 0 <= top < len(vids):
+                    top = 0
+                vids = vids[top:top + 1]
+            for vid in vids:
+                for member in (versions.get(vid) or {}).get("members") or []:
+                    self.public_pages.setdefault(pid, set()).add(member.get("pageId"))
         self.digests = {}
         for pg in self.order:
             scan = self.scan(pg)
@@ -196,7 +216,7 @@ def page_row(rec: Records, n: int, page_id: str, posts: Path | None) -> dict:
     released = []
     if page_id in rec.posted:
         released.append(f"posted {rec.posted[page_id]}")
-    public = [p for p in pieces if p in rec.public]
+    public = [p for p in pieces if p in rec.public and page_id in rec.public_pages.get(p, ())]
     if public:
         released.append("public: " + ", ".join(public))
     folder = latest_package(posts, vf) if posts is not None else None

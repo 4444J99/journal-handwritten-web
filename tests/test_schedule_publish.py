@@ -9,6 +9,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -198,9 +199,12 @@ class SchedulePublishTest(unittest.TestCase):
         if today is not None:
             schedule_publish.run_date = lambda tz, now=None: today
 
+        envs = []
+
         def fake_run(cmd, *a, **kw):
             if len(cmd) > 1 and str(cmd[1]).endswith("post_poem.py"):
                 calls.append(cmd)
+                envs.append(kw.get("env"))
                 return subprocess.CompletedProcess(cmd, post_poem(cmd) if post_poem else 0, "", "boom")
             return real_run(cmd, *a, **kw)
 
@@ -212,7 +216,7 @@ class SchedulePublishTest(unittest.TestCase):
         finally:
             subprocess.run = real_run
             schedule_publish.run_date = real_run_date
-        self.calls = calls
+        self.calls, self.envs = calls, envs
         return code, out.getvalue(), err.getvalue()
 
     def series_pair_db(self):
@@ -270,6 +274,18 @@ class SchedulePublishTest(unittest.TestCase):
         self.assertEqual(self.ledger(), {"published": {
             "p001": {"due_date": "2026-11-24", "published_on": "2026-11-24"},
             "p002": {"due_date": "2026-12-01", "published_on": "2026-12-01"}}})
+
+    def test_post_poem_is_told_the_piece_and_date_it_publishes(self):
+        # the feed built inside post_poem dates the piece published now (#306)
+        self.set_schedule({"p001": "2026-11-10"})
+        code, out, _ = self.run_inprocess("--due", "2026-11-10", "--publish", "--public-repo", "X",
+                                          "--db", str(self.db), "--prepared", str(self.prepared),
+                                          today="2026-11-24")
+        self.assertEqual(code, 0, out)
+        env = self.envs[0]
+        self.assertEqual((env["VERSFORMS_PUBLICATION_PIECE"], env["VERSFORMS_PUBLICATION_DATE"]),
+                         ("p001", "2026-11-24"))
+        self.assertEqual(env.get("PATH"), os.environ.get("PATH"))  # the rest of the environment is kept
 
     def test_dry_run_and_failed_publish_do_not_write_the_ledger(self):
         self.set_schedule({"p001": "2026-11-20"})

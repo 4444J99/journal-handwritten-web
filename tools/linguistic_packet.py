@@ -102,6 +102,55 @@ def _regional(ch: str) -> bool:
     return 0x1F1E6 <= ord(ch) <= 0x1F1FF
 
 
+def _script_word(ch: str) -> str:
+    return unicodedata.name(ch, "").split(" ", 1)[0]
+
+
+# Indic_Conjunct_Break=Linker (Unicode 15.1, UAX #29 GB9c): only these six
+# viramas join conjuncts. Tamil, Gurmukhi, Kannada and other viramas do not.
+_LINKERS = frozenset({0x094D, 0x09CD, 0x0ACD, 0x0B4D, 0x0C4D, 0x0D4D})
+
+
+def _linker(ch: str) -> bool:
+    return ord(ch) in _LINKERS
+
+
+def _conjunct_extend(ch: str) -> bool:
+    """Indic_Conjunct_Break=Extend: the Extend set minus ZWNJ, which ends a
+    conjunct (क्\u200cष is two clusters)."""
+    return ord(ch) != 0x200C and _extends(ch)
+
+
+def _consonant(ch: str) -> bool:
+    """An Indic consonant letter (KA, SSA, NNNA ...), not an independent vowel."""
+    name = unicodedata.name(ch, "")
+    if unicodedata.category(ch) != "Lo" or " LETTER " not in name:
+        return False
+    rest = name.split(" LETTER ", 1)[1]
+    return " " not in rest and len(rest) >= 2 and rest.endswith("A") and rest[0] not in "AEIOU"
+
+
+def _conjunct(text: str, i: int) -> bool:
+    """GB9c: Consonant [Extend Linker]* Linker [Extend Linker]* x Consonant.
+    Indic viramas join a following consonant into one cluster, but only
+    between two consonants of the same script; a word-final virama before a
+    space or punctuation still ends its cluster. The Unicode database in the
+    stdlib has no Indic_Conjunct_Break property, so script and role come from
+    character names."""
+    after = text[i]
+    if not _consonant(after):
+        return False
+    script = _script_word(after)
+    j, linked = i - 1, False
+    while j >= 0 and (_conjunct_extend(text[j]) or _linker(text[j])):
+        if _linker(text[j]):
+            if _script_word(text[j]) != script:
+                return False
+            linked = True
+        j -= 1
+    return linked and j >= 0 and _consonant(text[j]) and _script_word(text[j]) == script
+
+
 def is_boundary(text: str, i: int) -> bool:
     """True when offset i (in code points) is an extended grapheme boundary."""
     if i <= 0 or i >= len(text):
@@ -116,6 +165,8 @@ def is_boundary(text: str, i: int) -> bool:
     if _extends(after):
         return False
     if ord(before) == 0x200D:
+        return False
+    if _conjunct(text, i):
         return False
     if _regional(before) and _regional(after):
         run = 0
@@ -197,10 +248,15 @@ def private_destination(path) -> Path:
     path = Path(os.path.abspath(os.path.expanduser(str(path))))
     if any(part.casefold() in FORBIDDEN_OUTPUT_PARTS for part in path.parts):
         raise Invalid("packets hold poem text: write them outside site, studio, release, dist or public")
-    if path.exists() or path.is_symlink():
-        raise Invalid("destination already exists; choose a new private path")
     if not path.parent.is_dir():
         raise Invalid("destination directory does not exist")
+    # Resolve the existing parent before applying the public-output rule;
+    # otherwise an innocently named symlink can point into site/public.
+    resolved = path.parent.resolve(strict=True) / path.name
+    if any(part.casefold() in FORBIDDEN_OUTPUT_PARTS for part in resolved.parts):
+        raise Invalid("packets hold poem text: write them outside site, studio, release, dist or public")
+    if path.exists() or path.is_symlink():
+        raise Invalid("destination already exists; choose a new private path")
     return path
 
 

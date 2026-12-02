@@ -907,7 +907,7 @@ def main(argv=None) -> int:
         stale = out_of_date(rep)
         print(f"corrections: {len(rep['pieces'])} piece(s) with a log, {len(stale)} out of date"
               + (f": {' '.join(stale)}" if stale else ""))
-        return 1 if stale or rep["problems"] else 0
+        return 1 if stale or rep["problems"] or rep["unreadable_packages"] else 0
     except Refused as e:
         print(f"refused: {e}", file=sys.stderr)
         return 64

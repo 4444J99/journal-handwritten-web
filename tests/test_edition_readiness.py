@@ -73,6 +73,53 @@ class Exports(Fixture):
         self.assertEqual(rows["p001"]["pool"], "series")
         self.assertEqual(rows["p001"]["verified"], rows["p001"]["total"])
 
+    def readme(self, export, counts, full):
+        folder = self.base / export
+        folder.mkdir(parents=True, exist_ok=True)
+        rows = "\n".join(f"| {c} | {counts.get(c, 0)} |" for c in pp.COLLECTIONS)
+        mark = er.FULL_EXPORT_MARK + "\n" if full else ""
+        (folder / "README.md").write_text(
+            f"# Review studio database export\n\n| Collection | Documents |\n|---|---|\n{rows}\n\n{mark}", encoding="utf-8")
+
+    def test_partial_export_zero_rows_do_not_hide_older_collections(self):
+        # the committed delta snapshot's README lists `| reviews | 0 |` but carries no full-export mark
+        self.confirm("studio-db-2026-11-05", "p001")
+        write_doc(self.base, "studio-db-delta-2026-11-14", "release", "p001", {"pool": "series"})
+        self.readme("studio-db-delta-2026-11-14", {"release": 1}, full=False)
+        rows, origin = self.rows(pieces=["p001"])
+        self.assertEqual(origin["reviews"], "studio-db-2026-11-05")
+        self.assertEqual(rows["p001"]["verified"], rows["p001"]["total"])
+
+    def test_full_export_zero_rows_are_empty_collections(self):
+        write_doc(self.base, "studio-db-2026-11-05", "decisions", "gruw-policy", {"choice": "skip"})
+        self.confirm("studio-db-2026-11-05", "p001")
+        write_doc(self.base, "studio-db-2026-11-20", "release", "p001", {"pool": "series"})
+        self.readme("studio-db-2026-11-20", {"release": 1}, full=True)
+        rows, origin = self.rows(pieces=["p001"])
+        self.assertEqual(origin["decisions"], "studio-db-2026-11-20")
+        self.assertEqual(origin["reviews"], "studio-db-2026-11-20")
+        r = rows["p001"]
+        self.assertFalse(r["batch_ok"])  # the policy skip is gone in the newer full export
+        self.assertEqual(r["verified"], 0)
+
+    def test_exporter_writes_the_full_export_mark(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("export_db", ROOT / "studio-cf" / "export_db.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.FULL_EXPORT_MARK, er.FULL_EXPORT_MARK)
+        docs = {c: {} for c in mod.COLLECTIONS}
+        docs["release"] = {"p001": {"pool": "series"}}
+        out = self.base / "studio-db-2026-11-30"
+        mod.write_export(docs, out, "2026-11-30")
+        self.assertTrue(er.declared_empty(out, "reviews"))
+        self.assertFalse(er.declared_empty(out, "release"))
+
+    def test_committed_exports_keep_older_reviews(self):
+        db, origin = er.load_layered(ROOT / "exports", self.ids)
+        self.assertEqual(origin["reviews"], "studio-db-2026-11-05")
+        self.assertEqual(len(db["reviews"]), 38)
+
     def test_db_reads_one_export_only(self):
         self.confirm("studio-db-2026-11-05", "p001")
         write_doc(self.base, "studio-db-2026-11-15", "release", "p001", {"pool": "series"})
@@ -106,7 +153,7 @@ class Gates(Fixture):
         r = self.rows(pieces=["p001"])[0]["p001"]
         self.assertTrue(r["pool_ok"] and r["batch_ok"])
         self.assertEqual((r["verified"], r["stale"], r["blockers"]), (r["total"], 0, 0))
-        self.assertEqual(r["next"], "run python3 tools/post_poem.py p001 --dry-run")
+        self.assertEqual(r["next"], "run python3 tools/post_poem.py p001 --db EXPORT_DIR --dry-run")
 
     def test_corrected_counts_as_verified(self):
         e = "e-2026-11-15"
@@ -132,6 +179,72 @@ class Gates(Fixture):
         r = self.rows(pieces=["p001"])[0]["p001"]
         self.assertEqual(r["stale"], 1)
         self.assertIn("review again 1 line(s)", r["next"])
+
+    def ready_p001(self, e="e-2026-11-15"):
+        write_doc(self.base, e, "release", "p001", {"pool": "series"})
+        write_doc(self.base, e, "decisions", "gruw-policy", {"choice": "skip"})
+        self.confirm(e, "p001")
+
+    def test_stale_review_on_unpublished_version_is_not_counted(self):
+        # p001's top is diary1; a stale review on diary62a (not published) is not a stop ...
+        e = "e-2026-11-15"
+        self.ready_p001(e)
+        write_doc(self.base, e, "reviews", "diary62a-0-0", {"status": "confirmed", "original": "not the line"})
+        self.assertEqual(self.rows(pieces=["p001"])[0]["p001"]["stale"], 0)
+        # ... unless release/public.json lists p001 under all_versions: then the whole stack publishes
+        saved = self.src.all_versions
+        self.src.all_versions = ["p001"]
+        try:
+            r = self.rows(pieces=["p001"])[0]["p001"]
+        finally:
+            self.src.all_versions = saved
+        self.assertEqual(r["stale"], 1)
+        self.assertIn("review again 1 line(s)", r["next"])
+
+    @contextlib.contextmanager
+    def cut_up_version(self, pid, vi, source_piece):
+        import cut_up
+        versions = self.src.pieces[pid]["V"]
+        original = versions[vi]
+        v = dict(original, method="cut-up")
+        n = len(cut_up.flatten_lines(v, self.src.jpages))
+        source_line = self.src.item_line_ids(source_piece)[0]
+        v["src"] = [{"piece": source_piece, "line": source_line}] + [None] * (n - 1)
+        versions[vi] = v
+        try:
+            yield
+        finally:
+            versions[vi] = original
+
+    def test_withheld_cut_up_source_is_a_blocker(self):
+        e = "e-2026-11-15"
+        self.ready_p001(e)
+        write_doc(self.base, e, "release", "p003", {"pool": "reserve"})
+        top = self.src.pieces["p001"]["top"]
+        with self.cut_up_version("p001", top, "p003"):
+            r = self.rows(pieces=["p001"])[0]["p001"]
+        self.assertFalse(r["cut_ok"])
+        self.assertIn("p003", r["cut_detail"])
+        self.assertEqual(er.blockers(r), 1)
+        self.assertTrue(r["next"].startswith("resolve the cut-up source gate: "))
+        # a Series source passes
+        write_doc(self.base, e, "release", "p003", {"pool": "series"})
+        with self.cut_up_version("p001", top, "p003"):
+            r = self.rows(pieces=["p001"])[0]["p001"]
+        self.assertTrue(r["cut_ok"])
+        self.assertEqual(er.blockers(r), 0)
+
+    def test_one_selection_stop_is_one_blocker(self):
+        # two final decisions naming different versions: select_versions stops once
+        e = "e-2026-11-15"
+        self.ready_p001(e)
+        write_doc(self.base, e, "decisions", "a-final", {"choice": "diary1-0"})
+        write_doc(self.base, e, "decisions", "b-final", {"choice": "diary62a-0"})
+        r = self.rows(pieces=["p001"])[0]["p001"]
+        self.assertIn("more than one version", r["scan_error"])
+        self.assertTrue(r["cut_ok"])
+        self.assertEqual(er.blockers(r), 1)
+        self.assertTrue(r["next"].startswith("resolve the shared-scan check: "))
 
     def test_unsorted_reserve_and_unknown_pools(self):
         e = "e-2026-11-15"

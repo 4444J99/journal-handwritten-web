@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
@@ -82,6 +83,10 @@ def release_dates(root: Path, pieces) -> dict[str, str]:
     import schedule_publish  # the ledger's own reader and its validation
     root, wanted = Path(root), set(pieces)
     found: dict[str, dt.date] = {}
+    pending_piece = os.environ.get("VERSFORMS_PUBLICATION_PIECE")
+    pending_date = os.environ.get("VERSFORMS_PUBLICATION_DATE")
+    if pending_piece in wanted and pending_date:
+        found[pending_piece] = _date(pending_date, "current publication date")
 
     def note(pid, value, where):
         if pid in wanted:

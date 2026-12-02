@@ -231,6 +231,12 @@ def check_slide_size(paths: list[Path], size: tuple[int, int] = SLIDE_SIZE) -> t
         try:
             data = Path(p).read_bytes()
             got = _jpeg_size(data)
+            # SOF is only a declaration.  Require the decoder to consume the
+            # image so a header-only/truncated file cannot pass as a slide.
+            from PIL import Image
+            import io
+            with Image.open(io.BytesIO(data)) as image:
+                image.load()
         except (OSError, ValueError) as e:
             problems.append(f"{Path(p).name}: {e}")
             continue
@@ -275,8 +281,12 @@ def check_scale(slide_names: list[str], geometry) -> tuple[bool, str]:
             problems.append(f"{name}: page enlarged {src[0]} x {src[1]} -> {drawn[0]} x {drawn[1]}")
         if back[0] > scan[0] or back[1] > scan[1]:
             problems.append(f"{name}: backdrop enlarged {scan[0]} x {scan[1]} -> {back[0]} x {back[1]}")
-    if slide_names and sorted(slide_names)[0] not in seen:
-        problems.append(f"{sorted(slide_names)[0]}: the full-page slide has no geometry")
+    # A standard ten-slide package begins with the full page and its two
+    # halves; all three show scan pixels and therefore require geometry.
+    required = sorted(slide_names)[:3] if len(slide_names) == SLIDES_MAX else sorted(slide_names)[:1]
+    for name in required:
+        if name not in seen:
+            problems.append(f"{name}: the page slide has no geometry")
     if problems:
         return False, "; ".join(problems)
     return True, f"{len(seen)} page slide(s), none above the scan's true size"

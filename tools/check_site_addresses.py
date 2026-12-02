@@ -26,6 +26,8 @@ import argparse
 import json
 import re
 import sys
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,8 +38,6 @@ CANVAS_KINDS = ("lines", "pages", "unfold", "type")
 NAV_STARTS = ("piece/", "read-", "words-", "study-", "rev-", "hand-")
 NAV_EXACT = CANVAS_KINDS + ("rev", "hand")
 
-ID_ATTR = re.compile(r'\bid="([^"]+)"')
-LINK_ATTR = re.compile(r'(?:href|src)="([^"]*)"')
 # Splits an address into the tokens the reader compares (hyphen and anything
 # else non-alphanumeric are separators).
 SPLIT_TOKEN = re.compile(r"[^a-z0-9]+")
@@ -57,6 +57,14 @@ class SiteData:
         self.versions = {
             v["id"]: (pc, v) for pc in j.get("pieces", []) for v in pc.get("V", [])
         }
+        pools_path = root / "site" / "data" / "pools.json"
+        pools = json.loads(pools_path.read_text()).get("pools", {}) if pools_path.is_file() else {}
+        self.pools = pools
+        html = (root / "site" / "index.html").read_text(errors="replace")
+        pal = re.search(r"const PAL\s*=\s*\[(.*?)\];", html, re.S)
+        self.revisions = {x.removeprefix("rev-") for x in re.findall(r"\b(?:id|key)\s*:\s*['\"]([^'\"]+)", pal.group(1))} if pal else set()
+        hf = re.search(r"const HF\s*=\s*\[(.*?)\];", html, re.S)
+        self.hand = set(re.findall(r"['\"]([^'\"]+)['\"]", hf.group(1))) if hf else set()
 
 
 def version_first_page(v: dict, pages: dict) -> str | None:
@@ -66,7 +74,7 @@ def version_first_page(v: dict, pages: dict) -> str | None:
     own that is not in j.json, so it resolves to no committed page.
     """
     if not v.get("P") and v.get("render") in ("typeset", "photo"):
-        return None
+        return f"render-{v.get('id')}"
     if v.get("s") == "j":
         if not v.get("P") or not v["P"][0][1]:
             return None
@@ -78,6 +86,71 @@ def version_first_page(v: dict, pages: dict) -> str | None:
     if not page or not isinstance(b, int) or not (0 <= b < len(blocks)):
         return None
     return pid
+
+
+def piece_num(pid: str, data: SiteData):
+    """The number the reader stamps on a piece (site/index.html pieceNum):
+    the pool entry's integer num, else the number in a pNNN id."""
+    entry = data.pools.get(pid)
+    num = entry.get("num") if isinstance(entry, dict) else None
+    if isinstance(num, int) and not isinstance(num, bool):
+        return num
+    m = re.fullmatch(r"p(\d+)", pid)
+    return int(m.group(1)) if m else None
+
+
+def id_for_number(num: int, data: SiteData):
+    """Which piece #pNNN opens (site/index.html idForNumber): the one id, over
+    pool entries and pieces, whose stamp is that number. Several such ids are
+    ambiguous and open nothing (None); none falls back to pNNN."""
+    hits = [pid for pid in set(data.pools) | set(data.pieces) if piece_num(pid, data) == num]
+    if len(hits) == 1:
+        return hits[0]
+    if len(hits) > 1:
+        return None
+    return "p%03d" % num
+
+
+def pool_of_id(pid: str, data: SiteData) -> str:
+    """The reader's poolOfId (site/index.html): a missing or falsy entry is
+    'unsorted'; any other entry whose `pool` is not a string (an empty object
+    included) is 'unknown', which the reader withholds."""
+    entry = data.pools.get(pid)
+    if entry is None or entry is False or entry == "" or (
+            isinstance(entry, (int, float)) and not isinstance(entry, bool) and entry == 0):
+        return "unsorted"
+    pool = entry.get("pool") if isinstance(entry, dict) else None
+    return pool if isinstance(pool, str) else "unknown"
+
+
+_PAGE_ADDRESS = re.compile(r"/#(?:read|words|study)-[A-Za-z0-9]+(?:-\d+-\d+)?", re.I)
+_PAGE_FOCUS = re.compile(r"(/#(?:read|words|study)-[a-z0-9]+)(-\d+-\d+)")
+_PIECE_FOCUS = re.compile(r"(/#piece/[^/]+/[^/]+)(/.+)")
+
+
+def forward_address(address: str, addresses) -> str:
+    """Where the reader's forwardHash() sends `address` (a "/#..." string)
+    before readHash() runs; the address itself when nothing forwards it.
+
+    Mirrors site/index.html: #pNNN is never forwarded (its pool gate must run);
+    page addresses are looked up in lowercase; a page address with a
+    -<block>-<line> focus, or a piece/version address with a /<address> part,
+    follows its bare address's entry and keeps the focus."""
+    if not addresses or re.fullmatch(r"/#p\d{1,3}", address, re.I):
+        return address
+
+    def own(a):
+        entry = addresses.get(a)
+        return entry if isinstance(entry, dict) else None
+
+    key = address.lower() if _PAGE_ADDRESS.fullmatch(address) else address
+    focus = _PAGE_FOCUS.fullmatch(key) or _PIECE_FOCUS.fullmatch(key)
+    exact = own(key)
+    r = exact or (own(focus.group(1)) if focus else None)
+    if not r or not isinstance(r.get("to"), str) or not r["to"].startswith("/#"):
+        return address
+    to = r["to"] if exact else r["to"] + focus.group(2)
+    return address if to == key else to
 
 
 def address_opens(address: str, data: SiteData):
@@ -129,7 +202,10 @@ def address_opens(address: str, data: SiteData):
         return ("page", pid)
     m = re.fullmatch(r"p(\d{1,3})", kind)
     if m:
-        pc = data.pieces.get("p%03d" % int(m.group(1)))
+        pid = id_for_number(int(m.group(1)), data)
+        if pid and pool_of_id(pid, data) not in ("series", "unsorted"):
+            return None
+        pc = data.pieces.get(pid) if pid else None
         if pc is None or not pc.get("V"):
             return None
         top = pc["V"][pc.get("top", 0)] if 0 <= pc.get("top", 0) < len(pc["V"]) else pc["V"][0]
@@ -138,7 +214,10 @@ def address_opens(address: str, data: SiteData):
     if kind in CANVAS_KINDS:
         return ("canvas", None)
     if kind in ("rev", "hand"):
-        return (kind, tokens[1]) if len(tokens) == 2 else None
+        if len(tokens) != 2:
+            return None
+        allowed = data.revisions if kind == "rev" else data.hand
+        return (kind, tokens[1]) if tokens[1] in allowed and (kind != "hand" or tokens[1] in data.pages) else None
     if kind in PAGE_VIEWS + ("rev", "hand"):
         return None  # named with no target: refuses
     return ("canvas", None)
@@ -194,18 +273,32 @@ def check_redirects(addresses: dict, data: SiteData):
     return problems
 
 
-def check_links(root: Path, data: SiteData):
+class _Attrs(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.anchors, self.links = set(), []
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key == "id" and value is not None:
+                self.anchors.add(value)
+            if key in ("href", "src") and value is not None:
+                self.links.append((key, value))
+    handle_startendtag = handle_starttag
+
+
+def check_links(root: Path, data: SiteData, addresses=None):
     """Every static internal link in the merged piece resolves."""
     html_path = root / "site" / "index.html"
     if not html_path.is_file():
         return [f"LINK site/index.html missing"]
     html = html_path.read_text(errors="replace")
-    anchors = set(ID_ATTR.findall(html))
+    parsed = _Attrs()
+    parsed.feed(html)
+    anchors = parsed.anchors
     problems = []
     seen = set()
-    for m in LINK_ATTR.finditer(html):
-        attr = m.group(0)[:5]
-        url = m.group(1)
+    anchors_of = {}  # other site files' id anchors, parsed once each
+    for attr, url in parsed.links:
         if url in seen:
             continue
         seen.add(url)
@@ -213,19 +306,39 @@ def check_links(root: Path, data: SiteData):
         # static targets; external targets leave the site.
         if "${" in url or url.startswith(("http://", "https://", "mailto:", "javascript:", "data:", "=", ":")):
             continue
-        if url.startswith("#"):
-            name = url[1:]
+        parts = urlsplit(url)
+        site = (root / "site").resolve()
+        path = parts.path
+        if path.startswith("/"):
+            target = (site / path.lstrip("/")).resolve()
+        else:
+            target = (site / path).resolve() if path else (site / "index.html")
+        same_page = not path or path == "/" or target == (site / "index.html")
+        if same_page and parts.fragment:
+            name = parts.fragment
+            forwarded = forward_address("/#" + name, addresses)
+            name = forwarded[2:]
             low = name.lower()
             is_nav = low.startswith(NAV_STARTS) or low in NAV_EXACT or re.fullmatch(r"p\d{1,3}", low)
             if is_nav:
-                if address_opens("/" + url, data) is None:
+                if address_opens("/#" + name, data) is None:
                     problems.append(f"LINK site/index.html {attr}={url!r} does not open")
             elif name not in anchors:
                 problems.append(f"LINK site/index.html {attr}={url!r} has no anchor {name!r}")
             continue
-        target = (root / "site" / url.lstrip("/").split("?")[0].split("#")[0])
+        if same_page:
+            continue
         if not target.is_file():
             problems.append(f"LINK site/index.html {attr}={url!r} target missing: {url}")
+            continue
+        if parts.fragment and target.suffix.lower() in (".html", ".htm"):
+            other = anchors_of.get(target)
+            if other is None:
+                p = _Attrs()
+                p.feed(target.read_text(errors="replace"))
+                other = anchors_of[target] = p.anchors
+            if parts.fragment not in other:
+                problems.append(f"LINK site/index.html {attr}={url!r} has no anchor {parts.fragment!r} in {path}")
     return problems
 
 
@@ -247,7 +360,7 @@ def check(root: Path = ROOT):
     problems = []
     problems += check_registry(ids, data)
     problems += check_redirects(addresses, data)
-    problems += check_links(root, data)
+    problems += check_links(root, data, addresses)
     problems.sort()
     return problems
 

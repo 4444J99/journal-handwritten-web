@@ -190,10 +190,18 @@ def compute(inputs: dict) -> dict:
                     p_hi.append((w["end"], ev))
                 per_page.append((_pick(p_lo, largest=True), _pick(p_hi, largest=False)))
             lo, hi = [], []
-            if per_page and all(a for (a, _), _ in per_page):
+            page_conflicts = [x for x in per_page if x[0][0] and x[1][0] and x[0][0] > x[1][0]]
+            if page_conflicts:
+                # Do not let the hull across several pages conceal a conflict
+                # already present on one constituent page.
+                a = max(x[0][0] for x in page_conflicts)
+                b = min(x[1][0] for x in page_conflicts)
+                lo += [(a, e) for x in page_conflicts if x[0][0] == a for e in x[0][1]]
+                hi += [(b, e) for x in page_conflicts if x[1][0] == b for e in x[1][1]]
+            elif per_page and all(a for (a, _), _ in per_page):
                 a = min(a for (a, _), _ in per_page)
                 lo += [(a, e) for (pa, evs), _ in per_page if pa == a for e in evs]
-            if per_page and all(b for _, (b, _) in per_page):
+            if not page_conflicts and per_page and all(b for _, (b, _) in per_page):
                 b = max(b for _, (b, _) in per_page)
                 hi += [(b, e) for _, (pb, evs) in per_page if pb == b for e in evs]
             vw = wit["versions"].get(v["id"]) or {}

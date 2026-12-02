@@ -160,6 +160,15 @@ class Evidence(unittest.TestCase):
         self.assertEqual(bounds(p["versions"][0]), ("2016-03-01", "2015-12-31", "conflict"))
         self.assertIsNone(p["versions"][0]["span_days"])
 
+    def test_a_conflict_on_one_page_survives_the_hull_over_pages(self):
+        # diary1's photo window contradicts the set estimate; diary2 has no window. The hull over
+        # both pages must not hide diary1's conflict (#300).
+        chron = {"physical_codex_order": [window("p1", "diary1", "photo_anchored", "2016-03-01", "2016-03-05")]}
+        v = piece(compute(corpus(("p1", [["diary1", "diary2"]])), chron=chron), "p1")["versions"][0]
+        self.assertEqual(bounds(v), ("2016-03-01", "2015-12-31", "conflict"))
+        self.assertIn({"source": "chronology", "ref": "p1 diary1", "value": "2016-03-01..2016-03-05",
+                       "basis": "photo_anchored"}, v["earliest"]["evidence"])
+
     def test_day_state(self):
         one = dict(SET, time=dict(SET["time"], written="2014-05-24/2014-05-24"))
         self.assertEqual(bounds(piece(compute(corpus(("p1", [["diary1"]])), set_doc=one), "p1")),
