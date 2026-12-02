@@ -61,6 +61,7 @@
    207
   ],
   "asks": null,
+  "settled": "docs/asks/settled.json",
   "decisions": "docs/decisions.md"
  },
  "items": [
@@ -3071,7 +3072,7 @@
    "record": "2026-11-29-archive-facsimile-card-reel-audio",
    "title": "Full chat record: archive model, Reserve dropped, facsimile gate, catalogue card, ten post treatments, reel options A–E, metadata audio stack and MIDI for vf-0001",
    "ask": "",
-   "needed": "(the open decisions above; code can't make them): 1 reel options, metadata quarter and length; 2 BPM; 3 MIDI tracks; 4 cover slide (shard or full page); 5 card line, field list, grey, cyan; 6 the five tags and `#versforms`; 7 the 32 flagged pages; 8 posting pace; 9 where the notebook was written and scanned, and at what precision; 10 sharpness approach; 11 the word for people who read, and the 3/5 thresholds; 12 city/device level for photos and notes; 13 discourse publication, label and venue. Posting itself is also his.",
+   "needed": "(the open decisions above; code can't make them): 1 reel options, metadata quarter and length; 2 BPM; 3 MIDI tracks; 5 card line, field list, grey, cyan; 7 the 32 flagged pages; 8 posting pace; 9 where the notebook was written and scanned, and at what precision; 10 sharpness approach; 11 the word for people who read, and the 3/5 thresholds; 12 city/device level for photos and notes; 13 discourse publication, label and venue. Posting itself is also his.",
    "where": [
     {
      "kind": "studio",
@@ -3088,7 +3089,18 @@
     "kind": "ledger",
     "url": "https://github.com/4444J99/journal-handwritten-web/issues/207#issuecomment-7321924992",
     "date": "2026-12-01"
-   }
+   },
+   "needed_ledger": "(the open decisions above; code can't make them): 1 reel options, metadata quarter and length; 2 BPM; 3 MIDI tracks; 4 cover slide (shard or full page); 5 card line, field list, grey, cyan; 6 the five tags and `#versforms`; 7 the 32 flagged pages; 8 posting pace; 9 where the notebook was written and scanned, and at what precision; 10 sharpness approach; 11 the word for people who read, and the 3/5 thresholds; 12 city/device level for photos and notes; 13 discourse publication, label and venue. Posting itself is also his.",
+   "settled": [
+    {
+     "ask": "cover slide (shard or full page)",
+     "left_open": 3
+    },
+    {
+     "ask": "the five tags and `#versforms`",
+     "left_open": 5
+    }
+   ]
   },
   {
    "id": "d1-b9ebee0e4d",

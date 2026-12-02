@@ -32,9 +32,14 @@ What it does
 - No poem text: any ask or state that carries a line of the corpus (source/canonical.json, four
   words or more, compared like tools/public_guard.py) is shown without the quotation, and fetch
   scrubs the same lines out of the snapshot before it is written.
-- The page is a pure function of the snapshot: the same snapshot gives the same bytes.
+- An ask a later decision settled is shown as superseded (issue #450): docs/asks/settled.json maps
+  it, by its issue and its exact wording, to the docs/decisions.md "Left open" item that settles it
+  (tools/settled_asks.py). An entry for an issue in the snapshot that names no ask of that issue,
+  or an item not marked settled, makes build and check fail (exit 1) and names the entry.
+- The page is a pure function of the snapshot, the map and docs/decisions.md: the same inputs give
+  the same bytes.
 
-Exit codes: 0 done; 1 check found a stale page; 2 gh failed or the snapshot is unreadable; 64 usage.
+Exit codes: 0 done; 1 check found a stale page, or the settled map does not hold; 2 gh failed or the snapshot is unreadable; 64 usage.
 """
 from __future__ import annotations
 
@@ -49,6 +54,8 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 REPO = "4444J99/journal-handwritten-web"
 SNAPSHOT = ROOT / "docs" / "asks" / "ledgers.json"
+SETTLED_MAP = ROOT / "docs" / "asks" / "settled.json"
+DECISIONS_MD = ROOT / "docs" / "decisions.md"
 OUT = ROOT / "docs" / "asks.md"
 LABEL = "worked"
 WAITING_MAX = 20
@@ -491,6 +498,26 @@ def collect(snapshot):
     return out
 
 
+def settled_problems(items, entries):
+    """Map entries (tools/settled_asks.py) for an issue the items hold that name no ask of that issue."""
+    have = {(it["issue"], strip_md(it["ask"]).strip()) for it in items}
+    issues = {it["issue"] for it in items}
+    return [f"issue #{e['issue']} ask {e['ask']!r}: no ledger ask of #{e['issue']} reads exactly so"
+            for e in entries if e["issue"] in issues and (e["issue"], strip_md(e["ask"]).strip()) not in have]
+
+
+def apply_settled(items, entries, decisions_text):
+    """Mark every ask the map names as superseded by the Left open item that settled it (#450)."""
+    import settled_asks
+    for e in entries:
+        for it in items:
+            if it["issue"] == e["issue"] and strip_md(it["ask"]).strip() == strip_md(e["ask"]).strip():
+                it["state"] = f"Superseded: settled in {settled_asks.cite(e, decisions_text)}."
+                it["status"], it["waiting"], it["need"] = "superseded", False, ""
+                it["evidence"], it["pr"] = evidence(it["state"]), ""
+    return items
+
+
 def newest_key(it):
     return (it["date"], it["ledger_at"], it["issue"], -it["n"])
 
@@ -647,8 +674,10 @@ def refs(g):
     return ", ".join(f"#{n}" for n in g["issues"])
 
 
-def build(snapshot, corpus=None):
+def build(snapshot, corpus=None, settled=None, decisions_text=None):
     items = collect(snapshot)
+    if settled:
+        apply_settled(items, settled, decisions_text)
     groups = group(items)
     for g in groups:
         g["area"] = SUPERSEDED_AREA if g["rep"]["status"] == "superseded" else area_of(g)
@@ -722,6 +751,8 @@ def main(argv=None):
     ap.add_argument("--snapshot", type=Path, default=SNAPSHOT)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--root", type=Path, default=ROOT, help="checkout whose corpus guards against poem text")
+    ap.add_argument("--settled", type=Path, default=SETTLED_MAP, help="asks a later decision settled (#450)")
+    ap.add_argument("--decisions", type=Path, default=DECISIONS_MD, help="docs/decisions.md, for the Left open items")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -733,7 +764,20 @@ def main(argv=None):
             print(f"{a.snapshot}: {len(snap['records'])} records")
             if a.command == "fetch":
                 return 0
-        page = build(load(a.snapshot), Corpus.from_root(a.root))
+        import settled_asks
+        try:
+            entries = settled_asks.load(a.settled)
+        except settled_asks.MapError as e:
+            raise Stop(str(e))
+        decisions = a.decisions.read_text(encoding="utf-8") if a.decisions.exists() else None
+        snap = load(a.snapshot)
+        entries = settled_asks.applying(entries, {r["issue"] for r in snap.get("records") or []})
+        problems = settled_asks.item_problems(entries, decisions) + settled_problems(collect(snap), entries)
+        if problems:
+            for p in problems:
+                print(f"asks: settled map: {p}", file=sys.stderr)
+            return 1
+        page = build(snap, Corpus.from_root(a.root), entries, decisions)
         if a.command == "check":
             cur = a.out.read_text(encoding="utf-8") if a.out.exists() else ""
             if cur != page:

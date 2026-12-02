@@ -11,11 +11,11 @@ How to read it
 - "(suggestion)" marks an item the ledger counts as Claude's suggestion rather than the author's ask.
 - The asks and states are the ledgers' own words, shortened; open the issue for the whole entry.
 
-Totals by state: built today 29, done 163, not built 6, open 7, partly built 13, superseded 19, waiting 95.
+Totals by state: built today 29, done 163, not built 6, open 7, partly built 13, superseded 21, waiting 93.
 
 ## Waiting on the author
 
-Most-repeated first; 20 of 147 shown here, every one is also in its area below.
+Most-repeated first; 20 of 145 shown here, every one is also in its area below.
 
 - Print `claude/fillin_sheet.pdf`, fill it in, and photograph both pages (ask: "Fill in one handwritten sheet of weak characters for the font"; 4 records: #8, #9, #14, #15)
 - Domain and other handles: his hand (D03, "Left open", item 22) (ask: Pick the name; claim handles and domain; 3 records: #40, #41, #71)
@@ -128,7 +128,6 @@ Most-repeated first; 20 of 147 shown here, every one is also in its area below.
 | "just getting it out's important" | Done: `docs/release-daily.md` | #207 | 2026-11-29 | 2026-11-29 |
 | Archive of a life's writing across substrates; "no main thing" | Done: `docs/decisions.md`, `release/facsimile/set-C.json`, `tools/notebook_map.py` | #207 | 2026-11-29 | 2026-11-29 |
 | Card as image slides; ~10 fields per card grouped into domains; JSON-like uniformity; black panel with white mono text, equal margins, square, centred | Done: `facsimile_post.py`, `docs/facsimile.md` | #207 | 2026-11-29 | 2026-11-29 |
-| cover slide (shard or full page) | Waiting on the author: cover slide (shard or full page) | #207 | 2026-11-29 | 2026-11-29 |
 | discourse publication, label and venue. Posting itself is also his | Waiting on the author: discourse publication, label and venue. Posting itself is also his | #207 | 2026-11-29 | 2026-11-29 |
 | Once a set starts, only that set until done | Done: `set-C.json` | #207 | 2026-11-29 | 2026-11-29 |
 | Page split into 2 shards; red for the full page, slivers for the halves | Done: `docs/facsimile.md` | #207 | 2026-11-29 | 2026-11-29 |
@@ -137,7 +136,6 @@ Most-repeated first; 20 of 147 shown here, every one is also in its area below.
 | Reserve: "drop it" | Done: `docs/decisions.md`, `docs/plan.md` | #207 | 2026-11-29 | 2026-11-29 |
 | Template per artifact, metadata as the post text | Done: `tools/facsimile_post.py`, `card.json`, `tags.txt` | #207 | 2026-11-29 | 2026-11-29 |
 | the 32 flagged pages | Waiting on the author: the 32 flagged pages | #207 | 2026-11-29 | 2026-11-29 |
-| the five tags and `#versforms` | Waiting on the author: the five tags and `#versforms` | #207 | 2026-11-29 | 2026-11-29 |
 
 ## Card and metadata
 
@@ -429,3 +427,5 @@ Most-repeated first; 20 of 147 shown here, every one is also in its area below.
 | check how target journals treat Stories before relying on expiry for Reserve pages (suggestion) | Superseded: The Reserve was dropped (#207) | #68 | 2026-11-03 | 2026-11-03 |
 | Shrink the Reserve to 5–6 (suggestion) | Superseded: The author dropped the Reserve entirely (#207) | #71 | 2026-11-05 | 2026-11-05 |
 | Step 6: caption / carousel serializer with generated hashtags | Superseded: by the author's later decisions (#207) | #198 | 2026-11-28 | 2026-11-28 |
+| cover slide (shard or full page) | Superseded: settled in `docs/decisions.md`, Left open 3 (#253) | #207 | 2026-11-29 | 2026-11-29 |
+| the five tags and `#versforms` | Superseded: settled in `docs/decisions.md`, Left open 5 (#253) | #207 | 2026-11-29 | 2026-11-29 |
