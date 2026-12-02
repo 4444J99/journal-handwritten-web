@@ -159,6 +159,14 @@ class Groups(unittest.TestCase):
         self.assertEqual(code, hg.EXIT_LAYERS)
         self.assertIn("c: a later version sits below a journal version", out)
 
+    def test_boolean_stack_indices_are_refused(self):
+        args = fixture(self.tmp, [("c", "poem", "fragment", [("c0", [("j2", J)]), ("c1", [("n2", L)])])])
+        doc = json.loads(Path(args[3]).read_text())
+        doc["pieces"][0]["reader"]["st"] = [False, True]
+        write(Path(args[3]), doc)
+        with self.assertRaises(hg.Stop):
+            hg.load_layers(Path(args[3]))
+
     def test_without_reader_stack_layers_are_chronological(self):
         args = fixture(self.tmp, [("c", "poem", "fragment", [("c0", [("j2", J)]), ("c1", [("n2", L)])])])
         doc = json.loads(Path(args[3]).read_text())

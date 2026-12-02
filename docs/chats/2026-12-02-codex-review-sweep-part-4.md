@@ -33,6 +33,10 @@
   - `tools/committee.py`: a quote opens a quoted scalar only where a scalar begins (line start, after `key: `, after `- `, after `[` or `,` in a flow list), so `early-'90s` and `well, 'tis` no longer hide a comment.
   - `tools/translation_audio.py`: Quranic pause, annotation and honorific marks (U+0610-0615, 0617, 06E4, 0898-089B, 08CC-08CD, 08D4-08D7, 08DA-08E1) are not vowels.
   - `tools/hundred_goal.py`: with no `reader.st`, the stack defaults to newest on top, so the layers stay chronological.
+- Codex and CodeRabbit on 8a0093b, fixed in the same round:
+  - `tools/tei_emit.py`: punctuation-only lines keep their word-gap position. A child-only line between two words of one parent line is an inline `<app>` there. Inside a changed run, the child's lines go into the `<rdg>` among its words.
+  - The test rejecting no-difference `<app>`s compares reading payloads without attributes.
+  - `hundred_goal` refuses boolean stack indices.
 
 ## Author decisions
 

@@ -4,6 +4,7 @@ Fixture lines are neutral test sentences, not poem text. The p001 tests read
 the two real versions from source/canonical.json and assert structure only
 (well-formed, unique ids, both witnesses rebuild), never line text.
 """
+import copy
 import json
 import subprocess
 import sys
@@ -70,6 +71,18 @@ def surface(root, wit):
 
     body = root.find(".//t:body", NS)
     return "".join(walk(body).split())
+
+
+def same_reading(app):
+    """True when the <lem> and <rdg> of an <app> read the same, ignoring
+    witness attributes and generated ids."""
+    def payload(el):
+        el = copy.deepcopy(el)
+        for node in el.iter():
+            node.attrib.clear()
+        el.tag = "r"
+        return ET.tostring(el, encoding="unicode")
+    return payload(app.find("t:lem", NS)) == payload(app.find("t:rdg", NS))
 
 
 def source_surface(tree):
@@ -159,9 +172,35 @@ class Apparatus(unittest.TestCase):
         self.assertEqual(surface(root, "lem"), source_surface(a))
         self.assertEqual(surface(root, "rdg"), source_surface(b))
         for app in root.iter(f"{{{tei_emit.TEI_NS}}}app"):
-            lem, rdg = (ET.tostring(app.find(f"t:{t}", NS), encoding="unicode") for t in ("lem", "rdg"))
-            self.assertNotEqual(" ".join(lem.split()[2:]), " ".join(rdg.split()[2:]), "an <app> with no difference")
+            self.assertFalse(same_reading(app), "an <app> with no difference")
         return root
+
+    def test_same_reading_detects_identical_payloads(self):
+        app = ET.fromstring(f'<app xmlns="{tei_emit.TEI_NS}" xmlns:xml="http://www.w3.org/XML/1998/namespace">'
+                            '<lem wit="#r0">“<w xml:id="a">go</w></lem><rdg wit="#r1">“<w>go</w></rdg></app>')
+        self.assertTrue(same_reading(app))
+        app.find("t:rdg", NS).text = None
+        self.assertFalse(same_reading(app))
+
+    def test_child_only_mark_line_between_words_of_one_parent_line(self):
+        root = self.check_surfaces(ast([("P01", "one two")]),
+                                   ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")], stratum="r1", parent="r0"))
+        self.assertEqual(len(root.findall(".//t:l", NS)), 1)
+
+    def test_mark_lines_keep_their_place_around_changed_words(self):
+        cases = [
+            (["one", "* * *"], ["one two", "* * *"]),
+            (["one", "* * *"], ["one", "* * *", "two"]),
+            (["one", "* * *", "two"], ["one three", "— — —", "four two"]),
+            (["one two", "* * *", "three"], ["one", "three"]),
+            (["one", "* * *", "two"], ["one", "* * *", "five", "— — —", "two"]),
+            (["* * *", "one"], ["two", "* * *", "one"]),
+            (["one two three"], ["one", "* *", "four", "— —", "three"]),
+        ]
+        for parent, child in cases:
+            with self.subTest(parent=parent, child=child):
+                self.check_surfaces(ast([(f"P{i + 1:02d}", t) for i, t in enumerate(parent)]),
+                                    ast([(f"P{i + 1:02d}", t) for i, t in enumerate(child)], stratum="r1", parent="r0"))
 
     def test_leading_punctuation_change_is_inside_the_apparatus(self):
         a = ast([("P01", "“go now")])

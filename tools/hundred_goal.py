@@ -104,7 +104,7 @@ def load_layers(path: Path) -> dict[str, list[str]]:
             # With no reader.st the stack is chronological: newest version on top.
             stack = piece.get("reader", {}).get("st", list(reversed(range(len(version_ids)))))
             if (not isinstance(stack, list) or len(set(stack)) != len(stack)
-                    or any(not isinstance(i, int) or i < 0 or i >= len(version_ids) for i in stack)):
+                    or any(type(i) is not int or i < 0 or i >= len(version_ids) for i in stack)):
                 raise Stop(f"{path.name} piece {piece.get('id')} has an invalid reader stack")
             stack = [i for i in range(len(version_ids)) if i not in stack] + stack
             for vi in reversed(stack):  # reader.st is top first; this report describes bottom first
