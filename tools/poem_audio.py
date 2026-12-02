@@ -148,11 +148,21 @@ def revision_counts(text: str, out: dict | None = None) -> dict:
     return out
 
 
-def piece_witnesses(item: dict) -> dict:
-    pages = []
-    for v in item.get("versions") or []:
-        if v.get("page") not in pages:
-            pages.append(v.get("page"))
+def piece_witnesses(item: dict, canonical: dict | None = None) -> dict:
+    """Count canonical versions and their distinct member pages.
+
+    Studio's legacy ``item.versions`` has one entry per continuation page and
+    therefore is not a version inventory.
+    """
+    if canonical is not None:
+        piece = next((p for p in canonical.get("pieces", []) if p.get("id") == item["id"]), None)
+        versions = {v.get("id"): v for v in canonical.get("versions", [])}
+        if piece is not None:
+            records = [versions[v] for v in piece.get("versionIds", []) if v in versions]
+            pages = {m.get("pageId") for v in records for m in v.get("members", []) if m.get("pageId")}
+            return {"id": item["id"], "kind": item.get("kind") or "",
+                    "versions": len(records), "pages": len(pages)}
+    pages = {v.get("page") for v in item.get("versions") or [] if v.get("page")}
     return {"id": item["id"], "kind": item.get("kind") or "", "versions": len(item.get("versions") or []),
             "pages": len(pages)}
 
@@ -261,7 +271,7 @@ def measure_with_ids(page_id: str, root: Path = ROOT) -> tuple:
             "definitions": VARIORUM_DEFINITIONS,
             "lines": revisions,
             "totals": {k: sum(r[k] for r in revisions) for k in VARIORUM_LINE_FIELDS},
-            "pieces": [piece_witnesses(it) for it in inp.items_on(page_id)],
+            "pieces": [piece_witnesses(it, inp.canon) for it in inp.items_on(page_id)],
         },
     }, ids)
 
@@ -307,8 +317,7 @@ def check_variorum(m: dict) -> None:
             raise Refused("variorum piece malformed")
         if not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", str(p["id"])) or not re.fullmatch(r"[a-z-]{0,20}", str(p["kind"])):
             raise Refused("variorum piece id or kind malformed (ids only)")
-        if any(not isinstance(p[k], int) or isinstance(p[k], bool) or p[k] < 1 for k in ("versions", "pages")) \
-                or p["pages"] > p["versions"]:
+        if any(not isinstance(p[k], int) or isinstance(p[k], bool) or p[k] < 1 for k in ("versions", "pages")):
             raise Refused("variorum piece counts malformed")
 
 
