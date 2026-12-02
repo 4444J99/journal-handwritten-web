@@ -719,6 +719,18 @@ def main() -> int:
     problems += len(committee_problems)
     print(f"committee: {len(committee_problems)} problem(s)")
 
+    # the author's profile text (#454): a report of facts; it fails only on an Instagram limit
+    # breach, a public-guard finding, or a file that cannot be read. No file: nothing to check.
+    profile_problems, profile_notes = [], []
+    if (ROOT / "tools" / "profile_check.py").is_file():
+        import profile_check
+        profile_problems, profile_notes = profile_check.run_check(ROOT)
+    for p in profile_problems:
+        print(f"PROFILE {p}  (python3 tools/profile_check.py)")
+    problems += len(profile_problems)
+    print(f"profile: {len(profile_problems)} problem(s)"
+          + (" (no profile text yet)" if profile_notes == ["no profile text yet"] else ""))
+
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
 

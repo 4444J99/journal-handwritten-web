@@ -102,3 +102,16 @@ test('the committed file lists docs/decisions.md as a source', () => {
   assert.equal(d.sources.decisions, 'docs/decisions.md');
   assert.ok(d.items.some(it => it.source.kind === 'decisions'));
 });
+
+test('a decided ask with a tool (#454): the profile entry has its Copy command and a dated source', () => {
+  const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'studio/data/waiting.json'), 'utf8'));
+  assert.deepEqual(WL.validate(d), []);
+  const it = d.items.find(i => i.source.kind === 'decided' && i.ask === 'Profile Name, Bio and Links');
+  assert.ok(it, 'the profile ask is listed');
+  assert.equal(it.issue, 253);
+  assert.ok(it.where.some(w => w.kind === 'command' && w.command === 'python3 tools/profile_check.py'));
+  assert.equal(WL.controlLabel(it.where[0]), 'Copy command');
+  assert.ok(it.where.some(w => w.kind === 'sheet' && w.path === 'docs/profile.md'));
+  assert.equal(WL.sourceLabel(it), 'docs/decisions.md, ' + it.source.date);
+  assert.ok(WL.filterItems(d.items, 'command').includes(it));
+});
