@@ -591,6 +591,32 @@ def quoted_on(inp: Inputs, page_id: str) -> list[str]:
     return prosody.page_quoted_sources(inp.canon, inp.reviews, page_id)
 
 
+def quoted_passages(inp: Inputs, page_id: str) -> list[dict]:
+    """Each copied-passage marker with its source and source-line geometry.
+
+    Coordinates are the canonical line ids (page-block-line), the ones the Studio uses.  A missing
+    box is explicit rather than inferred: only source geometry may define a crop.
+    """
+    out = []
+    for lines in page_blocks(inp, page_id):
+        for ln in lines:
+            text, _ = line_text(inp, ln)
+            for match in re.finditer(r"\[\[quoted passage:\s*([^\]]*?)\s*\]\]", text):
+                source = match.group(1).split(";", 1)[0].strip()
+                if source:
+                    out.append({"source": source, "line": ln["id"], "box": line_box(ln)})
+    return out
+
+
+def line_box(ln: dict) -> list[float] | None:
+    """The line's source geometry ([x0, y0, x1, y1] on the page, 0..1) from the canonical record, or None."""
+    geo = ln.get("geometry") or {}
+    box = geo.get("studioBox") if geo.get("status", "available") == "available" else None
+    if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) for v in box)):
+        return None
+    return [float(v) for v in box]
+
+
 def quoted_choice(inp: Inputs, page_id: str) -> str | None:
     """The author's Studio decision quoted-<page> (its choice), or None when the export holds none."""
     doc = inp.db.get("decisions", {}).get(QUOTED_DECISION.format(page=page_id)) or {}
@@ -619,10 +645,12 @@ def quoted_pages(inp: Inputs) -> list[dict]:
     sources, flagged, the author's decision (or None) and whether the page is held."""
     out = []
     for i, pid in enumerate(inp.order):
-        src = quoted_on(inp, pid)
-        if src:
+        passages = quoted_passages(inp, pid)
+        if passages:
+            src = list(dict.fromkeys(p["source"] for p in passages))
             out.append({"n": i + 1, "page": pid, "id": inp.vf(pid), "sources": src, "flagged": pid in inp.flagged,
-                        "decision": quoted_choice(inp, pid), "held": quoted_hold(inp, pid) is not None})
+                        "passages": passages, "decision": quoted_choice(inp, pid),
+                        "held": quoted_hold(inp, pid) is not None})
     return out
 
 
