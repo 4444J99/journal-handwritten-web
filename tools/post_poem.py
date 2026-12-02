@@ -1430,10 +1430,14 @@ def update_release_list(src, pids, all_versions, withdrawals=(), write=True):
     path = src.release_path
     old = path.read_text() if path.exists() else ""
     cur = json.loads(old) if old.strip() else {"pieces": []}
+    previously_withdrawn = withdrawn_release_pieces(cur)
     cur["pieces"] = [p for p in dict.fromkeys(list(cur.get("pieces", [])) + pids) if p not in withdrawals]
-    if withdrawals:
+    restored = [p for p in dict.fromkeys(pids) if p in previously_withdrawn and p not in withdrawals]
+    if withdrawals or restored:
         changes = cur.setdefault("changes", [])
         recorded = datetime.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+        for pid in restored:
+            changes.append({"op": "reposted", "piece": pid, "recorded": recorded})
         for pid in withdrawals:
             changes.append({"op": "withdrawn", "piece": pid, "recorded": recorded})
     if all_versions:

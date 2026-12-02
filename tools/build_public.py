@@ -894,8 +894,12 @@ def main():
     res = build(a.out, want, pool_db=a.pool_db, accept_shared_scan=a.accept_shared_scan, webp=a.webp)
     print(f"released pieces: {len(want)}; pages: {len(res['pages'])}")
     if a.against:
-        drops = live_drops(a.against, a.out)
-        print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
+        try:
+            drops = live_drops(a.against, a.out)
+        except (OSError, ValueError) as e:
+            print(f"could not compare against {a.against}: {e}")
+        else:
+            print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
     scans = res.get("scans")
     if scans and scans.get("mapped"):
         print(f"  scans: {scans['mapped']} WebP files, {scans['jpg_bytes']} -> {scans['webp_bytes']} bytes (data/scans.json)")

@@ -80,9 +80,10 @@ unrelated Edition post becoming a silent takedown; `--force` does not authorize 
 Only when the author has approved a removal, name it explicitly with `--withdraw PIECE`. A
 successful posting run removes it from `release/public.json`'s current `pieces` and appends a
 dated `withdrawn` step to that file's `changes` history. A withdrawal already recorded there also
-satisfies the guard. The usual write boundary remains: a dry run changes no release file,
-`--no-pr` prints the intended change, and the real run writes it only after the public branch is
-pushed and its pull request exists.
+satisfies the guard. A later successful post of that piece appends a dated `reposted` step, which
+ends the exemption; a subsequent omission of the live piece needs a fresh `--withdraw`. The usual
+write boundary remains: a dry run changes no release file, `--no-pr` prints the intended change,
+and the real run writes it only after the public branch is pushed and its pull request exists.
 
 For a read-only preview, compare any ordinary public build with the current public clone:
 

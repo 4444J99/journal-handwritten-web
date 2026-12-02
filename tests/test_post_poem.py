@@ -1151,6 +1151,29 @@ class LivePieceDropGuardTests(Base):
         empty, _ = make_public(self.tmp / "empty")
         self.assertEqual(self.go("p001", public=empty), 0, self.out)
 
+    def test_repost_ends_the_withdrawal_exemption(self):
+        self.prepare()
+        (self.root / "site" / "index.html").write_text(build_public.SHELL)
+        clone = self.live_clone(["p003"])
+        src = post_poem.Source(self.root)
+        post_poem.update_release_list(src, ["p001"], set(), ["p003"], write=True)
+        self.assertIn("p003", post_poem.withdrawn_release_pieces(
+            json.loads((self.root / "release" / "public.json").read_text())))
+
+        post_poem.update_release_list(src, ["p003"], set(), [], write=True)
+        release = json.loads((self.root / "release" / "public.json").read_text())
+        self.assertIn("p003", release["pieces"])
+        self.assertEqual(release["changes"][-1]["op"], "reposted")
+        self.assertEqual(release["changes"][-1]["piece"], "p003")
+        self.assertRegex(release["changes"][-1]["recorded"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertNotIn("p003", post_poem.withdrawn_release_pieces(release))
+
+        # A later omission of the restored live piece must not ride the old withdrawal.
+        release["pieces"] = [p for p in release["pieces"] if p != "p003"]
+        (self.root / "release" / "public.json").write_text(json.dumps(release, indent=2) + "\n")
+        self.assertEqual(self.go("p001", public=clone), 2, self.out)
+        self.assertIn("live piece(s) missing from the new build: p003", self.out)
+
     def test_build_public_against_reports_drop_without_failure(self):
         against = self.tmp / "against"
         built = self.tmp / "built"
@@ -1158,6 +1181,20 @@ class LivePieceDropGuardTests(Base):
             (folder / "data").mkdir(parents=True)
             (folder / "data" / "j.json").write_text(json.dumps({"pages": [], "pieces": [{"id": p} for p in ids]}))
         self.assertEqual(build_public.live_drops(against, built), ["p001"])
+
+        bad = self.tmp / "bad-against"
+        (bad / "data").mkdir(parents=True)
+        (bad / "data" / "j.json").write_text(json.dumps({"pieces": None}))
+        with self.assertRaises(ValueError):
+            build_public.piece_ids_from_site(bad)
+        buf = io.StringIO()
+        with mock.patch.object(sys, "argv", ["build_public.py", str(built), "--against", str(bad)]), \
+             mock.patch.object(build_public, "load_release", return_value={"pieces": []}), \
+             mock.patch.object(build_public, "build", return_value={"pages": [], "shared": {}, "font_error": None}), \
+             contextlib.redirect_stdout(buf):
+            build_public.main()
+        self.assertIn("could not compare against", buf.getvalue())
+        self.assertIn("has no valid pieces list", buf.getvalue())
 
 
 class RealRunTests(Base):
