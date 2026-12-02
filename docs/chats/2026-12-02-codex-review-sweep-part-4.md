@@ -39,6 +39,7 @@
   - `hundred_goal` refuses boolean stack indices.
 - A third review round (Claude cloud worker) on head 4a0aa73. It merged main (conflicts only in the chats index and the `studio/index.html` checksum shard) and answered Codex's one finding and CodeRabbit's two on that head:
   - `tools/tei_emit.py`: words the child adds after the parent's last word now follow any child-only mark lines there, on a child-only line of their own, so parent `one` against child `one / *** / two` reads `one *** two` in the `<rdg>` witness. Four new cases in `test_mark_lines_keep_their_place_around_changed_words` fail on the old code.
+  - The adversarial review of 4a0aa73 reported the same trailing-insertion defect, also as parent `one two` against child `two / * * * / three`; that case is a test too. It also flagged the Status below, which now names the open gate.
   - CodeRabbit's U+0615 and punctuation-only findings were already fixed at 4a0aa73: `SMALL HIGH TAH` is in `NON_VOWEL_MARKS`, `tests/test_translation_audio.py` checks it, and `orphan_marks` gives a repunctuate for two punctuation-only pieces.
 
 ## Author decisions
@@ -51,4 +52,4 @@
 
 ## Status
 
-Fixes complete for issue #470; awaiting the cross-vendor review of the pull request.
+Every known finding on PR #476 is fixed at the head after c056233. The PR waits for a cross-vendor review of that head: a clean CodeRabbit review or a `claude-review-state` with no unresolved findings, since Codex's review does not count on a `codex/` branch.
