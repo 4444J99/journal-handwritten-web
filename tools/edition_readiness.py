@@ -78,6 +78,26 @@ def read_collection(folder: Path) -> dict:
     return docs
 
 
+# Written by studio-cf/export_db.py into a full export's README (FULL_EXPORT_MARK there).
+FULL_EXPORT_MARK = "Full export: every collection was read; a count of 0 means the collection was empty."
+
+
+def declared_empty(export: Path, collection: str) -> bool:
+    """True when `export` is a full export whose README records `collection` with 0 documents.
+    A README without FULL_EXPORT_MARK (older exports, partial or delta snapshots) declares
+    nothing: its 0 rows may mean "not included", so older exports still supply the collection."""
+    readme = export / "README.md"
+    if (export / collection).is_dir() or not readme.is_file():
+        return False
+    try:
+        text = readme.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    if FULL_EXPORT_MARK not in text:
+        return False
+    return re.search(rf"^\|\s*{re.escape(collection)}\s*\|\s*0\s*\|\s*$", text, re.M) is not None
+
+
 def load_layered(exports: Path, piece_ids: set) -> tuple[dict, dict]:
     """-> (db, {collection: export folder name or None}). Each collection from the newest export holding it."""
     dirs = export_dirs(exports)
@@ -85,15 +105,7 @@ def load_layered(exports: Path, piece_ids: set) -> tuple[dict, dict]:
         raise pp.Stop(f"no studio export under {exports}: no folder there holds any of {', '.join(pp.COLLECTIONS)}")
     db, origin = {}, {}
     for c in pp.COLLECTIONS:
-        src = None
-        for d in reversed(dirs):
-            readme = d / "README.md"
-            declared_empty = False
-            if readme.is_file():
-                declared_empty = re.search(rf"^\|\s*{re.escape(c)}\s*\|\s*0\s*\|$", readme.read_text(encoding="utf-8"), re.M) is not None
-            if (d / c).is_dir() or declared_empty:
-                src = d
-                break
+        src = next((d for d in reversed(dirs) if (d / c).is_dir() or declared_empty(d, c)), None)
         origin[c] = src.name if src else None
         if src is not None and c == "release":
             pp.check_export_names(src, piece_ids)
@@ -144,14 +156,18 @@ def assess(src, db, pid):
     batch_ok, batch_detail = pp.gate_filed(db, pid)
     findings, scan_error = [], None
     try:
-        idx, _, _ = pp.select_versions(src, db, pid, False)
+        # the publisher's selection (post_poem.main): a piece in release/public.json
+        # `all_versions` publishes its whole stack, so its stale reviews and cut-ups count too
+        idx = (list(range(len(src.pieces[pid]["V"]))) if pid in src.all_versions
+               else pp.select_versions(src, db, pid, False)[0])
         _, _, stale_ids = pp.load_corrections(src, db, pid, idx)
         stale = len(stale_ids)
         cut_ok, cut_detail = pp.gate_cut_up(src, db, pid, idx)
         findings = pp.shared_scan(src, db, pid, idx, set(src.public), set())
     except pp.Stop as e:
         scan_error = str(e)
-        stale, cut_ok, cut_detail = 0, False, str(e)
+        # one Stop is one blocker: it is counted under scan_error, not again as a cut-up failure
+        stale, cut_ok, cut_detail = 0, True, None
     stops = sorted({f["id"] for f in findings if f["status"] == "stop"})
     accepts = sorted({f["id"] for f in findings if f["status"] == "needs-accept"})
     row = dict(
