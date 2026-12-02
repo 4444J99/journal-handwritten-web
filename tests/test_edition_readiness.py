@@ -106,7 +106,7 @@ class Gates(Fixture):
         r = self.rows(pieces=["p001"])[0]["p001"]
         self.assertTrue(r["pool_ok"] and r["batch_ok"])
         self.assertEqual((r["verified"], r["stale"], r["blockers"]), (r["total"], 0, 0))
-        self.assertEqual(r["next"], "run python3 tools/post_poem.py p001 --dry-run")
+        self.assertEqual(r["next"], "run python3 tools/post_poem.py p001 --db EXPORT_DIR --dry-run")
 
     def test_corrected_counts_as_verified(self):
         e = "e-2026-11-15"

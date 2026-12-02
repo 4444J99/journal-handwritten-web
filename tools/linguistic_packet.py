@@ -117,6 +117,11 @@ def is_boundary(text: str, i: int) -> bool:
         return False
     if ord(before) == 0x200D:
         return False
+    # Indic viramas join the following consonant into the same extended
+    # grapheme cluster (GB9c).  Unicode names are a stdlib, script-neutral
+    # way to cover the viramas accepted by this language-agnostic format.
+    if "VIRAMA" in unicodedata.name(before, ""):
+        return False
     if _regional(before) and _regional(after):
         run = 0
         j = i - 1
@@ -197,10 +202,15 @@ def private_destination(path) -> Path:
     path = Path(os.path.abspath(os.path.expanduser(str(path))))
     if any(part.casefold() in FORBIDDEN_OUTPUT_PARTS for part in path.parts):
         raise Invalid("packets hold poem text: write them outside site, studio, release, dist or public")
-    if path.exists() or path.is_symlink():
-        raise Invalid("destination already exists; choose a new private path")
     if not path.parent.is_dir():
         raise Invalid("destination directory does not exist")
+    # Resolve the existing parent before applying the public-output rule;
+    # otherwise an innocently named symlink can point into site/public.
+    resolved = path.parent.resolve(strict=True) / path.name
+    if any(part.casefold() in FORBIDDEN_OUTPUT_PARTS for part in resolved.parts):
+        raise Invalid("packets hold poem text: write them outside site, studio, release, dist or public")
+    if path.exists() or path.is_symlink():
+        raise Invalid("destination already exists; choose a new private path")
     return path
 
 

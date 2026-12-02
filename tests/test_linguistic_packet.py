@@ -74,6 +74,7 @@ class GraphemeBoundaryTests(unittest.TestCase):
         self.assertFalse(lp.is_boundary("각", 2))
         self.assertFalse(lp.is_boundary("각", 1))
         self.assertTrue(lp.is_boundary("각ᄀ", 1))
+        self.assertFalse(lp.is_boundary("क्ष", 2))
 
 
 class VerifyTests(unittest.TestCase):
@@ -186,6 +187,14 @@ class RepositoryPacketTests(unittest.TestCase):
         existing.write_text("{}")
         with self.assertRaises(lp.Invalid):
             lp.private_destination(existing)
+
+    def test_private_destination_resolves_symlinked_parent(self):
+        public = self.dir / "public"
+        public.mkdir()
+        alias = self.dir / "alias"
+        alias.symlink_to(public, target_is_directory=True)
+        with self.assertRaises(lp.Invalid):
+            lp.private_destination(alias / "packet.json")
 
     def test_cli_round_trip(self):
         config = self.dir / "config.json"

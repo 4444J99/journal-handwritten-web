@@ -159,6 +159,19 @@ class GuardTest(unittest.TestCase):
     def test_no_change_passes(self):
         self.assertEqual(self.repo.guard(), [])
 
+    def test_committed_then_deleted_disclosure_is_still_found(self):
+        self.repo.write("docs/transient.md", "temporary " + HOME + "\n")
+        self.repo.commit("temporary file")
+        (self.repo.root / "docs" / "transient.md").unlink()
+        self.repo.commit("remove temporary file")
+        self.assertIn("local-path", {r for _, r, _ in self.repo.guard()})
+
+    def test_json_escaped_windows_path_is_found(self):
+        value = "C:" + chr(92) + "Users" + chr(92) + "someone" + chr(92) + "notes.txt"
+        self.repo.write("docs/config.json", json.dumps({"path": value}))
+        self.repo.commit("configuration")
+        self.assertIn("local-path", {r for _, r, _ in self.repo.guard()})
+
     # ---------------------------------------------------------- image-metadata
 
     def test_image_metadata(self):

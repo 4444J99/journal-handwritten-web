@@ -84,7 +84,7 @@ NOTES_BACKUP_RE = re.compile(r'"format"\s*:\s*"versforms-notes-backup"')
 LOCAL_PATH_RE = re.compile(
     r"(?:/Volume[s]/(?=[A-Za-z0-9])|/User[s]/[A-Za-z0-9._-]+|/hom[e]/[A-Za-z0-9._-]+/|/private/va[r]/|/va[r]/folders/"
     r"|/workspac[e]/(?=[A-Za-z0-9])"
-    r"|\b[A-Za-z]:\\User[s]\\|file:/{2,3}(?=[A-Za-z/]))[^\s\"'`<>)\]]*")
+    r"|\b[A-Za-z]:(?:\\\\|\\)User[s](?:\\\\|\\)|file:/{2,3}(?=[A-Za-z/]))[^\s\"'`<>)\]]*")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 # no-reply and documentation addresses name no one
 NOREPLY_RE = re.compile(r"(?:^|[.+])no-?reply@|@users\.noreply\.github\.com$|@example\.(?:com|org|net)$", re.I)
@@ -135,9 +135,6 @@ def changed_files(root, base):
         status = parts[i]
         if status[0] in "RC":
             old, new = parts[i + 1], parts[i + 2]
-            if status[0] == "R" and status[1:] == "100":
-                i += 3
-                continue  # a pure rename adds nothing
             files[new] = old
             i += 3
         else:
@@ -207,25 +204,30 @@ class Corpus:
         posted = _read_json(root / "release" / "facsimile" / "posted.json", {"posted": {}})
         if not isinstance(rel, dict) or not isinstance(posted, dict):
             raise Stop("release/public.json or release/facsimile/posted.json is not an object")
-        released = set(rel.get("pieces") or []) | set(rel.get("all_versions") or [])
+        released = set(rel.get("pieces") or [])
+        all_versions = set(rel.get("all_versions") or [])
         posted_pages = set((posted.get("posted") or {}))
         flagged = {f.get("page") for f in review.get("flagged") or [] if isinstance(f, dict)}
 
         versions = {v["id"]: v for v in canon.get("versions") or []}
-        block_pieces, piece_flagged = {}, {}
+        block_pieces, piece_flagged, released_blocks = {}, {}, set()
         for pc in canon.get("pieces") or []:
-            for vid in pc.get("versionIds") or []:
+            vids = list(pc.get("versionIds") or [])
+            public_vids = vids if pc.get("id") in all_versions else vids[:1]
+            for vid in vids:
                 for m in (versions.get(vid) or {}).get("members") or []:
                     if m.get("pageId") in flagged:
                         piece_flagged[pc["id"]] = True
                     for bid in m.get("blockIds") or []:
                         block_pieces.setdefault(bid, set()).add(pc["id"])
+                        if pc.get("id") in released and vid in public_vids:
+                            released_blocks.add(bid)
         reviews = (canon.get("reviews") or {}).get("current") or {}
         self.index = {}
         for ln in canon.get("lines") or []:
             pieces = sorted(block_pieces.get(ln.get("blockId"), ()))
             page = ln.get("pageId")
-            is_released = (any(p in released for p in pieces) or page in posted_pages)
+            is_released = (ln.get("blockId") in released_blocks or page in posted_pages)
             is_flagged = page in flagged or any(piece_flagged.get(p) for p in pieces)
             if is_released and not is_flagged:
                 continue
@@ -449,11 +451,39 @@ def guard(root, base=None):
         if text is None:
             continue
         old_text = as_text(base_blob(root, base_sha, old_path))
+        # A rename changes the policy context.  Recheck all destination text
+        # when its basename or corpus exemption changed.
+        if old_path and old_path != path and (Path(old_path).name != name or old_path.startswith(TEXT_HOMES) != path.startswith(TEXT_HOMES)):
+            old_text = None
         json_file = ext == ".json"
         home = path.startswith(TEXT_HOMES)
         for n, line in added_lines(text, old_text):
             findings.extend(check_text_line(f"{path}:{n}", line, corpus=corpus, credit=credit, base_paths=base_paths,
                                             json_file=json_file, text_home=home))
+    # A net diff cannot show a disclosure committed and then deleted. Inspect
+    # paths absent from the final tree at the commit that carried them.
+    for sha in reversed(git(root, "rev-list", f"{base_sha}..HEAD").splitlines()):
+        for path in git(root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", sha).splitlines():
+            if (root / path).exists():
+                continue
+            blob = base_blob(root, sha, path)
+            if blob is None:
+                continue
+            ext, name = Path(path).suffix.lower(), Path(path).name
+            where = f"commit:{sha[:12]}:{path}"
+            if ext in RAW_PHOTO_EXTS or (ext in IMAGE_EXTS and CAMERA_NAME_RE.match(name)):
+                findings.append((where + ":0", "raw-photo", "a restricted image was committed and later removed"))
+            if ext in IMAGE_EXTS:
+                meta = image_metadata(name, blob)
+                if meta:
+                    findings.append((where + ":0", "image-metadata", "a restricted image was committed and later removed"))
+                continue
+            text = as_text(blob)
+            if text is not None:
+                for n, line in added_lines(text, None):
+                    findings.extend(check_text_line(f"{where}:{n}", line, corpus=corpus, credit=credit,
+                                                    base_paths=base_paths, json_file=ext == ".json",
+                                                    text_home=path.startswith(TEXT_HOMES)))
     msgs = commit_messages(root, base_sha)
     for sha, body in msgs:
         for n, line in enumerate(body.splitlines(), 1):

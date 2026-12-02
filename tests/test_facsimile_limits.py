@@ -328,6 +328,14 @@ class Checks(unittest.TestCase):
         self.assertFalse(gate.check_scale(["s_01.jpg"], [dict(ok, backdrop=[100, 201])])[0])
         self.assertFalse(gate.check_scale(["s_01.jpg"], [dict(ok, drawn=[True, 1])])[0])   # not a size
         self.assertFalse(gate.check_scale(["s_01.jpg", "s_02.jpg"], [dict(ok, slide="s_02.jpg")])[0])  # no full page
+        ten = [f"s_{i:02d}.jpg" for i in range(1, 11)]
+        self.assertFalse(gate.check_scale(ten, [ok])[0])  # both half-page slides need geometry
+
+    def test_truncated_jpeg_does_not_pass_slide_size(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "broken.jpg"
+            p.write_bytes(jpeg(gate.SLIDE_SIZE)[:-20])
+            self.assertFalse(gate.check_slide_size([p])[0])
 
     def test_tag_count_reads_tags_and_caption(self):
         self.assertTrue(gate.check_tag_count(["#a"] * 5, "")[0])
