@@ -198,7 +198,9 @@ records the gate reads, all of them the author's:
 
 The 32 flagged pages stay held until the author rules on them (issue #207, open decision:
 post, withhold, or remove from the public repository). `tools/flagged_review.py sheet` builds
-the review sheet for that ruling (see `docs/facsimile.md`, "Flagged pages"). Do not record a page
+the review sheet for that ruling, and `tools/flagged_review.py apply CHOICES.json --db EXPORT`
+turns his saved choices into a Studio import pack and a removal plan, as a dry run unless
+`--write` (see `docs/facsimile.md`, "Carrying the choices into the Studio"). Do not record a page
 as posted to skip it: `posted.json` is a record of what was posted. Every change above appears
 in the next export and takes effect on the next `queue` run.
 
