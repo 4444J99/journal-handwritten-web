@@ -136,6 +136,32 @@ class Fixture(unittest.TestCase):
         for p in ("a2", "a5", "a6"):
             self.assertEqual(r[p]["released"], [], p)
 
+    def test_public_piece_releases_only_its_top_version(self):
+        # q3's stack is [an earlier draft on a5, the top on a3-a4]: post_poem
+        # publishes reader.top, so a5 carries no release.
+        path = self.root / "source" / "canonical.json"
+        canon = json.loads(path.read_text(encoding="utf-8"))
+        canon["versions"].append(version("q3-a5", "q3", "a5"))
+        canon["pieces"] = [{"id": "q3", "versionIds": ["q3-a5", "q3-a3"], "reader": {"id": "q3", "top": 1}}]
+        _w(path, canon)
+        r = rows_by_page(self.root)
+        self.assertEqual(r["a3"]["released"], ["public: q3"])
+        self.assertEqual(r["a4"]["released"], ["public: q3"])
+        self.assertEqual(r["a5"]["released"], [])
+
+    def test_public_pages_are_counted_per_piece(self):
+        # q3's draft sits on a5 with q4's published version: a5 is public for q4 only.
+        path = self.root / "source" / "canonical.json"
+        canon = json.loads(path.read_text(encoding="utf-8"))
+        canon["versions"].append(version("q3-a5", "q3", "a5"))
+        canon["pieces"] = [{"id": "q3", "versionIds": ["q3-a5", "q3-a3"], "reader": {"id": "q3", "top": 1}},
+                           {"id": "q4", "versionIds": ["q4-a5"], "reader": {"id": "q4", "top": 0}}]
+        _w(path, canon)
+        _w(self.root / "release" / "public.json", {"pieces": ["q3", "q4"]})
+        r = rows_by_page(self.root)
+        self.assertEqual(r["a5"]["released"], ["public: q4"])
+        self.assertEqual(r["a3"]["released"], ["public: q3"])
+
     def test_thumbnails_only_for_released_pages(self):
         self.assertEqual({p for p, r in self.rows.items() if r["thumb"]}, {"a1", "a3", "a4"})
         md = nm.build(self.root)["C.md"]

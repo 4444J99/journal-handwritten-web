@@ -511,5 +511,26 @@ class ApplyAndReport(unittest.TestCase):
         self.assertFalse(re.search(re.escape(NEW), (open_dir / "caption.txt").read_text(encoding="utf-8")))
 
 
+class ReportExitStatus(unittest.TestCase):
+    """`report` fails when a package could not be read (Codex 4758863931 on #296): an
+    interrupted build must not summarize as a clean, current result."""
+
+    def run_report(self, rep):
+        from unittest import mock
+        out = io.StringIO()
+        with mock.patch.object(cx, "report", return_value=rep), redirect_stdout(out):
+            code = cx.main(["report"])
+        return code, out.getvalue()
+
+    def test_unreadable_package_fails_the_report(self):
+        code, out = self.run_report({"pieces": {}, "problems": [], "unreadable_packages": ["posts/x/vf-0001"]})
+        self.assertEqual(code, 1)
+        self.assertIn("PACKAGE  posts/x/vf-0001", out)
+
+    def test_clean_report_passes(self):
+        code, out = self.run_report({"pieces": {}, "problems": [], "unreadable_packages": []})
+        self.assertEqual(code, 0, out)
+
+
 if __name__ == "__main__":
     unittest.main()

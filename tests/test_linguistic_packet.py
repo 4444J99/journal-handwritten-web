@@ -74,6 +74,26 @@ class GraphemeBoundaryTests(unittest.TestCase):
         self.assertFalse(lp.is_boundary("각", 2))
         self.assertFalse(lp.is_boundary("각", 1))
         self.assertTrue(lp.is_boundary("각ᄀ", 1))
+        self.assertFalse(lp.is_boundary("क्ष", 2))
+        # a word-final virama before a space or punctuation ends its cluster
+        self.assertTrue(lp.is_boundary("वाक् शक्ति", 4))
+        self.assertTrue(lp.is_boundary("वाक्,", 4))
+        # an independent vowel after a virama starts a new cluster
+        self.assertTrue(lp.is_boundary("क्अ", 2))
+        # the conjunct rule needs a consonant before the virama too
+        self.assertTrue(lp.is_boundary("अ्क", 2))
+        # ZWNJ ends a conjunct: क्\u200cष is two clusters
+        self.assertTrue(lp.is_boundary("क्\u200cष", 3))
+        self.assertTrue(lp.is_boundary("क्\u200cक", 3))
+        self.assertFalse(lp.is_boundary("क्\u200cक", 2))
+        # ZWJ is Indic_Conjunct_Break=Extend and keeps the conjunct
+        self.assertFalse(lp.is_boundary("क्\u200dष", 3))
+        # only the six InCB=Linker viramas join conjuncts (ICU: அக்கா -> 1, 3, 5)
+        self.assertEqual([i for i in range(1, 5) if lp.is_boundary("அக்கா", i)], [1, 3])
+        self.assertTrue(lp.is_boundary("ਕ੍ਕ", 2))   # Gurmukhi
+        self.assertTrue(lp.is_boundary("ಕ್ಕ", 2))   # Kannada
+        self.assertFalse(lp.is_boundary("ক্ষ", 2))  # Bengali
+        self.assertFalse(lp.is_boundary("క్క", 2))  # Telugu
 
 
 class VerifyTests(unittest.TestCase):
@@ -186,6 +206,14 @@ class RepositoryPacketTests(unittest.TestCase):
         existing.write_text("{}")
         with self.assertRaises(lp.Invalid):
             lp.private_destination(existing)
+
+    def test_private_destination_resolves_symlinked_parent(self):
+        public = self.dir / "public"
+        public.mkdir()
+        alias = self.dir / "alias"
+        alias.symlink_to(public, target_is_directory=True)
+        with self.assertRaises(lp.Invalid):
+            lp.private_destination(alias / "packet.json")
 
     def test_cli_round_trip(self):
         config = self.dir / "config.json"

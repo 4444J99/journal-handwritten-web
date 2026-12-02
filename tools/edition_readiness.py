@@ -78,6 +78,26 @@ def read_collection(folder: Path) -> dict:
     return docs
 
 
+# Written by studio-cf/export_db.py into a full export's README (FULL_EXPORT_MARK there).
+FULL_EXPORT_MARK = "Full export: every collection was read; a count of 0 means the collection was empty."
+
+
+def declared_empty(export: Path, collection: str) -> bool:
+    """True when `export` is a full export whose README records `collection` with 0 documents.
+    A README without FULL_EXPORT_MARK (older exports, partial or delta snapshots) declares
+    nothing: its 0 rows may mean "not included", so older exports still supply the collection."""
+    readme = export / "README.md"
+    if (export / collection).is_dir() or not readme.is_file():
+        return False
+    try:
+        text = readme.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    if FULL_EXPORT_MARK not in text:
+        return False
+    return re.search(rf"^\|\s*{re.escape(collection)}\s*\|\s*0\s*\|\s*$", text, re.M) is not None
+
+
 def load_layered(exports: Path, piece_ids: set) -> tuple[dict, dict]:
     """-> (db, {collection: export folder name or None}). Each collection from the newest export holding it."""
     dirs = export_dirs(exports)
@@ -85,11 +105,11 @@ def load_layered(exports: Path, piece_ids: set) -> tuple[dict, dict]:
         raise pp.Stop(f"no studio export under {exports}: no folder there holds any of {', '.join(pp.COLLECTIONS)}")
     db, origin = {}, {}
     for c in pp.COLLECTIONS:
-        src = next((d for d in reversed(dirs) if (d / c).is_dir()), None)
+        src = next((d for d in reversed(dirs) if (d / c).is_dir() or declared_empty(d, c)), None)
         origin[c] = src.name if src else None
         if src is not None and c == "release":
             pp.check_export_names(src, piece_ids)
-        db[c] = read_collection(src / c) if src else {}
+        db[c] = read_collection(src / c) if src and (src / c).is_dir() else {}
     return db, origin
 
 
@@ -132,14 +152,22 @@ def line_counts(src, db, pid):
 def assess(src, db, pid):
     """One row of the report for piece `pid`. Only ids, counts and gate details."""
     pool = pp.pool_of(db, pid)
-    verified, total, stale = line_counts(src, db, pid)
+    verified, total, _ = line_counts(src, db, pid)
     batch_ok, batch_detail = pp.gate_filed(db, pid)
     findings, scan_error = [], None
     try:
-        idx, _, _ = pp.select_versions(src, db, pid, False)
+        # the publisher's selection (post_poem.main): a piece in release/public.json
+        # `all_versions` publishes its whole stack, so its stale reviews and cut-ups count too
+        idx = (list(range(len(src.pieces[pid]["V"]))) if pid in src.all_versions
+               else pp.select_versions(src, db, pid, False)[0])
+        _, _, stale_ids = pp.load_corrections(src, db, pid, idx)
+        stale = len(stale_ids)
+        cut_ok, cut_detail = pp.gate_cut_up(src, db, pid, idx)
         findings = pp.shared_scan(src, db, pid, idx, set(src.public), set())
     except pp.Stop as e:
         scan_error = str(e)
+        # one Stop is one blocker: it is counted under scan_error, not again as a cut-up failure
+        stale, cut_ok, cut_detail = 0, True, None
     stops = sorted({f["id"] for f in findings if f["status"] == "stop"})
     accepts = sorted({f["id"] for f in findings if f["status"] == "needs-accept"})
     row = dict(
@@ -154,6 +182,8 @@ def assess(src, db, pid):
         scan_stop=stops,
         scan_accept=accepts,
         scan_error=scan_error,
+        cut_ok=cut_ok,
+        cut_detail=cut_detail,
         edition_page=(src.site / "edition" / f"{pid}.html").is_file(),
         public=pid in src.public,
     )
@@ -171,6 +201,7 @@ def blockers(row) -> int:
     n += 0 if row["batch_ok"] else 1
     n += 1 if (row["scan_stop"] or row["scan_error"]) else 0
     n += 1 if row["scan_accept"] else 0
+    n += 0 if row["cut_ok"] else 1
     return n
 
 
@@ -198,9 +229,11 @@ def next_action(row) -> str:
         return "shared scan: writing of non-Series piece(s) is visible in the scan: " + ", ".join(row["scan_stop"])
     if row["scan_accept"]:
         return "author: accept the shared scan (post_poem.py --accept-shared-scan " + ",".join(row["scan_accept"]) + ")"
+    if not row["cut_ok"]:
+        return "resolve the cut-up source gate: " + row["cut_detail"]
     if row["public"]:
         return "none: already public"
-    return f"run python3 tools/post_poem.py {row['piece']} --dry-run"
+    return f"run python3 tools/post_poem.py {row['piece']} --db EXPORT_DIR --dry-run"
 
 
 def sort_key(row):

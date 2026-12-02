@@ -158,6 +158,11 @@ def render(data):
     return json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
 
 
+# tools/edition_readiness.py reads a `| name | 0 |` row as "empty in the database" only
+# when the README carries this line; partial snapshots (delta exports) do not.
+FULL_EXPORT_MARK = "Full export: every collection was read; a count of 0 means the collection was empty."
+
+
 def readme_text(docs, date):
     lines = [
         f"# Review studio database export — {date}",
@@ -169,7 +174,8 @@ def readme_text(docs, date):
     ]
     for c in COLLECTIONS:
         lines.append(f"| {c} | {len(docs[c])} |")
-    lines += ["", "Empty collections have no folder. Use this as the input for `import_export.py` (`--dry-run` first).", ""]
+    lines += ["", FULL_EXPORT_MARK,
+              "Empty collections have no folder. Use this as the input for `import_export.py` (`--dry-run` first).", ""]
     return "\n".join(lines)
 
 

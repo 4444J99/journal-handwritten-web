@@ -46,6 +46,7 @@ class TextMeasures(unittest.TestCase):
     def test_han_and_hangul(self):
         self.assertEqual(self.counts("你好"), (2, 2, 2))
         self.assertEqual(self.counts("안녕"), (2, 1, 2))
+        self.assertEqual(self.counts("안녕"), self.counts(__import__("unicodedata").normalize("NFD", "안녕")))
         self.assertEqual(self.counts("日本へ"), (3, 3, 3))       # two Han words and the rest of the token
 
     def test_abugida_clusters_join_conjuncts(self):
@@ -58,10 +59,39 @@ class TextMeasures(unittest.TestCase):
         self.assertEqual(self.counts("سلام"), (1, 1, 4))          # unvocalised: the long vowel only
         self.assertEqual(self.counts("كتب"), (2, 1, 3))           # no vowel shown: half the letters, rounded up
         self.assertEqual(self.counts("שלום"), (1, 1, 4))
+        self.assertEqual(self.counts("שׁקט"), self.counts("שקט"))  # shin dot is not a vowel
+        self.assertEqual(self.counts("كْتب"), self.counts("كتب"))  # sukun is not a vowel
+        self.assertEqual(self.counts("كّتب"), self.counts("كتب"))  # shadda is not a vowel
+        self.assertEqual(self.counts("בּת"), self.counts("בת"))    # dagesh is not a vowel
+
+    def test_abjad_vowel_marks_across_scripts(self):
+        # each letter carries one vowel mark: one syllable per letter
+        self.assertEqual(self.counts("\u05d7\u05b2\u05db\u05b8\u05dd")[0], 2)  # Hebrew hataf patah, qamats
+        self.assertEqual(self.counts("\u05d0\u05b1\u05d1\u05b3")[0], 2)        # hataf segol, hataf qamats
+        self.assertEqual(self.counts("\u0712\u0730" * 3)[0], 3)                 # Syriac pthaha above
+        self.assertEqual(self.counts("\u0712\u073c\u0712\u0736")[0], 2)       # Syriac hbasa-esasa, rbasa
+        self.assertEqual(self.counts("\u0784\u07a6\u0784\u07aa\u0784\u07a8")[0], 3)  # Thaana fili
+        self.assertEqual(self.counts("\u0800\u0823\u0801\u0827")[0], 2)       # Samaritan vowel signs
+        self.assertEqual(self.counts("\u0784\u07b0\u0784")[0], 1)              # Thaana sukun: unvocalised
+        for mark in "\u05b1\u05b2\u05b3\u05bb\u0730\u0733\u07a6\u0823\u085a\u064e\u0670":
+            self.assertTrue(ta.is_abjad_vowel_mark(mark), hex(ord(mark)))
+        for mark in "\u05c1\u05c2\u05bc\u05bd\u05bf\u0591\u0651\u0652\u0654\u07b0\u0741\u0742\u085b":
+            self.assertFalse(ta.is_abjad_vowel_mark(mark), hex(ord(mark)))
+
+    def test_quranic_pause_annotation_and_honorific_marks_are_not_vowels(self):
+        marks = ("\u0610\u0611\u0612\u0613\u0614\u0615\u0617\u06e4\u0898\u08cc\u08cd"
+                 "\u08d4\u08d5\u08d6\u08d7\u08da\u08db\u08dc\u08dd\u08de\u08df\u08e0\u08e1")
+        for mark in marks:
+            self.assertFalse(ta.is_abjad_vowel_mark(mark), hex(ord(mark)))
+            self.assertEqual(self.counts("\u0643\u062a\u0628" + mark)[0], 2, hex(ord(mark)))  # still unvocalised
+        self.assertEqual(self.counts("\u0628\u0615\u062a\u0628")[0], 2)
+        for mark in "\u064e\u064f\u0650\u0618\u0619\u061a":                     # fatha, damma, kasra, small forms
+            self.assertTrue(ta.is_abjad_vowel_mark(mark), hex(ord(mark)))
 
     def test_punctuation_and_marks_are_not_letters(self):
         self.assertEqual(self.counts("— , . !"), (0, 0, 0))
-        self.assertEqual(ta.clusters("é"), ["é"])
+        self.assertEqual(ta.clusters("é"), ["é"])
+        self.assertEqual(ta.clusters("q\u0301x"), ["q\u0301", "x"])   # no precomposed form: the mark joins its base
         self.assertEqual(ta.clusters("👍‍🔥"), ["👍‍🔥"])
 
     def test_systems(self):
@@ -101,6 +131,11 @@ class Alignment(unittest.TestCase):
     def test_stanzas_renumbered_in_translation_order(self):
         out = ta.align(self.record([(["L03"], "ab"), (["L01"], "ab")]), self.coords, self.source)
         self.assertEqual([o["stanza"] for o in out], [0, 1])
+
+    def test_return_to_an_earlier_stanza_is_a_new_run(self):
+        out = ta.align(self.record([(["L01"], "ab"), (["L03"], "ab"), (["L02"], "ab"), ([], "ab")]),
+                       self.coords, self.source)
+        self.assertEqual([o["stanza"] for o in out], [0, 1, 2, 2])
 
     def test_rtl_mirrors_box_and_profile(self):
         ltr = ta.align(self.record([(["L01"], "ab")]), self.coords, self.source)[0]

@@ -300,7 +300,9 @@ def main(argv=None):
                 cmd.append("--dry-run")
             else:
                 cmd += ["--public-repo", a.public_repo]
-            r = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
+            env = dict(os.environ, VERSFORMS_PUBLICATION_PIECE=pid,
+                       VERSFORMS_PUBLICATION_DATE=today)
+            r = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, env=env)
             if r.returncode != 0:
                 entry["action"], entry["reason"] = "failed", f"post_poem.py exit {r.returncode}: {(r.stderr or r.stdout).strip()[:300]}"
             elif a.dry_run:

@@ -159,6 +159,71 @@ class GuardTest(unittest.TestCase):
     def test_no_change_passes(self):
         self.assertEqual(self.repo.guard(), [])
 
+    def test_committed_then_deleted_disclosure_is_still_found(self):
+        self.repo.write("docs/transient.md", "temporary " + HOME + "\n")
+        self.repo.commit("temporary file")
+        (self.repo.root / "docs" / "transient.md").unlink()
+        self.repo.commit("remove temporary file")
+        self.assertIn("local-path", {r for _, r, _ in self.repo.guard()})
+
+    def test_base_file_edited_then_deleted_reports_only_what_the_branch_added(self):
+        notes = self.repo.root / "docs" / "notes.md"
+        notes.write_text(notes.read_text(encoding="utf-8") + "a harmless note\n", encoding="utf-8")
+        self.repo.commit("append a note")
+        notes.unlink()
+        self.repo.commit("remove the notes")
+        self.assertEqual([w for w, _, _ in self.repo.guard() if "notes.md" in w], [])
+
+    def test_renamed_then_deleted_file_compares_with_its_old_path(self):
+        notes = self.repo.root / "docs" / "notes.md"
+        moved = self.repo.root / "docs" / "kept" / "notes.md"
+        moved.parent.mkdir()
+        moved.write_text(notes.read_text(encoding="utf-8") + "a harmless note\n", encoding="utf-8")
+        notes.unlink()
+        self.repo.commit("move the notes")
+        moved.unlink()
+        self.repo.commit("remove the notes")
+        self.assertEqual([w for w, _, _ in self.repo.guard() if "notes.md" in w], [])
+
+    def test_disclosure_edited_out_of_a_kept_file_is_still_found(self):
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from " + HOME + "\n")
+        self.repo.commit("plan")
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from the repository\n")
+        self.repo.commit("drop the path")
+        found = [(w, r) for w, r, _ in self.repo.guard()]
+        self.assertTrue(any(w.startswith("commit:") and "docs/plan.md" in w and r == "local-path" for w, r in found), found)
+
+    def test_line_still_in_the_final_file_is_reported_once(self):
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from " + HOME + "\n")
+        self.repo.commit("plan")
+        self.repo.write("docs/plan.md", "# Plan\n\nbuilt from " + HOME + "\nmore\n")
+        self.repo.commit("more")
+        found = [w for w, r, _ in self.repo.guard() if r == "local-path"]
+        self.assertEqual(found, ["docs/plan.md:3"])
+
+    def test_private_export_committed_then_deleted_is_found(self):
+        self.repo.write("docs/notes.enex", "<en-export></en-export>\n")
+        self.repo.commit("export")
+        (self.repo.root / "docs" / "notes.enex").unlink()
+        self.repo.commit("remove export")
+        found = [(w, r) for w, r, _ in self.repo.guard()]
+        self.assertIn("private-export", {r for _, r in found})
+        self.assertTrue(all(w.startswith("commit:") for w, r in found if r == "private-export"))
+
+    def test_image_metadata_in_a_replaced_version_is_found(self):
+        self.repo.write("site/img/x.jpg", jpeg(exif=True))
+        self.repo.commit("image with metadata")
+        self.repo.write("site/img/x.jpg", jpeg())
+        self.repo.commit("strip the metadata")
+        found = [(w, r) for w, r, _ in self.repo.guard()]
+        self.assertTrue(any(w.startswith("commit:") and r == "image-metadata" for w, r in found), found)
+
+    def test_json_escaped_windows_path_is_found(self):
+        value = "C:" + chr(92) + "Users" + chr(92) + "someone" + chr(92) + "notes.txt"
+        self.repo.write("docs/config.json", json.dumps({"path": value}))
+        self.repo.commit("configuration")
+        self.assertIn("local-path", {r for _, r, _ in self.repo.guard()})
+
     # ---------------------------------------------------------- image-metadata
 
     def test_image_metadata(self):
@@ -235,6 +300,21 @@ class GuardTest(unittest.TestCase):
                                                        ("docs/essay.md:7", "unreleased-text")])
         self.assertEqual(got[0][2], "carries line pb-0-0 (q2, unreleased)")
         self.assertEqual(got[1][2], "carries line pc-0-0 (q3, flagged)")
+
+    def test_released_piece_publishes_its_top_version(self):
+        # q1's stack is [an earlier draft on pb, the top on pa]: post_poem
+        # publishes reader.top, so pa's line is public and pb's is not.
+        canon = canonical()
+        canon["pieces"] = [{"id": "q1", "versionIds": ["q1-pb-0", "q1-pa-0"], "reader": {"id": "q1", "top": 1}},
+                           {"id": "q3", "versionIds": ["q3-pc-0"]}]
+        canon["versions"].append({"id": "q1-pb-0", "pieceId": "q1",
+                                  "members": [{"pageId": "pb", "blockIds": ["pb-block-0"]}]})
+        canon["versions"] = [v for v in canon["versions"] if v["id"] != "q2-pb-0"]
+        self.repo.write("source/canonical.json", json.dumps(canon, indent=1))
+        self.repo.write("docs/essay.md", RELEASED + "\n" + UNRELEASED + "\n")
+        self.repo.commit("essay")
+        got = self.repo.guard()
+        self.assertEqual([(w, r) for w, r, _ in got if r == "unreleased-text"], [("docs/essay.md:2", "unreleased-text")])
 
     def test_unreleased_text_in_the_corpus_folders_passes(self):
         self.repo.write("site/data/j.json", json.dumps({"lines": [UNRELEASED, FLAGGED]}) + "\n")

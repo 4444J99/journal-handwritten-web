@@ -125,6 +125,48 @@ test('cutTopVersionId names V[top], not the last V entry', async () => {
   assert.equal(await f('p999'), null);
 });
 
+test('save snapshots method and order before awaiting the version lookup', async () => {
+  // Runs the real saveCut() with its collaborators stubbed. The version
+  // lookup is held open while the author switches method and moves a line;
+  // the record written must still describe the cut as it stood at save time.
+  const start = html.indexOf('async function saveCut()');
+  const end = html.indexOf('/* ------------------------------------------------------------ release */', start);
+  assert.ok(start >= 0 && end > start, 'saveCut not found in studio/index.html');
+  let release;
+  const lookup = new Promise(r => { release = r; });
+  const calls = [];
+  const c = vm.createContext({
+    Date, Math, Map,
+    CUT: { pieceId: 'p001', method: 'cut-up', order: ['a', 'x', 'b'], struck: new Set(), source: ['a', 'b'],
+           steps: [{ op: 'draw', line: 'x' }, { op: 'move', line: 'x', to: 1 }], msg: '' },
+    S: { items: [{ id: 'p001', g: 0 }] },
+    canWrite: () => true,
+    cutLineOwners: () => new Map([['a', 'p001'], ['b', 'p001'], ['x', 'p002']]),
+    cutUpSources: (kept, pid, ownerOf, method) => kept.map(id => ownerOf(id) === pid ? null : { piece: ownerOf(id), line: id }),
+    cutTopVersionId: () => lookup,
+    cutUpRecord: (pid, kept, src, at, opts) => ({ pid, kept, src, opts: JSON.parse(JSON.stringify(opts)) }),
+    cutUpOrderMode: steps => steps.length + ' steps',
+    nowISO: () => 't',
+    write: (kind, id, rec) => calls.push(rec),
+    renderCut: () => {},
+  });
+  vm.runInContext(html.slice(start, end) + '\nthis.saveCut = saveCut;', c);
+  const saving = c.saveCut();
+  c.CUT.method = 'erasure';
+  c.CUT.source.push('late');
+  c.CUT.steps[1].to = 0;
+  c.CUT.steps.push({ op: 'move', line: 'a', to: 2 });
+  c.CUT.order.push('late');
+  release('p001-top');
+  await saving;
+  assert.equal(calls.length, 1);
+  const rec = calls[0];
+  assert.equal(rec.opts.method, 'cut-up');
+  assert.equal(rec.opts.sourceVersion, 'p001-top');
+  assert.deepEqual(rec.opts.order, { source: ['a', 'b'], steps: [{ op: 'draw', line: 'x' }, { op: 'move', line: 'x', to: 1 }] });
+  assert.match(c.CUT.msg, /^Saved cut-up version with 3 lines \(0 struck, 1 drawn from other pieces; order 2 steps\)\.$/);
+});
+
 test('cross-piece sources: own lines null, drawn lines named, erasure refuses drawn lines', () => {
   const owners = { 'pg2-0-0': 'p001', 'pg2-0-1': 'p001', 'pg3-0-0': 'p003' };
   const ownerOf = id => owners[id];
