@@ -39,6 +39,13 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Clone before the response goes back to the page: once the page reads the body, a clone made later,
+// after caches.open() resolves, throws and the copy is never stored (review finding on #475).
+function store(request, res) {
+  const copy = res.clone();
+  caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+}
+
 function isFont(request) {
   return new URL(request.url).pathname.endsWith('/' + FONT_URL);
 }
@@ -59,7 +66,7 @@ self.addEventListener('fetch', (event) => {
   if (isFont(request)) {
     event.respondWith(
       caches.match(request).then((hit) => hit || fetch(request).then((res) => {
-        if (res.ok) caches.open(CACHE_VERSION).then((cache) => cache.put(request, res.clone()));
+        if (res.ok) store(request, res);
         return res;
       })),
     );
@@ -68,7 +75,7 @@ self.addEventListener('fetch', (event) => {
   if (isAtlas(request)) {
     event.respondWith(
       fetch(request).then((res) => {
-        if (res.ok) caches.open(CACHE_VERSION).then((cache) => cache.put(request, res.clone()));
+        if (res.ok) store(request, res);
         return res;
       }).catch(() => caches.match(request).then((hit) => hit || Response.error())),
     );
@@ -78,7 +85,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((hit) => {
         const network = fetch(request).then((res) => {
-          if (res.ok) caches.open(CACHE_VERSION).then((cache) => cache.put(request, res.clone()));
+          if (res.ok) store(request, res);
           return res;
         }).catch(() => undefined);
         return hit || network;

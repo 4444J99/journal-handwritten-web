@@ -12,12 +12,12 @@ import {readFileSync} from 'node:fs';
 const SW = readFileSync(new URL('../site/sw.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://reader.example';
 
-function worker({online = true, network = {}} = {}) {
+function worker({online = true, network = {}, slowOpen = false} = {}) {
   const handlers = {};
   const stores = new Map();
   const store = name => { if (!stores.has(name)) stores.set(name, new Map()); return stores.get(name); };
   const caches = {
-    open: async name => ({
+    open: async name => (slowOpen && await new Promise(r => setTimeout(r, 5)), {
       put: async (req, res) => { store(name).set(req.url, res); },
       add: async () => { throw new Error('no font'); },
     }),
@@ -41,7 +41,15 @@ function worker({online = true, network = {}} = {}) {
     await new Promise(r => setTimeout(r, 0)); // let the background cache.put settle
     return res;
   };
-  return {respond, stores, fetched, setOnline: v => { online = v; }, network};
+  // the page reads the body as soon as it has the response, before a slow cache has opened
+  const read = async path => {
+    let p = null;
+    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, respondWith: r => { p = r; }});
+    const body = await (await p).text();
+    await new Promise(r => setTimeout(r, 20));
+    return body;
+  };
+  return {respond, read, stores, fetched, setOnline: v => { online = v; }, network};
 }
 
 test('an atlas is fetched from the network even when an older copy is cached', async () => {
@@ -70,4 +78,16 @@ test('page scans outside the atlases stay stale-while-revalidate', async () => {
 
 test('the cache version moved past the one that held atlases stale', () => {
   assert.doesNotMatch(SW, /CACHE_VERSION = 'jhw-v1'/);
+});
+
+test('a response the page reads at once is still cached when the cache opens late', async () => {
+  // Review finding on #475: res.clone() inside caches.open().then() ran after the body was consumed.
+  const w = worker({slowOpen: true, network: {'/img/a/t0.jpg': 'atlas', '/img/m/p001.jpg': 'scan', '/fonts/handwriting.woff2': 'font'}});
+  for (const path of ['/img/a/t0.jpg', '/img/m/p001.jpg', '/fonts/handwriting.woff2']) {
+    assert.equal(await w.read(path), w.network[path]);
+  }
+  w.setOnline(false);
+  assert.equal(await (await w.respond('/img/a/t0.jpg')).text(), 'atlas', 'the atlas was stored for offline use');
+  assert.equal(await (await w.respond('/img/m/p001.jpg')).text(), 'scan');
+  assert.equal(await (await w.respond('/fonts/handwriting.woff2')).text(), 'font');
 });
