@@ -1,0 +1,7 @@
+{
+ "_doc": "Ledger asks that a later decision settled (issue #450). Each entry names the ledger's issue, the ask exactly as the ledger gives it, and the docs/decisions.md 'Left open' item that settles it. Read by tools/asks.py (docs/asks.md shows the ask as superseded) and tools/author_waiting.py (the Waiting tab drops its wording). See tools/settled_asks.py.",
+ "settled": [
+  {"issue": 207, "ask": "cover slide (shard or full page)", "left_open": 3},
+  {"issue": 207, "ask": "the five tags and `#versforms`", "left_open": 5}
+ ]
+}

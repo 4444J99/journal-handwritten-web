@@ -28,10 +28,20 @@ several items) and the open item's places it did not already have, each marked
 `"from": "left_open"`. No separate entry is written for it. Later entries citing the same item
 are left as they are. An open item that no entry cites gets its own entry (source "decisions").
 
-Merging is reversible: dropping the "decisions" entries, every `left_open` field and every place
-marked `"from": "left_open"` gives back the file the ledgers and asks.md alone make. That is how
-`build` without --ledgers re-bakes docs/decisions.md into the committed file, and how
-`build --check` without --ledgers fails when the committed file is stale with respect to it.
+Asks a later decision settled (issue #450). docs/asks/settled.json (tools/settled_asks.py) names a
+ledger ask exactly, with its issue and the Left open item that settles it. In an item of that
+issue whose `needed` holds the ask's wording, the wording is taken out: with its list number
+before it ("4 cover slide ...") and the "; " after it, or the "; " before it when it is last. The
+item keeps its id, gains `settled` (a list of {ask, left_open}) and `needed_ledger` (the ledger's
+own text). An item that is nothing but the ask leaves the list; it is kept, with its position, in
+the top-level `settled_items`. An entry for an issue the list holds that matches no item's text,
+or whose item docs/decisions.md does not mark settled, fails build and --check (exit 1).
+
+Both are reversible: dropping the "decisions" entries, every `left_open` field and every place
+marked `"from": "left_open"`, then putting back each `needed_ledger` and each of `settled_items`,
+gives back the file the ledgers and asks.md alone make. That is how `build` without --ledgers
+re-bakes docs/decisions.md and the settled map into the committed file, and how `build --check`
+without --ledgers fails when the committed file is stale with respect to them.
 
     python3 tools/author_waiting.py refresh                  # read the ledgers with gh, write studio/data/waiting.json
     python3 tools/author_waiting.py refresh --save-raw F     # also keep the ledger snapshot it read (do not commit it)
@@ -63,6 +73,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "studio/data/waiting.json"
 ASKS = ROOT / "docs/asks.md"
 DECISIONS_MD = ROOT / "docs/decisions.md"
+SETTLED_MAP = ROOT / "docs/asks/settled.json"
 REPO = "4444J99/journal-handwritten-web"
 REPO_URL = "https://github.com/" + REPO
 SCHEMA = "waiting/1"
@@ -405,8 +416,11 @@ def split_title(title: str) -> tuple[str, str]:
 
 # ----------------------------------------------------------------------------- build
 def build(snapshot: dict, asks_text: str | None = None, asks_path: str = "docs/asks.md",
-          decisions_text: str | None = None, decisions_path: str = "docs/decisions.md") -> dict:
+          decisions_text: str | None = None, decisions_path: str = "docs/decisions.md",
+          settled: list[dict] | None = None) -> dict:
     data = build_base(snapshot, asks_text, asks_path)
+    if settled:
+        data = with_settled(data, settled)
     return with_left_open(data, decisions_text, decisions_path) if decisions_text else data
 
 
@@ -612,6 +626,83 @@ def with_left_open(data: dict, decisions_text: str, decisions_path: str = "docs/
     return {**data, "sources": {**data.get("sources", {}), "decisions": decisions_path}, "items": items + extra}
 
 
+def strip_settled(data: dict) -> dict:
+    """The list as the ledgers and asks.md gave it, before the settled map (#450) took wording out."""
+    items = []
+    for it in data.get("items", []):
+        it = dict(it)
+        if "needed_ledger" in it:
+            it["needed"] = it.pop("needed_ledger")
+        it.pop("settled", None)
+        items.append(it)
+    for kept in sorted(data.get("settled_items") or [], key=lambda k: k["at"]):
+        items.insert(kept["at"], dict(kept["item"]))
+    out = {k: v for k, v in data.items() if k != "settled_items"}
+    out["sources"] = {k: v for k, v in data.get("sources", {}).items() if k != "settled"}
+    return {**out, "items": items}
+
+
+def cut_ask(needed: str, ask: str) -> str | None:
+    """needed without ask and its list syntax; None when needed does not hold it."""
+    at = needed.find(ask)
+    if at < 0:
+        return None
+    start, end = at, at + len(ask)
+    m = re.search(r"(?:(?<=\s)|^)\d+\s+$", needed[:start])
+    if m:
+        start = m.start()
+    after = re.match(r"\s*;\s*", needed[end:])
+    if after:
+        end += after.end()
+    else:
+        before = re.search(r";\s*$", needed[:start])
+        if before:
+            start = before.start()
+    return (needed[:start] + needed[end:]).strip()
+
+
+def with_settled(data: dict, entries: list[dict], map_path: str = "docs/asks/settled.json") -> dict:
+    """data with every applying map entry's wording taken out of the item that carries it."""
+    items = [dict(it) for it in data["items"]]
+    kept, keep_ids = [], set()
+    for e in entries:
+        for k, it in enumerate(items):
+            if it.get("issue") != e["issue"] or id(it) in keep_ids:
+                continue
+            rest = cut_ask(it["needed"], e["ask"])
+            if rest is None:
+                continue
+            it.setdefault("needed_ledger", it["needed"])
+            it.setdefault("settled", []).append({"ask": e["ask"], "left_open": e["left_open"]})
+            if norm(rest):
+                it["needed"] = rest
+            else:
+                keep_ids.add(id(it))
+    out_items = []
+    for k, it in enumerate(items):
+        if id(it) in keep_ids:
+            orig = {key: v for key, v in it.items() if key not in ("needed_ledger", "settled")}
+            orig["needed"] = it["needed_ledger"]
+            kept.append({"at": k, "item": orig, "settled": it["settled"]})
+        else:
+            out_items.append(it)
+    out = {**data, "items": out_items}
+    if entries:
+        out["sources"] = {**data.get("sources", {}), "settled": map_path}
+    if kept:
+        out["settled_items"] = kept
+    return out
+
+
+def settled_problems(data: dict, entries: list[dict], decisions_text: str | None) -> list[str]:
+    import settled_asks
+    probs = settled_asks.item_problems(entries, decisions_text)
+    for e in entries:
+        if not any(it.get("issue") == e["issue"] and e["ask"] in it["needed"] for it in data["items"]):
+            probs.append(f"issue #{e['issue']} ask {e['ask']!r}: no waiting item of #{e['issue']} holds this wording")
+    return probs
+
+
 def dumps(data: dict) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
 
@@ -655,6 +746,7 @@ def main(argv=None) -> int:
                    "entries are kept and only docs/decisions.md is baked in again")
     b.add_argument("--check", action="store_true", help="compare with the committed file instead of writing")
     for p in (r, b):
+        p.add_argument("--settled", type=Path, default=SETTLED_MAP, help="asks a later decision settled (#450)")
         p.add_argument("--asks", type=Path, default=ASKS)
         p.add_argument("--decisions", type=Path, default=DECISIONS_MD)
         p.add_argument("--out", type=Path, default=OUT)
@@ -666,15 +758,20 @@ def main(argv=None) -> int:
         except ValueError:
             return default
 
+    import settled_asks
     decisions_text = a.decisions.read_text() if a.decisions.exists() else None
     decisions_rel = rel(a.decisions, "docs/decisions.md")
+    try:
+        entries = settled_asks.load(a.settled)
+    except settled_asks.MapError as e:
+        print(e, file=sys.stderr)
+        return 1
     if a.cmd == "build" and a.ledgers is None:
         if not a.out.exists():
             print(f"{a.out.name}: missing; build it with --ledgers or refresh", file=sys.stderr)
             return 1
-        base = strip_left_open(json.loads(a.out.read_text()))
-        data = with_left_open(base, decisions_text, decisions_rel) if decisions_text else base
-        what = "the committed ledger entries and docs/decisions.md give"
+        base = strip_settled(strip_left_open(json.loads(a.out.read_text())))
+        what = "the committed ledger entries, docs/asks/settled.json and docs/decisions.md give"
     else:
         if a.cmd == "refresh":
             snap = fetch()
@@ -683,8 +780,16 @@ def main(argv=None) -> int:
         else:
             snap = json.loads(a.ledgers.read_text())
         asks_text = a.asks.read_text() if a.asks.exists() else None
-        data = build(snap, asks_text, rel(a.asks, "docs/asks.md"), decisions_text, decisions_rel)
-        what = "the ledgers and docs/decisions.md give"
+        base = build_base(snap, asks_text, rel(a.asks, "docs/asks.md"))
+        what = "the ledgers, docs/asks/settled.json and docs/decisions.md give"
+    entries = settled_asks.applying(entries, {it["issue"] for it in base["items"] if it.get("issue") is not None})
+    problems = settled_problems(base, entries, decisions_text)
+    if problems:
+        for p in problems:
+            print(f"{a.out.name}: settled map: {p}", file=sys.stderr)
+        return 1
+    data = with_settled(base, entries, rel(a.settled, "docs/asks/settled.json"))
+    data = with_left_open(data, decisions_text, decisions_rel) if decisions_text else data
     text = dumps(data)
     if getattr(a, "check", False):
         cur = a.out.read_text() if a.out.exists() else ""

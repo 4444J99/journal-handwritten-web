@@ -39,6 +39,20 @@ waiting, or `docs/decisions.md` marks it settled, and the file is rebuilt.
     to (GRUW: Release → Copyright; the flagged pages: Decisions), then every issue it cites. An item
     that cites no issue links `docs/decisions.md`.
 
+- **Asks a later decision settled** (issue #450). An old ledger still lists what waited on the
+  author when it was written. `docs/asks/settled.json` names such an ask exactly (its issue and its
+  wording as the ledger gives it) and the "Left open" item of `docs/decisions.md` that settles it.
+  The wording is taken out of the waiting item that holds it, with its list number and separator
+  (today the #207 entry no longer asks for the cover slide, Left open 3, or the five tags, Left
+  open 5). The item keeps its id and records `settled` and the ledger's own text in
+  `needed_ledger`; an item that is nothing but the ask leaves the list and is kept in
+  `settled_items`. A map entry for an issue the list holds that matches no item's wording, or that
+  names an item `docs/decisions.md` does not mark settled, fails `build` and `--check`. The same
+  map makes `docs/asks.md` (`tools/asks.py`) show the ask as superseded. To add one: append an
+  entry, then run `python3 tools/asks.py build`, `python3 tools/author_waiting.py build` and
+  `python3 tools/check.py --write`. `python3 tools/settled_asks.py` lists the entries and whether
+  each holds.
+
 A row, bullet or sentence is waiting when its state says so: "needs the author", "needs the
 author's own hand", "waiting for/on the author", "waits on the author", "the author's call". A
 **Needs the author's own hand** heading makes each list item under it a waiting item (nested
@@ -83,11 +97,11 @@ python3 tools/check.py --write
 ```
 
 `build --check` (no `--ledgers`) exits 1 when the committed file is stale with respect to
-`docs/decisions.md`. `tests/test_author_waiting.py` runs it on the committed file, so the gate
+`docs/decisions.md` or `docs/asks/settled.json`. `tests/test_author_waiting.py` runs it on the committed file, so the gate
 (`python3 tools/ci_local.py`, suite `py-tests`) fails on an edit to the digest that was not baked
 in. This works because merging is reversible: removing the `decisions` entries, every `left_open`
-field and every control marked `"from": "left_open"` gives back exactly what the ledgers and
-`docs/asks.md` alone make.
+field and every control marked `"from": "left_open"`, then putting back each `needed_ledger` and
+each of `settled_items`, gives back exactly what the ledgers and `docs/asks.md` alone make.
 
 `refresh --save-raw FILE` also keeps the snapshot of ledger comments it read. Keep that file
 outside the repository. `build --ledgers FILE` rebuilds from a saved snapshot without the network,
@@ -97,8 +111,10 @@ the same bytes.
 
 ## Files
 
-- `tools/author_waiting.py`: reads the ledgers, `docs/asks.md` and `docs/decisions.md` and writes
-  `studio/data/waiting.json`.
+- `tools/author_waiting.py`: reads the ledgers, `docs/asks.md`, `docs/asks/settled.json` and
+  `docs/decisions.md` and writes `studio/data/waiting.json`.
+- `tools/settled_asks.py`: the settled map, shared with `tools/asks.py`. Tests:
+  `tests/test_settled_asks.py`.
 - `studio/waiting-list.mjs`: validation, grouping, filters and control labels (pure).
 - `studio/index.html`: the Waiting tab; Decisions cards carry `data-card` so a control can find them.
 - Tests: `tests/test_author_waiting.py` (parser, places, asks.md, determinism, and the Left open
