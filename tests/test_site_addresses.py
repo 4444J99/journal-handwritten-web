@@ -189,6 +189,67 @@ class SiteAddressesTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("does not open", r.stdout)
 
+    def with_redirect(self, address, to):
+        redirects = {**REDIRECTS_JSON, "addresses": {**REDIRECTS_JSON["addresses"], address: {"to": to}}}
+        self.write_json("site/data/redirects.json", json.dumps(redirects))
+
+    def test_numbered_link_is_never_forwarded(self):
+        # /#p001 is in the address list, but forwardHash() skips #pNNN so the pool gate runs.
+        self.write_json("site/data/pools.json", json.dumps({"pools": {"p001": {"pool": "reserve", "num": 1}}}))
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="#p001">x</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("'#p001' does not open", r.stdout)
+
+    def test_forwarding_keeps_a_focus_and_ignores_case(self):
+        self.with_redirect("/#read-old", "/#read-diary1")
+        (self.root / "site" / "index.html").write_text(
+            INDEX_HTML + '<a href="#read-old-0-1">x</a><a href="#READ-OLD">y</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # the kept focus must still fit the forwarded page
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="#read-old-0-9">x</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("does not open", r.stdout)
+
+    def test_empty_pool_entry_withholds_the_numbered_link(self):
+        # the reader's poolOfId reads {} as 'unknown', which is withheld
+        self.write_json("site/data/pools.json", json.dumps({"pools": {"p001": {}}}))
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="#p1">x</a>')
+        self.assertEqual(self.run_check().returncode, 1)
+        self.write_json("site/data/pools.json", json.dumps({"pools": {"p001": None}}))
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_fragment_on_another_site_file_is_checked(self):
+        (self.root / "site" / "other.html").write_text('<html><body><p id="here">x</p></body></html>')
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="other.html#here">x</a>')
+        self.assertEqual(self.run_check().returncode, 0)
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="other.html#ghost">x</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no anchor 'ghost'", r.stdout)
+
+    def test_dot_slash_index_fragment_is_checked_in_page(self):
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="./index.html#ghost2">x</a>')
+        r = self.run_check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no anchor 'ghost2'", r.stdout)
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + '<a href="./index.html#read-diary1">x</a>')
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_revision_and_hand_targets_are_checked(self):
+        extra = ('<script>const PAL = [{id:"rev-a1"}];\nconst HF = ["diary1"];</script>'
+                 '<a href="#rev-a1">r</a><a href="#hand-diary1">h</a>')
+        (self.root / "site" / "index.html").write_text(INDEX_HTML + extra)
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for bad in ("#rev-zz", "#hand-diary9", "#rev"):
+            (self.root / "site" / "index.html").write_text(INDEX_HTML + extra + f'<a href="{bad}">x</a>')
+            r = self.run_check()
+            self.assertEqual(r.returncode, 1, bad)
+            self.assertIn("does not open", r.stdout)
+
     def test_address_list_entry_without_a_target_fails(self):
         targets = {**REDIRECTS_JSON["addresses"]}
         targets["/#read-diary1"] = {"id": "vf-0001"}
