@@ -153,7 +153,26 @@ test("released whitelist array and empty fixture behave fail-closed", () => {
   assert.equal(nav.next({ pieceId: "p001" }), null);
 });
 
+test("public filtering keeps typeset-only and supplemental-page releases", () => {
+  const typeset = {id:"p100", released:true, top:0, st:[0], V:[{id:"v100", render:"typeset", lines:[{text:"neutral fixture"}], P:[]}]};
+  const supplementalPage = {id:"supp", xv:true, B:[{L:["fixture"], g:[1,0,0]}], x:[]};
+  const supplemental = {id:"p101", released:true, top:0, st:[0], V:[{id:"v101", s:"j", P:[["supp",[0]]]}]};
+  const data = {pages:[supplementalPage], pieces:[typeset, supplemental], groups:[["supp"]]};
+  const out = filterPublicData(data, {pools:{}}, {released:["p100","p101"]});
+  assert.deepEqual(out.data.pieces.map(p=>p.id), ["p100","p101"]);
+  assert.deepEqual(out.data.pages.map(p=>p.id), ["supp"]);
+  assert.equal(out.order.entries.length, 1);
+});
+
 test("build_public.py includes piece-nav.mjs in READER_ASSETS", () => {
   const src = fs.readFileSync(new URL("../tools/build_public.py", import.meta.url), "utf8");
   assert.match(src, /"piece-nav\.mjs"/);
+});
+
+test("reader targets the requested piece on shared pages and resyncs after line focus", () => {
+  const src = fs.readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
+  const item = src.slice(src.indexOf("function itemForPiece"), src.indexOf("function prepData"));
+  assert.match(item, /P\[pi\]\?\.B\?\.\[x\.bi\]\?\.g\?\.\[0\] === pc\.g/);
+  const click = src.slice(src.indexOf('const ln = e.target.closest(".wl'), src.indexOf('if \(B.mode !== "journal"\)', src.indexOf('const ln = e.target.closest(".wl')));
+  assert.match(click, /applyFocus[\s\S]*syncPieceNav\(\)/);
 });

@@ -46,6 +46,7 @@ class TextMeasures(unittest.TestCase):
     def test_han_and_hangul(self):
         self.assertEqual(self.counts("你好"), (2, 2, 2))
         self.assertEqual(self.counts("안녕"), (2, 1, 2))
+        self.assertEqual(self.counts("안녕"), self.counts(__import__("unicodedata").normalize("NFD", "안녕")))
         self.assertEqual(self.counts("日本へ"), (3, 3, 3))       # two Han words and the rest of the token
 
     def test_abugida_clusters_join_conjuncts(self):
@@ -58,10 +59,12 @@ class TextMeasures(unittest.TestCase):
         self.assertEqual(self.counts("سلام"), (1, 1, 4))          # unvocalised: the long vowel only
         self.assertEqual(self.counts("كتب"), (2, 1, 3))           # no vowel shown: half the letters, rounded up
         self.assertEqual(self.counts("שלום"), (1, 1, 4))
+        self.assertEqual(self.counts("שׁקט"), self.counts("שקט"))  # shin dot is not a vowel
+        self.assertEqual(self.counts("كْتب"), self.counts("كتب"))  # sukun is not a vowel
 
     def test_punctuation_and_marks_are_not_letters(self):
         self.assertEqual(self.counts("— , . !"), (0, 0, 0))
-        self.assertEqual(ta.clusters("é"), ["é"])
+        self.assertEqual(ta.clusters("é"), ["é"])
         self.assertEqual(ta.clusters("👍‍🔥"), ["👍‍🔥"])
 
     def test_systems(self):

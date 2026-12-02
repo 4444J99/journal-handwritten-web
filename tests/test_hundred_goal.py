@@ -34,7 +34,8 @@ def fixture(tmp, pieces):
             for page, origin in members:
                 pages[page] = origin
             versions.append({"id": vid, "pieceId": pid, "members": [{"pageId": p, "blockIds": [p + "-b"]} for p, _ in members]})
-        canon_pieces.append({"id": pid, "versionIds": [v for v, _ in vs], "reader": {"id": pid}})
+        canon_pieces.append({"id": pid, "versionIds": [v for v, _ in vs],
+                             "reader": {"id": pid, "st": list(reversed(range(len(vs))))}})
     catalog = write(tmp / "review.json", {"items": items})
     canonical = write(tmp / "canonical.json", {"pages": [{"id": p, "origin": o} for p, o in pages.items()],
                                                "versions": versions, "pieces": canon_pieces})
@@ -145,6 +146,15 @@ class Groups(unittest.TestCase):
 
     def test_a_later_version_below_the_journal_page_fails_the_layer_check(self):
         args = fixture(self.tmp, [("c", "poem", "fragment", [("c1", [("n2", L)]), ("c0", [("j2", J)])])])
+        code, out, _ = run(args)
+        self.assertEqual(code, hg.EXIT_LAYERS)
+        self.assertIn("c: a later version sits below a journal version", out)
+
+    def test_layer_check_uses_reader_stack_not_version_chronology(self):
+        args = fixture(self.tmp, [("c", "poem", "fragment", [("c0", [("j2", J)]), ("c1", [("n2", L)])])])
+        doc = json.loads(Path(args[3]).read_text())
+        doc["pieces"][0]["reader"]["st"] = [0, 1]  # journal displayed above the revision
+        write(Path(args[3]), doc)
         code, out, _ = run(args)
         self.assertEqual(code, hg.EXIT_LAYERS)
         self.assertIn("c: a later version sits below a journal version", out)

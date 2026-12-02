@@ -86,6 +86,14 @@ class Single(unittest.TestCase):
         self.assertEqual(ws[2].findall("t:seg", NS), [])
         self.assertEqual(ws[2].text, "face")
 
+    def test_mixed_content_and_leading_punctuation_round_trip(self):
+        a = ast([("P01", "“unmasked,”")])
+        a["lines"][0]["words"][0]["morphemes"] = [
+            {"id": "m1", "text": "un"}, {"id": "m2", "text": "mask"}, {"id": "m3", "text": "ed"}]
+        root = parse(tei_emit.emit(a))
+        line = root.find(".//t:l", NS)
+        self.assertEqual("".join(line.itertext()), "“unmasked,”")
+
     def test_deterministic(self):
         a = ast([("P01", "one two three")])
         self.assertEqual(tei_emit.to_string(tei_emit.emit(a)), tei_emit.to_string(tei_emit.emit(a)))

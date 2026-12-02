@@ -107,8 +107,9 @@ function buildContext(data, pools, opts = {}) {
   const pages = Array.isArray(data?.pages) ? data.pages : [];
   const pieces = Array.isArray(data?.pieces) ? data.pieces : [];
   const notebookPages = pages.filter((p) => p && typeof p.id === "string" && !p.xv);
-  const pageOrder = new Map(notebookPages.map((p, i) => [p.id, i]));
-  const pagesById = new Map(notebookPages.map((p) => [p.id, p]));
+  const orderedPages = [...notebookPages, ...pages.filter((p) => p && typeof p.id === "string" && p.xv)];
+  const pageOrder = new Map(orderedPages.map((p, i) => [p.id, i]));
+  const pagesById = new Map(orderedPages.map((p) => [p.id, p]));
   const knownPageIds = new Set(pages.filter((p) => p && typeof p.id === "string").map((p) => p.id));
   const knownPieceIds = new Set(pieces.filter((p) => p && typeof p.id === "string").map((p) => p.id));
 
@@ -142,7 +143,7 @@ function buildContext(data, pools, opts = {}) {
   };
 }
 
-/** True only when `piece` is released, unflagged, not withheld by pool, and backed by valid pages. */
+/** True only when `piece` is released, unflagged, and its source references (if any) are valid. */
 export function isPieceReleased(piece, ctx) {
   const top = topVersion(piece);
   if (!top) return false;
@@ -159,19 +160,21 @@ export function isPieceReleased(piece, ctx) {
   }
 
   const refs = versionEntries(v);
-  if (refs.length === 0) return false;
+  // Typeset/photo versions get derived reader pages in prepData(), after this
+  // public filter runs. They are valid public content without notebook refs.
+  if (refs.length === 0) return ["typeset", "photo"].includes(v.render) && Array.isArray(v.lines);
   const [firstPageId, firstBlocks] = refs[0];
   if (!Array.isArray(firstBlocks) || firstBlocks.length === 0) return false;
   const firstBlock = firstBlocks[0];
   const firstPage = ctx.pagesById.get(firstPageId);
-  if (!firstPage || firstPage.xv || firstPage.sourceStatus === "staged-untranscribed") return false;
+  if (!firstPage || firstPage.sourceStatus === "staged-untranscribed") return false;
   const blocks = Array.isArray(firstPage.B) ? firstPage.B : [];
   if (!Number.isInteger(firstBlock) || firstBlock < 0 || firstBlock >= blocks.length) return false;
 
   for (const [pid, blkIdxs] of refs) {
     if (ctx.flaggedPages.has(pid)) return false;
     const pg = ctx.pagesById.get(pid);
-    if (!pg || pg.xv || pg.sourceStatus === "staged-untranscribed") return false;
+    if (!pg || pg.sourceStatus === "staged-untranscribed") return false;
     const pgBlocks = Array.isArray(pg.B) ? pg.B : [];
     if (!blkIdxs.length || blkIdxs.some((bi) => !Number.isInteger(bi) || bi < 0 || bi >= pgBlocks.length)) {
       return false;
@@ -183,11 +186,11 @@ export function isPieceReleased(piece, ctx) {
 function versionCleanForAllowedPages(v, ctx) {
   if (!v || typeof v !== "object" || typeof v.id !== "string") return false;
   const refs = versionEntries(v);
-  if (!refs.length) return false;
+  if (!refs.length) return ["typeset", "photo"].includes(v.render) && Array.isArray(v.lines);
   for (const [pid, blkIdxs] of refs) {
     if (ctx.flaggedPages.has(pid)) return false;
     const pg = ctx.pagesById.get(pid);
-    if (!pg || pg.xv || pg.sourceStatus === "staged-untranscribed") return false;
+    if (!pg || pg.sourceStatus === "staged-untranscribed") return false;
     const pgBlocks = Array.isArray(pg.B) ? pg.B : [];
     if (!blkIdxs.length || blkIdxs.some((bi) => !Number.isInteger(bi) || bi < 0 || bi >= pgBlocks.length)) {
       return false;
@@ -209,6 +212,7 @@ function versionCleanForAllowedPages(v, ctx) {
 export function buildReleasedOrder(data, pools = null, opts = {}) {
   const ctx = buildContext(data, pools, opts);
   const entries = [];
+  const allowedPieceIds = new Set();
   const excludedPieceIds = new Set();
 
   for (const pc of ctx.pieces) {
@@ -218,7 +222,9 @@ export function buildReleasedOrder(data, pools = null, opts = {}) {
       continue;
     }
     const { v } = topVersion(pc);
+    allowedPieceIds.add(pc.id);
     const refs = versionEntries(v);
+    if (!refs.length) continue; // public content, but no notebook-navigation position
     const [pageId, blkIdxs] = refs[0];
     const block = blkIdxs[0];
     const pages = versionPageIds(v);
@@ -239,7 +245,6 @@ export function buildReleasedOrder(data, pools = null, opts = {}) {
     return a.pieceId < b.pieceId ? -1 : a.pieceId > b.pieceId ? 1 : 0;
   });
 
-  const allowedPieceIds = new Set(entries.map((e) => e.pieceId));
   const allowedPageIds = new Set();
   for (const pc of ctx.pieces) {
     if (!pc || !allowedPieceIds.has(pc.id)) continue;

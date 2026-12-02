@@ -50,12 +50,17 @@ def flatten(ast):
     """Word units in reading order: dicts with coord, text, punct, morphemes."""
     out = []
     for line in ast.get("lines", []):
-        for word in line.get("words", []):
+        leading = line.get("leading_punct", "")
+        if isinstance(leading, list):
+            leading = "".join(p.get("g", "") if isinstance(p, dict) else str(p) for p in leading)
+        words = line.get("words", [])
+        for wi, word in enumerate(words):
             out.append({
                 "coord": word["coord"],
                 "line_id": line["id"],
                 "text": word["text"],
-                "punct": "".join(p["g"] for p in word.get("punct", [])),
+                "punct": (leading if wi == 0 else "")
+                         + "".join(p["g"] for p in word.get("punct", [])),
                 "morphemes": list(word.get("morphemes") or []),
             })
     return out
@@ -152,6 +157,12 @@ def build_pair(repo, piece_id, parent_version, child_version, parent_stratum="r0
                child_stratum="r1", enricher=None):
     """Build parent and child ASTs for two versions of one canonical piece."""
     enricher = enricher or variorum_ast.Enricher(enabled=False)
+    doc = json.loads((Path(repo) / "source" / "canonical.json").read_text(encoding="utf-8"))
+    piece = next((p for p in doc.get("pieces", []) if p.get("id") == piece_id), None)
+    allowed = set(piece.get("versionIds", [])) if piece else set()
+    for label, version in (("parent", parent_version), ("child", child_version)):
+        if version not in allowed:
+            raise DiffError(f"{label} version {version!r} does not belong to piece {piece_id!r}")
     p_lines, p_src = variorum_ast.load_canonical_piece(repo, piece_id, parent_version)
     c_lines, c_src = variorum_ast.load_canonical_piece(repo, piece_id, child_version)
     parent = variorum_ast.build_piece_ast(piece_id, p_lines, stratum=parent_stratum,

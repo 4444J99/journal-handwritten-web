@@ -74,7 +74,7 @@ class Measurements(unittest.TestCase):
         refused(lambda m: m["variorum"]["lines"][0].update(struck=True))
         refused(lambda m: m["variorum"]["lines"][0].update(struck=m["variorum"]["lines"][0]["struck"] + 1))
         refused(lambda m: m["variorum"]["pieces"][0].update(id="a line of words"))
-        refused(lambda m: m["variorum"]["pieces"][0].update(pages=3))
+        refused(lambda m: m["variorum"]["pieces"][0].update(pages=0))
         refused(lambda m: m["variorum"]["pieces"][0].update(note="x"))
         refused(lambda m: m["variorum"].update(extra=1))
         refused(lambda m: m.update(variorum=[]))

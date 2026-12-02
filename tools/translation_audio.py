@@ -89,6 +89,7 @@ def sha256_bytes(b: bytes) -> str:
 
 def clusters(text: str) -> list:
     """Grapheme clusters, by the rules in DEFINITIONS['clusters']."""
+    text = unicodedata.normalize("NFC", text)
     out = []
     for ch in text:
         if out:
@@ -103,6 +104,15 @@ def clusters(text: str) -> list:
                 continue
         out.append(ch)
     return out
+
+
+def is_abjad_vowel_mark(mark: str) -> bool:
+    name = unicodedata.name(mark, "")
+    return any(word in name for word in (
+        "FATHA", "DAMMA", "KASRA", "TANWIN", "SUPERSCRIPT ALEF",
+        "POINT QAMATS", "POINT PATAH", "POINT SEGOL", "POINT TSERE",
+        "POINT HIRIQ", "POINT HOLAM", "POINT QUBUTS", "POINT SHEVA",
+    ))
 
 
 def script_of(ch: str) -> str | None:
@@ -150,7 +160,7 @@ def word_syllables(token: list) -> int:
             n += 1
         elif system == "abjad":
             abjad_letters += 1
-            if c[0] in LONG_VOWELS or any(unicodedata.category(m) == "Mn" for m in c[1:]):
+            if c[0] in LONG_VOWELS or any(is_abjad_vowel_mark(m) for m in c[1:]):
                 abjad_marked += 1
         else:
             n += 1          # a letter of a script not classed here: one per letter cluster
@@ -229,9 +239,14 @@ def align(record: dict, coords: list, source: dict) -> list:
         last_stanza = stanza
         out.append({"stanza": stanza, **measure_text(ln["text"]), "ink": ink,
                     "box": [round(v, 4) for v in box], "ink_profile": prof})
-    order = list(dict.fromkeys(r["stanza"] for r in out))
+    # Audio's stanza layer groups equal IDs, so every contiguous run needs a
+    # distinct ID even when a creative translation returns to a source stanza.
+    run, previous = -1, object()
     for r in out:
-        r["stanza"] = order.index(r["stanza"])
+        if r["stanza"] != previous:
+            run += 1
+            previous = r["stanza"]
+        r["stanza"] = run
     return out
 
 

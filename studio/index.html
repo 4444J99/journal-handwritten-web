@@ -1612,12 +1612,13 @@ async function saveCut() {
   try { src = cutUpSources(kept, it.id, id => owners.get(id), CUT.method); }
   catch (e) { CUT.msg = 'Not saved: ' + e.message + '.'; renderCut(); return; }
   const id = 'cut-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const order = { source: [...CUT.source], steps: CUT.steps.map(step => ({...step})) };
   // The provenance list parallels the kept lines: null for an own line,
   // {piece, line} for a line drawn in from another piece (cutUpSources).
   // sourceVersion names the top version this cut was made from, so the
   // reader can list an erasure's dropped lines; null when unknowable.
   const sourceVersion = await cutTopVersionId(it.id);
-  write('versions', id, cutUpRecord(it.id, kept, src, nowISO(), { method: CUT.method, sourceVersion, order: { source: CUT.source, steps: CUT.steps } }));
+  write('versions', id, cutUpRecord(it.id, kept, src, nowISO(), { method: CUT.method, sourceVersion, order }));
   const drawn = src.filter(e => e !== null).length;
   CUT.msg = 'Saved ' + CUT.method + ' version with ' + kept.length + ' line' + (kept.length > 1 ? 's' : '') + ' (' + (CUT.order.length - kept.length) + ' struck' + (drawn ? ', ' + drawn + ' drawn from other pieces' : '') + '; order ' + cutUpOrderMode(CUT.steps) + ').';
   renderCut();

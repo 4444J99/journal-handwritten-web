@@ -125,6 +125,15 @@ test('cutTopVersionId names V[top], not the last V entry', async () => {
   assert.equal(await f('p999'), null);
 });
 
+test('save snapshots order provenance before awaiting the version lookup', () => {
+  const start = html.indexOf('async function saveCut()');
+  const end = html.indexOf('/* ------------------------------------------------------------ release */', start);
+  const body = html.slice(start, end);
+  assert.ok(body.indexOf('const order =') < body.indexOf('await cutTopVersionId'));
+  assert.match(body, /source: \[\.\.\.CUT\.source\]/);
+  assert.match(body, /CUT\.steps\.map\(step => \(\{\.\.\.step\}\)\)/);
+});
+
 test('cross-piece sources: own lines null, drawn lines named, erasure refuses drawn lines', () => {
   const owners = { 'pg2-0-0': 'p001', 'pg2-0-1': 'p001', 'pg3-0-0': 'p003' };
   const ownerOf = id => owners[id];

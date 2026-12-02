@@ -100,7 +100,14 @@ def load_layers(path: Path) -> dict[str, list[str]]:
         out = {}
         for piece in doc["pieces"]:
             layers = []
-            for vid in piece["versionIds"]:
+            version_ids = piece["versionIds"]
+            stack = piece.get("reader", {}).get("st", list(range(len(version_ids))))
+            if (not isinstance(stack, list) or len(set(stack)) != len(stack)
+                    or any(not isinstance(i, int) or i < 0 or i >= len(version_ids) for i in stack)):
+                raise Stop(f"{path.name} piece {piece.get('id')} has an invalid reader stack")
+            stack = [i for i in range(len(version_ids)) if i not in stack] + stack
+            for vi in reversed(stack):  # reader.st is top first; this report describes bottom first
+                vid = version_ids[vi]
                 pages = [m["pageId"] for m in versions[vid]["members"]]
                 journal = bool(pages) and all(origin.get(p) == JOURNAL_ORIGIN for p in pages)
                 layers.append("journal" if journal else "later")

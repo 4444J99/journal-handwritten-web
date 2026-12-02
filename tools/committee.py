@@ -122,7 +122,12 @@ def _strip_comment(line: str) -> str:
             elif ch == q:
                 q = None
         elif ch in "\"'":
-            q = ch
+            # A quoted scalar can begin only at the start of a value/list item.
+            # Apostrophes inside plain scalars (for example, ``writer's``) are
+            # ordinary characters and must not hide a following comment.
+            before = line[:i].rstrip()
+            if not before or before[-1] in ":[,-":
+                q = ch
         elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
             return line[:i].rstrip()
     return line.rstrip()

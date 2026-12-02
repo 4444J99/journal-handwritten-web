@@ -1203,7 +1203,8 @@ function itemForPiece(pc){
   const V = pc.V[pc.top]; if (!V) return null;
   const pid = V.s === "j" ? V.P[0]?.[0] : V.pg; if (!pid || !BYID[pid]) return null;
   const pi = BYID[pid].i;
-  return SCANS.find(s => s.pi === pi) || FONTS.find(f => f.pi === pi) || BY["p" + pi] || null;
+  const own = x => x.pi === pi && P[pi]?.B?.[x.bi]?.g?.[0] === pc.g;
+  return SCANS.find(own) || FONTS.find(own) || BY["p" + pi] || null;
 }
 function prepData(d){
   DATA = d; ATLAS_SZ = d.atlas; GROUPS = d.groups || [];
@@ -3206,6 +3207,7 @@ book.addEventListener("click", e => {
     B.focus = (B.focus && B.focus.pid === pid && B.focus.k === k) ? null : {pid, k};
     applyFocus(document, !!rc);
     verUI();
+    syncPieceNav();
     if (ln && B.view === "study" && B.focus){ const r = $(`.study rect[data-k="${k}"]`); if (r && innerWidth < 760) { const sc = $(".study .sscan"); sc && sc.scrollIntoView && sc.scrollIntoView({block:"nearest"}); } }
     setHash(); return;
   }

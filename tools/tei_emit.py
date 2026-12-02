@@ -202,6 +202,9 @@ def emit(ast, child=None, capture=None):
         if ln["id"] in zones:
             attrs["facs"] = "#" + zones[ln["id"]]
         line = _el(stanzas[ln["stanza_id"]], "l", attrs)
+        leading = ln.get("leading_punct", "")
+        line.text = ("".join(p.get("g", "") if isinstance(p, dict) else str(p) for p in leading)
+                     if isinstance(leading, list) else leading) or None
         last_line = line
         nodes = []
         for word in ln["words"]:
@@ -225,7 +228,9 @@ def emit(ast, child=None, capture=None):
 
 
 def to_string(tei):
-    ET.indent(tei, space="  ")
+    # ElementTree indentation writes whitespace into mixed-content elements.
+    # Keep the TEI compact so <w><seg>…</seg><pc>…</pc></w> reconstructs the
+    # exact surface string.
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(tei, encoding="unicode") + "\n"
 
 
