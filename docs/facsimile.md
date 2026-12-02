@@ -399,6 +399,17 @@ build finds (identical scan file, metadata, caption, limits) show when `queue` b
 written to `release/facsimile/` and no cadence file is created; the output is refused under
 `site/`, `studio/`, `studio-cf/` and `release/facsimile/`. Tests: `tests/test_cadence_options.py`.
 
+## Photo witness as a second slide: options (`tools/witness_slide_options.py`, #451)
+
+Whether a photo witness becomes a second slide where one exists is the author's and undecided
+(`docs/decisions.md`, Left open 23). This option sheet shows the choices for one page with the
+photos he supplies; none is chosen and nothing in the post changes. Details:
+[`docs/witness-slide-options.md`](witness-slide-options.md).
+
+```
+python3 tools/witness_slide_options.py --page diary1 --photo PATH_OUTSIDE_REPO [--photo ...] --out OUTSIDE_REPO/witness-options
+```
+
 ## Treatment 9 (option tools only)
 
 No longer used for the post. From the 2026-11-29 record's v6 specification, on a square canvas: page slides have the

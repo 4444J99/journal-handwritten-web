@@ -3511,6 +3511,11 @@
    "needed": "The 22 pages holding copied passages (to check) and whether a photo witness becomes a second slide where one exists (#253).",
    "where": [
     {
+     "kind": "sheet",
+     "path": "tools/witness_slide_options.py",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/tools/witness_slide_options.py"
+    },
+    {
      "kind": "issue",
      "issue": 253,
      "url": "https://github.com/4444J99/journal-handwritten-web/issues/253"

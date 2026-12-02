@@ -11,7 +11,7 @@ A third source is docs/decisions.md, the numbered list under "## Left open" (iss
 author stated as undecided. Each open item becomes a waiting entry: `ask` is "Left open N",
 `needed` is the item's text as written there, `left_open` is {n, text, issues} with the issues it
 cites. Its places are the option sheet that answers it (OPTION_SHEETS, matched on the item's topic,
-or a sheet the item names), any Studio place its words point to, then every issue it cites
+or on its text when it has no topic, or a sheet the item names), any Studio place its words point to, then every issue it cites
 (docs/decisions.md itself when it cites none).
 
 Settled items. An item whose text, after its topic ("Cover slide:"), begins with "settled" is
@@ -491,6 +491,8 @@ OPTION_SHEETS = [
     (re.compile(r"^(?:Reel|Audio)\b", re.I), "tools/media_options.py"),
     (re.compile(r"^Card\b", re.I), "tools/palette_options.py"),
     (re.compile(r"^Sharpness\b", re.I), "tools/sharpness_options.py"),
+    # An item without a topic is matched on its text (Left open 23, #451).
+    (re.compile(r"\bphoto witness becomes a second slide\b", re.I), "tools/witness_slide_options.py"),
 ]
 TOPIC = re.compile(r"^([^:]{1,40}):\s+(.*)$", re.S)
 SETTLED = re.compile(r"^settled\b", re.I)
@@ -557,7 +559,7 @@ def cited_open_items(text: str) -> list[int]:
 def open_item_where(it: dict, decisions_path: str) -> list[dict]:
     out = []
     for rx, path in OPTION_SHEETS:
-        if rx.search(it["topic"]) and (ROOT / path).exists():
+        if rx.search(it["topic"] or it["text"]) and (ROOT / path).exists():
             out.append({"kind": "sheet", "path": path, "url": f"{REPO_URL}/blob/main/{path}"})
     for w in where(it["text"], None):
         if not (w["kind"] == "sheet" and any(o.get("path") == w["path"] for o in out)):
