@@ -299,6 +299,22 @@ class Checks(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate._jpeg_size(b"\xff\xd8\xff\xd9")
 
+    def test_size_holds_the_file_size_at_8_mb(self):
+        """Meta's IG User Media reference: "File size: 8 MB maximum" (#453). The edge is 8,000,000 bytes."""
+        self.assertEqual(gate.SLIDE_BYTES_MAX, 8_000_000)
+        base = jpeg(gate.SLIDE_SIZE)
+        with tempfile.TemporaryDirectory() as t:
+            at, over = Path(t) / "at_01.jpg", Path(t) / "over_01.jpg"
+            # padding after the end-of-image marker keeps the frame header readable
+            at.write_bytes(base + b"\0" * (gate.SLIDE_BYTES_MAX - len(base)))
+            over.write_bytes(base + b"\0" * (gate.SLIDE_BYTES_MAX - len(base) + 1))
+            self.assertEqual(at.stat().st_size, gate.SLIDE_BYTES_MAX)
+            ok, why = gate.check_slide_size([at])
+            self.assertTrue(ok, why)
+            ok, why = gate.check_slide_size([at, over])
+            self.assertFalse(ok)
+            self.assertEqual(why, f"over 8000000 bytes: over_01.jpg: 8000001 bytes")
+
     def test_scale(self):
         ok = {"slide": "s_01.jpg", "scan": [100, 200], "source": [100, 200], "drawn": [50, 100], "backdrop": [100, 200]}
         self.assertTrue(gate.check_scale(["s_01.jpg", "s_02.jpg"], [ok])[0])
@@ -352,3 +368,34 @@ class Checks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Sources(unittest.TestCase):
+    """Every limit constant in facsimile_gate has a row in the sources table (#453)."""
+
+    def rows(self):
+        text = (ROOT / "docs" / "facsimile.md").read_text(encoding="utf-8")
+        start = text.index("### Sources for the limits")
+        end = text.index("\n## ", start)
+        rows = {}
+        for line in text[start:end].splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 6 and cells[0].startswith("`") and not set(cells[0]) <= {"-"}:
+                rows[cells[0].strip("`")] = cells
+        return rows
+
+    def test_every_limit_constant_has_a_row(self):
+        import re
+        names = sorted(n for n in vars(gate) if re.fullmatch(r"[A-Z][A-Z_]*_(MAX|MIN|SIZE)", n))
+        self.assertIn("SLIDE_BYTES_MAX", names)
+        rows = self.rows()
+        self.assertEqual(sorted(set(names) - set(rows)), [], "a limit constant has no sources row")
+        for n in names:
+            v = getattr(gate, n)
+            want = " x ".join(str(x) for x in v) if isinstance(v, tuple) else str(v)
+            self.assertEqual(rows[n][1].replace(",", ""), want, f"{n}: the figure in code differs from the table")
+            self.assertTrue(rows[n][3], f"{n}: no source")
+            self.assertTrue(rows[n][4], f"{n}: no date read")
+
+    def test_the_post_builders_alt_limit_matches(self):
+        self.assertEqual(fp.ALT_MAX, gate.ALT_MAX)
