@@ -407,8 +407,12 @@ export async function buildCandidate({source,db,shell,pieces=[],allVersions=[],a
     if(want.length){
       files.push({path:'data/j.json',text:JSON.stringify(data),contentType:'application/json; charset=utf-8'});
       for(const a of ['reader-features.js','reader-packages.js','reader-facsimile.mjs'])if(source.assets[a])addAsset(a);
-      const cardPages=source.cards?.pages || {}, allowed=new Set(outPages.map(p=>p.id));
-      files.push({path:'data/cards.json',text:JSON.stringify({...source.cards,pages:Object.fromEntries(Object.entries(cardPages).filter(([id])=>allowed.has(id)))}),contentType:'application/json; charset=utf-8'});
+      // Catalogue cards travel only with a source that carries them (prepare_publish.py), each
+      // limited to a page this candidate publishes. A source without cards publishes none.
+      if(source.cards && typeof source.cards==='object'){
+        const cardPages=source.cards.pages || {}, allowed=new Set(outPages.map(p=>p.id));
+        files.push({path:'data/cards.json',text:JSON.stringify({...source.cards,pages:Object.fromEntries(Object.entries(cardPages).filter(([id])=>allowed.has(id)))}),contentType:'application/json; charset=utf-8'});
+      }
     }
     const dedup=[...new Map(files.map(f=>[f.path,f])).values()].sort((a,b)=>a.path.localeCompare(b.path));
     for(const f of dedup)if(f.text !== undefined){f.sha256=await digest(f.text);f.size=encode(f.text).length;if(hasNameLeak(f.text))stop('', 'name_leak');}

@@ -239,8 +239,8 @@ class Apply(unittest.TestCase):
         self.assertEqual(s["queue"], {"release": ["diary19", "diary37"], "hold": ["diary4a"], "skip": ["diary55"]})
         self.assertEqual(s["not_in_file"], [])
         # read with the pack in place, through the queue's own pre-gate check (facsimile_post.before_gate)
-        self.assertEqual(sorted(s["still_held"]), ["diary19", "diary37"])
-        self.assertIn("flagged page, held until the author rules on it", s["still_held"]["diary19"])
+        # diary19 is ruled public (vis-diary19), which lifts the flagged-page hold
+        self.assertEqual(sorted(s["still_held"]), ["diary37"])
         self.assertTrue(any(w.startswith("copied passage") for w in s["still_held"]["diary37"]))
         # the export is left as it was
         self.assertNotIn("vis-diary37", self.inp.db["decisions"])
