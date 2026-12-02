@@ -53,6 +53,14 @@ waiting, or `docs/decisions.md` marks it settled, and the file is rebuilt.
   `python3 tools/check.py --write`. `python3 tools/settled_asks.py` lists the entries and whether
   each holds.
 
+- **Decided asks with a tool** (issue #454). A decision in `docs/decisions.md` outside "Left open"
+  that leaves something for the author's hand, with the command that checks his text
+  (`DECIDED_ASKS` in `tools/author_waiting.py`). Today one: "Profile Name, Bio and Links", from the
+  2026-12-01 decision "Profile name, bio and links he writes himself (#253)", with Copy command for
+  `python3 tools/profile_check.py`, Open profile.md and Open #253. Its source link reads
+  "docs/decisions.md, 2026-12-01". It is listed while `docs/decisions.md` holds those words, and is
+  re-baked by `build` like the Left open items.
+
 A row, bullet or sentence is waiting when its state says so: "needs the author", "needs the
 author's own hand", "waiting for/on the author", "waits on the author", "the author's call". A
 **Needs the author's own hand** heading makes each list item under it a waiting item (nested

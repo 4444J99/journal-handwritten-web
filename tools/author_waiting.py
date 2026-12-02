@@ -37,7 +37,13 @@ own text). An item that is nothing but the ask leaves the list; it is kept, with
 the top-level `settled_items`. An entry for an issue the list holds that matches no item's text,
 or whose item docs/decisions.md does not mark settled, fails build and --check (exit 1).
 
-Both are reversible: dropping the "decisions" entries, every `left_open` field and every place
+Decided asks with a tool (#454). DECIDED_ASKS names a decision docs/decisions.md records outside
+"Left open" that leaves something for the author's hand, with the command that checks his text
+(today: the profile Name, Bio and Links, python3 tools/profile_check.py). While docs/decisions.md
+holds the decision's words, one entry is added with source "decided", `needed` the decision's
+sentence as written, and places: the command, its sheet, the issue the sentence cites.
+
+Both are reversible: dropping the "decisions" and "decided" entries, every `left_open` field and every place
 marked `"from": "left_open"`, then putting back each `needed_ledger` and each of `settled_items`,
 gives back the file the ledgers and asks.md alone make. That is how `build` without --ledgers
 re-bakes docs/decisions.md and the settled map into the committed file, and how `build --check`
@@ -571,11 +577,58 @@ def open_item_where(it: dict, decisions_path: str) -> list[dict]:
     return out
 
 
+# Decided asks with a tool (#454): a decision recorded in docs/decisions.md (not "Left open") that
+# leaves something for the author's own hand, and the command that checks what he writes. The entry
+# is listed while docs/decisions.md holds the decision's words; `needed` is the decision's sentence
+# as written there. Its places: the command, the sheet, the issue the decision cites.
+DECIDED_ASKS = [
+    {"ask": "Profile Name, Bio and Links",
+     "decision": "Profile name, bio and links he writes himself",
+     "command": "python3 tools/profile_check.py",
+     "sheet": "docs/profile.md"},
+]
+
+
+def decided_asks(decisions_text: str, decisions_path: str = "docs/decisions.md") -> list[dict]:
+    """The DECIDED_ASKS whose decision docs/decisions.md records, as waiting entries (source "decided")."""
+    out = []
+    lines = decisions_text.replace("\r\n", "\n").split("\n")
+    for d in DECIDED_ASKS:
+        line = next((ln for ln in lines if d["decision"] in ln), None)
+        if line is None:
+            continue
+        date = re.match(r"^\s*[-*]\s+(\d{4}-\d{2}-\d{2})\b", line)
+        at = line.index(d["decision"])
+        sentence = re.match(r"[^.]*\.?", line[at:]).group(0).strip()
+        issues = []
+        for m in ISSUE_REF.finditer(sentence):
+            if int(m.group(1)) not in issues:
+                issues.append(int(m.group(1)))
+        w = [{"kind": "command", "command": d["command"]}]
+        if (ROOT / d["sheet"]).exists():
+            w.append({"kind": "sheet", "path": d["sheet"], "url": f"{REPO_URL}/blob/main/{d['sheet']}"})
+        w += [{"kind": "issue", "issue": n, "url": f"{REPO_URL}/issues/{n}"} for n in issues]
+        if not issues:
+            w.append({"kind": "sheet", "path": decisions_path, "url": f"{REPO_URL}/blob/main/{decisions_path}"})
+        out.append({
+            "id": "k-" + hashlib.sha1(norm(d["ask"] + " " + sentence).encode()).hexdigest()[:10],
+            "issue": issues[0] if issues else None,
+            "record": "",
+            "title": "",
+            "ask": d["ask"],
+            "needed": sentence,
+            "where": w,
+            "source": {"kind": "decided", "url": f"{REPO_URL}/blob/main/{decisions_path}",
+                       "date": date.group(1) if date else ""},
+        })
+    return out
+
+
 def strip_left_open(data: dict) -> dict:
     """The list without what docs/decisions.md added (see the matching rule in the module docstring)."""
     items = []
     for it in data.get("items", []):
-        if (it.get("source") or {}).get("kind") == "decisions":
+        if (it.get("source") or {}).get("kind") in ("decisions", "decided"):
             continue
         it = {k: v for k, v in it.items() if k != "left_open"}
         it["where"] = [w for w in it["where"] if w.get("from") != "left_open"]
@@ -625,6 +678,10 @@ def with_left_open(data: dict, decisions_text: str, decisions_path: str = "docs/
             "left_open": [rec],
             "source": {"kind": "decisions", "url": f"{REPO_URL}/blob/main/{decisions_path}", "date": ""},
         })
+    for k in decided_asks(decisions_text, decisions_path):
+        if k["issue"] is not None:
+            k["record"], k["title"] = titles.get(k["issue"], ("", ""))
+        extra.append(k)
     return {**data, "sources": {**data.get("sources", {}), "decisions": decisions_path}, "items": items + extra}
 
 

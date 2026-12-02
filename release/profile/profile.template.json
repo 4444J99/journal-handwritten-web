@@ -1,0 +1,21 @@
+{
+  "schema": "versforms.profile.v1",
+  "is_template": true,
+  "_doc": "The Instagram profile text of the account vers.forms, written by the author (#253, #454). Copy this file to release/profile/profile.json, fill the values in, set is_template to false, then run python3 tools/profile_check.py. The tool checks each value against Instagram's limits and the public-content guard; it never writes, rewrites, suggests or scores wording. Limits and their sources: docs/profile.md.",
+  "name": {
+    "_doc": "Edit profile > Name: the display name shown above the bio and searched for. Not the username. At most 30 characters (secondary sources; docs/profile.md).",
+    "value": null
+  },
+  "username": {
+    "_doc": "Edit profile > Username: the handle, already decided as vers.forms (docs/decisions.md, 2026-11-05). Letters, numbers, periods and underscores, at most 30 characters (secondary sources; docs/profile.md).",
+    "value": "vers.forms"
+  },
+  "bio": {
+    "_doc": "Edit profile > Bio: the text under the name. At most 150 characters, spaces and line breaks included (secondary sources; docs/profile.md). Profile-level text must not describe a single notebook (docs/decisions.md, 2026-12-01).",
+    "value": null
+  },
+  "links": {
+    "_doc": "Edit profile > Links: each entry is {\"url\": ..., \"label\": ...}; label is the optional title Instagram shows, null for none. At most 5 links without a Meta subscription (Meta Help Center; docs/profile.md). The link-in-bio index of released pieces is https://versforms.pages.dev/links/ (tools/short_links.py); any other URL he enters is accepted when it is a well-formed http(s) address.",
+    "value": []
+  }
+}

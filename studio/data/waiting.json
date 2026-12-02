@@ -3564,6 +3564,35 @@
     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
     "date": ""
    }
+  },
+  {
+   "id": "k-bb81920772",
+   "issue": 253,
+   "record": "",
+   "title": "",
+   "ask": "Profile Name, Bio and Links",
+   "needed": "Profile name, bio and links he writes himself (#253).",
+   "where": [
+    {
+     "kind": "command",
+     "command": "python3 tools/profile_check.py"
+    },
+    {
+     "kind": "sheet",
+     "path": "docs/profile.md",
+     "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/profile.md"
+    },
+    {
+     "kind": "issue",
+     "issue": 253,
+     "url": "https://github.com/4444J99/journal-handwritten-web/issues/253"
+    }
+   ],
+   "source": {
+    "kind": "decided",
+    "url": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/decisions.md",
+    "date": "2026-12-01"
+   }
   }
  ]
 }

@@ -352,3 +352,38 @@ class LeftOpen(unittest.TestCase):
         want = [i["n"] for i in aw.left_open_items((ROOT / "docs/decisions.md").read_text()) if not i["settled"]]
         got = sorted(lo["n"] for it in d["items"] for lo in it.get("left_open", []))
         self.assertEqual(got, sorted(want))
+
+
+class DecidedAsks(unittest.TestCase):
+    """A decision outside "Left open" that leaves text for the author's hand, with its tool (#454)."""
+
+    DIGEST = ("# Decisions\n\n## Stated\n\n"
+              "- 2026-12-01 · Something else first. Profile name, bio and links he writes himself (#253). More.\n\n"
+              "## Left open\n\n1. Reel: which movements (#207).\n")
+
+    def setUp(self):
+        self.d = aw.build(ledger_snap(LEDGER, ADDENDUM), None, "docs/asks.md", self.DIGEST, "docs/decisions.md")
+        self.it = next(i for i in self.d["items"] if i["source"]["kind"] == "decided")
+
+    def test_the_profile_ask_has_its_command_sheet_and_issue(self):
+        self.assertEqual(self.it["ask"], "Profile Name, Bio and Links")
+        self.assertEqual(self.it["needed"], "Profile name, bio and links he writes himself (#253).")
+        self.assertEqual(self.it["issue"], 253)
+        self.assertEqual(self.it["source"]["date"], "2026-12-01")
+        self.assertEqual([(w["kind"], w.get("command") or w.get("path") or w.get("issue")) for w in self.it["where"]],
+                         [("command", "python3 tools/profile_check.py"), ("sheet", "docs/profile.md"), ("issue", 253)])
+
+    def test_absent_when_the_decision_is_not_recorded(self):
+        d = aw.build(ledger_snap(LEDGER, ADDENDUM), None, "docs/asks.md", "## Left open\n\n1. Reel: x (#207).\n", "docs/decisions.md")
+        self.assertFalse(any(i["source"]["kind"] == "decided" for i in d["items"]))
+
+    def test_reversible_with_the_left_open_items(self):
+        base = aw.build(ledger_snap(LEDGER, ADDENDUM))
+        self.assertEqual(aw.dumps(aw.strip_left_open(self.d)), aw.dumps(base))
+        self.assertEqual(aw.dumps(aw.with_left_open(aw.strip_left_open(self.d), self.DIGEST)), aw.dumps(self.d))
+
+    def test_the_committed_file_lists_it(self):
+        d = json.loads((aw.ROOT / "studio" / "data" / "waiting.json").read_text(encoding="utf-8"))
+        it = [i for i in d["items"] if i["source"]["kind"] == "decided"]
+        self.assertEqual([i["ask"] for i in it], ["Profile Name, Bio and Links"])
+        self.assertIn({"kind": "command", "command": "python3 tools/profile_check.py"}, it[0]["where"])

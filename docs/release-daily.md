@@ -279,6 +279,13 @@ The facsimile queue reads none of their outputs. Of these tools only `build_edit
 `posted.json` (for the card dates under each edition page; see step 3 of the daily run); the
 notebook map reads it too (its `released` column).
 
+## The profile text
+
+The account's Name, Bio and Links are the author's to write (#253). Before he pastes them,
+`python3 tools/profile_check.py` checks `release/profile/profile.json` (made from
+`release/profile/profile.template.json`) against Instagram's limits and the public-content guard; it
+never writes or suggests wording. See [`docs/profile.md`](profile.md).
+
 ## Backing up and restoring the Studio
 
 Everything the author has entered in the Studio is in one dated file: line verifications and

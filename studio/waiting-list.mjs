@@ -71,11 +71,13 @@ export function controlLabel(w, ctx = {}) {
   return 'Open';
 }
 
-// The words on the link to where an item came from: a ledger comment, docs/asks.md, or docs/decisions.md (#422).
+// The words on the link to where an item came from: a ledger comment, docs/asks.md, or docs/decisions.md
+// (a Left open item, #422, or a decided ask with a tool, #454).
 export function sourceLabel(it) {
   const src = (it && it.source) || {};
   if (src.kind === 'asks') return 'docs/asks.md';
   if (src.kind === 'decisions') return 'docs/decisions.md' + (it.left_open && it.left_open[0] ? ', Left open ' + it.left_open[0].n : '');
+  if (src.kind === 'decided') return 'docs/decisions.md' + (src.date ? ', ' + src.date : '');
   return 'Ledger' + (src.date ? ', ' + src.date : '');
 }
 
