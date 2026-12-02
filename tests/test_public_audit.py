@@ -106,7 +106,26 @@ class Site(unittest.TestCase):
         self.assertIn("1 public line(s) unreviewed: pg1-0-2", text)
         self.assertIn("page reading notes on the site: 1 note(s)", text)
         self.assertIn("on the site but not in release/public.json: p9", text)
+        self.assertIn("will stop the next post", text)
         self.assertNotIn("info panel", text)  # not every line is the author's, so 'not yet checked' is true
+
+    def test_release_list_stop_warning_only_for_unapproved_live_drops(self):
+        write_site(self.d, [], [{"id": "p001"}], {})
+        self.src.public = ["p001", "p002"]
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("in release/public.json but not on the site: p002", text)
+        self.assertNotIn("will stop the next post", text)
+
+        write_site(self.d, [], [{"id": "p001"}], {})
+        self.src.public = []
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("on the site but not in release/public.json: p001", text)
+        self.assertIn("will stop the next post", text)
+
+        self.src.release_doc = {"changes": [{"op": "withdrawn", "piece": "p001", "recorded": "2026-12-02"}]}
+        text = "\n".join(pa.audit_site(self.d, self.src, {"reviews": {}}, strings=False)["findings"])
+        self.assertIn("on the site but not in release/public.json: p001", text)
+        self.assertNotIn("will stop the next post", text)
 
     def test_prov_false_although_every_line_is_the_authors(self):
         reviews = dict(REVIEWS, **{"pg1-0-2": {"status": "confirmed", "original": "mline c"}})

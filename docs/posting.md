@@ -70,6 +70,30 @@ Each prints `PASS` or `FAIL` with the reason. They run for the requested pieces.
 
 Do not regenerate the public `site/` with the bare `python3 tools/build_public.py OUT_DIR`: it has no review database, so it publishes every version with the machine readings (it still keeps noindex, writes `_headers`, sets the title, renames the font, drops the source provenance and renumbers piece links). If the font venv is missing it prints a warning and exits with code 3, because the output would still carry the old font name inside the embedded font. Use `post_poem.py`.
 
+## Live-piece drop guard
+
+Before replacing `site/` in the public clone, `post_poem.py` reads the piece ids in that clone's
+current `site/data/j.json` and compares them with the completed new build. If any live piece would
+disappear, the command stops with exit code **2** and names the piece. This is a gate against an
+unrelated Edition post becoming a silent takedown; `--force` does not authorize a removal.
+
+Only when the author has approved a removal, name it explicitly with `--withdraw PIECE`. A
+successful posting run removes it from `release/public.json`'s current `pieces` and appends a
+dated `withdrawn` step to that file's `changes` history. A withdrawal already recorded there also
+satisfies the guard. A later successful post of that piece appends a dated `reposted` step, which
+ends the exemption; a subsequent omission of the live piece needs a fresh `--withdraw`. The usual
+write boundary remains: a dry run changes no release file, `--no-pr` prints the intended change,
+and the real run writes it only after the public branch is pushed and its pull request exists.
+
+For a read-only preview, compare any ordinary public build with the current public clone:
+
+```
+python3 tools/build_public.py OUT_DIR --against /path/to/versforms
+```
+
+It prints `would drop live pieces: ...` (or `none`) but does not fail. The posting command is the
+enforcing boundary.
+
 ## Does a dry run write nothing?
 
 In the public repository: nothing. The repository checks use `git config`, `rev-parse`, `ls-remote` and `git --no-optional-locks status --porcelain`; none of them writes inside `.git`. The test `test_dry_run_leaves_the_git_index_file_untouched` and `test_dry_run_writes_nothing_and_pushes_nothing` compare the index, refs, working tree and the bare remote before and after. In the private repository: `release/public.json` is untouched; the build and scratch marker go to the scratch directory (`--workdir`, default `.post-poem-work/`, git-ignored). A dry run does not render or write `pr-body.md`; use `--no-pr` with an authorized public clone to inspect the body and committed build without pushing.
