@@ -146,7 +146,7 @@ WAIT_RE = re.compile(
     r"|waits? (?:on|for) (?:the author|him|his)|still (?:the author's|his)\b|\bauthor:"
     r"|needs a person|only the author|is the author's|are the author's|go-ahead is the author's"
     r"|his (?:call|decision|choice|go-ahead|answer|job)\b|left open|left to (?:him|the author)"
-    r"|what remains is his",
+    r"|what remains is his|\bhis hand\b",
     re.I)
 SUPERSEDED_RE = re.compile(r"superseded|overtaken|replaced by|blocked by a newer decision|no longer applies", re.I)
 BUILT_RE = re.compile(r"built in this run|built today|this run built|added in this run|built here in this run"
@@ -324,6 +324,8 @@ def parse_ledger(body):
         if h:
             text, rest = h
             kind = section_kind(text)
+            if re.match(r"ledger\b", strip_md(text), re.I):
+                kind = "ask"
             if kind == "waiting" and rest:
                 for part in re.split(r";\s+", rest):
                     part = re.sub(r"^\d+[.)]?\s+", "", part).strip(" .")
@@ -421,7 +423,7 @@ def classify(state):
 
 def built_pr(state):
     m = BUILT_RE.search(state)
-    tail = state[m.start():m.start() + 120] if m else state
+    tail = state[m.start():] if m else state
     p = PR_RE.search(tail) or PR_RE.search(state)
     return f"#{p.group(1) or p.group(2)}" if p else ""
 
@@ -454,10 +456,10 @@ def same_ask(a, b):
     if a == b:
         return True
     inter = len(a & b)
-    small = min(len(a), len(b))
-    if small >= 3 and inter / small >= 0.8:
+    small, large = min(len(a), len(b)), max(len(a), len(b))
+    if small >= 3 and inter / small >= 0.8 and inter / large >= 0.6:
         return True
-    return inter / len(a | b) >= 0.5 and inter >= 2
+    return inter / len(a | b) >= 0.6 and inter >= 2
 
 
 def collect(snapshot):

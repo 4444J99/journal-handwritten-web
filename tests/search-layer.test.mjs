@@ -60,6 +60,9 @@ test('the committed index is usable as a whole', () => {
   const committed = JSON.parse(readFileSync(new URL('../site/data/search.json', import.meta.url), 'utf8'));
   const p = S.prepare(committed);
   assert.equal(p.length, committed.entries.length, 'no entry of the committed index is dropped');
-  // each entry is found by its own text
-  for (const x of p) assert.ok(S.search(p, x.e.t, Infinity).includes(x.e), x.e.a);
+  // Short card values are found with their field name; longer values stand alone.
+  for (const x of p) {
+    const query = x.e.k === 'card' && S.normalize(x.e.t).length < 2 ? `${x.e.f.replaceAll('.', ' ')} ${x.e.t}` : x.e.t;
+    assert.ok(S.search(p, query, Infinity).includes(x.e), x.e.a);
+  }
 });

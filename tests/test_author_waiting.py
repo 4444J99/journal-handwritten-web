@@ -65,6 +65,15 @@ class Parsing(unittest.TestCase):
         self.assertFalse(any(n.startswith("nothing new") for n in self.needs))
         by_need(self.d, "nothing for a tool to decide")
 
+    def test_negation_before_the_waiting_marker_is_dropped(self):
+        for text in ("Nothing in this record needs the author's own hand.",
+                     "No further work is waiting for the author."):
+            self.assertEqual(aw.items_from_text("- " + text), [], text)
+
+    def test_only_a_ledger_heading_identifies_a_ledger(self):
+        self.assertTrue(aw.is_ledger("## Ledger: worker run\n\n- item"))
+        self.assertFalse(aw.is_ledger("Thanks, the ledger looks good."))
+
     def test_heading_list_items_are_waiting_with_nested_lines_joined(self):
         by_need(self.d, "Test the piece on a real iPhone.")
         it = by_need(self.d, "Answer the open questions: Locks: permanent or timed? Clue style.")

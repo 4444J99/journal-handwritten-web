@@ -2981,7 +2981,13 @@ function observeBgs(root){
     if (BG_IO) BG_IO.observe(el); else el.style.backgroundImage = "var(--tb)";
   }
 }
-new MutationObserver(ms => { let leaf = false; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1){ observeBgs(n); if (!leaf && n.matches && (n.matches(".leaf,.fx-scan,.fx-dialog") || n.querySelector(".leaf,.fx-scan"))) leaf = true; } if (leaf) syncErasure(); }).observe(document.documentElement, {childList:true, subtree:true});
+new MutationObserver(ms => { let leaf = false; for (const m of ms){
+  for (const n of m.removedNodes) if (BG_IO && n.nodeType === 1){
+    if (n.matches?.('[style*="--tb"]')) BG_IO.unobserve(n);
+    n.querySelectorAll?.('[style*="--tb"]').forEach(el => BG_IO.unobserve(el));
+  }
+  for (const n of m.addedNodes) if (n.nodeType === 1){ observeBgs(n); if (!leaf && n.matches && (n.matches(".leaf,.fx-scan,.fx-dialog") || n.querySelector(".leaf,.fx-scan"))) leaf = true; }
+} if (leaf) syncErasure(); }).observe(document.documentElement, {childList:true, subtree:true});
 function thumbStyle(p, H, single = false){
   if(p.derivedRender==='photo' && p.photo?.url)return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${esc(JSON.stringify(p.photo.url))});background-size:contain;background-position:center;background-repeat:no-repeat`;
   if(p.derivedRender){const c=document.createElement("canvas");c.width=p.iw;c.height=p.ih;const g=c.getContext("2d");g.fillStyle=TH.sheet;g.fillRect(0,0,c.width,c.height);g.fillStyle=TH.ink;g.font='34px "Etceter4 Diary"';g.textBaseline="top";p.B[0].L.forEach((t,i)=>{const b=p.box['0-'+i];g.fillText(t,b[2]*p.iw,b[3]*p.ih);});return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${c.toDataURL()});background-size:contain`;}
@@ -3917,7 +3923,7 @@ function verUI(){
       const pg = BYID[V.s === "j" ? V.P?.[0]?.[0] : V.pg];
       const lab = V.d ? String(V.d) : `${vi + 1}/${pc.n}`; // a date when the version has one, otherwise its place in order (1 = earliest)
       const method = V.method === undefined ? 'original' : V.method; // absent = original (pre-cut-up records)
-      return `<button type="button" class="chip" data-vi="${vi}" aria-label="Version ${vi + 1} of ${pc.n}${V.d ? ", " + esc(V.d) : ""}${method !== 'original' ? ", " + method : ""}${vi === pc.n - 1 ? ", newest" : ""}">${pg ? `<i class="th" style="${thumbStyle(pg, 34)}"></i>` : ""}<span class="vn">${esc(lab)}</span>${method !== 'original' ? `<span class="vm">${esc(method)}</span>` : ""}</button>`;
+      return `<button type="button" class="chip" data-vi="${vi}" data-label="${esc(lab)}" aria-label="Version ${vi + 1} of ${pc.n}${V.d ? ", " + esc(V.d) : ""}${method !== 'original' ? ", " + method : ""}${vi === pc.n - 1 ? ", newest" : ""}">${pg ? `<i class="th" style="${thumbStyle(pg, 34)}"></i>` : ""}<span class="vn">${esc(lab)}</span>${method !== 'original' ? `<span class="vm">${esc(method)}</span>` : ""}</button>`;
     }).join("");
   }
   $$("#vdots button").forEach(b => b.setAttribute("aria-current", +b.dataset.vi === cur ? "true" : "false"));

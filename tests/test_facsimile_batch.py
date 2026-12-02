@@ -135,6 +135,13 @@ class Batch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as e:
             self.assertTrue(fb.check(Path(e))[0].startswith("manifest.json unreadable"))
 
+        d = self.copy("extra-tag")
+        doc = json.loads((d / "manifest.json").read_text())
+        doc["posts"][0]["caption"] = "#extra\n\n" + doc["posts"][0]["caption"]
+        (d / "manifest.json").write_text(json.dumps(doc))
+        (d / "manifest.csv").write_text(fb.csv_text(doc["posts"]))
+        self.assertTrue(any("hashtags" in p for p in fb.check(d)))
+
     def test_posted_altered_and_failing_packages_are_left_out(self):
         posts = Path(self.tmp.name) / "posts2"
         shutil.copytree(self.posts, posts, ignore=shutil.ignore_patterns("batch-*"))
@@ -166,6 +173,11 @@ class Batch(unittest.TestCase):
         with self.assertRaisesRegex(fb.Refused, "not a batch folder"):
             fb.write(ROOT, self.posts, other)
         self.assertTrue((other / "keep.txt").exists())
+        package = Path(self.queue["slots"][0]["dir"])
+        keep = (package / "manifest.json").read_bytes()
+        with self.assertRaisesRegex(fb.Refused, "overlaps a source package"):
+            fb.write(ROOT, self.posts, package)
+        self.assertEqual((package / "manifest.json").read_bytes(), keep)
         with self.assertRaisesRegex(fb.Refused, "private"):
             fb.write(ROOT, self.posts, ROOT / "site" / "batch")
         with tempfile.TemporaryDirectory() as e:

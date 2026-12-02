@@ -182,7 +182,7 @@ def after_marker(text: str) -> tuple[str, str] | None:
     needed = clean(re.sub(r"^[\s*.:;,)\]]*", "", rest))
     if len(needed) < 25 and re.match(r"^(?:and|or|plus)\b", needed, re.I):
         needed = clean(text)  # "needs the author and an audience": the whole sentence says it
-    if NOTHING.match(needed):
+    if NOTHING.match(clean(before)) or NOTHING.match(needed):
         return None
     # "Waiting for the author." alone: the need is in what follows, or the marker sentence itself.
     return before, needed
@@ -334,7 +334,7 @@ def items_from_text(body: str, heading_waits=None) -> list[dict]:
 
 def is_ledger(body: str) -> bool:
     first = next((l for l in body.split("\n") if l.strip()), "")
-    return bool(re.search(r"\bledger\b", first, re.I))
+    return bool(re.match(r"^\s*(?:#{1,6}\s*)?(?:\*\*)?ledger\b", first, re.I))
 
 
 def is_addendum(body: str) -> bool:

@@ -201,9 +201,11 @@ def ready_packages(root: Path, out_root: Path, db: Path | None = None) -> list[d
     posted = fp.posted_pages(root)
     inp = fp.Inputs(root, db)
     order = {pid: i for i, pid in enumerate(inp.order)}
+    packages = posting_log.packages(out_root)
+    marked = {p["page"] for p in packages if p["posted"]}
     out = []
-    for p in posting_log.packages(out_root):
-        if p["retired"] or p["posted"] or p["page"] in posted:
+    for p in packages:
+        if p["retired"] or p["posted"] or p["page"] in posted or p["page"] in marked:
             continue
         if p["gate"] != "pass" or posting_log.altered_files(p["dir"]):
             continue
@@ -250,8 +252,17 @@ def write(root: Path, out_root: Path, out: Path | None = None, count: int | None
         posting_log.refuse_public_path(out, root)
     except ValueError as e:
         raise Refused(str(e).replace("the dashboard is private", "the batch is private"))
+    source_dirs = [Path(p["dir"]).resolve() for p in pkgs]
+    resolved_out = out.resolve()
+    if any(resolved_out == d or resolved_out in d.parents or d in resolved_out.parents for d in source_dirs):
+        raise Refused(f"{out} overlaps a source package; refusing to overwrite it")
     if out.exists():
-        if not (out / "manifest.json").is_file():
+        manifest = out / "manifest.json"
+        try:
+            existing = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise Refused(f"{out} exists and is not a batch folder; refusing to overwrite it")
+        if not isinstance(existing, dict) or "posts" not in existing or "count" not in existing or "set_size" not in existing:
             raise Refused(f"{out} exists and is not a batch folder; refusing to overwrite it")
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -360,6 +371,9 @@ def check(out: Path, cadence_path: Path | None = None, db: Path | None = None, r
             problems.append(f"{where}: caption of {len(cap)} characters (at most {gate.CAPTION_MAX})")
         if len(tags) != TAGS:
             problems.append(f"{where}: {len(tags)} tags ({TAGS} are required)")
+        ok, why = gate.check_tag_count([], cap)
+        if not ok:
+            problems.append(f"{where}: {why}")
         if not cap.rstrip().endswith(" ".join(tags)):
             problems.append(f"{where}: the caption does not end with its tags")
         if gate.FORBIDDEN_TAGS & {t.lower() for t in tags}:

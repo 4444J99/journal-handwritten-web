@@ -399,9 +399,9 @@ async function runCell(cdp, baseUrl, cell) {
   if (hooks && itemKey) {
     if (!isClosed(await menuState())) { await key("Escape", "Escape", 27); await sleep(400); }
     await ev(`window.__jc.open(${JSON.stringify(itemKey)})`); await sleep(1500);
-    const chips = await ev(`[...document.querySelectorAll("#vdots button[data-vi]")].map(b=>({vi:+b.dataset.vi,t:(b.querySelector(".vn")||b).textContent.trim()}))`);
+    const chips = await ev(`[...document.querySelectorAll("#vdots button[data-vi]")].map(b=>({vi:+b.dataset.vi,t:(b.querySelector(".vn")||b).textContent.trim(),expected:b.dataset.label}))`);
     const N = chips.length;
-    const bad = chips.filter(c => /^\d+\/\d+$/.test(c.t) ? c.t !== `${c.vi + 1}/${N}` : !c.t);
+    const bad = chips.filter(c => !c.expected || c.t !== c.expected);
     setCheck(cell, "strip-labels", N && !bad.length ? "EXERCISED-PASS" : N ? "EXERCISED-FAIL" : "NOT-EXERCISED", N ? `journal view opened on ${itemKey}: ${N} chip(s), labels [${chips.map(c => c.t).join(", ")}]${bad.length ? "; wrong: " + bad.map(c => `version ${c.vi + 1} shows "${c.t}"`).join(", ") : ""}` : `journal view opened on ${itemKey} showed no version chips`);
     await ev(`window.__jc.close()`); await sleep(800);
   } else no("strip-labels", "test hooks absent or no item key found");

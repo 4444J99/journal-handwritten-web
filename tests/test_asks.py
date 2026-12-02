@@ -59,6 +59,9 @@ class ParseTables(unittest.TestCase):
 
 
 class ParseLists(unittest.TestCase):
+    def test_ledger_heading_keeps_numbered_asks_in_ask_context(self):
+        body = "## Ledger: worker run, 2026-12-01\n\n1. Build the index: **done.**\n"
+        self.assertEqual([i["ask"] for i in asks.parse_ledger(body)], ["Build the index"])
     def test_numbered_items_split_at_the_bold_state(self):
         body = ("Ledger for this record.\n\n"
                 "1. **\"Nested units\"**: **partly built.**\n   - p001 is complete: `proto/a.json`.\n"
@@ -112,6 +115,7 @@ class States(unittest.TestCase):
             "**partly built.** Rest needs the author.": ("partly built", True),
             "**not built.** No kit exists.": ("not built", False),
             "**Needs the author.** D06.": ("waiting", True),
+            "**His hand.** Post the prepared package.": ("waiting", True),
         }
         for text, want in cases.items():
             self.assertEqual(asks.classify(text), want, text)
@@ -135,6 +139,12 @@ class Dedup(unittest.TestCase):
                                       asks.tokens("Real-iPhone test of the reader")))
         self.assertFalse(asks.same_ask(asks.tokens("Choose the posting cadence"),
                                        asks.tokens("Choose the reel option")))
+        self.assertFalse(asks.same_ask(asks.tokens("A handwriting font"),
+                                       asks.tokens("Extend the handwriting font to new scripts")))
+
+    def test_built_pr_is_after_the_complete_build_marker(self):
+        state = "Earlier work used #212. Built in this run after a detailed explanation " + "x " * 80 + "in PR #340."
+        self.assertEqual(asks.built_pr(state), "#340")
 
     def test_duplicates_merge_and_the_newest_record_wins(self):
         groups = asks.group(asks.collect(snapshot()))
