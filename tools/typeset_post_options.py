@@ -46,7 +46,9 @@ import hashlib
 import html
 import io
 import json
+import re
 import sys
+import tempfile
 from pathlib import Path
 
 import PIL
@@ -195,6 +197,8 @@ class Face:
 def turn_over(face: Face, runs, measure: float) -> list[list[tuple[str, str]]]:
     """One line as rows: the line itself when it fits the measure, else broken at spaces into rows,
     each turnover row indented one em (that indent is added when drawing)."""
+    if measure <= 0:
+        raise Refused("an option's measure holds no text")
     if face.width(runs) <= measure:
         return [runs]
     tokens = []                                   # words with their trailing spaces, style kept
@@ -209,10 +213,14 @@ def turn_over(face: Face, runs, measure: float) -> list[list[tuple[str, str]]]:
             tokens.append((word, style))
     rows, row = [], []
     for tok in tokens:
+        stripped = (tok[0].rstrip(" "), tok[1])
         limit = measure - (face.size if rows else 0)
-        if row and face.width(row + [(tok[0].rstrip(" "), tok[1])]) > limit and tok[0].strip():
+        if row and face.width(row + [stripped]) > limit and tok[0].strip():
             rows.append(row)
             row = []
+            limit = measure - face.size
+        if tok[0].strip() and (limit <= 0 or face.width(row + [stripped]) > limit):
+            raise Refused(f"a token exceeds the available measure ({limit:.0f} px)")
         row.append(tok)
     if row:
         rows.append(row)
@@ -237,21 +245,29 @@ def paginate(face: Face, opt: dict, stanzas: list[list[dict]], measure: float) -
         cur, used = [], 0.0
 
     for si, stanza in enumerate(stanzas):
-        block = []
-        for ln in stanza:
-            for ri, row in enumerate(turn_over(face, runs_of(ln["text"]), measure)):
-                block.append({"kind": "row", "line": ln["id"], "runs": row, "turnover": ri > 0})
-        need = len(block) + (gap if cur else 0)
+        line_groups = [
+            [{"kind": "row", "line": ln["id"], "runs": row, "turnover": ri > 0}
+             for ri, row in enumerate(turn_over(face, runs_of(ln["text"]), measure))]
+            for ln in stanza
+        ]
+        need = sum(len(g) for g in line_groups) + (gap if cur else 0)
         if cur and used + need > capacity:
             flush()
         if cur:
             cur.append({"kind": "gap"})
             used += gap
-        for item in block:
-            if used + 1 > capacity:
+        for rows in line_groups:
+            if cur and used + len(rows) > capacity:
                 flush()
-            cur.append(item)
-            used += 1
+            if len(rows) <= capacity:
+                cur.extend(rows)
+                used += len(rows)
+            else:
+                for item in rows:
+                    if used + 1 > capacity:
+                        flush()
+                    cur.append(item)
+                    used += 1
     flush()
     return slides
 
@@ -427,18 +443,31 @@ def build(piece: str, out: Path | None = None, root: Path = ROOT, edition: dict 
         rec, written = render_option(f"{i + 1:02d}", opt, ed)
         options.append(rec)
         files.update(written)
+    with tempfile.TemporaryDirectory(prefix="typeset-options-stage-") as stage_dir:
+        stage = Path(stage_dir)
+        for name, body in files.items():
+            dest = stage / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(body)
+        for rec in options:
+            res = fg.check_limits([stage / s["file"] for s in rec["slides"]], "", [], [], [])
+            rec["limits"] = {n: {"ok": res[n][0], "detail": res[n][1]} for n in APPLICABLE}
+            rec["limits_not_applicable"] = dict(NOT_APPLICABLE)
+            failed = [n for n in APPLICABLE if not res[n][0]]
+            if failed:
+                raise Refused(f"option {rec['key']}: outside the platform limits: " + "; ".join(f"{n}: {res[n][1]}" for n in failed))
     out.mkdir(parents=True, exist_ok=True)
+    for d in list(out.iterdir()):
+        if d.is_dir() and re.fullmatch(r"\d{2}", d.name):
+            for p in list(d.iterdir()):
+                if p.is_file() and p.name.startswith("slide-") and p.suffix == ".jpg" and f"{d.name}/{p.name}" not in files:
+                    p.unlink()
+            if not any(d.iterdir()):
+                d.rmdir()
     for name, body in files.items():
         dest = out / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(body)
-    for rec in options:
-        res = fg.check_limits([out / s["file"] for s in rec["slides"]], "", [], [], [])
-        rec["limits"] = {n: {"ok": res[n][0], "detail": res[n][1]} for n in APPLICABLE}
-        rec["limits_not_applicable"] = dict(NOT_APPLICABLE)
-        failed = [n for n in APPLICABLE if not res[n][0]]
-        if failed:
-            raise Refused(f"option {rec['key']}: outside the platform limits: " + "; ".join(f"{n}: {res[n][1]}" for n in failed))
     manifest = {"tool": TOOL_VERSION, "pillow": PIL.__version__, "piece": ed["piece"], "version": ed["version"],
                 "pages": ed["pages"], "stanzas": [len(s) for s in ed["stanzas"]],
                 "lines": sum(len(s) for s in ed["stanzas"]), "chosen": None, "recommended": None,

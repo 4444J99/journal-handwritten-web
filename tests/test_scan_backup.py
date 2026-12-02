@@ -82,6 +82,20 @@ class InventoryTests(unittest.TestCase):
         rc, out = run(self.root, "inventory")
         self.assertEqual(rc, 1)
         self.assertIn("diary3.jpg: original scan has no asset", out)
+        self.assertFalse((self.root / sb.INVENTORY).exists())
+
+    def test_inventory_preserves_existing_file_when_canonical_validation_fails(self):
+        self.assertEqual(run(self.root, "inventory")[0], 0)
+        before = (self.root / sb.INVENTORY).read_bytes()
+        copy = self.tmp / "copy"
+        shutil.copytree(self.root / "site", copy / "site")
+        (self.root / "site/img/s/diary2.jpg").unlink()
+        (copy / "site/img/s/diary2.jpg").unlink()
+        rc, out = run(self.root, "inventory")
+        self.assertEqual(rc, 1)
+        self.assertIn("was not updated", out)
+        self.assertEqual((self.root / sb.INVENTORY).read_bytes(), before)
+        self.assertEqual(run(self.root, "verify", str(copy))[0], 1)
 
 
 class VerifyTests(unittest.TestCase):
