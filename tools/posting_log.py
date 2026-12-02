@@ -257,11 +257,12 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
             continue
         if p["retired"]:
             continue
-        if fp is not None and isinstance(fp.get("dir"), str) and fp["dir"] != p["rel"]:
-            findings.append(f"rebuilt: {p['rel']} is a new package for {page}, posted from {fp['dir']}")
-        elif fp is None and page in marked_pages:
+        fp_dir = fp.get("dir") if fp is not None and isinstance(fp.get("dir"), str) else None
+        if fp_dir is not None and fp_dir != p["rel"]:
+            findings.append(f"rebuilt: {p['rel']} is a new package for {page}, posted from {fp_dir}")
+        elif fp_dir is None and page in marked_pages:
             findings.append(f"rebuilt: {p['rel']} is a new package for {page}, whose posted folder is marked POSTED")
-        elif (fp is None and page in posted and _iso_day(posted[page]) and _iso_day(p["date"])
+        elif (fp_dir is None and page in posted and _iso_day(posted[page]) and _iso_day(p["date"])
               and p["date"] > posted[page]):
             findings.append(f"rebuilt: {p['rel']} is dated {p['date']}, after {page} was posted on {posted[page]}")
     return findings

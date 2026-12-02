@@ -116,6 +116,10 @@ class Limits(Base):
         d = profile()
         d["username"]["value"] = "vers forms"
         self.assertEqual(self.result(pc.evaluate(self.write(d)), "username")["result"], "FAIL")
+        d["username"]["value"] = "vers.forms\n"
+        rep = pc.evaluate(self.write(d))
+        self.assertEqual(self.result(rep, "username")["result"], "FAIL")
+        self.assertFalse(rep["ok"])
 
     def test_too_many_links_fails(self):
         links = [{"url": f"https://example.org/{i}", "label": None} for i in range(6)]
@@ -127,9 +131,13 @@ class Limits(Base):
 
     def test_malformed_urls_fail(self):
         for bad in ("versforms.pages.dev/links/", "ftp://example.org/x", "https://", "https://exa mple.org",
-                    " https://example.org", "https://localhost/x"):
-            rep = pc.evaluate(self.write(profile(links=[{"url": bad, "label": None}])))
+                    " https://example.org", "https://localhost/x", "https://[example.org", "https://example.org]",
+                    "https://example.org:abc"):
+            p = self.write(profile(links=[{"url": bad, "label": None}]))
+            rep = pc.evaluate(p)
             self.assertEqual(self.result(rep, "link 1")["result"], "FAIL", bad)
+            self.assertEqual(self.run_main(p)[0], 1, bad)
+            self.assertTrue(pc.run_check(ROOT, p)[0], bad)
 
     def test_nothing_is_written_back(self):
         p = self.write(profile(bio="b" * 151))
@@ -164,6 +172,19 @@ class Guard(Base):
     def test_an_email_address_is_refused(self):
         rep = pc.evaluate(self.write(profile(bio="write to someone" + "@" + "mail.test.org")))
         self.assertTrue(any(r["check"] == "guard" and "personal-name" in r["detail"] for r in rep["checks"]))
+
+    def test_json_escaped_prohibited_values_are_refused(self):
+        win_path = "C:\\" + "Users" + "\\tester\\notes.txt"
+        rep = pc.evaluate(self.write(profile(bio=win_path)))
+        self.assertFalse(rep["ok"])
+        self.assertTrue(any(r["check"] == "guard" and "local-path" in r["detail"] for r in rep["checks"]))
+
+        raw = json.dumps(profile(bio="PLACEHOLDER"), ensure_ascii=False, indent=2).replace(
+            '"PLACEHOLDER"', '"write to someone\\u0040mail.test.org"'
+        )
+        rep2 = pc.evaluate(self.write(raw))
+        self.assertFalse(rep2["ok"])
+        self.assertTrue(any(r["check"] == "guard" and "personal-name" in r["detail"] for r in rep2["checks"]))
 
 
 class Unreadable(Base):
