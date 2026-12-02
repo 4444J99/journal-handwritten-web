@@ -1109,6 +1109,57 @@ class DryRunWritesNothing(Base):
         self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), before)
 
 
+class LivePieceDropGuardTests(Base):
+    def live_clone(self, piece_ids):
+        clone, bare = make_public(self.tmp)
+        (clone / "site" / "data").mkdir()
+        (clone / "site" / "data" / "j.json").write_text(json.dumps({"pages": [], "pieces": [{"id": p} for p in piece_ids]}))
+        git(clone, "add", "site/data/j.json")
+        git(clone, "commit", "-q", "-m", "fixture live-piece inventory")
+        git(clone, "push", "-q", "origin", "main")
+        return clone
+
+    def test_live_piece_missing_from_new_build_exits_two_and_names_it(self):
+        self.prepare()
+        clone = self.live_clone(["p003"])
+        with mock.patch.dict(os.environ, NO_VENV):
+            self.assertEqual(self.go("p001", "--accept-embedded-font", public=clone), 2, self.out)
+        self.assertIn("live piece(s) missing from the new build: p003", self.out)
+
+    def test_explicit_and_already_recorded_withdrawals_allow_the_drop(self):
+        self.prepare()
+        (self.root / "site" / "index.html").write_text(build_public.SHELL)
+        clone = self.live_clone(["p003"])
+        self.assertEqual(self.go("p001", "--withdraw", "p003", public=clone), 0, self.out)
+        src = post_poem.Source(self.root)
+        post_poem.update_release_list(src, ["p001"], set(), ["p003"], write=True)
+        release = json.loads((self.root / "release" / "public.json").read_text())
+        self.assertNotIn("p003", release["pieces"])
+        self.assertEqual(release["changes"][-1]["op"], "withdrawn")
+        self.assertEqual(release["changes"][-1]["piece"], "p003")
+        self.assertRegex(release["changes"][-1]["recorded"], r"^\d{4}-\d{2}-\d{2}$")
+
+        # A later build recognises the recorded step without requiring --withdraw again.
+        self.assertEqual(self.go("p001", public=clone), 0, self.out)
+
+    def test_kept_live_piece_and_empty_first_post_clone_proceed(self):
+        self.prepare()
+        (self.root / "site" / "index.html").write_text(build_public.SHELL)
+        kept = self.live_clone(["p001"])
+        self.assertEqual(self.go("p001", public=kept), 0, self.out)
+        shutil.rmtree(self.work, ignore_errors=True)
+        empty, _ = make_public(self.tmp / "empty")
+        self.assertEqual(self.go("p001", public=empty), 0, self.out)
+
+    def test_build_public_against_reports_drop_without_failure(self):
+        against = self.tmp / "against"
+        built = self.tmp / "built"
+        for folder, ids in ((against, ["p001", "p002"]), (built, ["p002"])):
+            (folder / "data").mkdir(parents=True)
+            (folder / "data" / "j.json").write_text(json.dumps({"pages": [], "pieces": [{"id": p} for p in ids]}))
+        self.assertEqual(build_public.live_drops(against, built), ["p001"])
+
+
 class RealRunTests(Base):
     def run_real(self, *extra, **kw):
         if not HAVE_VENV:

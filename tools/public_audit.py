@@ -227,7 +227,9 @@ def audit_site(site_dir, src, db, strings=True):
             parts.append(f"on the site but not in release/public.json: {', '.join(extra)}")
         if missing:
             parts.append(f"in release/public.json but not on the site: {', '.join(missing)}")
-        findings.append("release list: " + "; ".join(parts))
+        findings.append("release list (the live-piece drop guard in tools/post_poem.py will stop the next post; "
+                        "use --withdraw PIECE only for an author-approved removal, or update the author's release list): "
+                        + "; ".join(parts))
 
     strings_rows = post_poem.audit_strings(site_dir) if strings else []
     return {"rows": rows, "counts": counts, "findings": findings, "strings": strings_rows,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the public site from the private one, carrying only released pieces.
 
-    python3 tools/build_public.py OUT_DIR [--release release/public.json]
+    python3 tools/build_public.py OUT_DIR [--release release/public.json] [--against DIR]
 
 The release list (release/public.json) names the pieces that have been posted:
     {"pieces": ["p001", ...]}
@@ -405,6 +405,25 @@ def build_scan_tier(out, mode="auto"):
 def load_release(path):
     p = Path(path)
     return json.loads(p.read_text()) if p.exists() else {"pieces": []}
+
+
+def piece_ids_from_site(directory):
+    """Read piece ids from a built site or from a repository containing ``site/``."""
+    directory = Path(directory)
+    candidates = (directory / "data" / "j.json", directory / "site" / "data" / "j.json")
+    path = next((p for p in candidates if p.is_file()), None)
+    if path is None:
+        return []
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    pieces = doc.get("pieces") if isinstance(doc, dict) else None
+    if not isinstance(pieces, list) or not all(isinstance(p, dict) and isinstance(p.get("id"), str) for p in pieces):
+        raise ValueError(f"{path} has no valid pieces list")
+    return [p["id"] for p in pieces]
+
+
+def live_drops(against, built):
+    """Piece ids present in ``against`` but absent from the new ``built`` site."""
+    return sorted(set(piece_ids_from_site(against)) - set(piece_ids_from_site(built)))
 
 
 # Reader modules copied beside index.html when present (the page or another module loads them).
@@ -858,6 +877,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--release", default=str(ROOT / "release" / "public.json"))
+    ap.add_argument("--against", metavar="DIR",
+                    help="report live pieces in this built site (or clone containing site/) that the new build would drop; reporting never fails the build")
     ap.add_argument("--pool-db", default=None, metavar="DIR",
                     help="studio database export directory (COLLECTION/DOCID.json); when given, every whitelisted piece must be in Series and shared scans are checked (issue #65)")
     ap.add_argument("--accept-shared-scan", action="append", default=[], metavar="IDS",
@@ -872,6 +893,9 @@ def main():
     want = list(dict.fromkeys(load_release(a.release).get("pieces", [])))
     res = build(a.out, want, pool_db=a.pool_db, accept_shared_scan=a.accept_shared_scan, webp=a.webp)
     print(f"released pieces: {len(want)}; pages: {len(res['pages'])}")
+    if a.against:
+        drops = live_drops(a.against, a.out)
+        print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
     scans = res.get("scans")
     if scans and scans.get("mapped"):
         print(f"  scans: {scans['mapped']} WebP files, {scans['jpg_bytes']} -> {scans['webp_bytes']} bytes (data/scans.json)")

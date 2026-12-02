@@ -22,8 +22,9 @@ Exit codes
 
 stdlib and Pillow only. Poem text is never printed, logged, or put in a commit or PR body.
 """
-import argparse, base64, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile, unicodedata, urllib.parse
+import argparse, base64, datetime, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile, unicodedata, urllib.parse
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -87,6 +88,7 @@ class Source:
             raise Stop("release/public.json must be an object whose 'pieces' (and optional 'all_versions') are lists of piece id strings")
         self.public = list(dict.fromkeys(pub))
         self.all_versions = list(dict.fromkeys(allv))
+        self.release_doc = rel
         unknown = [x for x in self.public + self.all_versions if x not in self.pieces]
         if unknown:
             raise Stop(f"release/public.json names piece id(s) that are not in site/data/j.json: {', '.join(unknown[:8])}")
@@ -1043,6 +1045,8 @@ def parse_args(argv):
     ap.add_argument("--db", required=True, help="studio database export directory (COLLECTION/DOCID.json)")
     ap.add_argument("--public-repo", help="clone of 4444J99/versforms (required unless --dry-run)")
     ap.add_argument("--include-versions", action="store_true", help="publish the whole version stack (needs the author's approval)")
+    ap.add_argument("--withdraw", action="append", default=[], metavar="PIECE",
+                    help="explicitly remove a live piece and append that withdrawal to release/public.json")
     ap.add_argument("--force", action="store_true", help="override the three gates only")
     ap.add_argument("--accept-shared-scan", action="append", default=[], metavar="IDS", help="ids of Series pieces / other-line items whose writing may show in a shared scan")
     ap.add_argument("--accept-embedded-font", action="store_true", help="only for the case where the embedded font cannot be decoded and checked (the font venv is missing): accept publishing it unchecked")
@@ -1056,6 +1060,7 @@ def parse_args(argv):
 def run(a):
     root = Path(a.source)
     pids = list(dict.fromkeys(a.pieces))
+    withdrawals = list(dict.fromkeys(a.withdraw))
     accepted = {x for chunk in a.accept_shared_scan for x in re.split(r"[,\s]+", chunk) if x}
     results = []  # (kind, pid, name, ok, detail, forced)
 
@@ -1075,7 +1080,12 @@ def run(a):
         record("stop", p, "piece id exists in site/data/j.json", False, "unknown piece id")
     if unknown:
         return EXIT_STOP
-    effective = list(dict.fromkeys(src.public + pids))
+    unknown_withdrawals = [p for p in withdrawals if p not in src.pieces]
+    if unknown_withdrawals or set(withdrawals) & set(pids):
+        detail = ", ".join(unknown_withdrawals) if unknown_withdrawals else "a piece cannot be posted and withdrawn in the same run"
+        say(f"FAIL  stop invalid --withdraw: {detail}")
+        return EXIT_STOP
+    effective = [p for p in dict.fromkeys(src.public + pids) if p not in withdrawals]
     all_versions = set(src.all_versions) | (set(pids) if a.include_versions else set())
 
     say(f"Posting {', '.join(pids)} (dry run)" if a.dry_run else f"Posting {', '.join(pids)}")
@@ -1114,7 +1124,7 @@ def run(a):
         say(f"FAIL  stop {e}")
         return EXIT_STOP
     for pid in src.public:
-        if pid not in pids:
+        if pid not in pids and pid not in withdrawals:
             pool = pool_of(db, pid)
             if pool in ("reserve", "archive", "unknown"):
                 # a piece posted earlier and since moved to Reserve/Archive (or whose pool reads as neither Series nor Reserve) must not be rebuilt into a new public site
@@ -1251,6 +1261,22 @@ def run(a):
     except (ValueError, OSError) as e:
         say(f"FAIL  stop the build failed: {e}")
         return EXIT_STOP
+    if a.public_repo:
+        try:
+            drops = build_public.live_drops(Path(a.public_repo) / "site", out)
+        except (OSError, ValueError) as e:
+            say(f"FAIL  stop cannot compare the live public site with the new build: {e}")
+            return EXIT_STOP
+        recorded = withdrawn_release_pieces(src.release_doc)
+        unapproved = [p for p in drops if p not in withdrawals and p not in recorded]
+        if unapproved:
+            say("FAIL  gate live piece(s) missing from the new build: " + ", ".join(unapproved) +
+                ". Name each intentional removal with --withdraw PIECE; release/public.json will record it.")
+            return EXIT_GATE
+        if drops:
+            say("PASS  gate live-piece drop guard: explicitly withdrawn or already recorded: " + ", ".join(drops))
+        else:
+            say("PASS  gate live-piece drop guard: the new build keeps every live piece")
     published = set(res["published"])
     texts_ok = {s for (pg, bi) in published for s in src.jpages[pg]["B"][bi]["L"]} | set(corrections.values())
     scan = name_scan(out)
@@ -1346,7 +1372,7 @@ def run(a):
     say(f"committed {sha_commit[:7]} on branch {branch} in {a.public_repo} (the clone's checkout is still on main)")
     if a.no_pr:
         say(f"--no-pr: branch not pushed. PR text is in {workdir / 'pr-body.md'}")
-        update_release_list(src, pids, all_versions, write=False)
+        update_release_list(src, pids, all_versions, withdrawals, write=False)
         return EXIT_OK
 
     main_before = remote_main_sha(a.public_repo)
@@ -1378,20 +1404,38 @@ def run(a):
 
     # --- private release list (not committed): only now that the branch is pushed AND the pull request exists
     try:
-        update_release_list(src, pids, all_versions, write=True)
+        update_release_list(src, pids, all_versions, withdrawals, write=True)
     except OSError as e:
         say(f"pull request exists; private release/public.json could NOT be updated: {e}")
         return EXIT_PARTIAL
     return EXIT_OK
 
 
-def update_release_list(src, pids, all_versions, write=True):
+def withdrawn_release_pieces(doc):
+    """Pieces whose latest recorded public-list step is a withdrawal."""
+    state = set()
+    for change in doc.get("changes", []) if isinstance(doc, dict) else []:
+        if not isinstance(change, dict) or not isinstance(change.get("piece"), str):
+            continue
+        if change.get("op") == "withdrawn":
+            state.add(change["piece"])
+        elif change.get("op") in ("posted", "reposted"):
+            state.discard(change["piece"])
+    return state
+
+
+def update_release_list(src, pids, all_versions, withdrawals=(), write=True):
     """Add the posted pieces to the private release/public.json. With write=False nothing is written: the intended change
     is printed instead. The write is atomic (a temporary file in the same directory, flushed, then os.replace)."""
     path = src.release_path
     old = path.read_text() if path.exists() else ""
     cur = json.loads(old) if old.strip() else {"pieces": []}
-    cur["pieces"] = list(dict.fromkeys(list(cur.get("pieces", [])) + pids))
+    cur["pieces"] = [p for p in dict.fromkeys(list(cur.get("pieces", [])) + pids) if p not in withdrawals]
+    if withdrawals:
+        changes = cur.setdefault("changes", [])
+        recorded = datetime.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+        for pid in withdrawals:
+            changes.append({"op": "withdrawn", "piece": pid, "recorded": recorded})
     if all_versions:
         cur["all_versions"] = [p for p in cur["pieces"] if p in all_versions]
     new = json.dumps(cur, indent=2) + "\n"
