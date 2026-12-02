@@ -3033,6 +3033,7 @@ function pageChanged(pages){
   setHash();
   refreshReadMarks();
   syncPieceNav();
+  syncFacsButton();
 }
 /* study: the facing-page view (scan | transcription, linked both ways) */
 function renderStudy(dir = 0){
@@ -4091,7 +4092,7 @@ function renderSearch(){
     const body = h.k === "card"
       ? `<span class="t card"><span class="k">${esc(h.id)} · ${esc(h.f)}</span> ${searchMark(h.t, q)}</span>`
       : `<span class="t">${searchMark(h.t, q)}</span>`;
-    return `<li><a class="go" href="${esc(h.a)}" aria-label="${h.k === "card" ? "Card" : "Line"}, page ${where}">${thumb}${body}</a></li>`;
+    return `<li><a class="go" href="${esc(h.a)}">${thumb}${body}<span class="sr">, ${h.k === "card" ? "card" : "line"}, page ${where}</span></a></li>`;
   }).join("")}</ol>` : "");
 }
 qi.addEventListener("input", renderSearch);

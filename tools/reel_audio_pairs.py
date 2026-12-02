@@ -331,7 +331,8 @@ def build(page_id: str, date: str, out_dir: Path, db: Path | None, meas_path: Pa
         "page": page_id, "id": page.vf, "date": date, "seconds": list(seconds), "fps": fps, "bpm": list(bpms),
         "options": options, "places": places, "chosen": None,
         "inputs": {rel(inp.scan_path(page_id)): pa.sha256_bytes(page.scan_bytes),
-                   rel(meas_path): pa.sha256_bytes(Path(meas_path).read_bytes()),
+                   (rel(meas_path) if Path(meas_path).resolve().is_relative_to(ROOT)
+                    else "external/" + Path(meas_path).name): pa.sha256_bytes(Path(meas_path).read_bytes()),
                    rel(inp.canon_path): pa.sha256_bytes(inp.canon_path.read_bytes())},
         "files": {str(p.relative_to(out_dir)): pa.sha256_bytes(p.read_bytes())
                   for p in sorted(out_dir.rglob("*")) if p.is_file() and p.name != "manifest.json"},

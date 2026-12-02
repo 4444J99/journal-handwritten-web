@@ -404,7 +404,12 @@ export async function buildCandidate({source,db,shell,pieces=[],allVersions=[],a
     if(Object.keys(unavailable).length)data.sourceAnchors=unavailable;
     const html=want.length ? filterMetadata(shell,source.metadata || {},source.j.pages,owners) : BLANK;
     files.push({path:'index.html',text:html,contentType:'text/html; charset=utf-8'});
-    if(want.length){files.push({path:'data/j.json',text:JSON.stringify(data),contentType:'application/json; charset=utf-8'});for(const a of ['reader-features.js','reader-packages.js'])if(source.assets[a])addAsset(a);}
+    if(want.length){
+      files.push({path:'data/j.json',text:JSON.stringify(data),contentType:'application/json; charset=utf-8'});
+      for(const a of ['reader-features.js','reader-packages.js','reader-facsimile.mjs'])if(source.assets[a])addAsset(a);
+      const cardPages=source.cards?.pages || {}, allowed=new Set(outPages.map(p=>p.id));
+      files.push({path:'data/cards.json',text:JSON.stringify({...source.cards,pages:Object.fromEntries(Object.entries(cardPages).filter(([id])=>allowed.has(id)))}),contentType:'application/json; charset=utf-8'});
+    }
     const dedup=[...new Map(files.map(f=>[f.path,f])).values()].sort((a,b)=>a.path.localeCompare(b.path));
     for(const f of dedup)if(f.text !== undefined){f.sha256=await digest(f.text);f.size=encode(f.text).length;if(hasNameLeak(f.text))stop('', 'name_leak');}
     if(!/<title>versforms<\/title>/.test(html) || !/<meta[^>]+name=["']?robots["']?[^>]+noindex/i.test(html))stop('','invalid_shell');

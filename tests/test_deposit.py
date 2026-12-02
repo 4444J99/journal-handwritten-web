@@ -112,7 +112,9 @@ class BundleTest(unittest.TestCase):
             "zenodo.json: creators is not set (release/deposit/settings.json)",
             "zenodo.json: license is not set (release/deposit/settings.json)",
             "internetarchive.csv: creator is not set (release/deposit/settings.json)",
-            "internetarchive.csv: licenseurl is not set (release/deposit/settings.json)"]))
+            "internetarchive.csv: licenseurl is not set (release/deposit/settings.json)",
+            "internetarchive.csv: source is not set (release/deposit/settings.json)",
+            "zenodo.json: related_identifiers is not set (release/deposit/settings.json)"]))
 
     def test_filled_settings(self):
         files = D.bundle_files(self.inp, PAGE, DATE, dict(self.settings, **FILLED))
@@ -128,7 +130,8 @@ class BundleTest(unittest.TestCase):
         self.assertTrue(meta["description"].startswith("<pre>domain  object\n"))
         rows = list(csv.DictReader(io.StringIO(files["internetarchive.csv"].decode())))
         self.assertEqual({r["identifier"] for r in rows}, {f"versforms-{self.vf}"})
-        self.assertEqual([r["file"] for r in rows], [f"{self.vf}.jpg", "card.json", "card.txt", "id.txt", "README.txt", D.MANIFEST])
+        self.assertEqual([r["file"] for r in rows], [f"{self.vf}.jpg", "card.json", "card.txt", "id.txt", "README.txt",
+                                                       "zenodo.json", "internetarchive.csv", D.MANIFEST])
         self.assertEqual(rows[0]["licenseurl"], FILLED["license_url"])
         self.assertEqual(rows[0]["date"], DATE)
         self.assertIn(f"https://example.org/sub/id/{self.vf}", files["README.txt"].decode())
@@ -142,6 +145,15 @@ class BundleTest(unittest.TestCase):
             self.assertIn("extra.txt: not in the manifest", problems)
             (d / f"{self.vf}.jpg").unlink()
             self.assertIn(f"{self.vf}.jpg: listed but missing", D.check(d))
+
+    def test_malformed_metadata_is_reported(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = write_bundle(Path(t) / self.vf, self.files)
+            (d / "card.json").write_text("{")
+            (d / "zenodo.json").write_text("null")
+            problems = D.check(d)
+        self.assertIn("card.json: malformed metadata", problems)
+        self.assertIn("zenodo.json: malformed metadata", problems)
 
     def test_every_tag_reaches_both_deposit_formats(self):
         # the five tags derived from the record (#253): the Internet Archive sheet keeps all five

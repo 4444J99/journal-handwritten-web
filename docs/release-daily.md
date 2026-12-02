@@ -79,9 +79,10 @@ python3 tools/facsimile_post.py queue --start TODAY --per-day 2 --count 16 \
 
 # 3. If step 1 changed release/facsimile/posted.json: refresh the edition cards and the notebook map, then commit
 python3 tools/build_edition.py --check || python3 tools/build_edition.py --write
+python3 tools/search_index.py --write
 python3 tools/notebook_map.py --check || python3 tools/notebook_map.py --write
 python3 tools/check.py --write && python3 tools/check.py
-git add release/facsimile/posted.json site/edition docs/notebooks manifest && git commit
+git add release/facsimile/posted.json site/edition site/data/search.json docs/notebooks manifest && git commit
 ```
 
 The edition's hidden catalogue card takes `entered` and `rev.date` from `posted.json`, so recording

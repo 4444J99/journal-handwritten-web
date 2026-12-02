@@ -296,6 +296,22 @@ class Validation(unittest.TestCase):
             m[key] = {"voice": "neutral", "declared": "yesterday", "derivedFrom": "x", "description": ""}[key]
             self.assertNotEqual(self.problems(methods=[m], entries=[]), [], key)
 
+    def test_json_null_sources_are_rejected(self):
+        repo = Repo([METHOD], [])
+        try:
+            (repo.root / "source/discourse/methods.json").write_text("null")
+            p = repo.root / "source/discourse/entries/p001/null.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("null")
+            problems = repo.collect()[3]
+            self.assertEqual(sum("JSON null is not an object" in x for x in problems), 2)
+        finally:
+            repo.close()
+
+    def test_unversioned_entry_links_to_a_reader_version(self):
+        html = dc.render_entry({k: v for k, v in ENTRY.items() if k != "versionId"}, {METHOD["id"]: METHOD})
+        self.assertRegex(html, r'#piece/p001/p001-[^"/]+-0')
+
     def test_duplicate_method(self):
         ps = self.problems(methods=[METHOD, METHOD], entries=[])
         self.assertTrue(any("duplicate id" in p for p in ps), ps)

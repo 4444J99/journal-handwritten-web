@@ -96,7 +96,10 @@ def load_pieces(root: Path):
 def read_json(path: Path, root: Path, problems: list[str]):
     rel = path.relative_to(root) if path.is_relative_to(root) else path
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8"))
+        if value is None:
+            problems.append(f"{rel}: JSON null is not an object")
+        return value
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         problems.append(f"{rel}: not readable JSON ({e.__class__.__name__})")
         return None
@@ -319,7 +322,10 @@ def render_entry(entry: dict, methods: dict) -> str:
     if not isinstance(text, list) or not text or not all(nonempty_str(p) for p in text):
         raise Unrenderable(f"{eid}: no text")
     piece = entry.get("pieceId")
-    target = f"{piece}/{entry['versionId']}" if entry.get("versionId") else piece
+    # The reader's piece route always requires a source version. Validation has
+    # already established the piece, so its first canonical version is stable.
+    version = entry.get("versionId") or dict(load_pieces(ROOT)).get(piece, [None])[0]
+    target = f"{piece}/{version}"
     rows = [
         ("Label", esc(LABEL)),
         ("Piece", f'<a href="../index.html#piece/{esc(target)}">{esc(target)}</a>'),

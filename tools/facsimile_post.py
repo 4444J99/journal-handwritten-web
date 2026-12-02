@@ -1313,7 +1313,8 @@ def before_gate(inp: Inputs, pid: str, posted: dict, out_root: Path | None = Non
     if out_root is not None and (any(Path(out_root).glob(f"*/{inp.vf(pid)}/POSTED")) or any(
             Path(out_root).glob(f"_superseded/*/*/{inp.vf(pid)}*/POSTED"))):
         return "marked", None
-    if pid in inp.flagged:
+    decision = inp.db.get("decisions", {}).get(f"vis-{pid}", {})
+    if pid in inp.flagged and decision.get("choice") != "public":
         return "held", "flagged page, held until the author rules on it"
     held = quoted_hold(inp, pid)
     if held is not None:
