@@ -55,7 +55,8 @@ SMALL_KANA = set("ぁぃぅぇぉゃゅょゎゕゖァィゥェォャュョヮ�
 LONG_VOWELS = set("اويىآ" "וי" "ܐܘܝ")
 
 DEFINITIONS = {
-    "clusters": "the translated line cut into grapheme clusters: a base character with its combining marks "
+    "clusters": "the translated line, in Unicode NFC (so decomposed and precomposed text measure alike), cut "
+                "into grapheme clusters: a base character with its combining marks "
                 "(Unicode categories Mn, Mc, Me), variation selectors, characters joined by U+200D, and an Indic "
                 "consonant after a virama (canonical combining class 9) joined to the cluster before it",
     "characters": "clusters whose base is a letter",
@@ -64,11 +65,12 @@ DEFINITIONS = {
     "syllables": "counted by writing system: alphabets (Latin, Greek, Cyrillic, Armenian, Georgian) one per run "
                  "of vowel letters in a word, at least one per word; abugidas one per letter cluster not ending "
                  "in a virama; kana one per mora (small kana join the mora before them); Hangul, other "
-                 "syllabaries and Han one per character; abjads one per letter carrying a vowel mark or a "
+                 "syllabaries and Han one per character; abjads one per letter carrying a vowel mark (a nonspacing "
+                 "mark other than gemination, sukun, hamza, consonant dots and cantillation or pause marks) or a "
                  "long-vowel letter, else half the word's letters rounded up, at least one per word",
     "stanza": "the stanza (block) of the translated line's first source line; a line with no source line "
-              "keeps the stanza of the line before it (of the first anchored line if it comes first); stanzas renumbered "
-              "0..n-1 in the translation's order",
+              "keeps the stanza of the line before it (of the first anchored line if it comes first); then numbered 0..n-1 by "
+              "contiguous run in the translation's order, so a return to an earlier source stanza is a new stanza",
     "box": "the union of the source lines' boxes on the source page; a line with no source line takes the box "
            "of the nearest anchored line before it, else after it; mirrored (x -> 1 - x) for direction rtl",
     "ink": "mean ink share of the source lines (poem_audio's measure); 0 for a line with no source line",
@@ -106,13 +108,29 @@ def clusters(text: str) -> list:
     return out
 
 
+# Nonspacing marks in the abjad scripts that write no vowel: gemination, vowellessness, hamza,
+# consonant diacritics (shin/sin dots, dagesh, rafe, qushshaya, rukkakha), plural and feminine dots,
+# cantillation accents and Quranic pause and annotation marks. Every other nonspacing mark on an
+# abjad letter (Arabic harakat, Hebrew niqqud including the hataf points, Syriac, Thaana, Samaritan
+# and Mandaic vowel signs, NKo tone marks) counts as a written vowel.
+NON_VOWEL_MARKS = (
+    "SHADDA", "SUKUN", "HAMZA", "GHUNNA", "STOP", "ROUNDED ZERO", "RECTANGULAR ZERO", "DOTLESS HEAD",
+    "SMALL HIGH LIGATURE", "SMALL HIGH MEEM", "SMALL HIGH LAM ALEF", "SMALL HIGH JEEM",
+    "SMALL HIGH THREE DOTS", "SMALL HIGH SEEN", "SMALL LOW SEEN", "SMALL LOW MEEM",
+    "HEBREW ACCENT", "HEBREW MARK", "DAGESH", "METEG", "RAFE", "SHIN DOT", "SIN DOT",
+    "SYRIAC FEMININE DOT", "QUSHSHAYA", "RUKKAKHA", "SYRIAC TWO VERTICAL DOTS", "SYRIAC THREE DOTS",
+    "SYRIAC OBLIQUE LINE", "SYRIAC MUSIC", "SYRIAC BARREKH",
+    "SAMARITAN MARK", "MANDAIC AFFRICATION", "MANDAIC GEMINATION", "NKO COMBINING NASALIZATION",
+    "NKO COMBINING DOUBLE DOT",
+)
+
+
 def is_abjad_vowel_mark(mark: str) -> bool:
+    """A nonspacing mark that writes a vowel (DEFINITIONS['syllables'])."""
+    if unicodedata.category(mark) != "Mn":
+        return False
     name = unicodedata.name(mark, "")
-    return any(word in name for word in (
-        "FATHA", "DAMMA", "KASRA", "TANWIN", "SUPERSCRIPT ALEF",
-        "POINT QAMATS", "POINT PATAH", "POINT SEGOL", "POINT TSERE",
-        "POINT HIRIQ", "POINT HOLAM", "POINT QUBUTS", "POINT SHEVA",
-    ))
+    return not any(word in name for word in NON_VOWEL_MARKS)
 
 
 def script_of(ch: str) -> str | None:

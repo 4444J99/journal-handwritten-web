@@ -107,9 +107,11 @@ function buildContext(data, pools, opts = {}) {
   const pages = Array.isArray(data?.pages) ? data.pages : [];
   const pieces = Array.isArray(data?.pieces) ? data.pieces : [];
   const notebookPages = pages.filter((p) => p && typeof p.id === "string" && !p.xv);
-  const orderedPages = [...notebookPages, ...pages.filter((p) => p && typeof p.id === "string" && p.xv)];
-  const pageOrder = new Map(orderedPages.map((p, i) => [p.id, i]));
-  const pagesById = new Map(orderedPages.map((p) => [p.id, p]));
+  // Notebook order covers notebook pages only, as in the reader (site/index.html
+  // keeps supplemental `xv` scans out of page order). Supplemental pages are
+  // still known here, so pieces on them stay public and readable.
+  const pageOrder = new Map(notebookPages.map((p, i) => [p.id, i]));
+  const pagesById = new Map(pages.filter((p) => p && typeof p.id === "string").map((p) => [p.id, p]));
   const knownPageIds = new Set(pages.filter((p) => p && typeof p.id === "string").map((p) => p.id));
   const knownPieceIds = new Set(pieces.filter((p) => p && typeof p.id === "string").map((p) => p.id));
 
@@ -224,7 +226,9 @@ export function buildReleasedOrder(data, pools = null, opts = {}) {
     const { v } = topVersion(pc);
     allowedPieceIds.add(pc.id);
     const refs = versionEntries(v);
-    if (!refs.length) continue; // public content, but no notebook-navigation position
+    // Public content without a notebook-navigation position: typeset/photo
+    // versions (no page refs) and pieces that open on a supplemental page.
+    if (!refs.length || !ctx.pageOrder.has(refs[0][0])) continue;
     const [pageId, blkIdxs] = refs[0];
     const block = blkIdxs[0];
     const pages = versionPageIds(v);

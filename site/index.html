@@ -1203,8 +1203,13 @@ function itemForPiece(pc){
   const V = pc.V[pc.top]; if (!V) return null;
   const pid = V.s === "j" ? V.P[0]?.[0] : V.pg; if (!pid || !BYID[pid]) return null;
   const pi = BYID[pid].i;
-  const own = x => x.pi === pi && P[pi]?.B?.[x.bi]?.g?.[0] === pc.g;
-  return SCANS.find(own) || FONTS.find(own) || BY["p" + pi] || null;
+  // Line items carry their line record in x.L: L.piece is the owning piece's
+  // group (pc.g) and L.b its block. Prefer the version's first block, then any
+  // line of the piece on that page, so a shared page lands on this piece.
+  const b0 = V.s === "j" ? V.P[0]?.[1]?.[0] : undefined;
+  const own = x => x.pi === pi && x.L && x.L.piece === pc.g;
+  const first = x => own(x) && (b0 === undefined || x.L.b === b0);
+  return SCANS.find(first) || FONTS.find(first) || SCANS.find(own) || FONTS.find(own) || BY["p" + pi] || null;
 }
 function prepData(d){
   DATA = d; ATLAS_SZ = d.atlas; GROUPS = d.groups || [];

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import vm from "node:vm";
 import {
   buildReleasedOrder,
   filterPublicData,
@@ -161,7 +162,10 @@ test("public filtering keeps typeset-only and supplemental-page releases", () =>
   const out = filterPublicData(data, {pools:{}}, {released:["p100","p101"]});
   assert.deepEqual(out.data.pieces.map(p=>p.id), ["p100","p101"]);
   assert.deepEqual(out.data.pages.map(p=>p.id), ["supp"]);
-  assert.equal(out.order.entries.length, 1);
+  // Both stay readable, but neither has a place in notebook Next/Previous:
+  // the reader keeps supplemental pages out of notebook order.
+  assert.deepEqual(out.order.entries.map(e=>e.pieceId), []);
+  assert.ok(out.order.allowedPageIds.has("supp"));
 });
 
 test("build_public.py includes piece-nav.mjs in READER_ASSETS", () => {
@@ -169,10 +173,69 @@ test("build_public.py includes piece-nav.mjs in READER_ASSETS", () => {
   assert.match(src, /"piece-nav\.mjs"/);
 });
 
-test("reader targets the requested piece on shared pages and resyncs after line focus", () => {
+// itemForPiece() runs here as shipped (sliced out of site/index.html) over
+// line items shaped like buildItems() makes them: {pi, li, L:{piece, b, ...}}.
+function loadItemForPiece(env) {
   const src = fs.readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
-  const item = src.slice(src.indexOf("function itemForPiece"), src.indexOf("function prepData"));
-  assert.match(item, /P\[pi\]\?\.B\?\.\[x\.bi\]\?\.g\?\.\[0\] === pc\.g/);
-  const click = src.slice(src.indexOf('const ln = e.target.closest(".wl'), src.indexOf('if \(B.mode !== "journal"\)', src.indexOf('const ln = e.target.closest(".wl')));
+  const a = src.indexOf("function itemForPiece"), b = src.indexOf("function prepData", a);
+  assert.ok(a >= 0 && b > a, "itemForPiece not found in site/index.html");
+  const ctx = vm.createContext(env);
+  vm.runInContext(src.slice(a, b) + "\nthis.itemForPiece = itemForPiece;", ctx);
+  return ctx.itemForPiece;
+}
+
+function readerItems(d) {
+  const P = d.pages, BYID = {}, BY = {}, SCANS = [], FONTS = [];
+  P.forEach((p, i) => { BYID[p.id] = { i }; BY["p" + i] = { kind: "p", pi: i }; });
+  P.forEach((p, pi) => (p.B || []).forEach((blk, bi) => {
+    if (!blk.g) return;
+    blk.L.forEach((_, l) => {
+      const L = { pi, b: bi, l, piece: blk.g[0], ver: blk.g[1] };
+      SCANS.push({ kind: "s", pi, L });
+      FONTS.push({ kind: "f", pi, L });
+    });
+  }));
+  const PIECES = (d.pieces || []).map((pc, g) => ({ ...pc, g }));
+  return { env: { P, BYID, BY, SCANS, FONTS }, PIECES };
+}
+
+test("itemForPiece lands on the requested piece's own first line, also on shared pages", () => {
+  const page = { id: "pg", B: [{ L: ["a"], g: [0, 0, 0] }, { L: ["b"], g: [1, 0, 0] }, { L: ["c", "d"], g: [1, 0, 1] }] };
+  const { env, PIECES } = readerItems({ pages: [page], pieces: [
+    { id: "p1", top: 0, V: [{ id: "v1", s: "j", P: [["pg", [0]]] }] },
+    { id: "p2", top: 0, V: [{ id: "v2", s: "j", P: [["pg", [2, 1]]] }] },
+    { id: "p3", top: 0, V: [{ id: "v3", s: "j", P: [["pg", [3]]] }] },
+  ] });
+  const f = loadItemForPiece(env);
+  assert.equal(f(PIECES[0]).L.piece, 0);
+  const it = f(PIECES[1]);
+  assert.equal(it.kind, "s");
+  assert.equal(it.L.piece, 1);
+  assert.equal(it.L.b, 2, "the version's first block, not the first line of the piece on the page");
+  assert.equal(f(PIECES[2]).kind, "p", "no line of the piece: the page item");
+});
+
+test("itemForPiece resolves every released piece in the committed reader data to its own line", () => {
+  const d = JSON.parse(fs.readFileSync(new URL("../site/data/j.json", import.meta.url), "utf8"));
+  const { env, PIECES } = readerItems(d);
+  const f = loadItemForPiece(env);
+  let shared = 0;
+  for (const pc of PIECES) {
+    const V = pc.V[pc.top];
+    if (!V || V.s !== "j" || !V.P?.length) continue;
+    const pid = V.P[0][0], pg = d.pages.find(p => p.id === pid);
+    if (!pg || !pg.B.some(b => b.g && b.g[0] === pc.g && b.L.length)) continue;
+    if (new Set(pg.B.filter(b => b.g).map(b => b.g[0])).size > 1) shared++;
+    const it = f(pc);
+    assert.equal(it.L?.piece, pc.g, `${pc.id} lands on another piece's line`);
+  }
+  assert.ok(shared > 0, "the committed data has shared pages (diary29: p045, p046)");
+  const p046 = PIECES.find(p => p.id === "p046");
+  assert.equal(f(p046).L.b, p046.V[p046.top].P[0][1][0]);
+});
+
+test("reader resyncs piece navigation after line focus changes", () => {
+  const src = fs.readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
+  const click = src.slice(src.indexOf('const ln = e.target.closest(".wl'), src.indexOf('if (B.mode !== "journal")', src.indexOf('const ln = e.target.closest(".wl')));
   assert.match(click, /applyFocus[\s\S]*syncPieceNav\(\)/);
 });

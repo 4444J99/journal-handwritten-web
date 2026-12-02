@@ -82,6 +82,35 @@ class DiffOps(unittest.TestCase):
         b = ast([("P01", "go now")], stratum="r1", parent="r0")
         d = variorum_diff.diff_asts(a, b)
         self.assertEqual([o["op"] for o in d["ops"]], ["repunctuate"])
+        self.assertEqual(d["ops"][0]["parent_text"], ["“go"])   # surface order: the quote opens the word
+        self.assertEqual(d["ops"][0]["child_text"], ["go"])
+
+    def test_leading_and_trailing_punctuation_are_kept_apart(self):
+        a = ast([("P01", "“go")])
+        b = ast([("P01", "go“")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["parent_text"], o["child_text"]) for o in d["ops"]],
+                         [("repunctuate", ["“go"], ["go“"])])
+
+    def test_substitution_text_keeps_leading_punctuation(self):
+        a = ast([("P01", "“go now")])
+        b = ast([("P01", "“run now")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["parent_text"], o["child_text"]) for o in d["ops"]],
+                         [("substitute", ["“go"], ["“run"])])
+
+    def test_punctuation_only_lines_are_compared(self):
+        a = ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")])
+        b = ast([("P01", "one"), ("P02", "— — —"), ("P03", "two")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["at"], o["parent_text"], o["child_text"]) for o in d["ops"]],
+                         [("repunctuate", 0, ["one\n***"], ["one\n———"])])
+        first = ast([("P01", "* * *"), ("P02", "one")])
+        later = ast([("P01", "— — —"), ("P02", "one")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(first, later)
+        self.assertEqual([(o["op"], o["parent_text"]) for o in d["ops"]], [("repunctuate", ["***\none"])])
+        same = ast([("P01", "one"), ("P02", "* * *")], stratum="r1", parent="r0")
+        self.assertEqual(variorum_diff.diff_asts(ast([("P01", "one"), ("P02", "* * *")]), same)["ops"], [])
 
     def test_relineation_keeps_matches_and_counts_moves(self):
         a = ast([("P01", "one two three four")])

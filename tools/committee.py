@@ -119,6 +119,8 @@ def _strip_comment(line: str) -> str:
                 esc = False
             elif ch == "\\" and q == '"':
                 esc = True
+            elif ch == "'" and q == "'" and line[i + 1:i + 2] == "'":
+                esc = True      # '' inside a single-quoted scalar is one literal apostrophe
             elif ch == q:
                 q = None
         elif ch in "\"'":

@@ -16,7 +16,9 @@ piece from 0; an insertion's ``at`` is the parent word it precedes):
     substitute    parent words replaced by child words
     insert        child words with no parent counterpart
     delete        parent words with no child counterpart
-    repunctuate   the same word on both sides with different attached punctuation
+    repunctuate   the same word on both sides with different punctuation before
+                  or after it (a line's leading punctuation, and the marks of a
+                  punctuation-only line, count; see flatten())
 
 Words are matched on their text (``difflib.SequenceMatcher`` with autojunk
 off, so the result depends only on the two word sequences). Lines and
@@ -46,24 +48,50 @@ class DiffError(ValueError):
     """The two ASTs cannot be compared as parent and child."""
 
 
+def _marks(seq):
+    return "".join(p.get("g", "") if isinstance(p, dict) else str(p) for p in seq or [])
+
+
 def flatten(ast):
-    """Word units in reading order: dicts with coord, text, punct, morphemes."""
-    out = []
+    """Word units in reading order: dicts with coord, text, lead, punct, morphemes.
+
+    ``lead`` is punctuation before the word (a line's ``leading_punct`` goes on
+    its first word) and ``punct`` the punctuation after it; the unit's surface
+    form is ``lead + text + punct``. A line with no words (punctuation only)
+    has nowhere of its own to go: its marks follow the previous word's
+    ``punct`` after a line break, or, before the piece's first word, open that
+    word's ``lead``. So every mark in the piece is compared, and word indices
+    (``at``) still count words only."""
+    out, pending = [], []
     for line in ast.get("lines", []):
-        leading = line.get("leading_punct", "")
-        if isinstance(leading, list):
-            leading = "".join(p.get("g", "") if isinstance(p, dict) else str(p) for p in leading)
+        lead = line.get("leading_punct", "")
+        lead = _marks(lead) if isinstance(lead, list) else str(lead or "")
         words = line.get("words", [])
+        if not words:
+            if lead:
+                if out:
+                    out[-1]["punct"] += "\n" + lead
+                else:
+                    pending.append(lead)
+            continue
         for wi, word in enumerate(words):
-            out.append({
+            unit = {
                 "coord": word["coord"],
                 "line_id": line["id"],
                 "text": word["text"],
-                "punct": (leading if wi == 0 else "")
-                         + "".join(p["g"] for p in word.get("punct", [])),
+                "lead": lead if wi == 0 else "",
+                "punct": _marks(word.get("punct", [])),
                 "morphemes": list(word.get("morphemes") or []),
-            })
+            }
+            if pending:
+                unit["lead"] = "\n".join(pending) + "\n" + unit["lead"]
+                pending = []
+            out.append(unit)
     return out
+
+
+def _surface(w):
+    return w["lead"] + w["text"] + w["punct"]
 
 
 def _morpheme_text(m):
@@ -113,9 +141,9 @@ def diff_asts(parent, child):
                 equal += 1
                 if pa["line_id"] != ch["line_id"]:
                     relined += 1
-                if pa["punct"] != ch["punct"]:
+                if (pa["lead"], pa["punct"]) != (ch["lead"], ch["punct"]):
                     ops.append({"op": "repunctuate", "at": i1 + k, "parent": [pa["coord"]], "child": [ch["coord"]],
-                                "parent_text": [pa["text"] + pa["punct"]], "child_text": [ch["text"] + ch["punct"]]})
+                                "parent_text": [_surface(pa)], "child_text": [_surface(ch)]})
             continue
         op = {"replace": "substitute", "insert": "insert", "delete": "delete"}[tag]
         entry = {
@@ -123,8 +151,8 @@ def diff_asts(parent, child):
             "at": i1,
             "parent": [w["coord"] for w in a[i1:i2]],
             "child": [w["coord"] for w in b[j1:j2]],
-            "parent_text": [w["text"] + w["punct"] for w in a[i1:i2]],
-            "child_text": [w["text"] + w["punct"] for w in b[j1:j2]],
+            "parent_text": [_surface(w) for w in a[i1:i2]],
+            "child_text": [_surface(w) for w in b[j1:j2]],
         }
         if op == "substitute" and i2 - i1 == 1 and j2 - j1 == 1:
             sub = morpheme_ops(a[i1], b[j1])
