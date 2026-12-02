@@ -514,7 +514,9 @@ function spawn() {
   if (!s) return;
   const ang = r() < 0.7 ? (r() + r() + r() - 1.5) * VP.tilt : (r() * 2 - 1) * Math.PI;
   const sc0 = scaleFor(kind, r);
-  const a0 = 0.12 + r() * 0.43, life = (5 + r() * 6) * VP.lifeScale * (VM ? VM.dwellFactor(sim.t) : 1);
+  // dwell calms only a free visit: a seeded or frozen load keeps the neutral lifetimes, so its frames reproduce
+  const dwell = VM && !(VISIT && VISIT.deterministic) ? VM.dwellFactor(sim.t) : 1;
+  const a0 = 0.12 + r() * 0.43, life = (5 + r() * 6) * VP.lifeScale * dwell;
   const placed = place(s, ang, sc0, () => [r() * vw, r() * vh]);
   if (!placed) return;
   sim.live.push({ kind, L, s, ang, sc: placed.sc, x: placed.x, y: placed.y, a0, born: sim.t, life, id: sim.nseq++ });
@@ -560,12 +562,13 @@ let simTarget = T_PARAM !== null ? T_PARAM : 0;           // time the sim should
 function spriteAlpha(s) { const age = sim.t - s.born; if (age < 0) return 0; const fin = Math.min(1, age / 0.7); const fo = age < s.life * 0.55 ? 1 : Math.max(0, (s.life - age) / (s.life * 0.45)); return s.a0 * fin * fo; }
 function drawReading() {
   const g = ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const mo = motionNow();
   // animation in the dead space
   g.globalCompositeOperation = TH.dark ? "screen" : "multiply";
   for (const s of sim.live) {
     const a = spriteAlpha(s); if (a <= 0.002) continue;
     const c = Math.cos(s.ang) * s.sc, n = Math.sin(s.ang) * s.sc, dep = 0.5 + 0.5 * Math.min(1, s.sc); // larger sprites sit nearer
-    g.globalAlpha = a; g.setTransform(dpr * c, dpr * n, -dpr * n, dpr * c, dpr * (s.x + MOTION.x * dep), dpr * (s.y + MOTION.y * dep));
+    g.globalAlpha = a; g.setTransform(dpr * c, dpr * n, -dpr * n, dpr * c, dpr * (s.x + mo.x * dep), dpr * (s.y + mo.y * dep));
     SCR = dpr * s.sc; blit(s.L.piece, s.s.sx, s.s.sy, s.s.sw, s.s.sh, -s.s.pw / 2, -s.s.ph / 2, s.s.pw, s.s.ph);
   }
   g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -581,6 +584,7 @@ function drawReading() {
 let ready = false, raf = 0, last = 0, frames = 0, dirty = true;
 const rmq = window.matchMedia("(prefers-reduced-motion: reduce)");
 const reduced = () => rmq.matches;
+const motionNow = () => (reduced() ? { x: 0, y: 0 } : MOTION);  // reduced motion: the static frame never follows tilt
 function animating() { return ready && VIEW === "reading" && !reduced() && !frozen && !document.hidden; }
 function schedule() { if (!raf) raf = requestAnimationFrame(tick); }
 function tick(ts) {
@@ -676,7 +680,7 @@ function tapAt(x, y) {
 }
 // Movement (opt-in with ?motion=1): device tilt shifts the field a little, bounded by half the keep-out margin.
 // iOS asks for permission, which must come from a user gesture: the first touch asks once.
-function onTilt(e) { if (!VM || !RG) return; const m = (RG.keep.x1 - RG.keep.x0 - RG.w) / 2; MOTION = VM.motionOffset(e.beta, e.gamma, m); if (VIEW === "reading") invalidate(); }
+function onTilt(e) { if (!VM || !RG || reduced()) return; const m = (RG.keep.x1 - RG.keep.x0 - RG.w) / 2; MOTION = VM.motionOffset(e.beta, e.gamma, m); if (VIEW === "reading") invalidate(); }
 function askMotion() {
   if (!MOTION_OPT_IN || motionAsked) return; motionAsked = true;
   const D = window.DeviceOrientationEvent;
@@ -727,7 +731,7 @@ window.addEventListener("keydown", e => {
   else if (k === "+" || k === "=") zoomAt(1.25, vw / 2, vh / 2); else if (k === "-") zoomAt(0.8, vw / 2, vh / 2);
 });
 document.addEventListener("visibilitychange", () => { last = 0; if (!document.hidden) invalidate(); });
-rmq.addEventListener && rmq.addEventListener("change", () => { if (VIEW === "reading") enterReading(); invalidate(); });
+rmq.addEventListener && rmq.addEventListener("change", () => { if (reduced()) MOTION = { x: 0, y: 0 }; if (VIEW === "reading") enterReading(); invalidate(); });
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => themeChanged());
 function themeChanged() { readTheme(); for (const p of PIECES) if (p.atlas) recolor(p); SP.pages = null; invalidate(); }
 
@@ -763,14 +767,14 @@ window.__alive = {
       sprites: l, spriteCount: l.length, spriteSources: by, keepOut: RG ? RG.keep : null, viewport: { w: vw, h: vh, dpr },
       pieces: PIECES.length, readyPieces: PIECES.filter(p => p.ready).length, failed: failed.slice(),
       visit: VISIT ? { deterministic: VISIT.deterministic, seed: SEED, hour: VISIT.hour, doy: VISIT.doy, visit: VISIT.visit, params: VP } : null,
-      motion: { optIn: MOTION_OPT_IN, x: MOTION.x, y: MOTION.y }, blooms, bloomSprites: sim.live.filter(s => s.bloom).length,
+      motion: { optIn: MOTION_OPT_IN, x: motionNow().x, y: motionNow().y }, blooms, bloomSprites: sim.live.filter(s => s.bloom).length,
     };
   },
   sourcesUsed() { return [...new Set(sim.live.map(s => s.L.id))].sort(); },
   spriteGeoms() {                                         // crop box (page px) and the sprite's rotated screen AABB
     return sim.live.map(s => {
       const c = Math.abs(Math.cos(s.ang)), n = Math.abs(Math.sin(s.ang)), hx = (c * s.s.pw + n * s.s.ph) / 2 * s.sc, hy = (n * s.s.pw + c * s.s.ph) / 2 * s.sc;
-      return { source: s.kind, line: s.L.id, page: s.L.piece.page, crop: s.s.box, lineBox: s.L.box, aabb: [s.x - hx, s.y - hy, s.x + hx, s.y + hy] };
+      return { source: s.kind, line: s.L.id, page: s.L.piece.page, crop: s.s.box, lineBox: s.L.box, aabb: [s.x - hx, s.y - hy, s.x + hx, s.y + hy], born: s.born, life: s.life, bloom: !!s.bloom };
     });
   },
   regionsRead() { return READS.slice(); },
@@ -795,7 +799,7 @@ window.__alive = {
   fit() { if (VIEW === "spiral") fitSpiral(); else fitArch(); invalidate(); render(); },
   buildings() { return CITYB.map(b => ({ id: b.p.id, x0: b.x0, x1: b.x1, h: b.H, lines: b.p.lines.length })); },
   tap(x, y) { tapAt(x, y); render(); },
-  tilt(beta, gamma) { onTilt({ beta, gamma }); render(); return { x: MOTION.x, y: MOTION.y }; },
+  tilt(beta, gamma) { onTilt({ beta, gamma }); render(); const m = motionNow(); return { x: m.x, y: m.y }; },
   wordRects() { return P001 && RG && VM ? P001.words.map(w => VM.boxToScreen(w.box, RG, PB)) : null; },
   render() { render(); },
 };

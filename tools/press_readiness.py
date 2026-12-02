@@ -74,7 +74,10 @@ def _iso_date(value) -> bool:
 def _https(value) -> bool:
     if not isinstance(value, str):
         return False
-    u = urlparse(value)
+    try:
+        u = urlparse(value)
+    except ValueError:  # a hand-edited URL such as https://[example.org: invalid, not a crash
+        return False
     return u.scheme == "https" and bool(u.netloc)
 
 
@@ -107,12 +110,17 @@ def check_assets(packet: dict, assets_root: Path | None) -> tuple[list[str], lis
     assets = packet.get("assets")
     if not isinstance(assets, list) or not assets:
         return ["no-cleared-assets"], rows
+    seen = set()
     for i, a in enumerate(assets):
         a = a if isinstance(a, dict) else {}
         label = a.get("path") if _text(a.get("path")) else f"#{i}"
         problems = []
         if not _text(a.get("path")):
             problems.append("path")
+        elif a["path"] in seen:
+            problems.append("duplicate-path")  # one record per file, so a target's rights fit has one answer
+        else:
+            seen.add(a["path"])
         if not SHA256.match(str(a.get("sha256") or "")):
             problems.append("sha256")
         for field in ("approval", "credit", "alt_text_author"):
@@ -134,7 +142,41 @@ def check_assets(packet: dict, assets_root: Path | None) -> tuple[list[str], lis
     return reasons, rows
 
 
-def check_target(t: dict) -> list[str]:
+def check_rights_fit(t: dict, assets: list, copy_state: dict) -> list[str]:
+    """The "Evidence and rights fit" criterion: the outlet's recorded asset and copy requirements, each
+    matched to a packet asset whose permitted uses cover the requested use, or to present author copy.
+
+    `requirements` = {"assets": [{"asset": <packet asset path>, "use": <use>}], "copy": [<copy slot>]}.
+    Missing requirements hold the target: fit cannot be shown without them."""
+    req = t.get("requirements")
+    if not isinstance(req, dict):
+        return ["requirements"]
+    want_assets, want_copy = req.get("assets", []), req.get("copy", [])
+    if not isinstance(want_assets, list) or not isinstance(want_copy, list) or not (want_assets or want_copy):
+        return ["requirements"]
+    paths = [a["path"] for a in assets if isinstance(a, dict) and _text(a.get("path"))]
+    by_path = {a["path"]: a for a in assets if isinstance(a, dict) and _text(a.get("path"))}
+    held = []
+    for r in want_assets:
+        if not isinstance(r, dict) or not _text(r.get("asset")) or not _text(r.get("use")):
+            held.append("requirements")
+            continue
+        a = by_path.get(r["asset"])
+        if paths.count(r["asset"]) > 1:
+            held.append(f"asset-ambiguous:{r['asset']}")  # two records for one file: no single answer
+        elif a is None:
+            held.append(f"asset-not-in-packet:{r['asset']}")
+        elif r["use"] not in (a.get("permitted_uses") if isinstance(a.get("permitted_uses"), list) else []):
+            held.append(f"asset-use-not-permitted:{r['asset']}:{r['use']}")
+    for name in want_copy:
+        if not isinstance(name, str) or name not in copy_state:
+            held.append("requirements")
+        elif copy_state[name] != "present":
+            held.append(f"copy-not-ready:{name}")
+    return list(dict.fromkeys(held))
+
+
+def check_target(t: dict, assets: list | None = None, copy_state: dict | None = None) -> list[str]:
     """Reasons a target is held, per the criteria table of release-and-press.md section 3."""
     held = []
     if not _text(t.get("outlet")):
@@ -160,10 +202,11 @@ def check_target(t: dict) -> list[str]:
         held.append("author-priority")
     elif priority == "hold":
         held.append("author-hold")
+    held += check_rights_fit(t, assets or [], copy_state or {})
     return held
 
 
-def check_targets(packet: dict) -> tuple[list[str], list[dict], list[dict]]:
+def check_targets(packet: dict, copy_state: dict | None = None) -> tuple[list[str], list[dict], list[dict]]:
     targets = packet.get("targets")
     if not isinstance(targets, list) or not targets:
         return ["no-targets"], [], []
@@ -171,7 +214,8 @@ def check_targets(packet: dict) -> tuple[list[str], list[dict], list[dict]]:
     for i, t in enumerate(targets):
         t = t if isinstance(t, dict) else {}
         name = t.get("outlet") if _text(t.get("outlet")) else f"#{i}"
-        why = check_target(t)
+        assets = packet.get("assets") if isinstance(packet.get("assets"), list) else []
+        why = check_target(t, assets, copy_state)
         (held if why else eligible).append({"outlet": name, **({"held": why} if why else {})})
     reasons = [] if eligible else ["no-eligible-targets"]
     return reasons, eligible, held
@@ -193,7 +237,7 @@ def evaluate(packet, assets_root: Path | None = None, root: Path = ROOT) -> dict
         reasons.append("no-cleared-release-receipt")
     asset_reasons, asset_rows = check_assets(packet, assets_root)
     reasons += asset_reasons
-    target_reasons, eligible, held = check_targets(packet)
+    target_reasons, eligible, held = check_targets(packet, copy_state)
     reasons += target_reasons
     posted = posting_log.load_posted(root).get("posted") or {}
     return {

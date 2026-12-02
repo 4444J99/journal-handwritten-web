@@ -703,6 +703,8 @@ def strip_settled(data: dict) -> dict:
 
 def cut_ask(needed: str, ask: str) -> str | None:
     """needed without ask and its list syntax; None when needed does not hold it."""
+    if not ask:
+        return None
     at = needed.find(ask)
     if at < 0:
         return None
@@ -725,10 +727,13 @@ def with_settled(data: dict, entries: list[dict], map_path: str = "docs/asks/set
     items = [dict(it) for it in data["items"]]
     kept, keep_ids = [], set()
     for e in entries:
+        ask = clean(e["ask"])
+        if not ask:
+            continue
         for k, it in enumerate(items):
             if it.get("issue") != e["issue"] or id(it) in keep_ids:
                 continue
-            rest = cut_ask(it["needed"], e["ask"])
+            rest = cut_ask(it["needed"], ask)
             if rest is None:
                 continue
             it.setdefault("needed_ledger", it["needed"])
@@ -757,7 +762,8 @@ def settled_problems(data: dict, entries: list[dict], decisions_text: str | None
     import settled_asks
     probs = settled_asks.item_problems(entries, decisions_text)
     for e in entries:
-        if not any(it.get("issue") == e["issue"] and e["ask"] in it["needed"] for it in data["items"]):
+        ask = clean(e["ask"])
+        if not ask or not any(it.get("issue") == e["issue"] and ask in it["needed"] for it in data["items"]):
             probs.append(f"issue #{e['issue']} ask {e['ask']!r}: no waiting item of #{e['issue']} holds this wording")
     return probs
 

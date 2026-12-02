@@ -244,6 +244,11 @@ class Reels(unittest.TestCase):
         inp = fp.Inputs(ROOT, DB)
         self.assertEqual(mo.version_pages(inp, "diary62a"), ["diary1", "diary62a"])
         self.assertEqual(self.page.versions[1][1], inp.vf("diary62a"))
+        # Review finding on #340: diary49a's first item (p092) is a single-version piece; the two-version
+        # piece p091 (diary49, then diary49a) sets the order from either page.
+        self.assertEqual([len(it["versions"]) for it in inp.items_on("diary49a")][:2], [1, 2])
+        self.assertEqual(mo.version_pages(inp, "diary49a"), ["diary49", "diary49a"])
+        self.assertEqual(mo.version_pages(inp, "diary49"), ["diary49", "diary49a"])
 
     def test_versions_reel(self):
         n = 15 * 24

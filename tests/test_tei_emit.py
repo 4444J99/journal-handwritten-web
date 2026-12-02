@@ -196,6 +196,10 @@ class Apparatus(unittest.TestCase):
             (["one", "* * *", "two"], ["one", "* * *", "five", "— — —", "two"]),
             (["* * *", "one"], ["two", "* * *", "one"]),
             (["one two three"], ["one", "* *", "four", "— —", "three"]),
+            (["one"], ["one", "* * *", "two"]),
+            (["one", "* * *"], ["one", "* * *", "— — —", "two"]),
+            (["one"], ["one", "* * *", "two", "— — —", "three"]),
+            (["one"], ["one", "* * *", "two three", "— — —"]),
         ]
         for parent, child in cases:
             with self.subTest(parent=parent, child=child):

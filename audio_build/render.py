@@ -271,17 +271,42 @@ def labels_read(path, frames, take_id, *, fixture, wav_sha256):
     return data
 
 
-def text_phones(text, lexicon, text_source):
+# The pronunciation queue's normalization (tools/pronunciation.py tokens() and render_key()): curly
+# apostrophes made straight; an illegible reading (with [?]) loses only these edge marks, any other token
+# loses the queue's edge punctuation; then casefolded. tests/test_pronunciation.py keeps the two in step.
+QUEUE_EDGE = "\"'()[]{}.,!?;:…—–-_*‘’“”"
+RENDER_EDGE = ".,!?;:\"()"
+WORD_KEY = re.compile(r"[a-z]+(?:['-][a-z]+)*")
+
+
+def nonword_key(raw):
+    s = raw.replace("\u2019", "'").replace("\u2018", "'")
+    return (s.strip(RENDER_EDGE) if "[?]" in s else s.strip(QUEUE_EDGE)).casefold()
+
+
+def text_phones(text, lexicon, text_source, silent=()):
+    """Phones of `text` from the lexicon, pau between tokens. A token in `silent` (the author chose
+    silence for it, tools/pronunciation.py) is left unspoken. A token that is not a word is spoken only
+    when the lexicon or `silent` holds it: that entry is the author-approved treatment it needs."""
     if not isinstance(text, str) or len(text) > 4096:
         fail("invalid_text", "Calibration text must be a string of at most 4096 characters", source=text_source)
+    if not isinstance(silent, (list, tuple)) or any(not isinstance(s, str) or not s for s in silent):
+        fail("invalid_silent", "silent must be a list of tokens", source=text_source)
+    silent = {s.casefold() for s in silent}
     tokens = []
     for raw in text.split():
         token = raw.strip(".,!?;:\"()")
         if not token:
             continue
-        if not re.fullmatch(r"[A-Za-z]+(?:['-][A-Za-z]+)*", token):
-            fail("unsupported_token", "Token requires an explicit author-approved text/pronunciation treatment", token=raw, source=text_source)
         key = token.casefold()
+        if not re.fullmatch(r"[A-Za-z]+(?:['-][A-Za-z]+)*", token):
+            # Not a word: only the author's entry speaks it (or silences it), keyed as the pronunciation
+            # queue keys it. A key that is itself a word is refused: brackets never turn into a word here.
+            key = nonword_key(raw)
+            if WORD_KEY.fullmatch(key) or (key not in lexicon and key not in silent):
+                fail("unsupported_token", "Token requires an explicit author-approved text/pronunciation treatment", token=raw, source=text_source)
+        if key in silent:
+            continue
         if key not in lexicon:
             fail("missing_pronunciation", "No pronunciation exists; no fallback was used", token=token, source=text_source)
         phones = lexicon[key]
@@ -445,7 +470,7 @@ def validate_manifest(path, *, snapshot=None, source_repo=ROOT, source_db=None):
         if not isinstance(request.get("source"), dict) or not request["source"].get("id") or not request["source"].get("version"):
             fail("request_source_missing", "Every listening request requires source id and version", request_id=identifier)
         if request["mode"] in ("forward", "mirror", "red_room"):
-            phones, _ = text_phones(request.get("text"), manifest.get("lexicon", {}), request["source"])
+            phones, _ = text_phones(request.get("text"), manifest.get("lexicon", {}), request["source"], manifest.get("silent", []))
             if request["source"].get("text_sha256") != hashlib.sha256(request["text"].encode("utf-8")).hexdigest():
                 fail("text_hash_mismatch", "Request source hash must match the exact UTF-8 text", request_id=identifier, source=request["source"])
             sequence = list(reversed(phones)) if request["mode"] == "red_room" else phones
@@ -496,7 +521,7 @@ def concat_render(request, manifest, units):
         fail("unknown_parameter", "Unsupported concatenation parameter", keys=sorted(set(params) - allowed))
     overlap = require_int(params.get("crossfade_frames", 240), "crossfade_frames", 0, 2400)
     cap = dsp.number(params.get("preview_seconds", 6.0), "preview_seconds", 0.02, 6.0)
-    phones, tokens = text_phones(request["text"], manifest.get("lexicon", {}), request["source"])
+    phones, tokens = text_phones(request["text"], manifest.get("lexicon", {}), request["source"], manifest.get("silent", []))
     order = list(reversed(phones)) if mode == "red_room" else phones
     parts, refs = [], []
     for left, right in zip(order, order[1:]):
@@ -898,7 +923,7 @@ def init_session(config_path, output):
                     "privacy": {"master": "private", "rendered_release": "undecided", "harness": "local-only"},
                     "author_decisions": decisions, "source_refs": config.get("source_refs", []) + source_refs(),
                     "acquisition_packet": {"id": packet_data["packet_id"], "path": "acquisition/prompts.json", "sha256": packet_hash},
-                    "takes": takes, "lexicon": config.get("lexicon", {}), "requests": config.get("requests", []),
+                    "takes": takes, "lexicon": config.get("lexicon", {}), "silent": config.get("silent", []), "requests": config.get("requests", []),
                     "reproducibility": {"numpy": np.__version__, "acquisition_environment": runtime()},
                     "status": "technical_pilot_pending_author_listening", "full_bank_approved": False, "listening_approved": False}
         write_json(directory / "session.json", manifest)

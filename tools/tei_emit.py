@@ -331,11 +331,15 @@ def emit(ast, child=None, capture=None):
     stanzas = {}
     flat_i = 0
     last_line = None
+    # The last <l> written, parent or child-only, and its stanza: trailing
+    # insertions must follow any child-only mark lines after the last word.
+    tail = [None, None]
 
     def child_only_lines(stanza, marks):
         # Punctuation-only lines the child has and the parent lacks: an empty lem.
         for m in marks:
-            _mark_app(_el(stanza, "l"), "", m, wit_lem, wit_rdg)
+            tail[:] = [_el(stanza, "l"), stanza]
+            _mark_app(tail[0], "", m, wit_lem, wit_rdg)
 
     for n, ln in enumerate(ast["lines"]):
         if ln["stanza_id"] not in stanzas:
@@ -348,6 +352,7 @@ def emit(ast, child=None, capture=None):
             attrs["facs"] = "#" + zones[ln["id"]]
         line = _el(stanza, "l", attrs)
         last_line = line
+        tail[:] = [line, stanza]
         lead = _marks(ln.get("leading_punct", ""))
         if not ln["words"]:
             if ln["id"] in plan["reading"] and plan["reading"][ln["id"]] != lead:
@@ -375,9 +380,13 @@ def emit(ast, child=None, capture=None):
             flat_i += 1
         child_only_lines(stanza, plan["after"].get(ln["id"], []))
     if trailing and last_line is not None:
+        # Words the child adds after the parent's last word go on that last
+        # line, unless the child has mark lines there first: then they follow
+        # those marks on a child-only line of their own, in the child's order.
+        host = last_line if tail[0] is last_line else _el(tail[1], "l")
         for rdg in trailing:
-            _add_text(last_line, " " if len(last_line) or last_line.text else "")
-            _app(last_line, [], rdg, wit_lem, wit_rdg, p_lead, c_lead)
+            _add_text(host, " " if len(host) or host.text else "")
+            _app(host, [], rdg, wit_lem, wit_rdg, p_lead, c_lead)
     return tei
 
 

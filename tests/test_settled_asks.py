@@ -123,6 +123,19 @@ class AsksPage(unittest.TestCase):
             self.assertEqual(quiet(asks.main, ["build", "--settled", str(other)] + common)[0], 0)
             self.assertNotIn("Superseded: settled", out.read_text())
 
+            # Snapshot containing an issue whose ledger yields zero parsed asks still catches stale entries.
+            good = Map.write(self, d, [COVER])
+            empty_snap = d / "empty-ledgers.json"
+            empty_snap.write_text(json.dumps(asks_snap("Ledger for this record.\n\nNothing needs the author.\n")))
+            empty_common = ["--snapshot", str(empty_snap), "--out", str(out), "--root", str(d), "--decisions", str(dec)]
+            self.assertTrue(asks.settled_problems(asks.collect(json.loads(empty_snap.read_text())), [COVER], {ISSUE}))
+            code, _, err = quiet(asks.main, ["check", "--settled", str(good)] + empty_common)
+            self.assertEqual(code, 1)
+            self.assertIn(f"no ledger ask of #{ISSUE}", err)
+            code, _, err = quiet(asks.main, ["build", "--settled", str(good)] + empty_common)
+            self.assertEqual(code, 1)
+            self.assertIn(f"no ledger ask of #{ISSUE}", err)
+
 
 class WaitingTab(unittest.TestCase):
     def test_cut_ask_takes_the_number_and_the_separator(self):
@@ -181,6 +194,19 @@ class WaitingTab(unittest.TestCase):
         a = aw.dumps(aw.with_left_open(aw.with_settled(aw.build_base(waiting_snap(BODY)), [COVER]), DECISIONS))
         b = aw.dumps(aw.with_left_open(aw.with_settled(aw.build_base(waiting_snap(BODY)), [COVER]), DECISIONS))
         self.assertEqual(a, b)
+
+    def test_mapped_markdown_matches_cleaned_waiting_text(self):
+        for md_ask in ("**cover slide** (shard or full page)", "[cover slide](https://example.invalid/spec) (shard or full page)"):
+            with self.subTest(ask=md_ask):
+                body = BODY.replace("cover slide (shard or full page)", md_ask)
+                entry = {"issue": ISSUE, "ask": md_ask, "left_open": 2}
+                self.assertEqual(asks.settled_problems(asks.collect(asks_snap(body)), [entry]), [])
+                base = aw.build_base(waiting_snap(body))
+                self.assertEqual(aw.settled_problems(base, [entry], DECISIONS), [])
+                data = aw.with_settled(base, [entry])
+                self.assertNotIn("cover slide", data["items"][0]["needed"])
+                self.assertIn("1 reel length; 3 posting pace", data["items"][0]["needed"])
+                self.assertEqual(aw.strip_settled(data), {**base, "sources": base["sources"]})
 
 
 class Committed(unittest.TestCase):

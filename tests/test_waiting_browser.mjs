@@ -60,13 +60,16 @@ const FAKE = String.raw`
   window.claude = { use: async name => name === 'db' ? db : name === 'user' ? user : null };
 })();`;
 
-function serve(fixture) {
+function serve(fixture, reviewFixture = null) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
     if (rel === 'data/waiting.json') {
       if (fixture === 404) { res.statusCode = 404; return res.end(); }
       res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(fixture));
+    }
+    if (rel === 'data/review.json' && reviewFixture) {
+      res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(reviewFixture));
     }
     const file = rel.startsWith('img/spreads/') ? path.join(ROOT, 'site/img/s', path.basename(rel))
       : rel.startsWith('img/') && !rel.startsWith('img/thumbs/') ? path.join(ROOT, 'site/img/p', path.basename(rel))
@@ -78,8 +81,8 @@ function serve(fixture) {
   return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
 }
 
-async function openWaiting(t, { fixture = FIXTURE, viewport = { width: 1100, height: 900 } } = {}) {
-  const server = await serve(fixture);
+async function openWaiting(t, { fixture = FIXTURE, reviewFixture = null, viewport = { width: 1100, height: 900 } } = {}) {
+  const server = await serve(fixture, reviewFixture);
   const ctx = await browser.newContext({ viewport });
   t.after(async () => { await ctx.close(); server.close(); });
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -193,7 +196,7 @@ test('Decisions lists the pages with copied passages, and Post writes quoted-<pa
   assert.deepEqual(await page.locator('#v-decisions .dbody[data-key^="quoted-"]').evaluateAll(els => els.map(e => e.dataset.key)),
     expected.map(q => 'quoted-' + q.page));
   const first = page.locator(`#v-decisions .vis[data-page="${expected[0].page}"]`);
-  assert.equal(await first.locator('.qsrc').textContent(), expected[0].sources.join(' · '));
+  assert.deepEqual(await first.locator('.qsrc').allTextContents(), expected[0].sources);
   assert.equal(await writes(page), 0, 'nothing is written on load');
   assert.equal(await first.locator('.choice[aria-pressed="true"]').count(), 0, 'nothing is preselected');
   await first.locator('.choice[data-v="post"]').click();
@@ -201,6 +204,39 @@ test('Decisions lists the pages with copied passages, and Post writes quoted-<pa
   assert.deepEqual(w, [{ coll: 'decisions', id: 'quoted-' + expected[0].page }]);
   await page.waitForFunction(k => document.querySelector(`.dbody[data-key="${k}"] .choice[data-v="post"]`)?.getAttribute('aria-pressed') === 'true',
     'quoted-' + expected[0].page);
+});
+
+test('copied passages show their own scan regions and line coordinates without choosing', { skip, timeout: 60000 }, async t => {
+  const review = JSON.parse(fs.readFileSync(path.join(STUDIO, 'data', 'review.json'), 'utf8'));
+  const pg = review.pages.find(p => p.id === 'diary2');
+  pg.blocks[1].lines = [
+    { id: 'diary2-1-0', tx: '[[quoted passage: Fixture source one]]', box: [.1, .2, .6, .3] },
+    { id: 'diary2-1-1', tx: '[[quoted passage: Fixture source two]]', box: null,
+      sourceAnchor: { status: 'unavailable', reason: 'no-source-line-geometry' } },
+  ];
+  const page = await openWaiting(t, { reviewFixture: review });
+  await page.locator('[data-view="decisions"]').click();
+  const row = page.locator('#v-decisions .vis[data-page="diary2"]');
+  await row.waitFor();
+  assert.deepEqual(await row.locator('.qpass').evaluateAll(els => els.map(e => ({ line: e.dataset.line, box: e.dataset.box }))), [
+    { line: 'diary2-1-0', box: '0.1,0.2,0.6,0.3' },
+    { line: 'diary2-1-1', box: '' },
+  ]);
+  assert.equal(await row.locator('.qcrop').count(), 2);
+  assert.equal(await row.locator('.qcrop[data-box="0.1,0.2,0.6,0.3"]').count(), 1);
+  assert.equal(await row.locator('.qcrop .zoomhint').textContent(), 'no region');
+  assert.equal(await row.locator('.choice[aria-pressed="true"]').count(), 0);
+  // Keyboard: Enter on the positioned region opens the scan with that region highlighted,
+  // Space on the region-less crop opens the page.
+  for (const [sel, key, hl] of [['.qcrop[data-box]', 'Enter', 1], ['.qcrop:not([data-box])', ' ', 0]]) {
+    await row.locator(sel).focus();
+    await page.keyboard.press(key === ' ' ? 'Space' : key);
+    await page.locator('#viewer:not([hidden])').waitFor();
+    assert.equal(await page.locator('#viewer-wrap .hl').count(), hl, `${key} on ${sel}`);
+    await page.keyboard.press('Escape');
+    await page.locator('#viewer').waitFor({ state: 'hidden' });
+  }
+  assert.equal(await writes(page), 0);
 });
 
 test('docs/decisions.md Left open items (#422): merged ones show the item, standalone ones link the digest', { skip, timeout: 60000 }, async t => {

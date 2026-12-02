@@ -167,6 +167,26 @@ class Build(unittest.TestCase):
         with self.assertRaises(ab.BundleError):
             ab.collect(root)
 
+    def test_missing_preserved_images_stop_a_build_with_images(self):
+        # Review finding on #349: a checkout without the images built and verified an image-less bundle.
+        root = self.tmp / "bare"
+        for rel in ("source/canonical.json", "studio/data/review.json"):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / rel, root / rel)
+        with self.assertRaises(ab.BundleError) as cm:
+            ab.build(self.tmp / "with-images", root=root)
+        self.assertIn("missing from the checkout", str(cm.exception))
+        self.assertFalse((self.tmp / "with-images").exists())
+        # one recorded spread missing is enough
+        shutil.copytree(ROOT / "site/img/p", root / "site/img/p")
+        shutil.copytree(ROOT / "site/img/i", root / "site/img/i")
+        with self.assertRaises(ab.BundleError) as cm:
+            ab.collect(root)
+        self.assertIn("site/img/s/", str(cm.exception))
+        # text and data only: the images are not requested
+        ab.build(self.tmp / "text-only", root=root, with_images=False)
+        self.assertEqual(ab.verify(self.tmp / "text-only"), [])
+
     def test_cli_exit_codes(self):
         out = self.tmp / "cli"
         self.assertEqual(ab.main(["build", "--out", str(out), "--no-images"]), 0)

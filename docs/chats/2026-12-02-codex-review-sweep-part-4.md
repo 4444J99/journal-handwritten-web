@@ -37,6 +37,9 @@
   - `tools/tei_emit.py`: punctuation-only lines keep their word-gap position. A child-only line between two words of one parent line is an inline `<app>` there. Inside a changed run, the child's lines go into the `<rdg>` among its words.
   - The test rejecting no-difference `<app>`s compares reading payloads without attributes.
   - `hundred_goal` refuses boolean stack indices.
+- A third review round (Claude cloud worker) on head 4a0aa73. It merged main (conflicts only in the chats index and the `studio/index.html` checksum shard) and answered Codex's one finding and CodeRabbit's two on that head:
+  - `tools/tei_emit.py`: words the child adds after the parent's last word now follow any child-only mark lines there, on a child-only line of their own, so parent `one` against child `one / *** / two` reads `one *** two` in the `<rdg>` witness. Four new cases in `test_mark_lines_keep_their_place_around_changed_words` fail on the old code.
+  - CodeRabbit's U+0615 and punctuation-only findings were already fixed at 4a0aa73: `SMALL HIGH TAH` is in `NON_VOWEL_MARKS`, `tests/test_translation_audio.py` checks it, and `orphan_marks` gives a repunctuate for two punctuation-only pieces.
 
 ## Author decisions
 
