@@ -70,6 +70,7 @@ Controls are listed most direct first. The last one is always the record itself.
 | Open Decisions | the Decisions tab | the Decisions tab |
 | Open Release → Copyright / Calendar / Sort / Tracker | the Release tab, GRUW, a batch, `make_deposit`, a first-post date, sorting pieces, Mark posted | the Release tab, on that section |
 | Open `<sheet>` | a repository file that exists (an options sheet such as `docs/audio/author-decisions.md`, a runbook, a printable sheet), or a D-code (D01…) when the same ledger names its decision sheet | the file on GitHub |
+| Open `<sheet>` (Left open item) | an open item of `docs/decisions.md` whose topic, or text when it has no topic, matches `OPTION_SHEETS` in `tools/author_waiting.py`: Reel/Audio → `tools/media_options.py`, Card → `tools/palette_options.py`, Sharpness → `tools/sharpness_options.py`, Left open 23 (a photo witness as a second slide) → `tools/witness_slide_options.py` (`docs/witness-slide-options.md`) | the file on GitHub |
 | Copy command | a `python3 …` / `node …` command | copies it; the command is also shown in full under the item |
 | Open #N | always | the issue that holds the ledger |
 

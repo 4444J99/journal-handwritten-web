@@ -307,6 +307,15 @@ class LeftOpen(unittest.TestCase):
         self.assertEqual(places(6), [("sheet", "docs/plan.md"), ("sheet", "tests/fixtures/waiting/decisions.md")])
         self.assertIsNone(self.by_n[6][0]["issue"])
 
+    def test_left_open_23_points_at_the_witness_slide_options(self):
+        # #451: the real digest's item 23 has no topic; it is matched on its text.
+        items = {it["n"]: it for it in aw.left_open_items((aw.ROOT / "docs" / "decisions.md").read_text(encoding="utf-8"))}
+        where = aw.open_item_where(items[23], "docs/decisions.md")
+        self.assertEqual(where[0]["kind"], "sheet")
+        self.assertEqual(where[0]["path"], "tools/witness_slide_options.py")
+        self.assertEqual([w["path"] for w in aw.open_item_where(items[1], "docs/decisions.md") if w["kind"] == "sheet"],
+                         ["tools/media_options.py"])
+
     def test_merging_is_reversible(self):
         base = aw.build(ledger_snap(LEDGER, ADDENDUM))
         self.assertEqual(aw.dumps(aw.strip_left_open(self.d)), aw.dumps(base))
