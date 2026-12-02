@@ -102,6 +102,44 @@ def _regional(ch: str) -> bool:
     return 0x1F1E6 <= ord(ch) <= 0x1F1FF
 
 
+def _script_word(ch: str) -> str:
+    return unicodedata.name(ch, "").split(" ", 1)[0]
+
+
+def _linker(ch: str) -> bool:
+    return "VIRAMA" in unicodedata.name(ch, "")
+
+
+def _consonant(ch: str) -> bool:
+    """An Indic consonant letter (KA, SSA, NNNA ...), not an independent vowel."""
+    name = unicodedata.name(ch, "")
+    if unicodedata.category(ch) != "Lo" or " LETTER " not in name:
+        return False
+    rest = name.split(" LETTER ", 1)[1]
+    return " " not in rest and len(rest) >= 2 and rest.endswith("A") and rest[0] not in "AEIOU"
+
+
+def _conjunct(text: str, i: int) -> bool:
+    """GB9c: Consonant [Extend Linker]* Linker [Extend Linker]* x Consonant.
+    Indic viramas join a following consonant into one cluster, but only
+    between two consonants of the same script; a word-final virama before a
+    space or punctuation still ends its cluster. The Unicode database in the
+    stdlib has no Indic_Conjunct_Break property, so script and role come from
+    character names."""
+    after = text[i]
+    if not _consonant(after):
+        return False
+    script = _script_word(after)
+    j, linked = i - 1, False
+    while j >= 0 and (_extends(text[j]) or _linker(text[j])):
+        if _linker(text[j]):
+            if _script_word(text[j]) != script:
+                return False
+            linked = True
+        j -= 1
+    return linked and j >= 0 and _consonant(text[j]) and _script_word(text[j]) == script
+
+
 def is_boundary(text: str, i: int) -> bool:
     """True when offset i (in code points) is an extended grapheme boundary."""
     if i <= 0 or i >= len(text):
@@ -117,10 +155,7 @@ def is_boundary(text: str, i: int) -> bool:
         return False
     if ord(before) == 0x200D:
         return False
-    # Indic viramas join the following consonant into the same extended
-    # grapheme cluster (GB9c).  Unicode names are a stdlib, script-neutral
-    # way to cover the viramas accepted by this language-agnostic format.
-    if "VIRAMA" in unicodedata.name(before, ""):
+    if _conjunct(text, i):
         return False
     if _regional(before) and _regional(after):
         run = 0

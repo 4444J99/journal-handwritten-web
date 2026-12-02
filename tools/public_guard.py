@@ -153,6 +153,33 @@ def base_blob(root, base, path):
     return p.stdout if p.returncode == 0 else None
 
 
+def previous_text(root, rev, path, old_path):
+    """The text at rev that path's lines are compared with (None: every line
+    is new). A rename changes the policy context, so all destination text is
+    rechecked when its basename or corpus exemption changed."""
+    if old_path and old_path != path and (Path(old_path).name != Path(path).name
+                                          or old_path.startswith(TEXT_HOMES) != path.startswith(TEXT_HOMES)):
+        return None
+    return as_text(base_blob(root, rev, old_path))
+
+
+def changed_files_in_commit(root, sha):
+    """-> [(path, old path or None)] added or modified by one commit against its first parent."""
+    out = git(root, "diff-tree", "--root", "--no-commit-id", "-r", "-M", "-z", "--name-status",
+              "--diff-filter=ACMRT", sha)
+    parts = out.split("\0")
+    files, i = [], 0
+    while i < len(parts) and parts[i]:
+        status = parts[i]
+        if status[0] in "RC":
+            files.append((parts[i + 2], parts[i + 1]))
+            i += 3
+        else:
+            files.append((parts[i + 1], parts[i + 1] if status[0] in "MT" else None))
+            i += 2
+    return files
+
+
 def as_text(data):
     if data is None or b"\0" in data[:8192]:
         return None
@@ -190,6 +217,20 @@ def norm_words(s):
     return tuple(WORD_RE.findall(s.casefold()))
 
 
+def published_version_ids(pc):
+    """The version(s) of a released piece that post_poem publishes without
+    --include-versions: the top of the reader's stack (reader.top, an index
+    into versionIds; post_poem.select_versions uses the same index). An author
+    decision that picks another final lives in Studio data, not in this
+    repository, so text from that version still reads as unreleased here; the
+    guard errs toward a finding."""
+    vids = list(pc.get("versionIds") or [])
+    top = (pc.get("reader") or {}).get("top", pc.get("top", 0))
+    if not isinstance(top, int) or isinstance(top, bool) or not 0 <= top < len(vids):
+        top = 0
+    return vids[top:top + 1]
+
+
 class Corpus:
     """The lines a change must not add outside TEXT_HOMES: unreleased pieces and flagged pages."""
 
@@ -213,7 +254,7 @@ class Corpus:
         block_pieces, piece_flagged, released_blocks = {}, {}, set()
         for pc in canon.get("pieces") or []:
             vids = list(pc.get("versionIds") or [])
-            public_vids = vids if pc.get("id") in all_versions else vids[:1]
+            public_vids = vids if pc.get("id") in all_versions else published_version_ids(pc)
             for vid in vids:
                 for m in (versions.get(vid) or {}).get("members") or []:
                     if m.get("pageId") in flagged:
@@ -450,11 +491,7 @@ def guard(root, base=None):
         text = as_text(data)
         if text is None:
             continue
-        old_text = as_text(base_blob(root, base_sha, old_path))
-        # A rename changes the policy context.  Recheck all destination text
-        # when its basename or corpus exemption changed.
-        if old_path and old_path != path and (Path(old_path).name != name or old_path.startswith(TEXT_HOMES) != path.startswith(TEXT_HOMES)):
-            old_text = None
+        old_text = previous_text(root, base_sha, path, old_path)
         json_file = ext == ".json"
         home = path.startswith(TEXT_HOMES)
         for n, line in added_lines(text, old_text):
@@ -462,8 +499,11 @@ def guard(root, base=None):
                                             json_file=json_file, text_home=home))
     # A net diff cannot show a disclosure committed and then deleted. Inspect
     # paths absent from the final tree at the commit that carried them.
+    # Each such commit is compared with its parent, as the net diff is with
+    # the base, so text the branch did not add (base content edited and then
+    # deleted) is not reported.
     for sha in reversed(git(root, "rev-list", f"{base_sha}..HEAD").splitlines()):
-        for path in git(root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", sha).splitlines():
+        for path, old_path in changed_files_in_commit(root, sha):
             if (root / path).exists():
                 continue
             blob = base_blob(root, sha, path)
@@ -480,7 +520,7 @@ def guard(root, base=None):
                 continue
             text = as_text(blob)
             if text is not None:
-                for n, line in added_lines(text, None):
+                for n, line in added_lines(text, previous_text(root, sha + "^", path, old_path)):
                     findings.extend(check_text_line(f"{where}:{n}", line, corpus=corpus, credit=credit,
                                                     base_paths=base_paths, json_file=ext == ".json",
                                                     text_home=path.startswith(TEXT_HOMES)))

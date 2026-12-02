@@ -75,6 +75,13 @@ class GraphemeBoundaryTests(unittest.TestCase):
         self.assertFalse(lp.is_boundary("각", 1))
         self.assertTrue(lp.is_boundary("각ᄀ", 1))
         self.assertFalse(lp.is_boundary("क्ष", 2))
+        # a word-final virama before a space or punctuation ends its cluster
+        self.assertTrue(lp.is_boundary("वाक् शक्ति", 4))
+        self.assertTrue(lp.is_boundary("वाक्,", 4))
+        # an independent vowel after a virama starts a new cluster
+        self.assertTrue(lp.is_boundary("क्अ", 2))
+        # the conjunct rule needs a consonant before the virama too
+        self.assertTrue(lp.is_boundary("अ्क", 2))
 
 
 class VerifyTests(unittest.TestCase):

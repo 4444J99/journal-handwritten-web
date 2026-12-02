@@ -142,9 +142,13 @@ class Records:
             if not vids:  # legacy/synthetic canonical fixtures carry pieceId on versions only
                 vids = [v["id"] for v in versions.values() if v.get("pieceId") == pid]
             if pid not in self.public_all_versions and vids:
-                # post_poem publishes the selected/top version unless the
-                # release record explicitly says the whole stack.
-                vids = vids[:1]
+                # post_poem publishes the top of the stack (reader.top, an
+                # index into versionIds) unless the release record says the
+                # whole stack.
+                top = ((pc or {}).get("reader") or {}).get("top", 0)
+                if not isinstance(top, int) or isinstance(top, bool) or not 0 <= top < len(vids):
+                    top = 0
+                vids = vids[top:top + 1]
             for vid in vids:
                 for member in (versions.get(vid) or {}).get("members") or []:
                     self.public_pages.add(member.get("pageId"))

@@ -88,6 +88,29 @@ def version_first_page(v: dict, pages: dict) -> str | None:
     return pid
 
 
+def piece_num(pid: str, data: SiteData):
+    """The number the reader stamps on a piece (site/index.html pieceNum):
+    the pool entry's integer num, else the number in a pNNN id."""
+    entry = data.pools.get(pid)
+    num = entry.get("num") if isinstance(entry, dict) else None
+    if isinstance(num, int) and not isinstance(num, bool):
+        return num
+    m = re.fullmatch(r"p(\d+)", pid)
+    return int(m.group(1)) if m else None
+
+
+def id_for_number(num: int, data: SiteData):
+    """Which piece #pNNN opens (site/index.html idForNumber): the one id, over
+    pool entries and pieces, whose stamp is that number. Several such ids are
+    ambiguous and open nothing (None); none falls back to pNNN."""
+    hits = [pid for pid in set(data.pools) | set(data.pieces) if piece_num(pid, data) == num]
+    if len(hits) == 1:
+        return hits[0]
+    if len(hits) > 1:
+        return None
+    return "p%03d" % num
+
+
 def address_opens(address: str, data: SiteData):
     """What the reader opens at `address`.
 
@@ -137,10 +160,9 @@ def address_opens(address: str, data: SiteData):
         return ("page", pid)
     m = re.fullmatch(r"p(\d{1,3})", kind)
     if m:
-        num = int(m.group(1))
-        matches = [pid for pid, e in data.pools.items() if isinstance(e, dict) and e.get("num") == num]
-        pid = matches[0] if len(matches) == 1 else "p%03d" % num if not data.pools else None
+        pid = id_for_number(int(m.group(1)), data)
         entry = data.pools.get(pid, {}) if pid else {}
+        entry = entry if isinstance(entry, dict) else {}
         if entry and entry.get("pool") not in ("series", "unsorted"):
             return None
         pc = data.pieces.get(pid) if pid else None
