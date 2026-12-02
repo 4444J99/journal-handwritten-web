@@ -159,6 +159,15 @@ class Groups(unittest.TestCase):
         self.assertEqual(code, hg.EXIT_LAYERS)
         self.assertIn("c: a later version sits below a journal version", out)
 
+    def test_without_reader_stack_layers_are_chronological(self):
+        args = fixture(self.tmp, [("c", "poem", "fragment", [("c0", [("j2", J)]), ("c1", [("n2", L)])])])
+        doc = json.loads(Path(args[3]).read_text())
+        del doc["pieces"][0]["reader"]["st"]
+        write(Path(args[3]), doc)
+        self.assertEqual(hg.load_layers(Path(args[3])), {"c": ["journal", "later"]})
+        code, out, _ = run(args)
+        self.assertNotIn("a later version sits below a journal version", out)
+
     def test_a_lost_journal_layer_fails_the_layer_check(self):
         args = fixture(self.tmp, [("c", "poem", "fragment", [("c1", [("n2", L)])]), ("k", "poem", "complete", [("k0", [("j2", J)])])])
         # the catalog still lists the journal page j2 for c, but its stack holds only the later version

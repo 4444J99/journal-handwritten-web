@@ -112,26 +112,45 @@ def yaml_stub(text: str) -> str:
 
 # ------------------------------------------------------------------ YAML subset
 def _strip_comment(line: str) -> str:
+    """Drop a trailing ``# comment``, keeping ``#`` inside quoted scalars.
+
+    A quote opens a quoted scalar only where a scalar begins: at the start of
+    the line, after the key's ``: ``, after a ``- `` list marker, and after
+    ``[`` or ``,`` inside a flow list. Elsewhere (``writer's``,
+    ``early-'90s``, ``well, 'tis``) it is an ordinary character of a plain
+    scalar and must not hide a following comment."""
     q, esc = None, False
+    at_start, depth, keyed = True, 0, False
     for i, ch in enumerate(line):
+        nxt = line[i + 1:i + 2]
         if q:
             if esc:
                 esc = False
             elif ch == "\\" and q == '"':
                 esc = True
-            elif ch == "'" and q == "'" and line[i + 1:i + 2] == "'":
+            elif ch == "'" and q == "'" and nxt == "'":
                 esc = True      # '' inside a single-quoted scalar is one literal apostrophe
             elif ch == q:
                 q = None
-        elif ch in "\"'":
-            # A quoted scalar can begin only at the start of a value/list item.
-            # Apostrophes inside plain scalars (for example, ``writer's``) are
-            # ordinary characters and must not hide a following comment.
-            before = line[:i].rstrip()
-            if not before or before[-1] in ":[,-":
-                q = ch
-        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
+            continue
+        if ch in " \t":
+            continue
+        if ch == "#" and (i == 0 or line[i - 1] in " \t"):
             return line[:i].rstrip()
+        if ch in "\"'" and at_start:
+            q, at_start = ch, False
+        elif ch == ":" and not depth and not keyed and nxt in ("", " ", "\t"):
+            at_start, keyed = True, True
+        elif ch == "-" and not line[:i].strip() and nxt in ("", " ", "\t"):
+            at_start = True
+        elif ch == "[" and (at_start or depth):
+            depth, at_start = depth + 1, True
+        elif ch == "," and depth:
+            at_start = True
+        elif ch == "]" and depth:
+            depth, at_start = depth - 1, False
+        else:
+            at_start = False
     return line.rstrip()
 
 

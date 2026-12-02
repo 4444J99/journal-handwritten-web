@@ -112,6 +112,15 @@ class DiffOps(unittest.TestCase):
         same = ast([("P01", "one"), ("P02", "* * *")], stratum="r1", parent="r0")
         self.assertEqual(variorum_diff.diff_asts(ast([("P01", "one"), ("P02", "* * *")]), same)["ops"], [])
 
+    def test_pieces_of_punctuation_only_are_compared(self):
+        a = ast([("P01", "* * *")])
+        b = ast([("P01", "— — —")], stratum="r1", parent="r0")
+        d = variorum_diff.diff_asts(a, b)
+        self.assertEqual([(o["op"], o["at"], o["parent"], o["child"], o["parent_text"], o["child_text"])
+                          for o in d["ops"]], [("repunctuate", 0, [], [], ["***"], ["———"])])
+        self.assertEqual((d["summary"]["parent_words"], d["summary"]["child_words"]), (0, 0))
+        self.assertEqual(variorum_diff.diff_asts(a, ast([("P01", "* * *")], stratum="r1", parent="r0"))["ops"], [])
+
     def test_relineation_keeps_matches_and_counts_moves(self):
         a = ast([("P01", "one two three four")])
         b = ast([("P01", "one two"), ("P01", "three four")], stratum="r1", parent="r0")

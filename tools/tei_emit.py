@@ -91,6 +91,84 @@ def _space(node):
     node.tail = " "
 
 
+def _add_text(el, text):
+    """Append text at the current end of el's mixed content."""
+    if not text:
+        return
+    kids = list(el)
+    if kids:
+        kids[-1].tail = (kids[-1].tail or "") + text
+    else:
+        el.text = (el.text or "") + text
+
+
+def _marks(seq):
+    if isinstance(seq, list):
+        return "".join(p.get("g", "") if isinstance(p, dict) else str(p) for p in seq)
+    return str(seq or "")
+
+
+def _leads(ast):
+    """Coord of each line's first word -> that line's leading punctuation."""
+    return {ln["words"][0]["coord"]: _marks(ln.get("leading_punct", ""))
+            for ln in ast["lines"] if ln["words"]}
+
+
+def _gaps(ast):
+    """gaps[i] lists the punctuation-only lines between word i-1 and word i."""
+    gaps = [[]]
+    for ln in ast["lines"]:
+        if ln["words"]:
+            gaps.extend([] for _ in ln["words"])
+        else:
+            gaps[-1].append(ln)
+    return gaps
+
+
+def _plan_mark_lines(parent, child):
+    """Pair the punctuation-only lines of the two witnesses.
+
+    Gaps between matched words pair one to one; the gaps at and inside a
+    changed run of words pool together. Within a pairing the lines pair in
+    order. Returns (reading, extra, extra_first): reading maps a parent
+    punctuation-only line id to the child's marks there ("" when the child
+    has no such line); extra maps a parent line id to the child's marks for
+    child-only lines that follow it; extra_first holds child-only lines
+    before the parent's first line.
+    """
+    a, b = variorum_diff.flatten(parent), variorum_diff.flatten(child)
+    pg, cg = _gaps(parent), _gaps(child)
+    opcodes = variorum_diff.word_opcodes(a, b) or [("equal", 0, 0, 0, 0)]
+    pools = []
+    for n, (tag, i1, i2, j1, j2) in enumerate(opcodes):
+        if tag != "equal":
+            pools.append((list(range(i1, i2 + 1)), list(range(j1, j2 + 1))))
+            continue
+        lo = 1 if n > 0 else 0
+        hi = i2 - i1 - 1 if n < len(opcodes) - 1 else i2 - i1
+        pools.extend(([i1 + k], [j1 + k]) for k in range(lo, hi + 1))
+    word_line = [ln["id"] for ln in parent["lines"] for _ in ln["words"]]
+    reading, extra, extra_first = {}, {}, []
+    for p_idx, c_idx in pools:
+        p_lines = [ln for i in p_idx for ln in pg[i]]
+        c_marks = [_marks(ln.get("leading_punct", "")) for j in c_idx for ln in cg[j]]
+        for k, ln in enumerate(p_lines):
+            reading[ln["id"]] = c_marks[k] if k < len(c_marks) else ""
+        rest = c_marks[len(p_lines):]
+        if not rest:
+            continue
+        if p_lines:
+            anchor = p_lines[-1]["id"]
+        else:
+            last_word = p_idx[-1] - 1
+            anchor = word_line[last_word] if last_word >= 0 else None
+        if anchor is None:
+            extra_first.extend(rest)
+        else:
+            extra.setdefault(anchor, []).extend(rest)
+    return reading, extra, extra_first
+
+
 def _plan_apparatus(parent, child, diff):
     """Map each parent word index to the apparatus entries that start there.
 
@@ -98,12 +176,26 @@ def _plan_apparatus(parent, child, diff):
     for <app>s opening at parent word i; consumed is the set of parent
     indices rendered inside some <lem>; trailing holds rdg word lists for
     insertions after the last parent word.
+
+    A repunctuate whose word keeps its own leading and attached punctuation
+    (the change is in a punctuation-only line next to it) opens no <app>
+    here: _plan_mark_lines records it on that line. The repunctuate of a
+    piece with no words (empty parent and child) is handled there too.
     """
     child_words = {w["coord"]: w for ln in child["lines"] for w in ln["words"]}
+    parent_words = {w["coord"]: w for ln in parent["lines"] for w in ln["words"]}
+    p_lead, c_lead = _leads(parent), _leads(child)
     parent_flat = [w for ln in parent["lines"] for w in ln["words"]]
     line_of = [ln["id"] for ln in parent["lines"] for _ in ln["words"]]
     start, consumed, trailing = {}, set(), []
     for op in diff["ops"]:
+        if op["op"] == "repunctuate":
+            if not op["parent"]:
+                continue
+            pw, cw = parent_words[op["parent"][0]], child_words[op["child"][0]]
+            if (p_lead.get(pw["coord"], ""), _marks(pw.get("punct", []))) == \
+                    (c_lead.get(cw["coord"], ""), _marks(cw.get("punct", []))):
+                continue
         at = op["at"]
         rdg = [child_words[c] for c in op["child"]]
         n = len(op["parent"]) if op["op"] != "insert" else 0
@@ -128,18 +220,25 @@ def _plan_apparatus(parent, child, diff):
     return start, consumed, trailing
 
 
-def _app(parent_node, lem_words, rdg_words, wit_lem, wit_rdg):
+def _reading(parent_node, words, leads, with_id):
+    """Words in one witness, each first word of a line led by that line's
+    leading punctuation, so the reading carries the witness's own marks."""
+    for i, w in enumerate(words):
+        _add_text(parent_node, (" " if i else "") + leads.get(w["coord"], ""))
+        _word(parent_node, w, with_id=with_id)
+
+
+def _app(parent_node, lem_words, rdg_words, wit_lem, wit_rdg, p_lead, c_lead):
     app = _el(parent_node, "app")
-    lem = _el(app, "lem", {"wit": wit_lem})
-    for i, w in enumerate(lem_words):
-        node = _word(lem, w)
-        if i < len(lem_words) - 1:
-            _space(node)
-    rdg = _el(app, "rdg", {"wit": wit_rdg})
-    for i, w in enumerate(rdg_words):
-        node = _word(rdg, w, with_id=False)
-        if i < len(rdg_words) - 1:
-            _space(node)
+    _reading(_el(app, "lem", {"wit": wit_lem}), lem_words, p_lead, True)
+    _reading(_el(app, "rdg", {"wit": wit_rdg}), rdg_words, c_lead, False)
+    return app
+
+
+def _mark_app(parent_node, lem_text, rdg_text, wit_lem, wit_rdg):
+    app = _el(parent_node, "app")
+    _el(app, "lem", {"wit": wit_lem}, lem_text or None)
+    _el(app, "rdg", {"wit": wit_rdg}, rdg_text or None)
     return app
 
 
@@ -188,42 +287,60 @@ def emit(ast, child=None, capture=None):
                             "subtype": GENESIS_NAMES.get(ast["genesis_class"], ast["genesis_class"])})
     if diff is not None:
         start, consumed, trailing = _plan_apparatus(ast, child, diff)
+        reading, extra, extra_first = _plan_mark_lines(ast, child)
         wit_lem, wit_rdg = f"#{ast['stratum']}", f"#{child['stratum']}"
+        p_lead, c_lead = _leads(ast), _leads(child)
     else:
         start, consumed, trailing = {}, set(), []
+        reading, extra, extra_first = {}, {}, []
+        wit_lem = wit_rdg = None
+        p_lead, c_lead = {}, {}
     parent_flat = [w for ln in ast["lines"] for w in ln["words"]]
     stanzas = {}
     flat_i = 0
     last_line = None
-    for ln in ast["lines"]:
+
+    def child_only_lines(stanza, marks):
+        # Punctuation-only lines the child has and the parent lacks: an empty lem.
+        for m in marks:
+            _mark_app(_el(stanza, "l"), "", m, wit_lem, wit_rdg)
+
+    for n, ln in enumerate(ast["lines"]):
         if ln["stanza_id"] not in stanzas:
             stanzas[ln["stanza_id"]] = _el(div, "lg", {"n": str(int(ln["stanza_id"][1:])), XML_ID: ln["stanza_id"]})
+        stanza = stanzas[ln["stanza_id"]]
+        if n == 0:
+            child_only_lines(stanza, extra_first)
         attrs = {"n": str(int(ln["id"][1:]))}
         if ln["id"] in zones:
             attrs["facs"] = "#" + zones[ln["id"]]
-        line = _el(stanzas[ln["stanza_id"]], "l", attrs)
-        leading = ln.get("leading_punct", "")
-        line.text = ("".join(p.get("g", "") if isinstance(p, dict) else str(p) for p in leading)
-                     if isinstance(leading, list) else leading) or None
+        line = _el(stanza, "l", attrs)
         last_line = line
-        nodes = []
+        lead = _marks(ln.get("leading_punct", ""))
+        if not ln["words"]:
+            if ln["id"] in reading and reading[ln["id"]] != lead:
+                _mark_app(line, lead, reading[ln["id"]], wit_lem, wit_rdg)
+            else:
+                line.text = lead or None
+        first = True
         for word in ln["words"]:
             for lem_idx, rdg in start.get(flat_i, []):
                 lem_words = [parent_flat[j] for j in lem_idx]
-                nodes.append(_app(line, lem_words, rdg, wit_lem, wit_rdg))
+                _add_text(line, "" if first else " ")
+                _app(line, lem_words, rdg, wit_lem, wit_rdg, p_lead, c_lead)
+                first = False
             if flat_i not in consumed:
-                nodes.append(_word(line, word))
+                # The line's leading punctuation sits just before its first
+                # word, or inside the <lem> when that word is in an <app>.
+                _add_text(line, ("" if first else " ") + (lead if word is ln["words"][0] else ""))
+                _word(line, word)
+                first = False
             flat_i += 1
-        for node in nodes[:-1]:
-            _space(node)
+        child_only_lines(stanza, extra.get(ln["id"], []))
     if trailing and last_line is not None:
-        nodes = list(last_line)
-        if nodes:
-            _space(nodes[-1])
-        for i, rdg in enumerate(trailing):
-            node = _app(last_line, [], rdg, wit_lem, wit_rdg)
-            if i < len(trailing) - 1:
-                _space(node)
+        for rdg in trailing:
+            _add_text(last_line, " " if len(last_line) or last_line.text else "")
+            _app(last_line, [], rdg, wit_lem, wit_rdg, p_lead, c_lead)
     return tei
 
 

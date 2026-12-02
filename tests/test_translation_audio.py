@@ -78,6 +78,16 @@ class TextMeasures(unittest.TestCase):
         for mark in "\u05c1\u05c2\u05bc\u05bd\u05bf\u0591\u0651\u0652\u0654\u07b0\u0741\u0742\u085b":
             self.assertFalse(ta.is_abjad_vowel_mark(mark), hex(ord(mark)))
 
+    def test_quranic_pause_annotation_and_honorific_marks_are_not_vowels(self):
+        marks = ("\u0610\u0611\u0612\u0613\u0614\u0615\u0617\u06e4\u0898\u08cc\u08cd"
+                 "\u08d4\u08d5\u08d6\u08d7\u08da\u08db\u08dc\u08dd\u08de\u08df\u08e0\u08e1")
+        for mark in marks:
+            self.assertFalse(ta.is_abjad_vowel_mark(mark), hex(ord(mark)))
+            self.assertEqual(self.counts("\u0643\u062a\u0628" + mark)[0], 2, hex(ord(mark)))  # still unvocalised
+        self.assertEqual(self.counts("\u0628\u0615\u062a\u0628")[0], 2)
+        for mark in "\u064e\u064f\u0650\u0618\u0619\u061a":                     # fatha, damma, kasra, small forms
+            self.assertTrue(ta.is_abjad_vowel_mark(mark), hex(ord(mark)))
+
     def test_punctuation_and_marks_are_not_letters(self):
         self.assertEqual(self.counts("— , . !"), (0, 0, 0))
         self.assertEqual(ta.clusters("é"), ["é"])

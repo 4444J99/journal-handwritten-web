@@ -18,7 +18,10 @@ piece from 0; an insertion's ``at`` is the parent word it precedes):
     delete        parent words with no child counterpart
     repunctuate   the same word on both sides with different punctuation before
                   or after it (a line's leading punctuation, and the marks of a
-                  punctuation-only line, count; see flatten())
+                  punctuation-only line, count; see flatten()). When a
+                  side has no words at all, one repunctuate at 0 with empty
+                  ``parent`` and ``child`` compares the marks of its
+                  punctuation-only lines (see orphan_marks())
 
 Words are matched on their text (``difflib.SequenceMatcher`` with autojunk
 off, so the result depends only on the two word sequences). Lines and
@@ -94,6 +97,27 @@ def _surface(w):
     return w["lead"] + w["text"] + w["punct"]
 
 
+def orphan_marks(ast):
+    """The marks of a piece that has no words at all (its punctuation-only
+    lines, joined by line breaks); "" when the piece has a word, since
+    flatten() then carries every mark on some word."""
+    if any(line.get("words") for line in ast.get("lines", [])):
+        return ""
+    out = []
+    for line in ast.get("lines", []):
+        lead = line.get("leading_punct", "")
+        lead = _marks(lead) if isinstance(lead, list) else str(lead or "")
+        if lead:
+            out.append(lead)
+    return "\n".join(out)
+
+
+def word_opcodes(a, b):
+    """difflib opcodes matching two flatten() sequences on word text."""
+    sm = difflib.SequenceMatcher(None, [w["text"] for w in a], [w["text"] for w in b], autojunk=False)
+    return sm.get_opcodes()
+
+
 def _morpheme_text(m):
     return m.get("text", m.get("g", "")) if isinstance(m, dict) else str(m)
 
@@ -132,10 +156,14 @@ def diff_asts(parent, child):
     if declared is not None and declared != parent.get("stratum"):
         raise DiffError(f"child declares parent stratum {declared!r}, not {parent.get('stratum')!r}")
     a, b = flatten(parent), flatten(child)
-    sm = difflib.SequenceMatcher(None, [w["text"] for w in a], [w["text"] for w in b], autojunk=False)
     ops = []
+    p_orphan, c_orphan = orphan_marks(parent), orphan_marks(child)
+    if p_orphan != c_orphan:
+        # A side with no words keeps its marks nowhere in flatten(): compare them here.
+        ops.append({"op": "repunctuate", "at": 0, "parent": [], "child": [],
+                    "parent_text": [p_orphan], "child_text": [c_orphan]})
     equal = relined = 0
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+    for tag, i1, i2, j1, j2 in word_opcodes(a, b):
         if tag == "equal":
             for k, (pa, ch) in enumerate(zip(a[i1:i2], b[j1:j2])):
                 equal += 1

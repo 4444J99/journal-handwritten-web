@@ -55,6 +55,27 @@ def witness(root, wit):
     return out
 
 
+def surface(root, wit):
+    """Every character one witness reads, whitespace removed: shared text and
+    tails, plus the lem (r0) or rdg (r1) of each <app>."""
+    skip = "rdg" if wit == "lem" else "lem"
+
+    def walk(el):
+        out = el.text or ""
+        for kid in el:
+            if kid.tag != f"{{{tei_emit.TEI_NS}}}{skip}":
+                out += walk(kid)
+            out += kid.tail or ""
+        return out
+
+    body = root.find(".//t:body", NS)
+    return "".join(walk(body).split())
+
+
+def source_surface(tree):
+    return "".join("".join(ln["text"] for ln in tree["lines"]).split())
+
+
 def forms(tree):
     return [w["text"] + "".join(p["g"] for p in w["punct"]) for ln in tree["lines"] for w in ln["words"]]
 
@@ -132,6 +153,55 @@ class Apparatus(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         for line in lines:
             self.assertTrue(line.findall(".//t:w", NS))
+
+    def check_surfaces(self, a, b):
+        root = self.check_witnesses(a, b)
+        self.assertEqual(surface(root, "lem"), source_surface(a))
+        self.assertEqual(surface(root, "rdg"), source_surface(b))
+        for app in root.iter(f"{{{tei_emit.TEI_NS}}}app"):
+            lem, rdg = (ET.tostring(app.find(f"t:{t}", NS), encoding="unicode") for t in ("lem", "rdg"))
+            self.assertNotEqual(" ".join(lem.split()[2:]), " ".join(rdg.split()[2:]), "an <app> with no difference")
+        return root
+
+    def test_leading_punctuation_change_is_inside_the_apparatus(self):
+        a = ast([("P01", "“go now")])
+        b = ast([("P01", "go now")], stratum="r1", parent="r0")
+        root = self.check_surfaces(a, b)
+        line = root.find(".//t:l", NS)
+        self.assertIsNone(line.text)
+        (app,) = root.findall(".//t:app", NS)
+        self.assertEqual(app.find("t:lem", NS).text, "“")
+        self.assertIsNone(app.find("t:rdg", NS).text)
+        self.check_surfaces(ast([("P01", "go now")]), ast([("P01", "“go now")], stratum="r1", parent="r0"))
+
+    def test_shared_leading_punctuation_stays_on_the_line(self):
+        a = ast([("P01", "“go now")])
+        b = ast([("P01", "“go later")], stratum="r1", parent="r0")
+        root = self.check_surfaces(a, b)
+        self.assertEqual(root.find(".//t:l", NS).text, "“")
+        c = ast([("P01", "“run go now")], stratum="r1", parent="r0")
+        self.check_surfaces(a, c)
+
+    def test_punctuation_only_line_change_is_on_that_line(self):
+        a = ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")])
+        b = ast([("P01", "one"), ("P02", "— — —"), ("P03", "two")], stratum="r1", parent="r0")
+        root = self.check_surfaces(a, b)
+        lines = root.findall(".//t:l", NS)
+        self.assertEqual([len(ln.findall("t:app", NS)) for ln in lines], [0, 1, 0])
+        app = lines[1].find("t:app", NS)
+        self.assertEqual((app.find("t:lem", NS).text, app.find("t:rdg", NS).text), ("***", "———"))
+
+    def test_punctuation_only_lines_added_removed_and_alone(self):
+        a = ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")])
+        self.check_surfaces(a, ast([("P01", "one"), ("P03", "two")], stratum="r1", parent="r0"))
+        root = self.check_surfaces(ast([("P01", "one"), ("P03", "two")]),
+                                   ast([("P01", "one"), ("P02", "* * *"), ("P03", "two")], stratum="r1", parent="r0"))
+        self.assertEqual(len(root.findall(".//t:l", NS)), 3)
+        self.check_surfaces(ast([("P01", "* * *"), ("P02", "one")]),
+                            ast([("P01", "— — —"), ("P02", "one")], stratum="r1", parent="r0"))
+        self.check_surfaces(ast([("P01", "* * *")]), ast([("P01", "— — —")], stratum="r1", parent="r0"))
+        self.check_surfaces(ast([("P01", "one two"), ("P02", "* * *"), ("P03", "three")]),
+                            ast([("P01", "one four"), ("P02", "— — —"), ("P03", "three")], stratum="r1", parent="r0"))
 
     def test_repunctuation(self):
         a = ast([("P01", "go now, quickly")])

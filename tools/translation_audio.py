@@ -66,7 +66,8 @@ DEFINITIONS = {
                  "of vowel letters in a word, at least one per word; abugidas one per letter cluster not ending "
                  "in a virama; kana one per mora (small kana join the mora before them); Hangul, other "
                  "syllabaries and Han one per character; abjads one per letter carrying a vowel mark (a nonspacing "
-                 "mark other than gemination, sukun, hamza, consonant dots and cantillation or pause marks) or a "
+                 "mark other than gemination, sukun, hamza, consonant dots and cantillation, pause, annotation or "
+                 "honorific marks) or a "
                  "long-vowel letter, else half the word's letters rounded up, at least one per word",
     "stanza": "the stanza (block) of the translated line's first source line; a line with no source line "
               "keeps the stanza of the line before it (of the first anchored line if it comes first); then numbered 0..n-1 by "
@@ -110,13 +111,18 @@ def clusters(text: str) -> list:
 
 # Nonspacing marks in the abjad scripts that write no vowel: gemination, vowellessness, hamza,
 # consonant diacritics (shin/sin dots, dagesh, rafe, qushshaya, rukkakha), plural and feminine dots,
-# cantillation accents and Quranic pause and annotation marks. Every other nonspacing mark on an
+# cantillation accents and Quranic pause, annotation and honorific marks. Every other nonspacing mark on an
 # abjad letter (Arabic harakat, Hebrew niqqud including the hataf points, Syriac, Thaana, Samaritan
 # and Mandaic vowel signs, NKo tone marks) counts as a written vowel.
 NON_VOWEL_MARKS = (
     "SHADDA", "SUKUN", "HAMZA", "GHUNNA", "STOP", "ROUNDED ZERO", "RECTANGULAR ZERO", "DOTLESS HEAD",
     "SMALL HIGH LIGATURE", "SMALL HIGH MEEM", "SMALL HIGH LAM ALEF", "SMALL HIGH JEEM",
     "SMALL HIGH THREE DOTS", "SMALL HIGH SEEN", "SMALL LOW SEEN", "SMALL LOW MEEM",
+    # Quranic pause, annotation and honorific signs (U+0610-0615, 0617, 06E4, 0898-089B,
+    # 08CC-08CD, 08D4-08D7, 08DA-08E1)
+    "ARABIC SIGN ", "SMALL HIGH TAH", "SMALL HIGH ZAIN", "SMALL HIGH ZAH", "SMALL HIGH SAD",
+    "SMALL HIGH AIN", "SMALL HIGH QAF", "SMALL HIGH MADDA", "SMALL HIGH WORD", "SMALL LOW WORD",
+    "FOOTNOTE MARKER", "SIGN SAFHA",
     "HEBREW ACCENT", "HEBREW MARK", "DAGESH", "METEG", "RAFE", "SHIN DOT", "SIN DOT",
     "SYRIAC FEMININE DOT", "QUSHSHAYA", "RUKKAKHA", "SYRIAC TWO VERTICAL DOTS", "SYRIAC THREE DOTS",
     "SYRIAC OBLIQUE LINE", "SYRIAC MUSIC", "SYRIAC BARREKH",

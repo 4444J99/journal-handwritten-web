@@ -27,6 +27,12 @@
   - The doubled apostrophe in committee YAML broke.
   - The cut save still read `CUT.method` after the await.
   - Some fixes had no behavioural test.
+- A second review round (Claude cloud worker) on head cebf9ce. It fixed the adversarial review, Codex's two findings and CodeRabbit's six on that head:
+  - `tools/tei_emit.py`: a line's leading punctuation sits just before its first word, or inside the `<lem>`/`<rdg>` when that word is in an `<app>`, so each witness keeps its own marks. A repunctuate that changes only a punctuation-only line opens no word `<app>`; the change is an `<app>` on that line, and lines one witness lacks get an empty reading. Tests rebuild every mark of both witnesses and refuse an `<app>` whose readings are equal.
+  - `tools/variorum_diff.py`: a piece with no words compares its punctuation-only lines (one repunctuate at 0 with empty `parent`/`child`).
+  - `tools/committee.py`: a quote opens a quoted scalar only where a scalar begins (line start, after `key: `, after `- `, after `[` or `,` in a flow list), so `early-'90s` and `well, 'tis` no longer hide a comment.
+  - `tools/translation_audio.py`: Quranic pause, annotation and honorific marks (U+0610-0615, 0617, 06E4, 0898-089B, 08CC-08CD, 08D4-08D7, 08DA-08E1) are not vowels.
+  - `tools/hundred_goal.py`: with no `reader.st`, the stack defaults to newest on top, so the layers stay chronological.
 
 ## Author decisions
 
@@ -34,7 +40,7 @@
 
 ## Plan / next steps
 
-- **Suggestion:** supplemental `xv` pages are readable but outside notebook Next/Previous, matching `site/index.html`. If the author wants them in piece order, that is a one-line change in `buildReleasedOrder`.
+- **Suggestion:** supplemental `xv` pages are readable but outside notebook Next/Previous, matching `site/index.html`. If the author wants them in piece order, three places change together: `buildContext` in `site/piece-nav.mjs` (its `pageOrder` skips `xv` pages), the `!ctx.pageOrder.has(...)` skip in `buildReleasedOrder`, and the reader's notebook navigation in `site/index.html` and `studio/index.html`, which also leaves `xv` pages out.
 
 ## Status
 
