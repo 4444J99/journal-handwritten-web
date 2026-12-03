@@ -16,7 +16,12 @@ piece from 0; an insertion's ``at`` is the parent word it precedes):
     substitute    parent words replaced by child words
     insert        child words with no parent counterpart
     delete        parent words with no child counterpart
-    repunctuate   the same word on both sides with different attached punctuation
+    repunctuate   the same word on both sides with different punctuation before
+                  or after it (a line's leading punctuation, and the marks of a
+                  punctuation-only line, count; see flatten()). When a
+                  side has no words at all, one repunctuate at 0 with empty
+                  ``parent`` and ``child`` compares the marks of its
+                  punctuation-only lines (see orphan_marks())
 
 Words are matched on their text (``difflib.SequenceMatcher`` with autojunk
 off, so the result depends only on the two word sequences). Lines and
@@ -46,19 +51,71 @@ class DiffError(ValueError):
     """The two ASTs cannot be compared as parent and child."""
 
 
+def _marks(seq):
+    return "".join(p.get("g", "") if isinstance(p, dict) else str(p) for p in seq or [])
+
+
 def flatten(ast):
-    """Word units in reading order: dicts with coord, text, punct, morphemes."""
-    out = []
+    """Word units in reading order: dicts with coord, text, lead, punct, morphemes.
+
+    ``lead`` is punctuation before the word (a line's ``leading_punct`` goes on
+    its first word) and ``punct`` the punctuation after it; the unit's surface
+    form is ``lead + text + punct``. A line with no words (punctuation only)
+    has nowhere of its own to go: its marks follow the previous word's
+    ``punct`` after a line break, or, before the piece's first word, open that
+    word's ``lead``. So every mark in the piece is compared, and word indices
+    (``at``) still count words only."""
+    out, pending = [], []
     for line in ast.get("lines", []):
-        for word in line.get("words", []):
-            out.append({
+        lead = line.get("leading_punct", "")
+        lead = _marks(lead) if isinstance(lead, list) else str(lead or "")
+        words = line.get("words", [])
+        if not words:
+            if lead:
+                if out:
+                    out[-1]["punct"] += "\n" + lead
+                else:
+                    pending.append(lead)
+            continue
+        for wi, word in enumerate(words):
+            unit = {
                 "coord": word["coord"],
                 "line_id": line["id"],
                 "text": word["text"],
-                "punct": "".join(p["g"] for p in word.get("punct", [])),
+                "lead": lead if wi == 0 else "",
+                "punct": _marks(word.get("punct", [])),
                 "morphemes": list(word.get("morphemes") or []),
-            })
+            }
+            if pending:
+                unit["lead"] = "\n".join(pending) + "\n" + unit["lead"]
+                pending = []
+            out.append(unit)
     return out
+
+
+def _surface(w):
+    return w["lead"] + w["text"] + w["punct"]
+
+
+def orphan_marks(ast):
+    """The marks of a piece that has no words at all (its punctuation-only
+    lines, joined by line breaks); "" when the piece has a word, since
+    flatten() then carries every mark on some word."""
+    if any(line.get("words") for line in ast.get("lines", [])):
+        return ""
+    out = []
+    for line in ast.get("lines", []):
+        lead = line.get("leading_punct", "")
+        lead = _marks(lead) if isinstance(lead, list) else str(lead or "")
+        if lead:
+            out.append(lead)
+    return "\n".join(out)
+
+
+def word_opcodes(a, b):
+    """difflib opcodes matching two flatten() sequences on word text."""
+    sm = difflib.SequenceMatcher(None, [w["text"] for w in a], [w["text"] for w in b], autojunk=False)
+    return sm.get_opcodes()
 
 
 def _morpheme_text(m):
@@ -99,18 +156,22 @@ def diff_asts(parent, child):
     if declared is not None and declared != parent.get("stratum"):
         raise DiffError(f"child declares parent stratum {declared!r}, not {parent.get('stratum')!r}")
     a, b = flatten(parent), flatten(child)
-    sm = difflib.SequenceMatcher(None, [w["text"] for w in a], [w["text"] for w in b], autojunk=False)
     ops = []
+    p_orphan, c_orphan = orphan_marks(parent), orphan_marks(child)
+    if p_orphan != c_orphan:
+        # A side with no words keeps its marks nowhere in flatten(): compare them here.
+        ops.append({"op": "repunctuate", "at": 0, "parent": [], "child": [],
+                    "parent_text": [p_orphan], "child_text": [c_orphan]})
     equal = relined = 0
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+    for tag, i1, i2, j1, j2 in word_opcodes(a, b):
         if tag == "equal":
             for k, (pa, ch) in enumerate(zip(a[i1:i2], b[j1:j2])):
                 equal += 1
                 if pa["line_id"] != ch["line_id"]:
                     relined += 1
-                if pa["punct"] != ch["punct"]:
+                if (pa["lead"], pa["punct"]) != (ch["lead"], ch["punct"]):
                     ops.append({"op": "repunctuate", "at": i1 + k, "parent": [pa["coord"]], "child": [ch["coord"]],
-                                "parent_text": [pa["text"] + pa["punct"]], "child_text": [ch["text"] + ch["punct"]]})
+                                "parent_text": [_surface(pa)], "child_text": [_surface(ch)]})
             continue
         op = {"replace": "substitute", "insert": "insert", "delete": "delete"}[tag]
         entry = {
@@ -118,8 +179,8 @@ def diff_asts(parent, child):
             "at": i1,
             "parent": [w["coord"] for w in a[i1:i2]],
             "child": [w["coord"] for w in b[j1:j2]],
-            "parent_text": [w["text"] + w["punct"] for w in a[i1:i2]],
-            "child_text": [w["text"] + w["punct"] for w in b[j1:j2]],
+            "parent_text": [_surface(w) for w in a[i1:i2]],
+            "child_text": [_surface(w) for w in b[j1:j2]],
         }
         if op == "substitute" and i2 - i1 == 1 and j2 - j1 == 1:
             sub = morpheme_ops(a[i1], b[j1])
@@ -152,6 +213,12 @@ def build_pair(repo, piece_id, parent_version, child_version, parent_stratum="r0
                child_stratum="r1", enricher=None):
     """Build parent and child ASTs for two versions of one canonical piece."""
     enricher = enricher or variorum_ast.Enricher(enabled=False)
+    doc = json.loads((Path(repo) / "source" / "canonical.json").read_text(encoding="utf-8"))
+    piece = next((p for p in doc.get("pieces", []) if p.get("id") == piece_id), None)
+    allowed = set(piece.get("versionIds", [])) if piece else set()
+    for label, version in (("parent", parent_version), ("child", child_version)):
+        if version not in allowed:
+            raise DiffError(f"{label} version {version!r} does not belong to piece {piece_id!r}")
     p_lines, p_src = variorum_ast.load_canonical_piece(repo, piece_id, parent_version)
     c_lines, c_src = variorum_ast.load_canonical_piece(repo, piece_id, child_version)
     parent = variorum_ast.build_piece_ast(piece_id, p_lines, stratum=parent_stratum,

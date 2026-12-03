@@ -136,7 +136,7 @@ async function materialize(env,user,body) {
       if(/^photos\/(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(f.sourcePath)) {
         bytes=await bytesOf(await env.PHOTOS.get(f.sourcePath.slice('photos/'.length)));
       } else {
-        if(!/^(?:img\/[a-z]\/|tiles\/|reader-(?:features|packages)\.js$)/.test(f.sourcePath) || f.sourcePath.includes('..'))fail(409,'invalid_asset_path');
+        if(!/^(?:img\/[a-z]\/|tiles\/|reader-(?:features|packages)\.js$|reader-facsimile\.mjs$)/.test(f.sourcePath) || f.sourcePath.includes('..'))fail(409,'invalid_asset_path');
         const response=await env.ASSETS.fetch(new Request('https://studio.invalid/publish/assets/'+f.sourcePath));
         if(!response.ok)fail(409,'source_asset_missing');
         bytes=new Uint8Array(await response.arrayBuffer());

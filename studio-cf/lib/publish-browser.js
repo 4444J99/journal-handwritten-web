@@ -1,7 +1,7 @@
 // Free-plan path: the browser compiles the whole candidate. Each request here
 // independently checks ONE piece or page against a pinned private source slice.
 // Untrusted browser output never advances the public pointer by itself.
-import {buildCandidate,selection,filterMetadata,canonical,digest,encode,BLANK,assembleEffectiveSource,publicVersion,projectPublicVariorum,GATE_NAMES} from './publish.js';
+import {buildCandidate,selection,filterMetadata,publicCardsText,canonical,digest,encode,BLANK,assembleEffectiveSource,publicVersion,projectPublicVariorum,GATE_NAMES} from './publish.js';
 import {json} from './api.js';
 import {revisionStatement,revisionValues} from './publish-fence.js';
 import {target,pointer,condition,immutable,candidate,progress,setProgress,summary,bytesOf,checked,recoverCurrent,movePointer,publicManifest,fail,check,fileKey,stateKey,draftKey,doc,wasPublished} from './publish-api.js';
@@ -123,7 +123,8 @@ export async function proposeBrowser(env,user,body) {
   for(const [n,pg]of pageOrder.entries()) {
     check(cat.tiles[pg],'missing_atlas_tile');
     for(const kind of ['t','k'])asset(`img/a/${kind}${n}.jpg`,cat.tiles[pg].files[kind]);
-    for(const kind of ['p','i','m'])asset(`img/${kind}/${pg}.jpg`);
+    for(const kind of ['p','i','m'])asset(`img/${kind}/${pg}.jpg`); // required, as in the compiler
+    for(const kind of ['p480','p800'])if(cat.assets[`img/${kind}/${pg}.jpg`])asset(`img/${kind}/${pg}.jpg`); // size tiers: when built
     if(cat.assets[`img/h/${pg}.jpg`])asset(`img/h/${pg}.jpg`);
   }
   for(const p of selectedPieces)for(const v of p.V)for(const [pg]of v.P) {
@@ -132,7 +133,11 @@ export async function proposeBrowser(env,user,body) {
     for(const path of cat.spreadAssets?.[pg] || [])asset(path);
   }
   for(const x of selected)for(const vi of x.indices){const v=byId.get(x.piece.id).V[vi],photo=v.compositeEvidence?.photo;if(v.render==='photo'){check(photo&&ID.test(photo.sha256),'composite_photo_evidence_missing');expected.push({path:`img/p/${v.id}.jpg`,sourcePath:'photos/'+photo.assetId,sha256:photo.sha256,size:photo.size,contentType:photo.contentType});}}
-  if(body.pieces.length)for(const path of ['reader-features.js','reader-packages.js'])if(cat.assets[path])asset(path);
+  if(body.pieces.length)for(const path of ['reader-features.js','reader-packages.js','reader-facsimile.mjs'])if(cat.assets[path])asset(path);
+  // Catalogue cards are derived here from the trusted catalogue, never taken from the browser:
+  // the browser's file entry must match this text, and these bytes are the ones stored.
+  const cardsText=body.pieces.length?publicCardsText(cat.cards,pageOrder):null,cardsType='application/json; charset=utf-8';
+  if(cardsText!==null)expected.push({path:'data/cards.json',sha256:await digest(cardsText),size:encode(cardsText).length,contentType:cardsType});
   check(Array.isArray(body.files) && body.files.length<=1000 && body.files.every(f=>object(f)),'invalid_file_list');
   for(const path of body.pieces.length?['index.html','data/j.json']:['index.html']) {
     const f=body.files.find(f=>f.path===path),type=path==='index.html'?'text/html; charset=utf-8':'application/json; charset=utf-8';
@@ -157,6 +162,7 @@ export async function proposeBrowser(env,user,body) {
     readerStrings:{title:'versforms',font:'ajp-scribbles',fontRecords:cat.fontRecords || [],reviewStatus:'omitted',info:cat.prov}};
   const id=await digest(canonical(c));
   await immutable(env.PHOTOS,draftKey(id),canonical(c));
+  if(cardsText!==null){const f=files.find(f=>f.path==='data/cards.json');await immutable(env.PHOTOS,fileKey(id,f.path),encode(cardsText),{httpMetadata:{contentType:f.contentType},customMetadata:{sha256:f.sha256}});}
   await immutable(env.PHOTOS,stateKey(id),JSON.stringify({phase:'verify',cursor:0}));
   return json(summary(id,c));
 }

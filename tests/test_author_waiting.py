@@ -6,6 +6,7 @@ heading over a list, an older ledger, an addendum, a plain comment, and a docs/a
 """
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -64,6 +65,32 @@ class Parsing(unittest.TestCase):
     def test_nothing_waiting_is_dropped_but_nothing_for_a_tool_is_kept(self):
         self.assertFalse(any(n.startswith("nothing new") for n in self.needs))
         by_need(self.d, "nothing for a tool to decide")
+
+    def test_negation_before_the_waiting_marker_is_dropped(self):
+        for text in ("Nothing in this record needs the author's own hand.",
+                     "No further work is waiting for the author."):
+            self.assertEqual(aw.items_from_text("- " + text), [], text)
+
+    def test_a_separate_negative_clause_keeps_the_request_after_the_marker(self):
+        got = aw.items_from_text("- No further code changes are needed; waiting for the author: choose the date")
+        self.assertEqual([i["needed"] for i in got], ["choose the date"])
+        for text in ("No further code changes are needed, but the release is waiting for the author: choose the date.",
+                     "Nothing else changes in the code, though the release waits on the author: choose the date."):
+            got = aw.items_from_text("- " + text)
+            self.assertEqual([i["needed"] for i in got], ["choose the date."], text)
+
+    def test_a_negated_bullet_under_a_waiting_heading_is_not_waiting(self):
+        heads = re.compile(r"needs the author", re.I)
+        body = ("## Needs the author\n\n- Nothing in this record needs the author's own hand.\n"
+                "- Choose the release date\n")
+        self.assertEqual([i["needed"] for i in aw.items_from_text(body, heads)], ["Choose the release date"])
+        table = ("## Needs the author\n\n| Ask | State |\n|---|---|\n"
+                 "| Font | Nothing here needs the author |\n| Date | Choose the release date |\n")
+        self.assertEqual([i["ask"] for i in aw.items_from_text(table, heads)], ["Date"])
+
+    def test_only_a_ledger_heading_identifies_a_ledger(self):
+        self.assertTrue(aw.is_ledger("## Ledger: worker run\n\n- item"))
+        self.assertFalse(aw.is_ledger("Thanks, the ledger looks good."))
 
     def test_heading_list_items_are_waiting_with_nested_lines_joined(self):
         by_need(self.d, "Test the piece on a real iPhone.")

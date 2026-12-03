@@ -51,7 +51,7 @@ LIMITS = {
     "bio": {"max": 150, "source": "secondary"},
     "links": {"max": 5, "source": "primary"},
 }
-USERNAME_RE = re.compile(r"^[A-Za-z0-9._]+$")
+USERNAME_RE = re.compile(r"\A[A-Za-z0-9._]+\Z")
 LINKS_INDEX_PATH = "/links/"
 
 
@@ -72,12 +72,13 @@ def link_form(url: str, base: str) -> str | None:
     """Which address form a link is, or None when it is not a well-formed http(s) address."""
     if not isinstance(url, str) or url != url.strip() or re.search(r"\s", url):
         return None
-    u = urlparse(url)
-    if u.scheme not in ("http", "https") or not u.hostname or "." not in u.hostname:
-        return None
     try:
+        u = urlparse(url)
+        host = u.hostname
         u.port
     except ValueError:
+        return None
+    if u.scheme not in ("http", "https") or not host or "." not in host:
         return None
     if url.rstrip("/") + "/" == base + LINKS_INDEX_PATH:
         return "link-in-bio index (tools/short_links.py)"
@@ -122,7 +123,7 @@ def text_check(field: str, value) -> dict:
     n16, ncp = utf16_len(value), len(value)
     ok = n16 <= lim
     detail = f"{n16} of {lim} characters" + (f" ({ncp} code points)" if ncp != n16 else "")
-    if field == "username" and not USERNAME_RE.match(value):
+    if field == "username" and not USERNAME_RE.fullmatch(value):
         ok = False
         detail += "; holds a character other than letters, numbers, periods and underscores"
     return {"check": field, "result": "PASS" if ok else "FAIL", "detail": detail}
@@ -142,9 +143,9 @@ def link_checks(links, base: str) -> list[dict]:
     return out
 
 
-def guard_checks(path: Path, root: Path) -> list[dict]:
-    """tools/public_guard.py's text rules on every line of the file: no local path, no private
-    field, no unreleased or flagged poem line, no personal name outside the recorded credit."""
+def guard_checks(path: Path, root: Path, data: dict | None = None) -> list[dict]:
+    """tools/public_guard.py's text rules on every line of the file and decoded profile values: no local
+    path, no private field, no unreleased or flagged poem line, no personal name outside the recorded credit."""
     import public_guard as pg
     try:
         corpus = pg.Corpus(root)
@@ -152,10 +153,31 @@ def guard_checks(path: Path, root: Path) -> list[dict]:
     except pg.Stop as e:
         return [{"check": "guard", "result": "FAIL", "detail": f"the guard cannot run: {e}"}]
     findings = []
-    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    raw_text = path.read_text(encoding="utf-8")
+    for n, line in enumerate(raw_text.splitlines(), 1):
         if line.strip():
             findings += pg.check_text_line(f"{path.name}:{n}", line, corpus=corpus, credit=credit,
                                            base_paths=set(), json_file=True, text_home=False)
+    if data is None:
+        try:
+            data = json.loads(raw_text)
+        except ValueError:
+            data = None
+    if isinstance(data, dict):
+        decoded: list[tuple[str, object]] = [
+            (f, (data.get(f) or {}).get("value") if isinstance(data.get(f), dict) else None)
+            for f in ("name", "username", "bio")
+        ]
+        links = (data.get("links") or {}).get("value") if isinstance(data.get("links"), dict) else None
+        if isinstance(links, list):
+            for i, ln in enumerate(links, 1):
+                if isinstance(ln, dict):
+                    decoded.append((f"link {i}.url", ln.get("url")))
+                    decoded.append((f"link {i}.label", ln.get("label")))
+        for label, text in decoded:
+            if isinstance(text, str) and text.strip():
+                findings += pg.check_text_line(f"{path.name}:{label}", text, corpus=corpus, credit=credit,
+                                               base_paths=set(), json_file=False, text_home=False)
     if not findings:
         return [{"check": "guard", "result": "PASS", "detail": "tools/public_guard.py text rules: no finding"}]
     return [{"check": "guard", "result": "FAIL", "detail": f"{where}: {rule}: {msg}"}
@@ -168,7 +190,7 @@ def evaluate(path: Path, root: Path = ROOT) -> dict:
     base = base_url()
     rows = [text_check(f, data[f]["value"]) for f in ("name", "username", "bio")]
     rows += link_checks(data["links"]["value"], base)
-    rows += guard_checks(path, root)
+    rows += guard_checks(path, root, data)
     return {
         "schema": RESULT_SCHEMA,
         "file": path.name,

@@ -202,6 +202,31 @@ class WitnessSlideOptions(unittest.TestCase):
         for r in ws.load_register(ws.REGISTER):
             self.assertNotIn("region", r)
 
+    def test_photo_inside_out_is_refused_and_preexisting_files_are_excluded_from_manifest(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "opts"
+            sub = out / "nested"
+            sub.mkdir(parents=True)
+            inside_photo = sub / "private.jpg"
+            synthetic_photo(inside_photo)
+            with self.assertRaises(ws.Refused):
+                ws.build(PAGE, [inside_photo], out, None, DATE)
+            self.assertFalse((out / "index.html").exists())
+            self.assertFalse((out / "manifest.json").exists())
+            err = io.StringIO()
+            with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                self.assertEqual(ws.main(["--page", PAGE, "--photo", str(inside_photo), "--out", str(out), "--date", DATE]), 64)
+
+            unrelated = out / "unrelated.txt"
+            unrelated.write_text("keep out of manifest\n")
+            with redirect_stdout(io.StringIO()):
+                m = ws.build(PAGE, [self.small], out, None, DATE)
+            self.assertNotIn("unrelated.txt", m["files"])
+            self.assertNotIn("nested/private.jpg", m["files"])
+            self.assertEqual(set(m["files"]), {"index.html", "00/slide-1.jpg", "p1-after-whole/slide-1.jpg",
+                                                "p1-after-whole/slide-2.jpg", "p1-before-whole/slide-1.jpg",
+                                                "p1-before-whole/slide-2.jpg"})
+
 
 if __name__ == "__main__":
     unittest.main()

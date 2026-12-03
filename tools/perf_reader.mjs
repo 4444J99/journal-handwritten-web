@@ -136,6 +136,37 @@ export function failures(records) {
     .map(r => ({ path: new URL(r.url).pathname, error: r.failed || `HTTP ${r.status}` }));
 }
 
+/** Wire bytes from one snapshot of the requests: the total received (finished, failed part-way, or still
+ *  open) and the same total split by resource kind, so the kinds always add up to bytesTotal. */
+export function kindOf(r) {
+  let p = ""; try { p = new URL(r.url).pathname; } catch { p = r.url || ""; }
+  return r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)$/.test(p) ? "image" : /font/.test(r.mime || "") ? "font" : /json/.test(r.mime || "") ? "data" : /html/.test(r.mime || "") ? "document" : /javascript/.test(r.mime || "") ? "script" : "other";
+}
+export function byteBreakdown(reqs) {
+  const byKind = {}; let received = 0;
+  for (const r of reqs) { if (!r.bytes) continue; received += r.bytes; const k = kindOf(r); byKind[k] = (byKind[k] || 0) + r.bytes; }
+  return { received, byKind };
+}
+
+/** One CDP Network event applied to the request records in `reqs` (key: session + request id).
+ *  Bytes are wire bytes (encodedDataLength): each dataReceived adds its part, so a transfer still
+ *  open or failed part-way counts what it received; loadingFinished sets the request's full total.
+ *  Returns +1 when a request starts, -1 when one ends (finished or failed), else 0. */
+export function networkEvent(reqs, key, method, p, now = Date.now()) {
+  if (method === "Network.requestWillBeSent") {
+    if (/^(blob|data):/.test(p.request.url) || reqs.has(key)) return 0; // blob:/data: never touch the network nor finish
+    reqs.set(key, { url: p.request.url, type: p.type, bytes: 0, done: false }); return 1;
+  }
+  const r = reqs.get(key);
+  if (!r) return 0;
+  if (method === "Network.responseReceived") { r.type = p.type || r.type; r.status = p.response.status; r.mime = p.response.mimeType; return 0; }
+  if (r.done) return 0;
+  if (method === "Network.dataReceived") { r.bytes += p.encodedDataLength || 0; return 0; } // a decoded dataLength would overstate them
+  if (method === "Network.loadingFinished") { r.bytes = p.encodedDataLength; r.done = true; r.at = now; return -1; }
+  if (method === "Network.loadingFailed") { r.done = true; r.failed = p.errorText; return -1; }
+  return 0;
+}
+
 async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } = {}) {
   const { browserContextId } = await cdp.send("Target.createBrowserContext", { disposeOnDetach: true });
   const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank", browserContextId });
@@ -160,11 +191,8 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     if (!sessions.has(m.sessionId)) return;
     const p = m.params || {}, key = m.sessionId + ":" + p.requestId;
     if (m.method === "Target.attachedToTarget") { attachWorker(p); return; }
-    if (m.method === "Network.requestWillBeSent" && /^(blob|data):/.test(p.request.url)) return; // made in the page, never on the network, and never reported finished
-    if (m.method === "Network.requestWillBeSent" && !reqs.has(key)) { reqs.set(key, { url: p.request.url, type: p.type, bytes: 0, done: false }); inflight++; lastNet = Date.now(); }
-    else if (m.method === "Network.responseReceived") { const r = reqs.get(key); if (r) { r.type = p.type || r.type; r.status = p.response.status; r.mime = p.response.mimeType; } }
-    else if (m.method === "Network.loadingFinished") { const r = reqs.get(key); if (r && !r.done) { r.bytes = p.encodedDataLength; r.done = true; r.at = Date.now(); inflight--; lastNet = Date.now(); } }
-    else if (m.method === "Network.loadingFailed") { const r = reqs.get(key); if (r && !r.done) { r.done = true; r.failed = p.errorText; inflight--; lastNet = Date.now(); } }
+    const step = networkEvent(reqs, key, m.method, p);
+    if (step) { inflight += step; lastNet = Date.now(); }
     else if (m.method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails?.exception?.description || "exception");
   };
   cdp.on(onEvent);
@@ -185,7 +213,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     while (Date.now() - t0 < timeoutMs) {
       if (await ev(`(() => { try { return !!(${sc.readable}); } catch { return false; } })()`)) {
         readableAt = await ev("performance.now()");
-        readableBytes = [...reqs.values()].reduce((n, r) => n + (r.done ? r.bytes : 0), 0);
+        readableBytes = byteBreakdown([...reqs.values()]).received;
         break;
       }
       await sleep(25);
@@ -193,16 +221,17 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     while (Date.now() - t0 < timeoutMs && !(inflight <= 0 && Date.now() - lastNet >= quietMs)) await sleep(100);
     const perf = await ev("window.__perf") || {};
     const done = [...reqs.values()].filter(r => r.done && !r.failed); // before UPSCALED, whose fresh Images fetch again
+    // every byte received, as bytesToReadable counts them: partial transfers of failed requests and of
+    // requests still open at the timeout too (failed ones stay listed under `failed`); byKind splits the same total
+    const { received, byKind } = byteBreakdown([...reqs.values()]);
     const upscaled = await ev(UPSCALED) || [];
     const fontDisplay = await ev(`(() => { for (const f of document.fonts) if (${FONT_RE}.test(f.family)) return f.display; return null; })()`);
     const images = done.filter(r => r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)(\?|$)/.test(r.url));
     const largest = images.reduce((a, r) => (!a || r.bytes > a.bytes ? r : a), null);
-    const byKind = {};
-    for (const r of done) { const k = r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)$/.test(new URL(r.url).pathname) ? "image" : /font/.test(r.mime || "") ? "font" : /json/.test(r.mime || "") ? "data" : /html/.test(r.mime || "") ? "document" : /javascript/.test(r.mime || "") ? "script" : "other"; byKind[k] = (byKind[k] || 0) + r.bytes; }
     return {
       scenario: sc.name, hash: sc.hash,
       readableMs: readableAt === null ? null : Math.round(readableAt),
-      bytesToReadable: readableBytes, bytesTotal: done.reduce((n, r) => n + r.bytes, 0), requests: done.length, byKind,
+      bytesToReadable: readableBytes, bytesTotal: received, requests: done.length, byKind,
       largestImage: largest ? { path: new URL(largest.url).pathname, bytes: largest.bytes } : null,
       images: images.map(r => ({ path: new URL(r.url).pathname, bytes: r.bytes })).sort((a, b) => b.bytes - a.bytes),
       firstPaintMs: perf.fcp === null || perf.fcp === undefined ? null : Math.round(perf.fcp), cls: +(perf.cls || 0).toFixed(4), lcpMs: Math.round(perf.lcp || 0), fontLoadedMs: perf.fontAt === null || perf.fontAt === undefined ? null : Math.round(perf.fontAt), fontDisplay,

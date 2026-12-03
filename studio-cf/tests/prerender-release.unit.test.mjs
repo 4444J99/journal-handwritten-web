@@ -135,3 +135,18 @@ test('encoded names in reader JavaScript are refused by the text scan, not only 
   assert.ok(c.files.some(f => f.path === path));
   await assert.rejects(render(c, async x => p.bytes[x]), /name_leak/);
 });
+
+test('a selected page needs its scan, line source and thumbnail; the 480/800 px tiers are copied only when present', async () => {
+  const drop = (prefix) => { const f = fixture(); for (const k of Object.keys(f.source.assets)) if (k.startsWith(prefix)) delete f.source.assets[k]; return f; };
+  for (const k of ['p', 'i', 'm']) {
+    const missing = await build(drop(`img/${k}/`), ['p001']);
+    assert.equal(missing.blocked, true, k);
+    assert.ok(missing.stops.some(s => s.name === `missing_asset:img/${k}/pg1.jpg`), JSON.stringify(missing.stops));
+  }
+  const tiered = fixture();
+  tiered.source.assets['img/p480/pg1.jpg'] = {...tiered.source.assets['img/p/pg1.jpg']};
+  const withTier = await build(tiered, ['p001']);
+  assert.equal(withTier.blocked, false, JSON.stringify(withTier.stops));
+  assert.ok(withTier.files.some(x => x.path === 'img/p480/pg1.jpg'));
+  assert.equal(withTier.files.some(x => x.path.startsWith('img/p800/')), false); // absent tier: nothing copied, no stop
+});

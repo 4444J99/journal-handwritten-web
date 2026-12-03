@@ -76,6 +76,20 @@ class Yaml(unittest.TestCase):
     def test_comment_inside_quotes_is_kept(self):
         self.assertEqual(cm.parse_yaml('a: "x # y"  # note\n'), {"a": "x # y"})
 
+    def test_doubled_apostrophe_keeps_the_quote_open(self):
+        self.assertEqual(cm.parse_yaml("a: 'it''s # here' # note\n"), {"a": "it's # here"})
+        self.assertEqual(cm.parse_yaml("a: ['it''s # here', 'b'] # note\n"), {"a": ["it's # here", "b"]})
+        self.assertEqual(cm.parse_yaml("a: 'x''' # note\n"), {"a": "x'"})
+
+    def test_plain_scalar_apostrophe_does_not_hide_comment(self):
+        self.assertEqual(cm.parse_yaml("statement: Writer's sentence. # source note\n"),
+                         {"statement": "Writer's sentence."})
+        self.assertEqual(cm.parse_yaml("statement: An early-'90s draft # source note\n"),
+                         {"statement": "An early-'90s draft"})
+        self.assertEqual(cm.parse_yaml("statement: Well, 'tis so # source note\n"),
+                         {"statement": "Well, 'tis so"})
+        self.assertEqual(cm.parse_yaml("a:\n  - 'x # y' # note\n  - it's # note\n"), {"a": ["x # y", "it's"]})
+
     def test_escaped_quotes_and_commas_in_flow_lists(self):
         self.assertEqual(cm.parse_yaml('a: ["A \\"quoted, title\\"", "Other"]\n'), {"a": ['A "quoted, title"', "Other"]})
         self.assertEqual(cm.parse_yaml("a: ['it''s, here', \"b\"]\n"), {"a": ["it's, here", "b"]})

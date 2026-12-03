@@ -141,6 +141,24 @@ class Refactor(unittest.TestCase):
             self.assertEqual(kind, "held")
             self.assertIn("flagged", why)
 
+    def test_before_gate_reads_the_flagged_ruling(self):
+        # a flagged page ruled public (vis-<page> "public") passes the flagged hold, as in
+        # facsimile_gate.check_people; any other value, or one that is not a document, keeps it held
+        inp = fp.Inputs()
+        flagged = sorted(p for p in inp.flagged if fp.quoted_hold(inp, p) is None)
+        if not flagged:
+            self.skipTest("no flagged page without a copied passage")
+        page = flagged[0]
+        decisions = dict(inp.db.get("decisions", {}))
+        for value in ("public", None, [], {"choice": "private"}, {"choice": None}):
+            inp.db = dict(inp.db, decisions=dict(decisions, **{f"vis-{page}": value}))
+            self.assertEqual(fp.before_gate(inp, page, {}),
+                             ("held", "flagged page, held until the author rules on it"), value)
+        inp.db = dict(inp.db, decisions=dict(decisions, **{f"vis-{page}": {"choice": "public"}}))
+        self.assertIsNone(fp.before_gate(inp, page, {}))
+        inp.db = dict(inp.db, decisions=[])
+        self.assertEqual(fp.before_gate(inp, page, {})[0], "held")
+
 
 @unittest.skipUnless(HAVE_PIL, "Pillow required")
 class OutFolder(unittest.TestCase):

@@ -111,6 +111,48 @@ def id_for_number(num: int, data: SiteData):
     return "p%03d" % num
 
 
+def pool_of_id(pid: str, data: SiteData) -> str:
+    """The reader's poolOfId (site/index.html): a missing or falsy entry is
+    'unsorted'; any other entry whose `pool` is not a string (an empty object
+    included) is 'unknown', which the reader withholds."""
+    entry = data.pools.get(pid)
+    if entry is None or entry is False or entry == "" or (
+            isinstance(entry, (int, float)) and not isinstance(entry, bool) and entry == 0):
+        return "unsorted"
+    pool = entry.get("pool") if isinstance(entry, dict) else None
+    return pool if isinstance(pool, str) else "unknown"
+
+
+_PAGE_ADDRESS = re.compile(r"/#(?:read|words|study)-[A-Za-z0-9]+(?:-\d+-\d+)?", re.I)
+_PAGE_FOCUS = re.compile(r"(/#(?:read|words|study)-[a-z0-9]+)(-\d+-\d+)")
+_PIECE_FOCUS = re.compile(r"(/#piece/[^/]+/[^/]+)(/.+)")
+
+
+def forward_address(address: str, addresses) -> str:
+    """Where the reader's forwardHash() sends `address` (a "/#..." string)
+    before readHash() runs; the address itself when nothing forwards it.
+
+    Mirrors site/index.html: #pNNN is never forwarded (its pool gate must run);
+    page addresses are looked up in lowercase; a page address with a
+    -<block>-<line> focus, or a piece/version address with a /<address> part,
+    follows its bare address's entry and keeps the focus."""
+    if not addresses or re.fullmatch(r"/#p\d{1,3}", address, re.I):
+        return address
+
+    def own(a):
+        entry = addresses.get(a)
+        return entry if isinstance(entry, dict) else None
+
+    key = address.lower() if _PAGE_ADDRESS.fullmatch(address) else address
+    focus = _PAGE_FOCUS.fullmatch(key) or _PIECE_FOCUS.fullmatch(key)
+    exact = own(key)
+    r = exact or (own(focus.group(1)) if focus else None)
+    if not r or not isinstance(r.get("to"), str) or not r["to"].startswith("/#"):
+        return address
+    to = r["to"] if exact else r["to"] + focus.group(2)
+    return address if to == key else to
+
+
 def address_opens(address: str, data: SiteData):
     """What the reader opens at `address`.
 
@@ -161,9 +203,7 @@ def address_opens(address: str, data: SiteData):
     m = re.fullmatch(r"p(\d{1,3})", kind)
     if m:
         pid = id_for_number(int(m.group(1)), data)
-        entry = data.pools.get(pid, {}) if pid else {}
-        entry = entry if isinstance(entry, dict) else {}
-        if entry and entry.get("pool") not in ("series", "unsorted"):
+        if pid and pool_of_id(pid, data) not in ("series", "unsorted"):
             return None
         pc = data.pieces.get(pid) if pid else None
         if pc is None or not pc.get("V"):
@@ -257,6 +297,7 @@ def check_links(root: Path, data: SiteData, addresses=None):
     anchors = parsed.anchors
     problems = []
     seen = set()
+    anchors_of = {}  # other site files' id anchors, parsed once each
     for attr, url in parsed.links:
         if url in seen:
             continue
@@ -266,11 +307,17 @@ def check_links(root: Path, data: SiteData, addresses=None):
         if "${" in url or url.startswith(("http://", "https://", "mailto:", "javascript:", "data:", "=", ":")):
             continue
         parts = urlsplit(url)
-        if (not parts.path or parts.path in ("/", "index.html", "/index.html")) and parts.fragment:
+        site = (root / "site").resolve()
+        path = parts.path
+        if path.startswith("/"):
+            target = (site / path.lstrip("/")).resolve()
+        else:
+            target = (site / path).resolve() if path else (site / "index.html")
+        same_page = not path or path == "/" or target == (site / "index.html")
+        if same_page and parts.fragment:
             name = parts.fragment
-            forwarded = (addresses or {}).get("/#" + name, {}).get("to")
-            if isinstance(forwarded, str) and forwarded.startswith("/#"):
-                name = forwarded[2:]
+            forwarded = forward_address("/#" + name, addresses)
+            name = forwarded[2:]
             low = name.lower()
             is_nav = low.startswith(NAV_STARTS) or low in NAV_EXACT or re.fullmatch(r"p\d{1,3}", low)
             if is_nav:
@@ -279,9 +326,19 @@ def check_links(root: Path, data: SiteData, addresses=None):
             elif name not in anchors:
                 problems.append(f"LINK site/index.html {attr}={url!r} has no anchor {name!r}")
             continue
-        target = (root / "site" / parts.path.lstrip("/"))
+        if same_page:
+            continue
         if not target.is_file():
             problems.append(f"LINK site/index.html {attr}={url!r} target missing: {url}")
+            continue
+        if parts.fragment and target.suffix.lower() in (".html", ".htm"):
+            other = anchors_of.get(target)
+            if other is None:
+                p = _Attrs()
+                p.feed(target.read_text(errors="replace"))
+                other = anchors_of[target] = p.anchors
+            if parts.fragment not in other:
+                problems.append(f"LINK site/index.html {attr}={url!r} has no anchor {parts.fragment!r} in {path}")
     return problems
 
 

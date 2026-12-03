@@ -1341,7 +1341,11 @@ def before_gate(inp: Inputs, pid: str, posted: dict, out_root: Path | None = Non
     if out_root is not None and (any(Path(out_root).glob(f"*/{inp.vf(pid)}/POSTED")) or any(
             Path(out_root).glob(f"_superseded/*/*/{inp.vf(pid)}*/POSTED"))):
         return "marked", None
-    if pid in inp.flagged:
+    # as facsimile_gate.check_people reads it: a ruling that is not a document is no ruling
+    decisions = inp.db.get("decisions") if isinstance(inp.db, dict) else None
+    decision = decisions.get(f"vis-{pid}") if isinstance(decisions, dict) else None
+    choice = decision.get("choice") if isinstance(decision, dict) else None
+    if pid in inp.flagged and choice != "public":
         return "held", "flagged page, held until the author rules on it"
     held = quoted_hold(inp, pid)
     if held is not None:
@@ -1482,7 +1486,8 @@ def caption_record(data: bytes, date: str) -> dict:
     fields = caption_fields(data.decode("utf-8"))
     if not fields:
         raise ValueError("the caption holds no card field lines (`domain  ...` then `key  value`)")
-    return {"sha256": sha256_bytes(data), "date": date, "fields": fields}
+    cap_day = _iso_day(fields.get("state.rev.date")) or _iso_day(fields.get("time.entered")) or date
+    return {"sha256": sha256_bytes(data), "date": cap_day, "fields": fields}
 
 
 def record_posted(root: Path, out_root: Path, page: str = None, date: str = None, order=None,
@@ -1508,6 +1513,7 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
     doc = json.loads(path.read_text()) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
+    existing_fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     found, dirs, captions = {}, {}, {}
     if caption_file is not None and page is None:
         raise ValueError("--caption-file goes with --page and --date")
@@ -1540,10 +1546,27 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
             found.setdefault(pid, when)
             dirs.setdefault(pid, d)
             if (d / "caption.txt").is_file() and pid not in captions:
-                try:
-                    captions[pid] = caption_record((d / "caption.txt").read_bytes(), when)
-                except (ValueError, UnicodeDecodeError) as e:
-                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: {e}", file=sys.stderr)
+                man = _manifest(d)
+                listed = man.get("files") if isinstance(man.get("files"), dict) else {}
+                want_sha = listed.get("caption.txt")
+                cap_bytes = (d / "caption.txt").read_bytes()
+                prev_fp = existing_fps.get(pid)
+                fp_bad = False
+                if isinstance(prev_fp, dict) and ("dir" in prev_fp or "manifest" in prev_fp):
+                    cur_fp = posting_log.fingerprint(Path(out_root), d)
+                    if prev_fp.get("dir") != cur_fp["dir"] or prev_fp.get("manifest") != cur_fp["manifest"]:
+                        fp_bad = True
+                if not isinstance(want_sha, str) or sha256_bytes(cap_bytes) != want_sha:
+                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: differs from manifest.json",
+                          file=sys.stderr)
+                elif fp_bad:
+                    print(f"warning: {d}/caption.txt not kept as the as-posted caption: package disagrees with recorded fingerprint",
+                          file=sys.stderr)
+                else:
+                    try:
+                        captions[pid] = caption_record(cap_bytes, _iso_day(man.get("date")) or when)
+                    except (ValueError, UnicodeDecodeError) as e:
+                        print(f"warning: {d}/caption.txt not kept as the as-posted caption: {e}", file=sys.stderr)
     added = {k: v for k, v in sorted(found.items()) if k not in posted}
     fps = dict(doc.get("packages") or {})
     new_caps = [pid for pid in sorted(captions)
@@ -1594,7 +1617,11 @@ def drift(inp: Inputs, root: Path = ROOT) -> list[dict]:
         if state.startswith("withdrawn"):
             row["status"] = "withdrawn"
             continue
-        day = cap.get("date") if _iso_day(cap.get("date")) else state
+        fields = cap["fields"]
+        day = (_iso_day(fields.get("state.rev.date"))
+               or _iso_day(fields.get("time.entered"))
+               or _iso_day(cap.get("date"))
+               or state)
         try:
             with tempfile.TemporaryDirectory(prefix="facsimile-drift-") as t:
                 d = Path(t) / (vf or page)

@@ -82,6 +82,18 @@ class GraphemeBoundaryTests(unittest.TestCase):
         self.assertTrue(lp.is_boundary("क्अ", 2))
         # the conjunct rule needs a consonant before the virama too
         self.assertTrue(lp.is_boundary("अ्क", 2))
+        # ZWNJ ends a conjunct: क्\u200cष is two clusters
+        self.assertTrue(lp.is_boundary("क्\u200cष", 3))
+        self.assertTrue(lp.is_boundary("क्\u200cक", 3))
+        self.assertFalse(lp.is_boundary("क्\u200cक", 2))
+        # ZWJ is Indic_Conjunct_Break=Extend and keeps the conjunct
+        self.assertFalse(lp.is_boundary("क्\u200dष", 3))
+        # only the six InCB=Linker viramas join conjuncts (ICU: அக்கா -> 1, 3, 5)
+        self.assertEqual([i for i in range(1, 5) if lp.is_boundary("அக்கா", i)], [1, 3])
+        self.assertTrue(lp.is_boundary("ਕ੍ਕ", 2))   # Gurmukhi
+        self.assertTrue(lp.is_boundary("ಕ್ಕ", 2))   # Kannada
+        self.assertFalse(lp.is_boundary("ক্ষ", 2))  # Bengali
+        self.assertFalse(lp.is_boundary("క్క", 2))  # Telugu
 
 
 class VerifyTests(unittest.TestCase):

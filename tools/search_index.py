@@ -3,7 +3,8 @@
 
     python3 tools/search_index.py            # dry run: what the index would hold, by kind
     python3 tools/search_index.py --write    # write site/data/search.json
-    python3 tools/search_index.py --check    # exit 1 when site/data/search.json differs from a fresh build
+    python3 tools/search_index.py --check    # exit 1 when site/data/search.json differs from a fresh build;
+                                             # exit 2 when a posted page's card cannot be built (refused)
 
 The reader searches this small prebuilt index in the browser; it never searches its own
 line data. The index is generated from the same data the reader is served, and holds only:
@@ -181,8 +182,9 @@ def card_entries(data: dict, posted: dict, root: Path = ROOT) -> list[dict]:
         ident = dict(card["object"])["id"]
         for d in fp.DOMAINS:
             for key, value in card[d]:
-                # a value shorter than the shortest query the reader runs could never be found
-                if key == "domain" or value == "null" or len(value.strip()) < MIN_QUERY:
+                # Short values remain searchable together with their field name (for example a
+                # query for "stanzas 6"), so only absent values are omitted.
+                if key == "domain" or value == "null" or not value.strip():
                     continue
                 out.append({"k": "card", "page": page_id, "id": ident, "f": f"{d}.{key}", "t": value,
                             "a": f"#read-{page_id}"})
@@ -223,12 +225,21 @@ def main(argv=None) -> int:
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--write", action="store_true", help=f"write {OUT}")
     g.add_argument("--check", action="store_true", help=f"exit 1 when {OUT} differs from a fresh build")
+    ap.add_argument("--root", default=str(ROOT), help="repository to read (default: this checkout)")
+    ap.add_argument("--out", help=f"write or check this file instead of ROOT/{OUT} (tools/release_day.py's dry run)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 0 if e.code == 0 else 64
-    body = text(site_index(ROOT))
-    path = ROOT / OUT
+    root = Path(args.root).resolve()
+    import facsimile_post as fp
+    try:
+        body = text(site_index(root))
+    except fp.Refused as e:
+        # exit 2, not 1: a card that cannot be built is an error, never a stale index
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    path = Path(args.out) if args.out else root / OUT
     if args.check:
         same = path.is_file() and path.read_text(encoding="utf-8") == body
         print(f"{OUT}: {'current' if same else 'differs from a fresh build: run tools/search_index.py --write'}")

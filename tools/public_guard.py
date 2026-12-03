@@ -497,33 +497,47 @@ def guard(root, base=None):
         for n, line in added_lines(text, old_text):
             findings.extend(check_text_line(f"{path}:{n}", line, corpus=corpus, credit=credit, base_paths=base_paths,
                                             json_file=json_file, text_home=home))
-    # A net diff cannot show a disclosure committed and then deleted. Inspect
-    # paths absent from the final tree at the commit that carried them.
-    # Each such commit is compared with its parent, as the net diff is with
-    # the base, so text the branch did not add (base content edited and then
-    # deleted) is not reported.
+    # A net diff cannot show a disclosure that a later commit removed: a file
+    # committed and then deleted, or lines committed and then edited out of a
+    # file that is kept. Every commit on the branch is compared with its parent,
+    # as the net diff is with the base, so text the branch did not add (base
+    # content edited and then deleted) is not reported. What the final tree
+    # still holds is left to the net diff above, so nothing is reported twice.
     for sha in reversed(git(root, "rev-list", f"{base_sha}..HEAD").splitlines()):
         for path, old_path in changed_files_in_commit(root, sha):
-            if (root / path).exists():
-                continue
             blob = base_blob(root, sha, path)
             if blob is None:
                 continue
+            final = root / path
+            kept = final.is_file() and not final.is_symlink()
+            final_data = final.read_bytes() if kept else None
+            if final_data == blob:
+                continue  # this version is the final one: the net diff checks it
             ext, name = Path(path).suffix.lower(), Path(path).name
             where = f"commit:{sha[:12]}:{path}"
+            gone = "later removed" if not kept else "later replaced"
             if ext in RAW_PHOTO_EXTS or (ext in IMAGE_EXTS and CAMERA_NAME_RE.match(name)):
-                findings.append((where + ":0", "raw-photo", "a restricted image was committed and later removed"))
+                if not kept:  # a kept file of this kind is reported by the net diff
+                    findings.append((where + ":0", "raw-photo", f"a restricted image was committed and {gone}"))
             if ext in IMAGE_EXTS:
                 meta = image_metadata(name, blob)
                 if meta:
-                    findings.append((where + ":0", "image-metadata", "a restricted image was committed and later removed"))
+                    findings.append((where + ":0", "image-metadata",
+                                     f"a version committed and {gone} carries " + ", ".join(meta)))
                 continue
+            if not kept and (name in match_witnesses.INTAKE_FILES or ext in EXPORT_EXTS):
+                findings.append((where + ":0", "private-export",
+                                 f"a raw intake, notes or OCR export file was committed and {gone}"))
             text = as_text(blob)
-            if text is not None:
-                for n, line in added_lines(text, previous_text(root, sha + "^", path, old_path)):
-                    findings.extend(check_text_line(f"{where}:{n}", line, corpus=corpus, credit=credit,
-                                                    base_paths=base_paths, json_file=ext == ".json",
-                                                    text_home=path.startswith(TEXT_HOMES)))
+            if text is None:
+                continue
+            still = set(ln.strip() for ln in (as_text(final_data) or "").splitlines()) if kept else set()
+            for n, line in added_lines(text, previous_text(root, sha + "^", path, old_path)):
+                if line.strip() in still:
+                    continue  # still in the final file: the net diff reports it
+                findings.extend(check_text_line(f"{where}:{n}", line, corpus=corpus, credit=credit,
+                                                base_paths=base_paths, json_file=ext == ".json",
+                                                text_home=path.startswith(TEXT_HOMES)))
     msgs = commit_messages(root, base_sha)
     for sha, body in msgs:
         for n, line in enumerate(body.splitlines(), 1):

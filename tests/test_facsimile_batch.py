@@ -135,6 +135,13 @@ class Batch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as e:
             self.assertTrue(fb.check(Path(e))[0].startswith("manifest.json unreadable"))
 
+        d = self.copy("extra-tag")
+        doc = json.loads((d / "manifest.json").read_text())
+        doc["posts"][0]["caption"] = "#extra\n\n" + doc["posts"][0]["caption"]
+        (d / "manifest.json").write_text(json.dumps(doc))
+        (d / "manifest.csv").write_text(fb.csv_text(doc["posts"]))
+        self.assertTrue(any("hashtags" in p for p in fb.check(d)))
+
     def test_posted_altered_and_failing_packages_are_left_out(self):
         posts = Path(self.tmp.name) / "posts2"
         shutil.copytree(self.posts, posts, ignore=shutil.ignore_patterns("batch-*"))
@@ -166,6 +173,11 @@ class Batch(unittest.TestCase):
         with self.assertRaisesRegex(fb.Refused, "not a batch folder"):
             fb.write(ROOT, self.posts, other)
         self.assertTrue((other / "keep.txt").exists())
+        package = Path(self.queue["slots"][0]["dir"])
+        keep = (package / "manifest.json").read_bytes()
+        with self.assertRaisesRegex(fb.Refused, "overlaps a source package"):
+            fb.write(ROOT, self.posts, package)
+        self.assertEqual((package / "manifest.json").read_bytes(), keep)
         with self.assertRaisesRegex(fb.Refused, "private"):
             fb.write(ROOT, self.posts, ROOT / "site" / "batch")
         with tempfile.TemporaryDirectory() as e:
@@ -180,6 +192,18 @@ class Batch(unittest.TestCase):
         self.assertTrue(out_text.startswith("3 post(s) in "))
         self.assertEqual(quiet(fb.main, [])[0], 64)
         self.assertEqual(quiet(fb.main, ["write", "--out-root", str(self.posts), "--out", str(ROOT / "site" / "x")])[0], 64)
+
+    def test_count_never_lets_the_batch_folder_swallow_an_unselected_package(self):
+        posts = Path(self.tmp.name) / "posts-count"
+        shutil.copytree(self.posts, posts, ignore=shutil.ignore_patterns("batch-*"))
+        last = Path(self.queue["slots"][-1]["dir"])
+        day = posts / last.parent.name                      # a date folder holding a package --count leaves out
+        unselected = day / last.name
+        shutil.copy(self.out / "manifest.json", day / "manifest.json")  # it even looks like a batch folder
+        keep = (unselected / "manifest.json").read_bytes()
+        with self.assertRaisesRegex(fb.Refused, "overlaps a source package"):
+            fb.write(ROOT, posts, day, count=1)
+        self.assertEqual((unselected / "manifest.json").read_bytes(), keep)
 
     def test_handoff_names_the_rules(self):
         text = (self.out / "HANDOFF.md").read_text()
@@ -262,12 +286,28 @@ class Cadence(unittest.TestCase):
         handoff = (out / "HANDOFF.md").read_text()
         self.assertIn("Cadence source: fixture (stated 2026-12-01)", handoff)
         self.assertNotIn("`time` is null", handoff)
+        self.assertIn(f"--cadence {self.fixture}", handoff)
+        self.assertNotIn("--cadence", fb.handoff_text(FIXTURE_CADENCE, fb.CADENCE))
         self.assertEqual(fb.check(out, self.fixture), [])
         code, text, _ = quiet(fb.main, ["check", str(out), "--cadence", str(self.fixture)])
         self.assertEqual((code, text.strip()), (0, "OK"))
         # the same batch checked against the null record: every time is an error, as before
         out_null = fb.check(out, self.null)
         self.assertEqual(sum("times are the author's" in x for x in out_null), 6)
+
+    def test_null_time_and_wrong_slot_fail_against_complete_cadence(self):
+        out = Path(self.tmp.name) / "null-against-fixture"
+        fb.write(ROOT, self.posts, out, cadence_path=self.null)
+        doc = json.loads((out / "manifest.json").read_text())
+        doc["posts"][0]["set"] = 9
+        doc["posts"][0]["day"] = "2026-12-25"
+        (out / "manifest.json").write_text(json.dumps(doc))
+        (out / "manifest.csv").write_text(fb.csv_text(doc["posts"]))
+        problems = fb.check(out, self.fixture)
+        self.assertEqual(sum("does not match the cadence" in x for x in problems), 6)
+        self.assertIn("post 1: set 9, 2026-12-25 null does not match the cadence (set 1, 2026-12-10 09:00)", problems)
+        code, _, _ = quiet(fb.main, ["check", str(out), "--cadence", str(self.fixture)])
+        self.assertEqual(code, 2)
 
     def test_a_time_that_disagrees_with_the_record_fails_check(self):
         out = Path(self.tmp.name) / "timed-bad"

@@ -222,13 +222,13 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
             seen.add(page)
             if _iso_day(when):
                 days.setdefault(when, []).append((ids.get(page), page, True))
-    for p in live:
+    for p in pkgs:
         page = p["page"]
         if p["posted"] or page in posted:
             if page not in seen and _iso_day(p["marker"]):
                 seen.add(page)
                 days.setdefault(p["marker"], []).append((p["id"], page, True))
-        elif p["gate"] == "pass" and _iso_day(p["date"]):
+        elif not p["retired"] and page not in marked_pages and p["gate"] == "pass" and _iso_day(p["date"]):
             days.setdefault(p["date"], []).append((p["id"], page, False))
     for day, occ in sorted(days.items()):
         if len(occ) > per_day and not all(was for _, _, was in occ):
@@ -257,11 +257,12 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
             continue
         if p["retired"]:
             continue
-        if fp is not None and isinstance(fp.get("dir"), str) and fp["dir"] != p["rel"]:
-            findings.append(f"rebuilt: {p['rel']} is a new package for {page}, posted from {fp['dir']}")
-        elif fp is None and page in marked_pages:
+        fp_dir = fp.get("dir") if fp is not None and isinstance(fp.get("dir"), str) else None
+        if fp_dir is not None and fp_dir != p["rel"]:
+            findings.append(f"rebuilt: {p['rel']} is a new package for {page}, posted from {fp_dir}")
+        elif fp_dir is None and page in marked_pages:
             findings.append(f"rebuilt: {p['rel']} is a new package for {page}, whose posted folder is marked POSTED")
-        elif (fp is None and page in posted and _iso_day(posted[page]) and _iso_day(p["date"])
+        elif (fp_dir is None and page in posted and _iso_day(posted[page]) and _iso_day(p["date"])
               and p["date"] > posted[page]):
             findings.append(f"rebuilt: {p['rel']} is dated {p['date']}, after {page} was posted on {posted[page]}")
     return findings
@@ -333,7 +334,10 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
             d += dt.timedelta(days=1)
 
     posted_pages = recorded
-    ahead, open_slots, held = [], 0, []
+    held = [{"day": p["date"], "page": p["page"], "id": p["id"], "package": p["rel"]}
+            for p in live if p["page"] not in posted_pages and p["gate"] != "pass"]
+    held.sort(key=lambda h: (str(h["day"]), str(h["id"])))
+    ahead, open_slots = [], 0
     for i in range(days):
         day = (t + dt.timedelta(days=i)).isoformat()
         entries = [h | {"state": h["kind"]} for h in history if h["day"] == day and h["kind"] != "withdrawn"]
@@ -343,8 +347,6 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
             if p["gate"] == "pass":
                 entries.append({"day": day, "page": p["page"], "id": p["id"], "package": p["rel"],
                                 "thumb": p["dir"], "state": "slated"})
-            else:
-                held.append({"day": day, "page": p["page"], "id": p["id"], "package": p["rel"]})
         slots = [dict(e, slot=n + 1) for n, e in enumerate(entries)]
         for n in range(len(entries), per_day):
             slots.append({"day": day, "slot": n + 1, "state": "gap"})
