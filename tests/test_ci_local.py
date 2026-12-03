@@ -356,6 +356,10 @@ class FailedTestNames(unittest.TestCase):
             "failed: placeholder case", "failed: other", "failed: FAIL: test_x (mod.Case)", "failed: ERROR: test_y (mod.Case)"])
         self.assertEqual(ci_local.failed_tests("ok 1 - fine\n"), [])
 
+    def test_tap_error_line_is_attached(self):
+        out = "not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  ...\nnot ok 2 - case b\n"
+        self.assertEqual(ci_local.failed_tests(out), ["failed: case a -- 'placeholder reason'", "failed: case b"])
+
 
 if __name__ == "__main__":
     unittest.main()

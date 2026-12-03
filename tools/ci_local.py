@@ -119,13 +119,23 @@ def count_unittest(out):
 
 
 def failed_tests(out, limit=30):
-    """Names of the failing tests: TAP `not ok N - name` lines (node) and unittest FAIL:/ERROR: lines."""
-    names = []
-    for line in out.splitlines():
+    """Names of the failing tests: TAP `not ok N - name` lines (node) and unittest FAIL:/ERROR: lines,
+    each followed by the first `error:` line of its TAP diagnostic block when there is one."""
+    names, lines = [], out.splitlines()
+    for i, line in enumerate(lines):
         m = re.match(r"\s*not ok \d+ - (.*)", line) or re.match(r"((?:FAIL|ERROR): .*)", line)
-        if m and m.group(1) not in names:
-            names.append(m.group(1))
-    return [f"failed: {n}" for n in names[:limit]]
+        if not m or any(n[0] == m.group(1) for n in names):
+            continue
+        reason = ""
+        for nxt in lines[i + 1:i + 40]:
+            if re.match(r"\s*(not )?ok \d+ - ", nxt):
+                break
+            e = re.match(r"\s*error: (.*)", nxt)
+            if e:
+                reason = e.group(1).strip()[:300]
+                break
+        names.append((m.group(1), reason))
+    return [f"failed: {n}" + (f" -- {r}" if r else "") for n, r in names[:limit]]
 
 
 def count_node(out):
