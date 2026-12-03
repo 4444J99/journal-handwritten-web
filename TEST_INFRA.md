@@ -99,3 +99,36 @@ an already active virtualenv — never a bare system interpreter.
 
 Tier 1 (70), Tier 2 (68), Tier 3 (16), Tier 4 (8), Negative Controls (7):
 169 checks, zero skips.
+
+## Pull-request suites (`.github/workflows/suites.yml`)
+
+Pull requests run the suites of `tools/ci_local.py` as separate jobs, so a red job names
+its suite. The `check` workflow (`python3 tools/check.py`) is unchanged and stays the
+required check. Each job runs `python3 tools/ci_local.py --only <suite>` on Python 3.12 and
+Node 22 with a full-history checkout (the changelog check needs the base commit).
+
+| Job | What it runs | Extra setup |
+|---|---|---|
+| `py-tests` | `unittest discover` over `tests/` | pip packages from `requirements.txt` |
+| `node-tests` | `node --test` over `tests/*.mjs` except the two browser suites | none |
+| `studio-cf-py` | `unittest discover` over `studio-cf/tests/` | `wrangler` is not installed here, see below |
+| `studio-cf-node` | `node --test` over `studio-cf/tests/*.test.mjs` | `npm install -g wrangler` |
+| `release-gate` | `tools/release_gate.py` | none |
+| `phone-viewports` | `tests/reader-phone-viewports.test.mjs` | Chromium via Playwright, `CHROME_BIN` |
+| `speed-budget` | `tests/speed-budget.test.mjs` | Chromium via Playwright, `CHROME_BIN` |
+
+`check`, `public-guard` and `site-addresses` are not repeated: the first is the `check`
+workflow, and `tools/check.py` already covers the other two paths it shares.
+
+Not run on the runner, and why:
+
+- The variorum NLP stack (`spacy`, `morphseg`, `pronouncing`, `pyphen`) is not installed;
+  `tools/variorum_ast.py` degrades without it, and the tests that need it skip with a
+  stated reason (MorphSeg pulls a ~540 MB torch wheel). They run where `tools/bootstrap_env.py` was used.
+- WebKit-only node tests skip because only Chromium is installed.
+- `studio-cf-py` tests that need a local D1 runtime or wrangler skip with their reason; the
+  `studio-cf-py` job does not install wrangler (the `studio-cf-node` job does).
+- `tests/e2e_witness/` needs the external TNDC and JHW targets and runs in its own `--self-check` mode.
+
+The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
+other than the three above appears as exactly one job.
