@@ -84,7 +84,8 @@ set -e
 python3 tools/build_edition.py --check || python3 tools/build_edition.py --write
 python3 tools/search_index.py --check || python3 tools/search_index.py --write
 python3 tools/notebook_map.py --check || python3 tools/notebook_map.py --write
-python3 tools/check.py --write && python3 tools/check.py
+python3 tools/check.py --write
+python3 tools/check.py
 git add release/facsimile/posted.json site/edition site/data/search.json docs/notebooks manifest && git commit
 ```
 
