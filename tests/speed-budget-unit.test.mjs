@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { failures, byteBreakdown } from "../tools/perf_reader.mjs";
+import { failures, byteBreakdown, networkEvent } from "../tools/perf_reader.mjs";
 import { validateBudget, compare, table, loadBudget, BudgetError, METRICS, SCENARIOS, BUDGET_FILE, resolveExecutable, pythonBin } from "../tools/speed_budget.mjs";
 
 const limits = over => Object.fromEntries(Object.keys(METRICS).map(m => [m, 100, ...[]]).map(([m, v]) => [m, over?.[m] ?? v]));
@@ -133,4 +133,33 @@ test("the byte breakdown by kind adds up to the total, partial transfers include
   assert.equal(received, 780);
   assert.deepEqual(byKind, { document: 100, image: 650, data: 30 });
   assert.equal(Object.values(byKind).reduce((a, b) => a + b, 0), received);
+});
+
+test("network events: partial bytes count while open, the finished total replaces them, failures keep theirs", () => {
+  const reqs = new Map(); let inflight = 0;
+  const ev = (key, method, p) => { inflight += networkEvent(reqs, key, method, p, 1000); };
+  ev("s:1", "Network.requestWillBeSent", { request: { url: "http://x/img/p/a.jpg" }, type: "Image" });
+  ev("s:1", "Network.requestWillBeSent", { request: { url: "http://x/img/p/a.jpg" }, type: "Image" }); // a redirect hop: one request
+  ev("s:2", "Network.requestWillBeSent", { request: { url: "http://x/img/p/b.jpg" }, type: "Image" });
+  ev("s:3", "Network.requestWillBeSent", { request: { url: "blob:http://x/abc" }, type: "Image" }); // never on the network
+  ev("s:4", "Network.requestWillBeSent", { request: { url: "http://x/data/search.json" }, type: "Fetch" });
+  assert.equal(inflight, 3); assert.equal(reqs.has("s:3"), false);
+  ev("s:1", "Network.responseReceived", { type: "Image", response: { status: 200, mimeType: "image/jpeg" } });
+  ev("s:1", "Network.dataReceived", { encodedDataLength: 300, dataLength: 900 });
+  ev("s:1", "Network.dataReceived", { encodedDataLength: 200, dataLength: 600 });
+  ev("s:2", "Network.dataReceived", { encodedDataLength: 120 });
+  // the readable moment: both images are still open; their wire bytes so far count, decoded sizes never
+  assert.equal(byteBreakdown([...reqs.values()]).received, 620);
+  ev("s:1", "Network.loadingFinished", { encodedDataLength: 540 }); // headers included: the total wins
+  ev("s:1", "Network.dataReceived", { encodedDataLength: 999 });    // after the end: ignored
+  ev("s:1", "Network.loadingFinished", { encodedDataLength: 1 });   // a second end: ignored
+  ev("s:2", "Network.loadingFailed", { errorText: "net::ERR_ABORTED" });
+  ev("s:4", "Network.responseReceived", { type: "Fetch", response: { status: 404, mimeType: "application/json" } });
+  ev("s:4", "Network.loadingFinished", { encodedDataLength: 50 });
+  ev("s:9", "Network.loadingFinished", { encodedDataLength: 50 });  // unknown request: no change
+  assert.equal(inflight, 0);
+  assert.deepEqual({ ...reqs.get("s:1") }, { url: "http://x/img/p/a.jpg", type: "Image", bytes: 540, done: true, status: 200, mime: "image/jpeg", at: 1000 });
+  assert.equal(reqs.get("s:2").bytes, 120); assert.equal(reqs.get("s:2").failed, "net::ERR_ABORTED");
+  assert.equal(byteBreakdown([...reqs.values()]).received, 710);
+  assert.deepEqual(failures([...reqs.values()]).map(f => f.error), ["net::ERR_ABORTED", "HTTP 404"]);
 });
