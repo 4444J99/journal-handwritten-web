@@ -101,3 +101,14 @@ test('server and browser rollback cannot revive a promoted composite after its s
   const expectedCurrent=await(await s.env.STAGING.get('current.json')).json(),r=await call(s,'rollback',{id:c.id,target:'staging',expectedCurrent,force:true});assert.equal(r.status,409,await r.clone().text());assert.equal((await r.json()).error,'composite_source_pool_changed');
  }
 });
+test('browser build refuses a catalogue without a page line source or thumbnail, and needs no 480/800 px tier',async()=>{
+ for(const kind of ['i','m']){
+  const path=`img/${kind}/pg1.jpg`;let saved;
+  // the trusted catalogue lacks the file; the browser's own compile (from the full source) still lists it
+  const s=await browserSetup(s=>{saved=s.f.source.assets[path];assert.ok(saved,path);delete s.f.source.assets[path];});
+  s.f.source.assets[path]=saved;
+  await assert.rejects(propose(s),/source_asset_missing/,kind);
+ }
+ const s=await browserSetup(s=>{for(const k of Object.keys(s.f.source.assets))if(/^img\/p(480|800)\//.test(k))delete s.f.source.assets[k];});
+ const c=await propose(s);assert.equal((await readyBrowser(s,c)).status,200);
+});

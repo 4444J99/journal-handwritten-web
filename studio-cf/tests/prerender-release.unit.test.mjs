@@ -136,13 +136,17 @@ test('encoded names in reader JavaScript are refused by the text scan, not only 
   await assert.rejects(render(c, async x => p.bytes[x]), /name_leak/);
 });
 
-test('a selected page needs its full-size scan; the smaller tiers are copied only when present', async () => {
+test('a selected page needs its scan, line source and thumbnail; the 480/800 px tiers are copied only when present', async () => {
   const drop = (prefix) => { const f = fixture(); for (const k of Object.keys(f.source.assets)) if (k.startsWith(prefix)) delete f.source.assets[k]; return f; };
-  const noThumb = await build(drop('img/i/'), ['p001']);
-  assert.equal(noThumb.blocked, false, JSON.stringify(noThumb.stops));
-  assert.ok(noThumb.files.some(x => x.path === 'img/p/pg1.jpg'));
-  assert.equal(noThumb.files.some(x => x.path.startsWith('img/i/')), false);
-  const noScan = await build(drop('img/p/'), ['p001']);
-  assert.equal(noScan.blocked, true);
-  assert.ok(noScan.stops.some(s => s.name === 'missing_asset:img/p/pg1.jpg'), JSON.stringify(noScan.stops));
+  for (const k of ['p', 'i', 'm']) {
+    const missing = await build(drop(`img/${k}/`), ['p001']);
+    assert.equal(missing.blocked, true, k);
+    assert.ok(missing.stops.some(s => s.name === `missing_asset:img/${k}/pg1.jpg`), JSON.stringify(missing.stops));
+  }
+  const tiered = fixture();
+  tiered.source.assets['img/p480/pg1.jpg'] = {...tiered.source.assets['img/p/pg1.jpg']};
+  const withTier = await build(tiered, ['p001']);
+  assert.equal(withTier.blocked, false, JSON.stringify(withTier.stops));
+  assert.ok(withTier.files.some(x => x.path === 'img/p480/pg1.jpg'));
+  assert.equal(withTier.files.some(x => x.path.startsWith('img/p800/')), false); // absent tier: nothing copied, no stop
 });

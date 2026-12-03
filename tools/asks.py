@@ -470,10 +470,13 @@ def same_ask(a, b):
     if a == b:
         return True
     inter = len(a & b)
-    small, large = min(len(a), len(b)), max(len(a), len(b))
-    if small >= 3 and inter / small >= 0.8 and inter / large >= 0.6:
+    small = min(len(a), len(b))
+    if small >= 3 and inter / small >= 0.8:  # one ask restates the other, the longer with added detail
         return True
-    return inter / len(a | b) >= 0.6 and inter >= 2
+    # Otherwise most words shared, and at least three: two shared words alone ("A handwriting font",
+    # "Extend the handwriting font to new scripts") are a narrower ask and its follow-up, not one ask.
+    return inter / len(a | b) >= 0.5 and inter >= 3
+
 
 
 def collect(snapshot):
@@ -549,19 +552,15 @@ def group(items):
             x = parent[x]
         return x
 
-    members = {k: [k] for k in range(len(items))}  # root -> its items
+    # Same asks chain into one group: one ask reworded across many records. A narrower ask and its
+    # follow-up cannot be chained together through a third ask: an ask of one or two words matches
+    # only the same words (same_ask), so nothing joins "A handwriting font" to anything longer.
     for a in range(len(items)):
         for b in range(a + 1, len(items)):
             if same_ask(items[a]["tokens"], items[b]["tokens"]):
                 ra, rb = find(a), find(b)
-                # join two groups only when every ask of one is the same ask as every ask of the other:
-                # "A handwriting font" and "Extend the handwriting font to new scripts" both match
-                # "Handwriting font scripts" but never each other, so they stay apart.
-                if ra != rb and all(same_ask(items[x]["tokens"], items[y]["tokens"])
-                                    for x in members[ra] for y in members[rb]):
-                    lo, hi = min(ra, rb), max(ra, rb)
-                    parent[hi] = lo
-                    members[lo] += members.pop(hi)
+                if ra != rb:
+                    parent[max(ra, rb)] = min(ra, rb)
     buckets = {}
     for k, it in enumerate(items):
         buckets.setdefault(find(k), []).append(it)

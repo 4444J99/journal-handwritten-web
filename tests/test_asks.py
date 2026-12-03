@@ -196,12 +196,36 @@ class Dedup(unittest.TestCase):
                     "date": f"2026-11-{issue:02d}", "ledger_at": "", "n": 0, "origin": "author"}
         a, mid, b = (item("A handwriting font", 1), item("Handwriting font scripts", 2),
                      item("Extend the handwriting font to new scripts", 3))
-        self.assertTrue(asks.same_ask(a["tokens"], mid["tokens"]))
+        # two shared words never make one ask, so the short ask has no bridge to the long one
+        self.assertFalse(asks.same_ask(a["tokens"], mid["tokens"]))
         self.assertTrue(asks.same_ask(b["tokens"], mid["tokens"]))
         self.assertFalse(asks.same_ask(a["tokens"], b["tokens"]))
         for order in ([a, mid, b], [mid, a, b], [a, b, mid], [b, mid, a]):
             groups = asks.group(list(order))
             self.assertFalse(any({1, 3} <= set(g["issues"]) for g in groups), [g["issues"] for g in groups])
+
+    def test_a_restatement_is_the_same_ask(self):
+        T = asks.tokens
+        # every word of the shorter ask in the longer, three or more of them: the same ask, said at length
+        self.assertTrue(asks.same_ask(T("Test v4 on a real iPhone"),
+                                      T("Test the merged piece on a real iPhone, including peeling a stack")))
+        self.assertTrue(asks.same_ask(T("Font fill-in sheet"),
+                                      T("Fill in one handwritten sheet of weak characters for the font")))
+        self.assertTrue(asks.same_ask(T("Settle the name, handles and domain"),
+                                      T("Pick the name; claim handles and domain")))
+
+    def test_committed_duplicates_stay_merged(self):
+        # The committed ledgers restate some asks across many records; each restatement is one group,
+        # while the narrower #6 font ask and its #33 follow-up stay apart.
+        groups = asks.group(asks.collect(json.loads(asks.SNAPSHOT.read_text())))
+
+        def issues_of(text):
+            return [g["issues"] for g in groups if any(text in m["ask"] for m in g["items"])]
+        self.assertEqual(issues_of("Test v4 on a real iPhone"), [[13, 14, 15, 19, 21, 32]])
+        self.assertEqual(issues_of('"Font fill-in sheet"'), [[8, 9, 14, 15]])
+        self.assertEqual(issues_of("Pick the name; claim handles and domain"), [[40, 41, 71]])
+        self.assertEqual(issues_of('"A handwriting font"'), [[6]])
+        self.assertEqual(issues_of("extend the handwriting font to new scripts"), [[33]])
 
     def test_duplicates_merge_and_the_newest_record_wins(self):
         groups = asks.group(asks.collect(snapshot()))
