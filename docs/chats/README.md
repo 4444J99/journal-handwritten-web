@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-03 | [check.py: per-step timing, selection, and changed-file fast path](2026-12-03-check-timings-selection-changed.md) | Issue #502: `tools/check.py` gains `--list`, `--only`, `--timings` (slowest first) and `--changed`; default full run unchanged; `docs/check.md`, `docs/tools.md`, and `tests/test_check_cli.py`. |
 | 2026-12-03 | [Scheduled live check](2026-12-03-live-check-schedule.md) | Issue #496: daily/manual public-site check installs Chromium, retries exit 2 after ten minutes, uploads the report, and opens or updates one failure issue; workflow structure is tested. |
 | 2026-12-03 | [Release day: the session record written by the run](2026-12-03-release-day-record.md) | Issue #501: `tools/release_day.py --record` writes the day's `docs/chats` record and README row from the run's summary; rerun updates, same result writes nothing; tests and operator page. |
 | 2026-12-03 | [Daily facsimile run](2026-12-03-release-day-run.md) | Packages `vf-0003` and `vf-0004` slated for today after the 12-02 pair slipped; 14 more built ahead; held `vf-0002` and `vf-0007`; PR #495. |
