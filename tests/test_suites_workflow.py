@@ -35,6 +35,11 @@ class SuitesWorkflow(unittest.TestCase):
             self.assertRegex(runs, rf"tools/ci_local\.py --only {re.escape(name)}\b", name)
             self.assertEqual(len(re.findall(r"ci_local\.py --only", runs)), 1, name)
 
+    def test_jobs_run_on_a_runner_playwright_supports(self):
+        # ubuntu-latest moved to 26.04, where Playwright 1.57 cannot install Chromium
+        for name, job in self.wf["jobs"].items():
+            self.assertEqual(job["runs-on"], "ubuntu-24.04", name)
+
     def test_check_workflow_is_left_as_it_was(self):
         text = (ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
         self.assertIn("run: python3 tools/check.py", text)
