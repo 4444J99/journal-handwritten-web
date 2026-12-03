@@ -198,6 +198,13 @@ class OptionSamples(unittest.TestCase):
             m2 = po.build(fp.Inputs(ROOT), "diary1", Path(d))
         self.assertEqual(self.m["files"], m2["files"])
 
+    def test_manifest_covers_every_card_input(self):
+        inputs = self.m["inputs"]
+        for path in ("release/facsimile/set-C.json", "studio/data/review.json",
+                     "release/facsimile/weather-cache.json", "source/prosody/diary1.json",
+                     "tools/fonts/DejaVuSansMono.ttf"):
+            self.assertIn(path, inputs)
+
     def test_refuses_output_inside_the_repository(self):
         self.assertEqual(po.main(["diary1", "--out", str(ROOT / "release" / "posts" / "x")]), 64)
         self.assertEqual(po.main(["nosuchpage", "--out", str(Path(self.tmp.name) / "b")]), 64)

@@ -128,6 +128,13 @@ test('reader search: verified index only, keyboard, addresses, offline, missing 
         assert.equal(await ev('document.querySelector("#results .cnt").textContent'), String(want.length));
         assert.equal(await ev('document.querySelectorAll("#results mark").length > 0'), true, 'the match is marked');
         assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true, 'no horizontal page scroll at ' + width);
+        // Each result names its kind and page to a screen reader only (#260): the suffix is in the
+        // link's text but takes no room on screen, so the results show the work alone.
+        assert.equal(await ev(`[...document.querySelectorAll("#results a.go")].every(a => {
+          const s = a.lastElementChild; if (!s || !/^, (line|card), page \\S/.test(s.textContent)) return false;
+          const r = s.getBoundingClientRect(), c = getComputedStyle(s);
+          return c.position === "absolute" && r.width <= 1 && r.height <= 1 && c.overflow === "hidden";
+        })`), true, 'the result label is visually hidden');
 
         // 2. Keyboard: down into the list, down and up through it, up back to the field.
         await key('ArrowDown');

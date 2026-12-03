@@ -204,6 +204,15 @@ class DateEstimate(unittest.TestCase):
             w = cf.chronology_windows([piece], chron)
             self.assertEqual(w[0]["anchors"], ["ph-jan"], piece)
 
+    def test_photo_anchor_compares_instants_not_strings(self):
+        # Codex 4754227089: "2014-01-02T10:00:00+05:00" (05:00 UTC) is earlier than "2014-01-02T06:00:00Z",
+        # though it sorts later as a string; an unreadable timestamp is not a date at all
+        chron = {"physical_codex_order": [
+            entry("p1", "diary1", "photo_anchored", "2014-01-01", "2014-01-02",
+                  photos=[("ph-utc", "2014-01-02T06:00:00Z"), ("ph-offset", "2014-01-02T10:00:00+05:00"),
+                          ("ph-bad", "2014-01-01Tnot-a-time")])]}
+        self.assertEqual(cf.chronology_windows(["p1"], chron)[0]["anchors"], ["ph-offset"])
+
     def test_windows_only_from_the_cards_own_page(self):
         chron = {"physical_codex_order": [entry("p001", "diary1", "interpolated", "2014-01-01", "2014-01-20"),
                                           entry("p126", "diary62a", "interpolated", "2014-12-01", "2014-12-20")]}

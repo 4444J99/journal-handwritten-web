@@ -10,6 +10,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from html.parser import HTMLParser
 from pathlib import Path
@@ -295,6 +296,42 @@ class Validation(unittest.TestCase):
             m = copy.deepcopy(METHOD)
             m[key] = {"voice": "neutral", "declared": "yesterday", "derivedFrom": "x", "description": ""}[key]
             self.assertNotEqual(self.problems(methods=[m], entries=[]), [], key)
+
+    def test_json_null_sources_are_rejected(self):
+        repo = Repo([METHOD], [])
+        try:
+            (repo.root / "source/discourse/methods.json").write_text("null")
+            p = repo.root / "source/discourse/entries/p001/null.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("null")
+            problems = repo.collect()[3]
+            self.assertEqual(sum("JSON null is not an object" in x for x in problems), 2)
+        finally:
+            repo.close()
+
+    def test_unversioned_entry_links_to_a_reader_version(self):
+        unversioned = {k: v for k, v in ENTRY.items() if k != "versionId"}
+        html = dc.render_entry(unversioned, {METHOD["id"]: METHOD}, {"p001": ["p001-a-0"]})
+        self.assertIn('#piece/p001/p001-a-0"', html)
+        # a piece with no versions, or one the repository does not hold, refuses rather than linking p001/None
+        for versions in ({"p001": []}, {}, None):
+            with self.assertRaises(dc.Unrenderable):
+                dc.render_entry(unversioned, {METHOD["id"]: METHOD}, versions)
+
+    def test_unversioned_entry_reads_the_repository_it_builds(self):
+        # --repo: the version comes from that repository's canonical.json, not this checkout's
+        other = {"pieces": [{"id": "p001", "versionIds": ["p001-elsewhere-0"]}, {"id": "p002", "versionIds": []}]}
+        unversioned = {k: v for k, v in ENTRY.items() if k != "versionId"}
+        repo = Repo([METHOD], [unversioned])
+        try:
+            (repo.root / "source" / "canonical.json").write_text(json.dumps(other))
+            with mock.patch.object(dc, "load_pieces", wraps=dc.load_pieces) as loads:
+                pages, _, _, problems = repo.collect()
+            self.assertEqual(problems, [])
+            self.assertIn('#piece/p001/p001-elsewhere-0"', pages[dc.INDEX_PAGE])
+            self.assertEqual([c.args[0] for c in loads.call_args_list], [repo.root])
+        finally:
+            repo.close()
 
     def test_duplicate_method(self):
         ps = self.problems(methods=[METHOD, METHOD], entries=[])

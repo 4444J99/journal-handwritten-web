@@ -2,7 +2,7 @@
 // compiler, source, authentication, D1 or PHOTOS dependencies. R2 reads only.
 const BLANK = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>versforms</title><meta name="robots" content="noindex"><style>:root{--paper:#e6dfd2;color-scheme:light}@media(prefers-color-scheme:dark){:root{--paper:#16171a;color-scheme:dark}}html,body{margin:0;height:100%;background:var(--paper)}</style></head><body></body></html>';
 const ID = /^[a-f0-9]{64}$/;
-const PATH = /^(?:index\.html|data\/j\.json|reader-(?:features|packages)\.js|img\/(?:[a-z]|p480|p800)\/[A-Za-z0-9_.-]+\.jpg)$/;
+const PATH = /^(?:index\.html|data\/(?:j|cards)\.json|reader-(?:features|packages)\.js|reader-facsimile\.mjs|img\/(?:[a-z]|p480|p800)\/[A-Za-z0-9_.-]+\.jpg)$/;
 const headers = {'x-robots-tag':'noindex','x-content-type-options':'nosniff','referrer-policy':'no-referrer','cache-control':'public, max-age=60, must-revalidate'};
 const answer = (request, body, status=200, extra={}) => new Response(request.method==='HEAD'?null:body,{status,headers:{...headers,...extra}});
 

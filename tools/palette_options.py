@@ -198,9 +198,14 @@ def build(inp: fp.Inputs, page_id: str, out_dir: Path) -> dict:
     manifest = {
         "tool": TOOL_VERSION, "pillow": PIL.__version__, "page": page_id, "id": vf, "date": DATE,
         "chosen": None,
+        # the scan as build_card read it; the palette and canonical data must be readable; the other
+        # card inputs are recorded when present (a missing optional one is not an input)
         "inputs": {rel(scan): fp.sha256_bytes(scan_bytes),
-                   rel(inp.palette_path): fp.sha256_bytes(inp.palette_path.read_bytes()),
-                   rel(inp.canon_path): fp.sha256_bytes(inp.canon_path.read_bytes())},
+                   **{rel(p): fp.sha256_bytes(p.read_bytes()) for p in (inp.palette_path, inp.canon_path)},
+                   **{rel(p): fp.sha256_bytes(p.read_bytes()) for p in (
+                       inp.review_path, inp.root / "release/facsimile" / fp.SET_FILE.name,
+                       inp.weather_path, inp.chronology_path, inp.dates_path,
+                       fp.prosody.path_for(inp.root, page_id), fp.FONT) if p.is_file()}},
         "options": [{"axis": r["axis"], "label": r["label"], "default": r["default"],
                      "background": list(r["background"]), "frame": list(r["frame"])} for r in rows],
         "samples": samples,

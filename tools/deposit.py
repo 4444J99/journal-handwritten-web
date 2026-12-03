@@ -198,7 +198,8 @@ def bundle_files(inp: fp.Inputs, page_id: str, date: str, settings: dict) -> dic
         "zenodo.json": (json.dumps(zenodo_metadata(vf, date, card, settings, tags), indent=1, ensure_ascii=False)
                         + "\n").encode(),
     }
-    upload = [scan_name, "card.json", "card.txt", "id.txt", "README.txt", MANIFEST]
+    upload = [scan_name, "card.json", "card.txt", "id.txt", "README.txt",
+              "zenodo.json", "internetarchive.csv", MANIFEST]
     out["internetarchive.csv"] = ia_sheet(vf, date, card, settings, tags, upload).encode()
     out[MANIFEST] = manifest_text(out).encode()
     return out
@@ -278,20 +279,34 @@ def check(d: Path) -> list[str]:
     if f"{vf}.jpg" not in listed:
         problems.append(f"{vf}.jpg: missing from the bundle")
     if (d / "card.json").is_file() and (d / f"{vf}.jpg").is_file():
-        fixity = json.loads((d / "card.json").read_text(encoding="utf-8"))["object"]["fixity"]
-        if fixity != "sha256:" + sha256((d / f"{vf}.jpg").read_bytes())[:16]:
-            problems.append("card.json fixity does not match the scan")
+        try:
+            fixity = json.loads((d / "card.json").read_text(encoding="utf-8"))["object"]["fixity"]
+            if fixity != "sha256:" + sha256((d / f"{vf}.jpg").read_bytes())[:16]:
+                problems.append("card.json fixity does not match the scan")
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError):
+            problems.append("card.json: malformed metadata")
     if (d / "zenodo.json").is_file():
-        meta = json.loads((d / "zenodo.json").read_text(encoding="utf-8"))["metadata"]
-        for k in ("creators", "license"):
-            if not meta.get(k):
-                problems.append(f"zenodo.json: {k} is not set (release/deposit/settings.json)")
+        try:
+            meta = json.loads((d / "zenodo.json").read_text(encoding="utf-8"))["metadata"]
+            if not isinstance(meta, dict):
+                raise TypeError("metadata is not an object")
+            for k in ("creators", "license", "related_identifiers"):
+                if not meta.get(k):
+                    problems.append(f"zenodo.json: {k} is not set (release/deposit/settings.json)")
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError):
+            problems.append("zenodo.json: malformed metadata")
     if (d / "internetarchive.csv").is_file():
-        rows = list(csv.DictReader(io.StringIO((d / "internetarchive.csv").read_text(encoding="utf-8"))))
-        if not rows:
+        try:
+            rows = list(csv.DictReader(io.StringIO((d / "internetarchive.csv").read_text(encoding="utf-8"))))
+        except (OSError, UnicodeDecodeError, csv.Error):
+            problems.append("internetarchive.csv: malformed metadata")
+            rows = []
+        if rows and "file" not in rows[0]:
+            problems.append("internetarchive.csv: malformed metadata (no file column)")
+        elif not rows:
             problems.append("internetarchive.csv: no rows")
         else:
-            for k in ("creator", "licenseurl"):
+            for k in ("creator", "licenseurl", "source"):
                 if not rows[0].get(k):
                     problems.append(f"internetarchive.csv: {k} is not set (release/deposit/settings.json)")
             listed_upload = {r["file"] for r in rows}

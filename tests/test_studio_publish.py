@@ -40,6 +40,25 @@ class PreparationTests(unittest.TestCase):
                 self.assertEqual(asset['sha256'], prep.sha((base/'prepared/assets'/path).read_bytes()))
 
     @fixtures.needs_venv
+    def test_preparation_carries_the_catalogue_cards_and_the_facsimile_module(self):
+        # the published reader's facsimile view needs data/cards.json and reader-facsimile.mjs:
+        # both reach the source (server and browser builds) and the trusted browser catalogue
+        self.assertIsNotNone(prep, 'offline publisher preparation is implemented')
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d); fixtures.make_private(base/'src')
+            cards={'_doc':'fixture','generator':'test','pages':{'pg1':{'id':'vf-0001','editions':[],'card':['x']}}}
+            (base/'src/site/data/cards.json').write_text(json.dumps(cards))
+            (base/'src/site/reader-facsimile.mjs').write_text('export const x = 1;\n')
+            result=prep.prepare(base/'src', base/'prepared')
+            self.assertEqual(result['cards'], cards)
+            self.assertEqual(json.loads((base/'prepared/catalog.json').read_text())['cards'], cards)
+            self.assertIn('reader-facsimile.mjs', result['assets'])
+            self.assertEqual(result['assets']['reader-facsimile.mjs']['contentType'], 'text/javascript; charset=utf-8')
+            # a tree without cards prepares an empty card set, so nothing is published for it
+            (base/'src/site/data/cards.json').unlink()
+            self.assertEqual(prep.prepare(base/'src', base/'prepared2')['cards'], {'pages':{}})
+
+    @fixtures.needs_venv
     def test_data_parity_for_synthetic_release_lists(self):
         self.assertIsNotNone(prep, 'offline publisher preparation is implemented')
         with tempfile.TemporaryDirectory() as d:
