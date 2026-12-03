@@ -139,6 +139,20 @@ class ReleaseDay(unittest.TestCase):
         self.assertIn("nothing new to record", again.stdout)
         self.assertIn("nothing to commit", again.stdout)
 
+    def test_a_refused_search_index_is_an_error_not_stale(self):
+        # CodeRabbit 4778139976: search_index.py exits 2 on a refused card, which release_day reports as an error
+        from unittest import mock
+        import search_index
+        import facsimile_post
+        with mock.patch.object(search_index, "site_index", side_effect=facsimile_post.Refused("no id")):
+            self.assertEqual(search_index.main(["--check"]), 2)
+        import release_day
+        proc = subprocess.CompletedProcess([], 2, "", "refused: no id")
+        with mock.patch.object(release_day, "run_tool", return_value=proc):
+            res = release_day.step_refresh(False, False, Path(self._tmp.name), Path(self._tmp.name) / "p.json")
+        self.assertEqual(res["stale"], [])
+        self.assertTrue(any(e.startswith("search index:") for e in res["errors"]), res)
+
     def test_no_export_slates_nothing(self):
         p = self.run_day("--write")
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)

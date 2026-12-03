@@ -150,6 +150,17 @@ class Slots(Base):
         f = self.check()
         self.assertTrue(any(x.startswith("slot: 2026-12-02 has 3 packages for 2") for x in f), f)
 
+    def test_a_live_package_for_a_page_marked_in_a_retired_folder_takes_no_second_place(self):
+        # CodeRabbit 4777322772: the retired marker supplies the page's one (posted) place
+        src = self.slot_dir(0)
+        dest = self.out / "_superseded" / "2026-12-01" / src.parent.name / src.name
+        dest.parent.mkdir(parents=True)
+        shutil.copytree(src, dest)
+        (dest / "POSTED").write_text("2026-12-01\n")
+        shutil.rmtree(self.slot_dir(1))   # leave the page alone on its day
+        f = [x for x in self.check(per_day=1) if x.startswith("slot: 2026-12-01")]
+        self.assertEqual(f, [])
+
     def test_a_held_package_outside_the_window_is_still_held(self):
         # #265: a package that failed the gate is listed as held whatever its day, not only inside the window
         d = self.slot_dir(2)   # 2026-12-02

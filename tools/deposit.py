@@ -301,7 +301,9 @@ def check(d: Path) -> list[str]:
         except (OSError, UnicodeDecodeError, csv.Error):
             problems.append("internetarchive.csv: malformed metadata")
             rows = []
-        if not rows:
+        if rows and "file" not in rows[0]:
+            problems.append("internetarchive.csv: malformed metadata (no file column)")
+        elif not rows:
             problems.append("internetarchive.csv: no rows")
         else:
             for k in ("creator", "licenseurl", "source"):

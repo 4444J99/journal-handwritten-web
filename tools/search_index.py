@@ -3,7 +3,8 @@
 
     python3 tools/search_index.py            # dry run: what the index would hold, by kind
     python3 tools/search_index.py --write    # write site/data/search.json
-    python3 tools/search_index.py --check    # exit 1 when site/data/search.json differs from a fresh build
+    python3 tools/search_index.py --check    # exit 1 when site/data/search.json differs from a fresh build;
+                                             # exit 2 when a posted page's card cannot be built (refused)
 
 The reader searches this small prebuilt index in the browser; it never searches its own
 line data. The index is generated from the same data the reader is served, and holds only:
@@ -230,7 +231,13 @@ def main(argv=None) -> int:
     except SystemExit as e:
         return 0 if e.code == 0 else 64
     root = Path(args.root).resolve()
-    body = text(site_index(root))
+    import facsimile_post as fp
+    try:
+        body = text(site_index(root))
+    except fp.Refused as e:
+        # exit 2, not 1: a card that cannot be built is an error, never a stale index
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
     path = Path(args.out) if args.out else root / OUT
     if args.check:
         same = path.is_file() and path.read_text(encoding="utf-8") == body

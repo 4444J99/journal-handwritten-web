@@ -228,7 +228,7 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
             if page not in seen and _iso_day(p["marker"]):
                 seen.add(page)
                 days.setdefault(p["marker"], []).append((p["id"], page, True))
-        elif not p["retired"] and p["gate"] == "pass" and _iso_day(p["date"]):
+        elif not p["retired"] and page not in marked_pages and p["gate"] == "pass" and _iso_day(p["date"]):
             days.setdefault(p["date"], []).append((p["id"], page, False))
     for day, occ in sorted(days.items()):
         if len(occ) > per_day and not all(was for _, _, was in occ):

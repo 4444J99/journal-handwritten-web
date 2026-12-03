@@ -116,6 +116,14 @@ class BundleTest(unittest.TestCase):
             "internetarchive.csv: source is not set (release/deposit/settings.json)",
             "zenodo.json: related_identifiers is not set (release/deposit/settings.json)"]))
 
+    def test_an_upload_sheet_without_a_file_column_is_reported(self):
+        # CodeRabbit 4777322740: a sheet whose header lacks "file" is malformed, not a KeyError
+        with tempfile.TemporaryDirectory() as t:
+            d = write_bundle(Path(t) / self.vf, self.files)
+            (d / "internetarchive.csv").write_text("creator,licenseurl,source\na,b,c\n")
+            problems = D.check(d)
+        self.assertIn("internetarchive.csv: malformed metadata (no file column)", problems)
+
     def test_an_unset_site_address_alone_fails_the_check(self):
         # Codex 4756935698 (#271): creator and licence filled, site address left unset, is not OK
         files = D.bundle_files(self.inp, PAGE, DATE, dict(self.settings, **dict(FILLED, site_url=None)))

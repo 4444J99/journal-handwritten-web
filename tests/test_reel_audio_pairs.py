@@ -171,10 +171,11 @@ class Grid(unittest.TestCase):
     def test_measurements_outside_the_repository_are_named_without_their_path(self):
         # #262: --measurements may point outside the checkout; the manifest names it, never its local path
         self.assertEqual(rp.input_name(MEAS), "audio_build/measurements/diary1.json")
-        with tempfile.TemporaryDirectory() as t:
-            outside = Path(t) / "private" / "diary1.json"
-            self.assertEqual(rp.input_name(outside), "external/diary1.json")
-            self.assertNotIn(t, rp.input_name(outside))
+        with tempfile.TemporaryDirectory() as t:   # sibling folders, whatever TMPDIR is
+            repo, outside = Path(t) / "repo", Path(t) / "private" / "diary1.json"
+            self.assertEqual(rp.input_name(repo / "audio_build" / "m.json", root=repo), "audio_build/m.json")
+            self.assertEqual(rp.input_name(outside, root=repo), "external/diary1.json")
+            self.assertNotIn(t, rp.input_name(outside, root=repo))
 
     def test_index_lists_every_row_and_marks_none_chosen(self):
         rows = []

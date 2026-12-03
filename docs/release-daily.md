@@ -78,7 +78,9 @@ python3 tools/facsimile_post.py drift --db EXPORT_DIR                     # repo
 python3 tools/facsimile_post.py queue --start TODAY --per-day 2 --count 16 \
     --db EXPORT_DIR --out-root POSTS --json POSTS/queue-TODAY.json
 
-# 3. If step 1 changed release/facsimile/posted.json: refresh the edition cards, the search index and the notebook map, then commit
+# 3. Every run: check the edition cards, the search index and the notebook map, and refresh any that is
+#    stale (after step 1 changed release/facsimile/posted.json, they are). set -e stops at a refused build.
+set -e
 python3 tools/build_edition.py --check || python3 tools/build_edition.py --write
 python3 tools/search_index.py --check || python3 tools/search_index.py --write
 python3 tools/notebook_map.py --check || python3 tools/notebook_map.py --write
