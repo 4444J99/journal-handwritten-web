@@ -83,6 +83,29 @@ class Links(unittest.TestCase):
         write(self.root, "README.md", "# Top\n\n[o](../../outside.md)\n")
         self.assertIn("leaves the repository", check(self.root)[0])
 
+    def test_short_fence_inside_longer_fence_stays_code(self):
+        write(self.root, "README.md", "# Top\n\n````\n```\n[example](not-a-real-file.md)\n```\n````\n\n[real](gone.md)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("gone.md", problems[0])
+
+    def test_percent_encoded_utf8_path_and_fragment(self):
+        write(self.root, "docs/caf\u00e9.md", "# Caf\u00e9\n")
+        write(self.root, "README.md", "# Top\n\n[a](docs/caf%C3%A9.md) [b](docs/caf%C3%A9.md#caf%C3%A9) [c](docs/caf%C3%A9.md#nope)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("#nope", problems[0])
+
+    def test_link_split_across_lines_is_checked_with_its_line(self):
+        write(self.root, "README.md", "# Top\n\n[broken link](\nmissing.md\n)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("README.md:4", problems[0])
+
+    def test_text_across_a_blank_line_is_not_a_link(self):
+        write(self.root, "README.md", "# Top\n\n[not\n\na link](missing.md)\n")
+        self.assertEqual(check(self.root), [])
+
 
 class Records(unittest.TestCase):
     def setUp(self):
@@ -105,6 +128,11 @@ class Records(unittest.TestCase):
         problems = check(self.root)  # reported as a broken link and as a row with no record
         self.assertEqual(len(problems), 2)
         self.assertTrue(any("row links to a record that does not exist" in p for p in problems))
+
+    def test_angle_bracket_destination_in_readme_row(self):
+        tree(self.root)
+        write(self.root, "docs/chats/README.md", "# Chat log\n\n| 2026-01-02 | [Alpha](<2026-01-02-alpha.md>) | ok |\n")
+        self.assertEqual(check(self.root), [])
 
     def test_missing_sections_are_each_reported_and_qualifiers_are_accepted(self):
         tree(self.root, record="# T\n\n## Produced\n\n## Author decisions (stated by him)\n\n## Plan / next steps (suggestions)\n")

@@ -31,6 +31,7 @@ import argparse
 import datetime
 import re
 import sys
+from urllib.parse import unquote
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +43,7 @@ RECORD_NAME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.
 
 FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
 INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")
-INLINE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\]]*\])*\]\(\s*(<[^>]*>|[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+INLINE_LINK = re.compile(r"!?\[(?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*\]\(\s*(<[^>]*>|[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
 REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 EXTERNAL = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
@@ -61,19 +62,21 @@ def rel(root: Path, path: Path) -> str:
 
 
 def body_lines(text: str):
-    """(line number, line) outside fenced code blocks."""
-    fence = None
+    """(line number, line) outside fenced code blocks.
+
+    A fence closes only on the same character, at least as long as the opening one, with
+    nothing but whitespace after it (CommonMark), so a short fence inside a longer one stays code.
+    """
+    fence = None  # (character, length) of the open fence
     for n, line in enumerate(text.splitlines(), 1):
         m = FENCE.match(line)
-        if m:
-            mark = m.group(1)
-            if fence is None:
-                fence = mark[0]
-            elif mark[0] == fence:
-                fence = None
-            continue
         if fence is None:
+            if m:
+                fence = (m.group(1)[0], len(m.group(1)))
+                continue
             yield n, line
+        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not line.strip().strip(fence[0]):
+            fence = None
 
 
 def slugify(heading: str) -> str:
@@ -100,15 +103,23 @@ def anchors(text: str) -> set:
     return found
 
 
+def unwrap(target: str) -> str:
+    target = target.strip()
+    return target[1:-1].strip() if target.startswith("<") and target.endswith(">") else target
+
+
 def extract_links(text: str):
-    """(line number, target as written) for each link candidate."""
+    """(line number, target) for each link candidate; inline links may span source lines."""
+    lines = {}
     for n, line in body_lines(text):
-        stripped = INLINE_CODE.sub("", line)
-        for m in INLINE_LINK.finditer(stripped):
-            yield n, m.group(1)
-        m = REF_DEF.match(stripped)
+        lines[n] = INLINE_CODE.sub(lambda m: " " * len(m.group(0)), line)
+        m = REF_DEF.match(lines[n])
         if m:
-            yield n, m.group(1)
+            yield n, unwrap(m.group(1))
+    last = max(lines, default=0)
+    joined = "\n".join(lines.get(i, "") for i in range(1, last + 1))
+    for m in INLINE_LINK.finditer(joined):
+        yield joined.count("\n", 0, m.start(1)) + 1, unwrap(m.group(1))
 
 
 def load_allowlist(root: Path):
@@ -159,12 +170,13 @@ def check_links(root: Path, allow: Allow):
         name = rel(top, path)
         text = path.read_text(encoding="utf-8", errors="replace")
         for n, raw in extract_links(text):
-            target = raw[1:-1].strip() if raw.startswith("<") else raw
+            target = raw
             if not target or EXTERNAL.match(target):
                 continue
             file_part, _, fragment = target.partition("#")
             file_part = file_part.split("?", 1)[0]
-            file_part = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), file_part)
+            file_part = unquote(file_part)
+            fragment = unquote(fragment)
             if file_part.startswith("/"):
                 dest = (top / file_part.lstrip("/")).resolve()
             elif file_part:
