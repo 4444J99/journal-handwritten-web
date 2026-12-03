@@ -362,6 +362,9 @@ class SessionRecord(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
             shutil.copytree(ROOT, repo, ignore=lambda d, names: [n for n in names if n in SKIP])
+            git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                            cwd=str(repo), capture_output=True, text=True)
+            git("init", "-q"); git("add", "-A"); git("commit", "-q", "-m", "base")
             posts = Path(tmp) / "posts"
             vf = fp.Inputs(ROOT, None).vf(PAGE)
             d = posts / DAY / vf
@@ -382,6 +385,11 @@ class SessionRecord(unittest.TestCase):
             adds = [ln for ln in second.stdout.splitlines() if ln.strip().startswith("git add ")]
             self.assertEqual(len(adds), 1, second.stdout)
             self.assertIn("release/facsimile/posted.json", adds[0].split())
+            # the record and README row are still uncommitted: the rerun stages them too, and the
+            # carried site change still needs its manifest refresh first
+            self.assertIn(f"docs/chats/{DAY}-release-day-run.md", adds[0].split())
+            self.assertIn("docs/chats/README.md", adds[0].split())
+            self.assertIn("python3 tools/check.py --write", second.stdout)
 
 
 if __name__ == "__main__":

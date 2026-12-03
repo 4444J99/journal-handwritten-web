@@ -300,6 +300,20 @@ def stale_site_files(files: list) -> list:
     return out
 
 
+def pending_in_git(paths: list) -> list:
+    """The `paths` git shows as modified or untracked: an earlier run's record and README row that
+    were written but not yet committed, so a rerun that changes nothing still stages them."""
+    try:
+        p = subprocess.run(["git", "status", "--porcelain", "--", *paths], capture_output=True, text=True,
+                           cwd=str(ROOT), timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if p.returncode != 0:
+        return []
+    dirty = {ln[3:].strip().strip('"') for ln in p.stdout.splitlines() if len(ln) > 3}
+    return [f for f in paths if f in dirty]
+
+
 def under(p, out_root: Path) -> str:
     """A package folder named relative to POSTS (never an absolute path)."""
     try:
@@ -610,7 +624,10 @@ def main(argv=None) -> int:
             if not a.write:
                 say("  " + "\n  ".join(rec["text"].rstrip("\n").split("\n")))
                 say(f"  README row: {rec['row']}")
+        mine = [f"{CHATS_REL}/{record_name(today)}", f"{CHATS_REL}/README.md"]
+        pend = [] if rec.get("error") or rec["skipped"] else pending_in_git(mine)
         to_add += rec.get("carried", []) + rec["changed"]
+        to_add += [f for f in pend if f not in to_add]
 
     if a.write:
         if to_add:
