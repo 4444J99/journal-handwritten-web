@@ -2,10 +2,15 @@
 """Integrity check for the repository.
 
 Verifies that every image the two pages ask for is present, and that every
-file still matches the checksum recorded in the manifest.
+file still matches the checksum recorded in the manifest, along with the
+repository's data, coordinate, map, prosody, pronunciation and doc checks.
 
-    python3 tools/check.py            # check references + checksums
-    python3 tools/check.py --write    # rewrite the manifest from the current tree
+    python3 tools/check.py                       # full run (mandatory gate before commit)
+    python3 tools/check.py --write               # rewrite the manifest from the current tree
+    python3 tools/check.py --list                # list checks and their declared inputs
+    python3 tools/check.py --only NAME[,NAME]    # run only the named check(s)
+    python3 tools/check.py --timings             # print elapsed seconds per check, slowest first
+    python3 tools/check.py --changed             # run checks whose inputs changed since merge base
 
 The manifest is sharded: one file per content file, at manifest/<path>.sha256,
 holding the single `sha256sum` line for that path (JHW #241). A change to one
@@ -13,13 +18,21 @@ content file therefore touches exactly one manifest shard, so two pull requests
 can only collide in the manifest where they already collide in the content.
 The legacy single file MANIFEST.sha256 must not exist; --write removes it.
 
+Selection, per-step timings and the --changed fast path were added for JHW #502.
+
 Exit status is non-zero on any missing file, any content file that is not in
 the manifest, any checksum mismatch, or any malformed, misplaced or stale shard.
+Exit status 2 is returned for invalid CLI arguments.
 """
+import argparse
+from dataclasses import dataclass
+import fnmatch
 import hashlib
 import json
 import re
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,11 +46,11 @@ PROJECT_RECORDS = ("docs/plan.md", "claude/plan.md", "docs/chats/README.md")
 MERGE_MARKER = re.compile(r"^(?:<{7}(?:\s|$)|\|{7}(?:\s|$)|>{7}(?:\s|$)|={7}$)")
 
 
-def record_conflicts():
+def record_conflicts(root: Path = ROOT):
     """Catch unresolved normal/diff3 markers in the shared integration records."""
     found = []
     for rel in PROJECT_RECORDS:
-        path = ROOT / rel
+        path = root / rel
         if path.is_file():
             for line_no, line in enumerate(path.read_text().splitlines(), 1):
                 if MERGE_MARKER.match(line):
@@ -118,22 +131,22 @@ def write_manifest(root: Path, rels) -> int:
     return len(wanted)
 
 
-def tracked_files():
+def tracked_files(root: Path = ROOT):
     for d in CONTENT_DIRS:
-        for p in sorted((ROOT / d).rglob("*")):
+        for p in sorted((root / d).rglob("*")):
             if p.is_file() and p.name not in IGNORED_NAMES:
-                yield p.relative_to(ROOT)
+                yield p.relative_to(root)
 
 
-def site_references():
+def site_references(root: Path = ROOT):
     """Files the merged piece (site/) loads, derived from site/data/j.json."""
-    data = json.loads((ROOT / "site/data/j.json").read_text())
+    data = json.loads((root / "site/data/j.json").read_text())
     refs = {"site/index.html", "site/data/j.json"}
     # JHW #29: the handwriting font is a separate cached file referenced from
     # @font-face, and the offline service worker is registered by the page.
     # Both are load-bearing, so derive them from the page instead of assuming
     # they exist in every tree that runs this check.
-    html = (ROOT / "site/index.html").read_text()
+    html = (root / "site/index.html").read_text()
     for block in re.finditer(r"@font-face\s*\{[^}]*\}", html):
         for url in re.findall(r"url\(\s*[\"']?([^\"')]+)[\"']?\s*\)", block.group(0)):
             if url.startswith(("data:", "http:", "https:", "/")):
@@ -172,9 +185,9 @@ def site_references():
     return refs
 
 
-def studio_references():
+def studio_references(root: Path = ROOT):
     """Files the review studio loads. Full scans and spreads are shared with site/."""
-    data = json.loads((ROOT / "studio/data/review.json").read_text())
+    data = json.loads((root / "studio/data/review.json").read_text())
     refs = {"studio/index.html", "studio/data/review.json"}
     for page in data["pages"]:
         refs.add(studio_source(page["img"]))
@@ -421,6 +434,12 @@ def verify_crops_manifest(root: Path) -> list[str]:
     return problems
 
 
+def _ensure_tools_path(root: Path) -> None:
+    tools_dir = str(root / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+
+
 def verify_variorum_coordinates(root: Path) -> list[str]:
     """Every version in source/canonical.json must yield an AST whose coordinates pass
     tools/validate_coord.py (JHW #198). Built without the optional NLP stack, so a bare
@@ -428,7 +447,7 @@ def verify_variorum_coordinates(root: Path) -> list[str]:
     canonical = root / "source" / "canonical.json"
     if not canonical.is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import variorum_ast
     import validate_coord
     data = json.loads(canonical.read_text())
@@ -451,7 +470,7 @@ def verify_translations(root: Path) -> list[str]:
     sidecar (site/data/translations.json) is generated from exactly them (JHW #227)."""
     if not (root / "tools" / "translations.py").is_file() or not (root / "source" / "canonical.json").is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import translations
     return translations.check_sidecar(root)
 
@@ -461,7 +480,7 @@ def verify_discourse(root: Path) -> list[str]:
     valid entries in source/discourse/, and no poem page references it (JHW #269)."""
     if not (root / "tools" / "discourse.py").is_file() or not (root / "source" / "discourse").is_dir():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import discourse
     return discourse.check(root)
 
@@ -471,7 +490,7 @@ def verify_dates(root: Path) -> list[str]:
     evidence: the set estimate, source/chronology.json and the confirmed witnesses (JHW #284)."""
     if not (root / "tools" / "date_range.py").is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import date_range
     return date_range.check(root)
 
@@ -481,7 +500,7 @@ def verify_witnesses(root: Path) -> list[str]:
     (site/data/witnesses.json) is generated from exactly its confirmed records (JHW #268)."""
     if not (root / "tools" / "witnesses.py").is_file() or not (root / "source" / "witnesses.json").is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import witnesses
     return witnesses.check(root)
 
@@ -491,7 +510,7 @@ def verify_corrections(root: Path) -> list[str]:
     data, card measurements, card index, editions and search index all show its readings (JHW #279)."""
     if not (root / "tools" / "corrections.py").is_file() or not (root / "source" / "canonical.json").is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import corrections
     return corrections.check(root)
 
@@ -501,7 +520,7 @@ def verify_uncertain_readings(root: Path) -> list[str]:
     [[?]] or [[? reading]] (docs/uncertain-readings.md, JHW #280)."""
     if not (root / "tools" / "uncertain_readings.py").is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import uncertain_readings
     return uncertain_readings.check(root)
 
@@ -510,7 +529,7 @@ def verify_notebook_map(root: Path) -> list[str]:
     """The notebook map (docs/notebooks/) equals a fresh build from the repository's records (JHW #285)."""
     if not (root / "tools" / "notebook_map.py").is_file() or not (root / "docs" / "notebooks").is_dir():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import notebook_map
     return notebook_map.check(root)
 
@@ -521,7 +540,7 @@ def verify_posting_log(root: Path) -> list[str]:
     rebuilt (JHW #250)."""
     if not (root / "tools" / "posting_log.py").is_file() or not (root / "source" / "canonical.json").is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import posting_log
     order = json.loads((root / "source" / "canonical.json").read_text(encoding="utf-8"))["order"]["pages"]
     try:
@@ -535,7 +554,7 @@ def verify_cadence(root: Path) -> list[str]:
     value null or every value present and valid (JHW #411)."""
     if not (root / "tools" / "facsimile_batch.py").is_file() or not (root / "release" / "facsimile").is_dir():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import facsimile_batch
     return facsimile_batch.check_record(root)
 
@@ -545,42 +564,33 @@ def verify_reader_judgements(root: Path) -> list[str]:
     pages, vocabulary and dates, and that the change only appended to origin/main's record."""
     if not (root / "tools" / "reader_judgements.py").is_file():
         return []
-    sys.path.insert(0, str(root / "tools"))
+    _ensure_tools_path(root)
     import reader_judgements
     return reader_judgements.check(root, report=lambda note: print(f"reader judgements: {note}"))
 
 
-def main() -> int:
-    conflicts = record_conflicts()
-    if conflicts:
-        for rel, line_no in conflicts:
-            print(f"CONFLICT {rel}:{line_no}")
-        print(f"{len(conflicts)} unresolved merge marker(s) in project records")
-        return 1
-    if "--write" in sys.argv:
-        n = write_manifest(ROOT, tracked_files())
-        print(f"wrote {n} entries to manifest/")
-        return 0
-
-    problems = 0
-    refs = site_references() | studio_references()
-    missing = sorted(r for r in refs if not (ROOT / r).is_file())
+def run_references(root: Path) -> int:
+    refs = site_references(root) | studio_references(root)
+    missing = sorted(r for r in refs if not (root / r).is_file())
     for r in missing:
         print(f"MISSING  {r}")
-    problems += len(missing)
     print(f"references: {len(refs)} checked, {len(missing)} missing")
+    return len(missing)
 
-    if LEGACY_MANIFEST.exists():
+
+def run_checksums(root: Path) -> int:
+    problems = 0
+    if (root / "MANIFEST.sha256").exists():
         print("LEGACY   MANIFEST.sha256  (the manifest is sharded under manifest/; run --write)")
         problems += 1
-    recorded, shard_problems = read_manifest(ROOT)
+    recorded, shard_problems = read_manifest(root)
     for p in shard_problems:
         print(p)
     problems += len(shard_problems)
     if recorded is not None:
-        current = {rel.as_posix() for rel in tracked_files()}
+        current = {rel.as_posix() for rel in tracked_files(root)}
         for rel, digest in recorded.items():
-            path = ROOT / rel
+            path = root / rel
             if not path.is_file():
                 print(f"GONE     {rel}")
                 problems += 1
@@ -594,152 +604,460 @@ def main() -> int:
         print(f"checksums: {len(recorded)} recorded")
     else:
         print("no manifest/ yet (run --write)")
+    return problems
 
-    image_problems = verify_images_manifest(ROOT)
+
+def run_image_tiers(root: Path) -> int:
+    image_problems = verify_images_manifest(root)
     for p in image_problems:
         print(f"IMAGES  {p}")
-    problems += len(image_problems)
     print(f"image tiers: {len(image_problems)} problem(s)")
+    return len(image_problems)
 
-    crop_problems = verify_crops_manifest(ROOT)
+
+def run_crop_tier(root: Path) -> int:
+    crop_problems = verify_crops_manifest(root)
     for p in crop_problems:
         print(f"CROPS   {p}")
-    problems += len(crop_problems)
     print(f"crop tier: {len(crop_problems)} problem(s)")
+    return len(crop_problems)
 
-    size_problems = verify_sizes_manifest(ROOT)
+
+def run_size_tier(root: Path) -> int:
+    size_problems = verify_sizes_manifest(root)
     for p in size_problems:
         print(f"SIZES   {p}")
-    problems += len(size_problems)
     print(f"size tier: {len(size_problems)} problem(s)")
+    return len(size_problems)
 
-    sys.path.insert(0, str(ROOT / "tools"))
+
+def run_silent_launches(root: Path) -> int:
+    _ensure_tools_path(root)
     from silent_launch_lint import scan  # no run may make a sound: every browser launch goes through the helper
-    bare = scan(ROOT)
+    bare = scan(root)
     for item in bare:
         print(f"BARE LAUNCH  {item}  (use tools/silent_browser.cjs: silentLaunch / silentChromeArgs)")
-    problems += len(bare)
     print(f"silent launches: {len(bare)} bare")
+    return len(bare)
 
-    coord_problems = verify_variorum_coordinates(ROOT)
+
+def run_variorum_coordinates(root: Path) -> int:
+    coord_problems = verify_variorum_coordinates(root)
     for p in coord_problems:
         print(f"COORDS  {p}")
-    problems += len(coord_problems)
     print(f"variorum coordinates: {len(coord_problems)} problem(s)")
+    return len(coord_problems)
 
-    translation_problems = verify_translations(ROOT)
+
+def run_translations(root: Path) -> int:
+    translation_problems = verify_translations(root)
     for p in translation_problems:
         print(f"TRANSL  {p}")
-    problems += len(translation_problems)
     print(f"translations: {len(translation_problems)} problem(s)")
+    return len(translation_problems)
 
-    discourse_problems = verify_discourse(ROOT)
+
+def run_discourse(root: Path) -> int:
+    discourse_problems = verify_discourse(root)
     for p in discourse_problems:
         print(f"DISCOURSE {p}")
-    problems += len(discourse_problems)
     print(f"discourse: {len(discourse_problems)} problem(s)")
+    return len(discourse_problems)
 
-    witness_problems = verify_witnesses(ROOT)
+
+def run_witnesses(root: Path) -> int:
+    witness_problems = verify_witnesses(root)
     for p in witness_problems:
         print(f"WITNESS {p}")
-    problems += len(witness_problems)
     print(f"witnesses: {len(witness_problems)} problem(s)")
+    return len(witness_problems)
 
-    correction_problems = verify_corrections(ROOT)
+
+def run_corrections(root: Path) -> int:
+    correction_problems = verify_corrections(root)
     for p in correction_problems:
         print(f"CORRECT {p}")
-    problems += len(correction_problems)
     print(f"corrections: {len(correction_problems)} problem(s)")
+    return len(correction_problems)
 
-    date_problems = verify_dates(ROOT)
+
+def run_date_ranges(root: Path) -> int:
+    date_problems = verify_dates(root)
     for p in date_problems:
         print(f"DATES   {p}")
-    problems += len(date_problems)
     print(f"date ranges: {len(date_problems)} problem(s)")
+    return len(date_problems)
 
-    mark_problems = verify_uncertain_readings(ROOT)
+
+def run_uncertain_readings(root: Path) -> int:
+    mark_problems = verify_uncertain_readings(root)
     for p in mark_problems:
         print(f"MARK    {p}")
-    problems += len(mark_problems)
     print(f"uncertain readings: {len(mark_problems)} problem(s)")
+    return len(mark_problems)
 
-    map_problems = verify_notebook_map(ROOT)
+
+def run_notebook_map(root: Path) -> int:
+    map_problems = verify_notebook_map(root)
     for p in map_problems:
         print(f"NBMAP   {p}")
-    problems += len(map_problems)
     print(f"notebook map: {len(map_problems)} problem(s)")
+    return len(map_problems)
 
-    log_problems = verify_posting_log(ROOT)
+
+def run_posting_log(root: Path) -> int:
+    log_problems = verify_posting_log(root)
     for p in log_problems:
         print(f"POSTLOG {p}")
-    problems += len(log_problems)
     print(f"posting log: {len(log_problems)} problem(s)")
+    return len(log_problems)
 
-    cadence_problems = verify_cadence(ROOT)
+
+def run_cadence(root: Path) -> int:
+    cadence_problems = verify_cadence(root)
     for p in cadence_problems:
         print(f"CADENCE {p}")
-    problems += len(cadence_problems)
     print(f"cadence: {len(cadence_problems)} problem(s)")
+    return len(cadence_problems)
 
-    reader_problems = verify_reader_judgements(ROOT)
+
+def run_reader_judgements(root: Path) -> int:
+    reader_problems = verify_reader_judgements(root)
     for p in reader_problems:
         print(f"READERS {p}")
-    problems += len(reader_problems)
     print(f"reader judgements: {len(reader_problems)} problem(s)")
+    return len(reader_problems)
 
+
+def run_prosody(root: Path) -> int:
     # the single source of every page's prosody (#256): present, well-formed, current.
     # A checkout without the canonical source (a scratch fixture) has no pages to measure.
     prosody_problems = []
-    if (ROOT / "source" / "canonical.json").is_file() and (ROOT / "tools" / "prosody.py").is_file():
+    if (root / "source" / "canonical.json").is_file() and (root / "tools" / "prosody.py").is_file():
+        _ensure_tools_path(root)
         import prosody
-        prosody_problems = prosody.run_check(ROOT)
+        prosody_problems = prosody.run_check(root)
     for p in prosody_problems:
         print(f"PROSODY {p}  (python3 tools/prosody.py write)")
-    problems += len(prosody_problems)
     print(f"prosody: {len(prosody_problems)} problem(s)")
+    return len(prosody_problems)
 
+
+def run_pronunciation(root: Path) -> int:
     # the voice-audio pronunciation summary (#35 Phase 3): present, well-formed, current with the
     # transcription and the author's pronunciations.
     pron_problems = []
-    if (ROOT / "source" / "canonical.json").is_file() and (ROOT / "tools" / "pronunciation.py").is_file():
+    if (root / "source" / "canonical.json").is_file() and (root / "tools" / "pronunciation.py").is_file():
+        _ensure_tools_path(root)
         import pronunciation
-        pron_problems = pronunciation.run_check(ROOT)
+        pron_problems = pronunciation.run_check(root)
     for p in pron_problems:
         print(f"PRONUNCIATION {p}  (python3 tools/pronunciation.py write)")
-    problems += len(pron_problems)
     print(f"pronunciation: {len(pron_problems)} problem(s)")
+    return len(pron_problems)
 
+
+def run_committee(root: Path) -> int:
     # the thesis committee (#203): eleven seats, their prompts, and any dossier's operator profile.
     committee_problems = []
-    if (ROOT / "tools" / "committee.py").is_file():
+    if (root / "tools" / "committee.py").is_file():
+        _ensure_tools_path(root)
         import committee
-        committee_problems = committee.run_check(ROOT)
+        committee_problems = committee.run_check(root)
     for p in committee_problems:
         print(f"COMMITTEE {p}  (python3 tools/committee.py check)")
-    problems += len(committee_problems)
     print(f"committee: {len(committee_problems)} problem(s)")
+    return len(committee_problems)
 
+
+def run_tools_index(root: Path) -> int:
     # the generated tools index (#500): docs/tools.md is fresh and every tool has a header.
     tools_problems = []
-    if (ROOT / "tools" / "tools_index.py").is_file():
+    if (root / "tools" / "tools_index.py").is_file():
+        _ensure_tools_path(root)
         import tools_index
-        tools_problems = tools_index.run_check(ROOT)
+        tools_problems = tools_index.run_check(root)
     for p in tools_problems:
         print(f"TOOLS {p}")
-    problems += len(tools_problems)
     print(f"tools index: {len(tools_problems)} problem(s)")
+    return len(tools_problems)
 
+
+def run_profile(root: Path) -> int:
     # the author's profile text (#454): a report of facts; it fails only on an Instagram limit
     # breach, a public-guard finding, or a file that cannot be read. No file: nothing to check.
     profile_problems, profile_notes = [], []
-    if (ROOT / "tools" / "profile_check.py").is_file():
+    if (root / "tools" / "profile_check.py").is_file():
+        _ensure_tools_path(root)
         import profile_check
-        profile_problems, profile_notes = profile_check.run_check(ROOT)
+        profile_problems, profile_notes = profile_check.run_check(root)
     for p in profile_problems:
         print(f"PROFILE {p}  (python3 tools/profile_check.py)")
-    problems += len(profile_problems)
     print(f"profile: {len(profile_problems)} problem(s)"
           + (" (no profile text yet)" if profile_notes == ["no profile text yet"] else ""))
+    return len(profile_problems)
+
+
+@dataclass(frozen=True)
+class CheckSpec:
+    name: str
+    run: object
+    inputs: tuple[str, ...]
+
+
+GLOBAL_INPUTS = ("tools/check.py",)
+
+CHECKS: tuple[CheckSpec, ...] = (
+    CheckSpec("references", run_references, ("site/", "studio/")),
+    CheckSpec("checksums", run_checksums, ("site/", "studio/", "manifest/", "MANIFEST.sha256")),
+    CheckSpec("image-tiers", run_image_tiers, ("images-manifest.json", "images/", "site/img/p/", "manifest/")),
+    CheckSpec("crop-tier", run_crop_tier, ("images-crops.json", "site/img/p/", "site/img/crop/")),
+    CheckSpec("size-tier", run_size_tier, ("images-sizes.json", "site/data/j.json", "site/img/p/", "site/img/p480/", "site/img/p800/")),
+    CheckSpec("silent-launches", run_silent_launches, ("*.py", "*.js", "*.mjs", "*.cjs", "*.ts")),
+    CheckSpec("variorum-coordinates", run_variorum_coordinates, ("source/canonical.json", "tools/variorum_ast.py", "tools/validate_coord.py")),
+    CheckSpec("translations", run_translations, ("source/canonical.json", "site/data/j.json", "source/translations/", "site/data/translations.json", "tools/translations.py")),
+    CheckSpec("discourse", run_discourse, ("source/canonical.json", "source/discourse/", "site/discourse/", "site/index.html", "site/edition/", "tools/discourse.py")),
+    CheckSpec("witnesses", run_witnesses, ("source/witnesses.json", "site/data/witnesses.json", "site/data/j.json", "tools/witnesses.py")),
+    CheckSpec(
+        "corrections",
+        run_corrections,
+        (
+            "source/corrections/", "source/canonical.json", "source/prosody/", "source/witnesses.json",
+            "source/chronology.json", "site/data/", "site/edition/", "site/img/", "studio/data/review.json",
+            "release/facsimile/", "release/public.json", "tools/corrections.py", "tools/source_foundation.py",
+            "tools/prosody.py", "tools/build_edition.py", "tools/search_index.py", "tools/card_fields.py",
+            "tools/date_range.py", "tools/witnesses.py", "tools/release_list.py", "tools/facsimile_gate.py",
+            "tools/facsimile_post.py", "tools/posting_log.py", "tools/permanent_ids.py", "tools/tag_set.py",
+            "tools/source_fingerprint.py", "tools/release_canonical.py", "tools/release_contract.py",
+        ),
+    ),
+    CheckSpec(
+        "date-ranges",
+        run_date_ranges,
+        (
+            "site/data/dates.json", "site/data/j.json", "release/facsimile/set-C.json",
+            "source/chronology.json", "source/witnesses.json", "tools/date_range.py",
+            "tools/card_fields.py", "tools/witnesses.py",
+        ),
+    ),
+    CheckSpec("uncertain-readings", run_uncertain_readings, ("source/canonical.json", "studio/data/review.json", "site/data/j.json", "tools/uncertain_readings.py")),
+    CheckSpec(
+        "notebook-map",
+        run_notebook_map,
+        (
+            "docs/notebooks/", "release/facsimile/", "release/public.json", "source/canonical.json",
+            "studio/data/review.json", "site/data/ids.json", "site/data/pools.json", "site/data/cards.json",
+            "site/img/p/", "site/img/m/", "tools/notebook_map.py", "tools/facsimile_gate.py",
+            "tools/prosody.py", "tools/release_list.py",
+        ),
+    ),
+    CheckSpec("posting-log", run_posting_log, ("release/facsimile/posted.json", "release/posts/", "source/canonical.json", "tools/posting_log.py", "tools/release_list.py")),
+    CheckSpec("cadence", run_cadence, ("release/facsimile/cadence.json", "tools/facsimile_batch.py")),
+    CheckSpec("reader-judgements", run_reader_judgements, ("release/facsimile/reader-judgements.json", "schemas/reader-judgements.schema.json", "source/canonical.json", "tools/reader_judgements.py", "tools/card_fields.py")),
+    CheckSpec("prosody", run_prosody, ("source/canonical.json", "source/prosody/", "tools/prosody.py")),
+    CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
+    CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
+    CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
+    CheckSpec(
+        "profile",
+        run_profile,
+        (
+            "release/profile/", "README.md", "source/canonical.json", "site/data/j.json",
+            "studio/data/review.json", "release/public.json", "release/facsimile/posted.json",
+            "tools/profile_check.py", "tools/public_guard.py", "tools/feeds.py",
+            "tools/facsimile_gate.py", "tools/match_witnesses.py",
+        ),
+    ),
+)
+CHECKS_BY_NAME = {c.name: c for c in CHECKS}
+
+
+def _normalize_rel(path: str) -> str:
+    rel = path.replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    return rel.lstrip("/")
+
+
+def input_matches(path: str, pattern: str) -> bool:
+    """True when relative repository path `path` matches declared input `pattern`."""
+    rel = _normalize_rel(path)
+    if not rel:
+        return False
+    if pattern == "*":
+        return True
+    if pattern.endswith("/"):
+        return rel.startswith(pattern)
+    if pattern.startswith("*."):
+        return rel.endswith(pattern[1:])
+    if "*" in pattern or "?" in pattern or "[" in pattern:
+        return fnmatch.fnmatchcase(rel, pattern)
+    return rel == pattern
+
+
+def select_changed_checks(changed_paths, checks=CHECKS) -> list[CheckSpec]:
+    """Checks whose declared inputs intersect `changed_paths` (all checks on GLOBAL_INPUTS)."""
+    normalized = [_normalize_rel(p) for p in changed_paths if _normalize_rel(p)]
+    if any(input_matches(p, pat) for p in normalized for pat in GLOBAL_INPUTS):
+        return list(checks)
+    return [
+        c for c in checks
+        if any(input_matches(p, pat) for p in normalized for pat in c.inputs)
+    ]
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+
+
+def changed_files_against_merge_base(root: Path, base_ref: str | None = None) -> tuple[list[str] | None, str]:
+    """Return (changed_paths, base_label) from `git diff --name-only` vs merge base plus untracked files.
+
+    Returns (None, reason) when git or a merge base is unavailable (caller fails safe by running all checks).
+    Raises ValueError when an explicit `base_ref` is invalid.
+    """
+    try:
+        if base_ref is not None:
+            r = _git(root, "merge-base", "HEAD", base_ref)
+            if r.returncode == 0 and r.stdout.strip():
+                base_sha = r.stdout.decode("utf-8", "replace").strip()
+                label = f"merge-base with {base_ref}"
+            else:
+                r2 = _git(root, "rev-parse", "--verify", "--quiet", base_ref + "^{commit}")
+                if r2.returncode == 0 and r2.stdout.strip():
+                    base_sha = r2.stdout.decode("utf-8", "replace").strip()
+                    label = base_ref
+                else:
+                    raise ValueError(f"base {base_ref!r} is not a valid commit")
+        else:
+            base_sha = None
+            label = ""
+            for ref in ("origin/main", "main"):
+                r = _git(root, "merge-base", "HEAD", ref)
+                if r.returncode == 0 and r.stdout.strip():
+                    base_sha = r.stdout.decode("utf-8", "replace").strip()
+                    label = f"merge-base with {ref}"
+                    break
+            if base_sha is None:
+                r = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+                if r.returncode == 0 and r.stdout.strip():
+                    base_sha = r.stdout.decode("utf-8", "replace").strip()
+                    label = "HEAD"
+                else:
+                    return None, "git merge base unavailable"
+
+        diff = _git(root, "diff", "--name-only", "--no-renames", "-z", base_sha)
+        if diff.returncode != 0:
+            err = diff.stderr.decode("utf-8", "replace").strip() or f"exit {diff.returncode}"
+            return None, f"git diff failed ({err})"
+        paths = {p for p in diff.stdout.decode("utf-8", "replace").split("\0") if p}
+
+        untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+        if untracked.returncode == 0:
+            paths.update(p for p in untracked.stdout.decode("utf-8", "replace").split("\0") if p)
+        return sorted(paths), label
+    except (OSError, subprocess.SubprocessError) as e:
+        if base_ref is not None:
+            raise ValueError(f"cannot resolve base {base_ref!r}: {e}") from e
+        return None, f"git unavailable ({e})"
+
+
+def _parse_only_names(values: list[str]) -> list[str]:
+    names = []
+    for raw in values:
+        for part in raw.split(","):
+            name = part.strip()
+            if not name:
+                raise ValueError("empty check name in --only")
+            if name not in CHECKS_BY_NAME:
+                valid = ", ".join(c.name for c in CHECKS)
+                raise ValueError(f"unknown check {name!r}; valid checks (see --list): {valid}")
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--write", action="store_true", help="rewrite manifest/ shards from the current tree")
+    ap.add_argument("--list", action="store_true", help="list available checks and their declared inputs")
+    ap.add_argument("--only", action="append", default=[], metavar="NAME[,NAME]",
+                    help="run only the named check(s) (comma-separated or repeatable)")
+    ap.add_argument("--timings", action="store_true", help="print elapsed seconds per check, slowest first")
+    ap.add_argument("--changed", action="store_true",
+                    help="run only checks whose declared inputs changed since the git merge base")
+    ap.add_argument("--base", default=None, metavar="REF",
+                    help="git ref to compare against with --changed (default: origin/main, else main)")
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as e:
+        return 0 if e.code == 0 else 2
+
+    if args.write and (args.list or args.only or args.changed or args.timings or args.base is not None):
+        print("--write cannot be combined with --list, --only, --changed, --timings or --base", file=sys.stderr)
+        return 2
+    if args.list and (args.only or args.changed or args.timings or args.base is not None):
+        print("--list cannot be combined with --only, --changed, --timings or --base", file=sys.stderr)
+        return 2
+    if args.base is not None and not args.changed:
+        print("--base requires --changed", file=sys.stderr)
+        return 2
+
+    try:
+        only_names = _parse_only_names(args.only) if args.only else None
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+    if args.list:
+        for c in CHECKS:
+            print(f"{c.name:<22} {', '.join(c.inputs)}")
+        return 0
+
+    conflicts = record_conflicts(ROOT)
+    if conflicts:
+        for rel, line_no in conflicts:
+            print(f"CONFLICT {rel}:{line_no}")
+        print(f"{len(conflicts)} unresolved merge marker(s) in project records")
+        return 1
+    if args.write:
+        n = write_manifest(ROOT, tracked_files(ROOT))
+        print(f"wrote {n} entries to manifest/")
+        return 0
+
+    selected = list(CHECKS)
+    if args.changed:
+        try:
+            changed, label = changed_files_against_merge_base(ROOT, args.base)
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        if changed is None:
+            print(f"changed: {label}; running all {len(CHECKS)} check(s)")
+        else:
+            selected = select_changed_checks(changed, selected)
+            if selected:
+                print(f"changed: {len(changed)} file(s) changed since {label}; "
+                      f"running {len(selected)} of {len(CHECKS)} check(s): {', '.join(c.name for c in selected)}")
+            else:
+                print(f"changed: {len(changed)} file(s) changed since {label}; 0 check(s) selected")
+
+    if only_names is not None:
+        only_set = set(only_names)
+        selected = [c for c in selected if c.name in only_set]
+
+    problems = 0
+    timings = []
+    for spec in selected:
+        t0 = time.monotonic()
+        problems += spec.run(ROOT)
+        timings.append((time.monotonic() - t0, spec.name))
+
+    if args.timings:
+        print("timings (slowest first):")
+        for secs, name in sorted(timings, key=lambda item: (-item[0], item[1])):
+            print(f"  {secs:7.3f}s  {name}")
+        print(f"total: {sum(s for s, _ in timings):.3f}s ({len(timings)} check(s))")
 
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
