@@ -53,6 +53,8 @@ jobs:
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only node-tests
 
   studio-cf-py:
@@ -93,6 +95,8 @@ jobs:
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only studio-cf-node
 
   release-gate:
@@ -131,6 +135,8 @@ jobs:
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only phone-viewports
 
   speed-budget:
@@ -153,4 +159,6 @@ jobs:
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only speed-budget
