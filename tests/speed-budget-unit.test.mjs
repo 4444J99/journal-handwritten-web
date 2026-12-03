@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { failures } from "../tools/perf_reader.mjs";
+import { failures, byteBreakdown } from "../tools/perf_reader.mjs";
 import { validateBudget, compare, table, loadBudget, BudgetError, METRICS, SCENARIOS, BUDGET_FILE, resolveExecutable, pythonBin } from "../tools/speed_budget.mjs";
 
 const limits = over => Object.fromEntries(Object.keys(METRICS).map(m => [m, 100, ...[]]).map(([m, v]) => [m, over?.[m] ?? v]));
@@ -117,4 +117,20 @@ test("a failed request is a network failure or an HTTP error, not the browser's 
     { path: "/img/a.jpg", error: "HTTP 500" },
     { path: "/favicon.ico", error: "HTTP 404" },  // asked for by the page itself: counted
   ]);
+});
+
+test("the byte breakdown by kind adds up to the total, partial transfers included", () => {
+  const reqs = [
+    { url: "http://x/index.html", mime: "text/html", bytes: 100, done: true },
+    { url: "http://x/img/p/a.jpg", mime: "image/jpeg", bytes: 400, done: true },
+    // an image that received bytes and then failed: counted in the total and so under its kind
+    { url: "http://x/img/p/b.jpg", bytes: 250, done: true, failed: "net::ERR_ABORTED" },
+    // still open when measured: its bytes so far count too
+    { url: "http://x/data/j.json", mime: "application/json", bytes: 30, done: false },
+    { url: "http://x/never.js", bytes: 0, done: false },
+  ];
+  const { received, byKind } = byteBreakdown(reqs);
+  assert.equal(received, 780);
+  assert.deepEqual(byKind, { document: 100, image: 650, data: 30 });
+  assert.equal(Object.values(byKind).reduce((a, b) => a + b, 0), received);
 });

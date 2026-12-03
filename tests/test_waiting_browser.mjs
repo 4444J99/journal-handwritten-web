@@ -82,7 +82,7 @@ function serve(fixture, reviewFixture = null) {
   return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
 }
 
-async function openWaiting(t, { fixture = FIXTURE, reviewFixture = null, viewport = { width: 1100, height: 900 } } = {}) {
+async function openWaiting(t, { fixture = FIXTURE, reviewFixture = null, viewport = { width: 1100, height: 900 }, before = null } = {}) {
   const server = await serve(fixture, reviewFixture);
   const ctx = await browser.newContext({ viewport });
   t.after(async () => { await ctx.close(); server.close(); });
@@ -90,6 +90,7 @@ async function openWaiting(t, { fixture = FIXTURE, reviewFixture = null, viewpor
   await ctx.route('**/*', route => (route.request().url().startsWith(base) ? route.continue() : route.abort()));
   await ctx.addInitScript(() => { try { localStorage.clear(); } catch (e) { /* none */ } });
   await ctx.addInitScript(FAKE);
+  if (before) await before(ctx);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, [], 'no uncaught page errors'));
@@ -282,5 +283,23 @@ test('a refresh or a filter press keeps keyboard focus on the same Waiting contr
   await filter.focus();
   await page.keyboard.press('Enter');
   assert.deepEqual(await focused(), { item: null, filter: key, text: await page.locator(`.wl-filter [data-filter="${key}"]`).textContent() });
+  assert.equal(await writes(page), 0);
+});
+
+test('a refresh during the first Waiting load waits on that load instead of fetching again', { skip, timeout: 60000 }, async t => {
+  let fetches = 0;
+  const page = await openWaiting(t, { before: ctx => ctx.route('**/data/waiting.json', async route => {
+    // The first fetch is slow and succeeds; any second fetch would fail and, before the fix, replace the data with an error.
+    if (++fetches === 1) { await new Promise(r => setTimeout(r, 800)); return route.fulfill({ contentType: 'application/json', body: JSON.stringify(FIXTURE) }); }
+    return route.fulfill({ status: 500, body: '' });
+  }) });
+  await page.locator('#v-waiting .empty-note').waitFor(); // still loading
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__refire()); await page.waitForTimeout(50); }
+  await page.locator('#wl-sum').waitFor();
+  await page.evaluate(() => window.__refire());
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#v-waiting .err').count(), 0, 'no load error replaces the loaded data');
+  assert.equal(await page.locator('#wl-sum').textContent(), '5 waiting in 3 records · 3 in the Studio');
+  assert.equal(fetches, 1, 'one fetch of data/waiting.json');
   assert.equal(await writes(page), 0);
 });

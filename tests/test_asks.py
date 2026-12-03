@@ -65,6 +65,23 @@ class ParseLists(unittest.TestCase):
         self.assertEqual([i["ask"] for i in got], ["Choose the release date", "Sign the deposit"])
         self.assertTrue(all(i["waiting_section"] for i in got))
 
+    def test_ledger_heading_that_needs_the_author_keeps_following_items_waiting(self):
+        body = ("**Ledger needs the author**\n\n"
+                "- Choose the release date.\n"
+                "- Sign the deposit.\n")
+        got = asks.parse_ledger(body)
+        self.assertEqual([i["ask"] for i in got], ["Choose the release date", "Sign the deposit"])
+        self.assertTrue(all(i["waiting_section"] for i in got))
+
+    def test_a_settled_note_under_a_waiting_heading_is_done_not_waiting(self):
+        body = ("**Needs the author's own hand**\n"
+                "- Test the merged piece on a real iPhone.\n"
+                "- Name candidates were settled later (`vers.forms`); nothing is left here.\n")
+        got = asks.parse_ledger(body)
+        self.assertEqual([i["waiting_section"] for i in got], [True, False])
+        self.assertEqual(asks.classify(got[1]["state"]), ("done", False))
+        self.assertEqual(asks.classify(got[0]["state"]), ("waiting", True))
+
     def test_ledger_heading_keeps_numbered_asks_in_ask_context(self):
         body = "## Ledger: worker run, 2026-12-01\n\n1. Build the index: **done.**\n"
         self.assertEqual([i["ask"] for i in asks.parse_ledger(body)], ["Build the index"])
@@ -130,6 +147,16 @@ class States(unittest.TestCase):
         }
         for text, want in cases.items():
             self.assertEqual(asks.classify(text), want, text)
+
+    def test_a_part_done_for_one_thing_is_partly_built_and_the_rest_waits(self):
+        # "settle the name, handles and domain": only the name is settled; the domain is still his
+        state = "**Done for the name.** `versforms` / `vers.forms` (#75). Any domain purchase is his, and the no-spending rule applies."
+        self.assertEqual(asks.classify(state), ("partly built", True))
+        self.assertEqual(asks.need_text(asks.strip_md(state)), "Any domain purchase is his, and the no-spending rule applies")
+
+    def test_a_suggestion_not_adopted_stays_open(self):
+        self.assertEqual(asks.classify("**Not adopted, by design.** `docs/plan.md` records it as proposed."), ("open", False))
+        self.assertEqual(asks.classify("Claude's suggestion, not adopted. Choosing outlets is his."), ("open", True))
 
     def test_need_text_keeps_the_hand_that_closes_the_clause(self):
         self.assertEqual(asks.need_text("Done: `docs/x.md`. Waiting on the author: the runs need the author's hand."),

@@ -74,6 +74,10 @@ class Parsing(unittest.TestCase):
     def test_a_separate_negative_clause_keeps_the_request_after_the_marker(self):
         got = aw.items_from_text("- No further code changes are needed; waiting for the author: choose the date")
         self.assertEqual([i["needed"] for i in got], ["choose the date"])
+        for text in ("No further code changes are needed, but the release is waiting for the author: choose the date.",
+                     "Nothing else changes in the code, though the release waits on the author: choose the date."):
+            got = aw.items_from_text("- " + text)
+            self.assertEqual([i["needed"] for i in got], ["choose the date."], text)
 
     def test_a_negated_bullet_under_a_waiting_heading_is_not_waiting(self):
         heads = re.compile(r"needs the author", re.I)

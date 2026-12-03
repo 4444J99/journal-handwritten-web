@@ -1,6 +1,6 @@
 # PR #482: CodeRabbit review round
 
-Scheduled cloud worker (Claude). Review round on pull request #482 (issue #471), head `f627528`, answering the 11 inline CodeRabbit findings.
+Scheduled worker review rounds on pull request #482 (issues #471 and #486), answering the CodeRabbit and Codex findings.
 
 ## Produced
 
@@ -12,6 +12,7 @@ Scheduled cloud worker (Claude). Review round on pull request #482 (issue #471),
 - `studio/publish-compiler.mjs` and `studio-cf/lib/publish-browser.js`: a selected page needs `img/p/<id>.jpg`; `i`, `m`, `p480`, `p800` stay optional.
 - `studio/index.html`: a Waiting-view rebuild (refresh or filter press) puts keyboard focus back on the matching control.
 - Regression tests in `tests/test_asks.py`, `tests/test_author_waiting.py`, `tests/test_facsimile_batch.py`, `tests/test_waiting_browser.mjs`, `studio-cf/tests/prerender-release.unit.test.mjs`.
+- Follow-up for #486: ledger headings that need the author retain that context for the following list, not only inline entries; standalone scan thumbnails fall back from optional `img/m` files to the required `img/p` file. Regression coverage records both cases.
 
 ## Author decisions
 
@@ -23,4 +24,4 @@ Scheduled cloud worker (Claude). Review round on pull request #482 (issue #471),
 
 ## Status
 
-Fixes pushed to the PR branch; awaiting cross-vendor review.
+Issue #486 follow-up fixes were not pushed to #482's branch. They went to a new pull request, #490, which carries all of #482 plus these fixes. The review findings on #490 are handled in `2026-12-02-fix-pr-490-review.md` (issue #491). The two-layer thumbnail fallback described above fetched both images; it was replaced there.

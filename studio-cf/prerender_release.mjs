@@ -24,9 +24,10 @@ import {buildCandidate, canonical, digest, encode, hasNameLeak, hasByteNameLeak}
 // Pages limits: 20,000 files per deployment, 25 MiB per file, 100 rules in _headers.
 export const LIMITS = {files: 20000, fileBytes: 25 * 1024 * 1024, headerRules: 100};
 
-const SAFE_PATH = /^(?:index\.html|data\/j\.json|reader-(?:features|packages)\.js|img\/[a-z]\/[A-Za-z0-9_.-]+\.jpg)$/;
+// The same paths the R2 reader serves (lib/public-reader.js PATH).
+const SAFE_PATH = /^(?:index\.html|data\/(?:j|cards)\.json|reader-(?:features|packages)\.js|reader-facsimile\.mjs|img\/[a-z]\/[A-Za-z0-9_.-]+\.jpg)$/;
 // What Pages infers from the extension. A file whose real type differs needs a Content-Type rule.
-const INFERRED = {'.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.jpg': 'image/jpeg'};
+const INFERRED = {'.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.mjs': 'text/javascript', '.jpg': 'image/jpeg'};
 const baseType = t => String(t || '').split(';')[0].trim().toLowerCase();
 const BASE_HEADERS = {
   'X-Robots-Tag': 'noindex',

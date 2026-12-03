@@ -10,9 +10,10 @@ Runs the steps of docs/release-daily.md in their order, so that none is skipped 
   2. queue            today's queue (tools/facsimile_post.py queue --start D --per-day N --count 16
                       --db EXPORT --out-root POSTS --json POSTS/queue-D.json). Without --db the
                       lighter gate cannot pass, so the step is not run and nothing is slated.
-  3. edition and map  when step 1 changed posted.json: tools/build_edition.py and
-                      tools/notebook_map.py, --check then --write (the edition cards and the map
-                      read posted.json). Otherwise both are only checked.
+  3. edition and map  when step 1 changed posted.json: tools/build_edition.py,
+                      tools/search_index.py and tools/notebook_map.py, --check then --write (the
+                      edition cards, the reader's search index of posted cards and the map read
+                      posted.json). Otherwise all three are only checked.
   4. posting log      tools/facsimile_post.py check --out-root POSTS --per-day N
   5. hand-off batch   tools/facsimile_batch.py check, for each POSTS/batch-* folder that exists
 
@@ -58,6 +59,7 @@ COUNT = 16                                   # docs/release-daily.md, step 2
 POSTED_REL = "release/facsimile/posted.json"
 EDITION_REL = "site/edition"
 CARDS_REL = "site/data/cards.json"
+SEARCH_REL = "site/data/search.json"
 MAP_REL = "docs/notebooks"
 
 
@@ -120,11 +122,13 @@ def text_files(folder: Path, suffix: str) -> dict:
     return {p.name: p.read_bytes() for p in sorted(folder.iterdir()) if p.is_file() and p.suffix == suffix}
 
 
-def snapshot(edition: Path, cards: Path, notebooks: Path) -> dict:
+def snapshot(edition: Path, cards: Path, notebooks: Path, search: Path) -> dict:
     """{repository path: bytes} for the files step 3 manages."""
     out = {f"{EDITION_REL}/{n}": b for n, b in text_files(edition, ".html").items()}
     if cards.is_file():
         out[CARDS_REL] = cards.read_bytes()
+    if search.is_file():
+        out[SEARCH_REL] = search.read_bytes()
     out.update({f"{MAP_REL}/{n}": b for n, b in text_files(notebooks, ".md").items()})
     return out
 
@@ -181,11 +185,13 @@ def step_queue(today: str, per_day: int, db, out_root: Path, write: bool, scratc
 
 def step_refresh(changed: bool, write: bool, scratch: Path, posted_after: Path) -> dict:
     """Step 3. Returns {"changed": [paths], "stale": [names], "errors": [..]}."""
-    edition, cards, notebooks = ROOT / EDITION_REL, ROOT / CARDS_REL, ROOT / MAP_REL
-    before = snapshot(edition, cards, notebooks)
+    edition, cards, notebooks, search = ROOT / EDITION_REL, ROOT / CARDS_REL, ROOT / MAP_REL, ROOT / SEARCH_REL
+    before = snapshot(edition, cards, notebooks, search)
     res = {"refreshed": changed, "changed": [], "stale": [], "errors": []}
+    # the search index reads the edition cards, so it is built after them
+    tools = (("build_edition.py", "edition"), ("search_index.py", "search index"), ("notebook_map.py", "notebook map"))
     if not changed:
-        for script, name in (("build_edition.py", "edition"), ("notebook_map.py", "notebook map")):
+        for script, name in tools:
             proc = run_tool(script, "--check")
             if proc.returncode == 1:
                 res["stale"].append(name)
@@ -193,23 +199,24 @@ def step_refresh(changed: bool, write: bool, scratch: Path, posted_after: Path) 
                 res["errors"].append(f"{name}: {tail(proc)}")
         return res
     if write:
-        for script, name in (("build_edition.py", "edition"), ("notebook_map.py", "notebook map")):
+        for script, name in tools:
             proc = run_tool(script, "--check")
             if proc.returncode == 1:
                 proc = run_tool(script, "--write")
             if proc.returncode != 0:
                 res["errors"].append(f"{name}: {tail(proc)}")
-        res["changed"] = differ(before, snapshot(edition, cards, notebooks))
+        res["changed"] = differ(before, snapshot(edition, cards, notebooks, search))
         return res
     # dry run: build into scratch folders from a view of the repository with the new posted.json
     view = shadow(ROOT, scratch / "refresh", {POSTED_REL: posted_after, CARDS_REL: cards})
-    ed_out, nb_out = scratch / "edition", scratch / "notebooks"
+    ed_out, nb_out, search_out = scratch / "edition", scratch / "notebooks", scratch / "search.json"
     for script, name, extra in (("build_edition.py", "edition", ("--out", ed_out, "--cards", view / CARDS_REL)),
+                                ("search_index.py", "search index", ("--write", "--out", search_out)),
                                 ("notebook_map.py", "notebook map", ("--out", nb_out))):
         proc = run_tool(script, "--root", view, *extra)
         if proc.returncode != 0:
             res["errors"].append(f"{name}: {tail(proc)}")
-    res["changed"] = differ(before, snapshot(ed_out, view / CARDS_REL, nb_out))
+    res["changed"] = differ(before, snapshot(ed_out, view / CARDS_REL, nb_out, search_out))
     return res
 
 
@@ -308,7 +315,7 @@ def main(argv=None) -> int:
             held = [(s["id"], s["page"], s["reason"]) for s in q["skipped"]]
             held += [(s["id"], s["page"], f"withdrawn since {s['since']}") for s in q["withdrawn"]]
 
-        say("\n3 edition and notebook map")
+        say("\n3 edition, search index and notebook map")
         ref = step_refresh(posted_changed, a.write, scratch, posted_after)
         if ref["refreshed"]:
             say(f"  posted.json {'changed' if a.write else 'would change'}: refresh")
@@ -322,7 +329,7 @@ def main(argv=None) -> int:
                 say(f"  stale  {name} (not refreshed by this run)")
                 failing.append(f"{name}: stale (run its --write)")
             if not ref["stale"] and not ref["errors"]:
-                say("  edition and notebook map up to date")
+                say("  edition, search index and notebook map up to date")
         for e in ref["errors"]:
             say(f"  refused  {e}")
             failing.append(e)

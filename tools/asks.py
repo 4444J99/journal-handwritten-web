@@ -147,6 +147,8 @@ WAIT_RE = re.compile(
     r"|needs a person|only the author|is the author's|are the author's|go-ahead is the author's"
     r"|his (?:call|decision|choice|go-ahead|answer|job)\b|left open|left to (?:him|the author)"
     r"|what remains is his"
+    # "... is his." closing a clause ("Any domain purchase is his."): that part is left to the author
+    r"|\b(?:is|are) his(?=\s*(?:[.;,)]|$))"
     # "his hand" as a label of its own ("His hand.", "...on his machine: his hand") says the author must act;
     # inside a sentence ("Done. He wrote the dedication in his hand.") it describes finished work
     r"|(?:^|(?<=[:;.—–(])\s*)his hand\b(?=\s*(?:[.;,)]|$))",
@@ -155,7 +157,8 @@ SUPERSEDED_RE = re.compile(r"superseded|overtaken|replaced by|blocked by a newer
 BUILT_RE = re.compile(r"built in this run|built today|this run built|added in this run|built here in this run"
                       r"|filled in this run|built,? with one gap filled in this run", re.I)
 PARTLY_RE = re.compile(r"partly built|partly done|\bpartial\b|built as far as|scaffold (?:here )?(?:is )?done|tooling done"
-                       r"|delineation done|round 1 is built|scans done|done for scans|done \(code\)", re.I)
+                       r"|delineation done|round 1 is built|scans done|done for scans|done \(code\)"
+                       r"|done for (?:the|its) \w+", re.I)  # "Done for the name." (handles and domain still open)
 NOT_BUILT_RE = re.compile(r"\bnot built\b|\bnot yet built\b|\bmissing\b|\bnot started\b|nothing (?:was )?built", re.I)
 DONE_RE = re.compile(r"\b(?:done|held|recorded|delivered|answered|built|merged|in place|nothing to build"
                      r"|no build needed|covered|exists|enforced|decided since|answered in the chat)\b", re.I)
@@ -171,6 +174,7 @@ SUGGESTION_RE = re.compile(r"suggest|claude|plan item|offered|assistant", re.I)
 TABLE_HEAD_RE = re.compile(r"\bask|item|suggestion|decision", re.I)
 SUGGESTION_LEAD_RE = re.compile(r"^\(?(?:claude(?: suggestion)?|suggestion|plan)\b", re.I)
 NOT_AN_ASK_RE = re.compile(r"^(?:no (?:other )?(?:author )?(?:decisions?|asks?)\b|nothing (?:else|was)\b)", re.I)
+NOTHING_LEFT_RE = re.compile(r"\bnothing (?:else )?(?:is |was )?(?:left|remains?|outstanding)\b|\bnothing (?:more )?to do\b", re.I)
 LIST_RE = re.compile(r"^(?:\d+[.)]|[-*])\s+(.*)$")
 BOLD_HEAD_RE = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$")
 SEP_RE = re.compile(r"^\|?\s*:?-{2,}")
@@ -305,7 +309,11 @@ def parse_ledger(body):
             origin = "suggestion" if kind == "suggestion" else "author"
             if SUGGESTION_LEAD_RE.match(strip_md(text)):
                 origin = "suggestion"
-            if kind == "waiting":
+            if kind == "waiting" and NOTHING_LEFT_RE.search(strip_md(text)):
+                # a note in the list that its own item is settled ("... settled later; nothing is left here")
+                current = {"ask": clean_ask(text), "state": "Done: " + strip_md(text), "origin": origin,
+                           "waiting_section": False}
+            elif kind == "waiting":
                 current = {"ask": clean_ask(text), "state": "Needs the author: " + strip_md(text),
                            "origin": origin, "waiting_section": True}
             else:
@@ -333,7 +341,7 @@ def parse_ledger(body):
                     if part:
                         items.append({"ask": clean_ask(part), "state": "Needs the author: " + strip_md(part),
                                       "origin": "author", "waiting_section": True})
-            if re.match(r"ledger\b", strip_md(text), re.I):
+            if kind != "waiting" and re.match(r"ledger\b", strip_md(text), re.I):
                 kind = "ask"  # the items under a ledger heading are its asks; its inline entries are kept above
         i += 1
     flush()
@@ -412,6 +420,8 @@ def classify(state):
         return "partly built", waiting
     if NOT_BUILT_RE.search(lead):
         return "not built", waiting
+    if re.search(r"\bnot adopted\b", lead, re.I):  # a suggestion the author did not take up stays open
+        return "open", waiting
     if re.match(r"^[\W_]*(?:needs?|waiting|still|left open|open)\b", lead, re.I):
         return "waiting", True
     if DONE_RE.search(lead):

@@ -2752,8 +2752,16 @@ function updateVerify() {
 // only takes the author to the place where the thing is done.
 let WL = null, WL_DATA = null, WL_ERR = '';
 const WF = { filter: LS.get('wfilter', 'all') };
-async function loadWaiting() {
-  if (WL && (WL_DATA || WL_ERR)) return;
+// One load at a time: a refresh that lands while the first load is still out
+// waits on that same load instead of starting a second fetch (whose late
+// failure could otherwise replace data that had already arrived).
+let WL_LOADING = null;
+function loadWaiting() {
+  if (WL_DATA || WL_ERR) return Promise.resolve();
+  if (!WL_LOADING) WL_LOADING = loadWaitingOnce().finally(() => { WL_LOADING = null; });
+  return WL_LOADING;
+}
+async function loadWaitingOnce() {
   try { WL = await import('./waiting-list.mjs'); } catch (e) { WL_ERR = 'Could not load waiting-list.mjs'; return; }
   try {
     const r = await fetch('data/waiting.json');
