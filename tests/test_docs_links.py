@@ -122,6 +122,34 @@ class Links(unittest.TestCase):
         write(self.root, "README.md", "# Top\n\n[g](docs/guide\\(draft\\).md) [h](docs/guide(draft).md)\n")
         self.assertEqual(check(self.root), [])
 
+    def test_indented_code_block_is_code_but_list_continuation_is_not(self):
+        write(self.root, "docs/guide.md", "# Guide\n\n## Setup steps\n\nText:\n\n    [example](missing.md)\n")
+        self.assertEqual(check(self.root), [])
+        write(self.root, "docs/guide.md", "# Guide\n\n## Setup steps\n\n1. item\n\n    [real](missing.md)\n")
+        self.assertEqual(len(check(self.root)), 1)
+
+    def test_html_comment_is_not_a_link_and_keeps_line_numbers(self):
+        write(self.root, "docs/guide.md",
+              "# Guide\n\n## Setup steps\n\n<!-- [old](removed.md)\nstill [old](gone.md) -->\n\n[x](nope.md)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("docs/guide.md:8", problems[0])
+
+    def test_image_nested_in_a_link_is_checked(self):
+        write(self.root, "docs/guide.md",
+              "# Guide\n\n## Setup steps\n\n[![Preview](missing.png)](https://example.com/full)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("missing.png", problems[0])
+        self.assertIn("docs/guide.md:5", problems[0])
+
+    def test_heading_slug_skips_anchors_already_taken(self):
+        write(self.root, "docs/guide.md",
+              "# Guide\n\n## Setup steps\n\n## Setup\n\n## Setup\n\n## Setup-1\n\n[a](#setup) [b](#setup-1) [c](#setup-1-1)\n")
+        self.assertEqual(check(self.root), [])
+        write(self.root, "docs/guide.md", "# Guide\n\n## Setup steps\n\n## Setup\n\n## Setup\n\n## Setup-1\n\n[c](#setup-2)\n")
+        self.assertEqual(len(check(self.root)), 1)
+
 
 class Records(unittest.TestCase):
     def setUp(self):
@@ -154,6 +182,20 @@ class Records(unittest.TestCase):
         tree(self.root)
         write(self.root, "docs/chats/README.md",
               "# Chat log\n\n| 2026-01-02 | [Alpha][a] | ok |\n\n[a]: 2026-01-02-alpha.md\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_table_without_leading_pipe(self):
+        tree(self.root)
+        write(self.root, "docs/chats/README.md",
+              "# Chat log\n\nDate | Chat | Status\n--- | --- | ---\n2026-01-02 | [Alpha](2026-01-02-alpha.md) | ok\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_row_destination_with_query_or_dotdot_is_normalized(self):
+        tree(self.root)
+        write(self.root, "docs/chats/README.md", "# Chat log\n\n| 2026-01-02 | [Alpha](2026-01-02-alpha.md?raw=1) | ok |\n")
+        self.assertEqual(check(self.root), [])
+        write(self.root, "docs/chats/README.md",
+              "# Chat log\n\n| 2026-01-02 | [Alpha](../../docs/chats/2026-01-02-alpha.md) | ok |\n")
         self.assertEqual(check(self.root), [])
 
     def test_missing_sections_are_each_reported_and_qualifiers_are_accepted(self):

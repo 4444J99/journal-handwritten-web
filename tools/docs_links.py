@@ -46,8 +46,11 @@ INLINE_CODE = re.compile(r"(`+)(?:(?!\1)(?!\n[ \t]*\n).)+?\1", re.S)
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
-INLINE_LINK = re.compile(r"!?\[(?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+INLINE_LINK = re.compile(r"!?\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
 REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
+HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+TABLE_DELIM = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
+LIST_ITEM = re.compile(r"^\s{0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 EXTERNAL = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
 
@@ -110,8 +113,12 @@ def anchors(text: str) -> set:
     for heading in headings_of(text):
         slug = slugify(heading)
         k = seen.get(slug, 0)
+        candidate = slug if k == 0 else f"{slug}-{k}"
+        while candidate in found:  # GitHub keeps counting until the anchor is unused
+            k += 1
+            candidate = f"{slug}-{k}"
         seen[slug] = k + 1
-        found.add(slug if k == 0 else f"{slug}-{k}")
+        found.add(candidate)
     for m in re.finditer(r"<a\s+(?:[^>]*\s)?(?:name|id)=[\"']([^\"']+)[\"']", text):
         found.add(m.group(1))
     return found
@@ -122,18 +129,55 @@ def unwrap(target: str) -> str:
     return target[1:-1].strip() if target.startswith("<") and target.endswith(">") else target
 
 
+def indented_code_free(lines: dict, last: int) -> str:
+    """Join the lines, blanking indented code blocks (4+ spaces or a tab after a blank line, outside lists)."""
+    out, prev_blank, in_code, in_list = [], True, False, False
+    for i in range(1, last + 1):
+        line = lines.get(i, "")
+        blank = not line.strip()
+        indented = line.startswith("    ") or line.startswith("\t")
+        if blank:
+            out.append("")
+            prev_blank = True
+            continue
+        if indented and (in_code or (prev_blank and not in_list)):
+            in_code = True
+            out.append("")
+        else:
+            in_code = False
+            if not indented:
+                in_list = bool(LIST_ITEM.match(line)) or (in_list and not prev_blank)
+            out.append(line)
+        prev_blank = False
+    return "\n".join(out)
+
+
+def blank_keep_newlines(m) -> str:
+    return re.sub(r"[^\n]", " ", m.group(0))
+
+
+def inline_links(text: str, base: int = 1):
+    """(line, target) of inline links and images, including images nested in a link's text."""
+    for m in INLINE_LINK.finditer(text):
+        yield base + text.count("\n", 0, m.start(2)), unwrap(m.group(2))
+        yield from inline_links(m.group(1), base + text.count("\n", 0, m.start(1)))
+
+
 def extract_links(text: str):
-    """(line number, target) for each link candidate; inline links and code spans may span source lines."""
+    """(line number, target) for each link candidate; inline links and code spans may span source lines.
+
+    Fenced and indented code blocks, HTML comments and inline code are not links.
+    """
     kept = dict(body_lines(text))
     last = max(kept, default=0)
-    joined = "\n".join(kept.get(i, "") for i in range(1, last + 1))
-    joined = INLINE_CODE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), joined)
+    joined = indented_code_free(kept, last)
+    joined = HTML_COMMENT.sub(blank_keep_newlines, joined)
+    joined = INLINE_CODE.sub(blank_keep_newlines, joined)
     for n, line in enumerate(joined.split("\n"), 1):
         m = REF_DEF.match(line)
         if m:
             yield n, unwrap(m.group(1))
-    for m in INLINE_LINK.finditer(joined):
-        yield joined.count("\n", 0, m.start(1)) + 1, unwrap(m.group(1))
+    yield from inline_links(joined)
 
 
 def reference_defs(text: str) -> dict:
@@ -228,25 +272,57 @@ def record_files(root: Path):
     return sorted(p for p in d.glob("*.md") if p.name not in NOT_RECORDS)
 
 
+def table_row_lines(lines):
+    """Lines (number, text) that belong to a Markdown table: a header, its delimiter row and the rows
+    below it up to the next blank line. The leading pipe is optional."""
+    rows, i = [], 0
+    while i < len(lines):
+        n, line = lines[i]
+        if (i and "|" in lines[i - 1][1] and "|" in line + lines[i - 1][1] and TABLE_DELIM.match(line)
+                and "-" in line and lines[i - 1][0] == n - 1):
+            rows.append(lines[i - 1])
+            rows.append(lines[i])
+            j = i + 1
+            while j < len(lines) and lines[j][1].strip() and lines[j][0] == lines[j - 1][0] + 1:
+                rows.append(lines[j])
+                j += 1
+            i = j
+            continue
+        if line.lstrip().startswith("|"):
+            rows.append(lines[i])
+        i += 1
+    return rows
+
+
 def readme_rows(root: Path):
-    """File names in docs/chats/ linked from table rows of docs/chats/README.md."""
+    """File names of docs/chats/ records linked from table rows of docs/chats/README.md.
+
+    Destinations are resolved against the README the way check_links resolves them (query and
+    fragment dropped, escapes and percent-encoding decoded, `..` collapsed).
+    """
     readme = root / CHATS / "README.md"
     targets = set()
     if not readme.is_file():
         return targets
     text = readme.read_text(encoding="utf-8")
     defs = reference_defs(text)
-    for _, line in body_lines(text):
-        if not line.lstrip().startswith("|"):
-            continue
+    chats = (root / CHATS).resolve()
+    for _, line in table_row_lines(list(body_lines(text))):
         found = [t for _, t in extract_links(line)]
         for m in REF_USE.finditer(INLINE_CODE.sub("", line)):
             label = " ".join((m.group(2) or m.group(1)).lower().split()) if m.group(2) != "" else " ".join(m.group(1).lower().split())
             if label in defs:
                 found.append(defs[label])
         for target in found:
-            file_part = unquote(ESCAPE.sub(r"\1", target.split("#", 1)[0]))
-            if file_part and not EXTERNAL.match(file_part):
+            file_part = target.split("#", 1)[0].split("?", 1)[0]
+            file_part = unquote(ESCAPE.sub(r"\1", file_part))
+            if not file_part or EXTERNAL.match(file_part):
+                continue
+            dest = (root / file_part.lstrip("/")) if file_part.startswith("/") else (readme.parent / file_part)
+            dest = dest.resolve()
+            if dest.parent == chats:
+                targets.add(dest.name)
+            else:
                 targets.add(Path(file_part).as_posix())
     return targets
 
