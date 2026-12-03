@@ -321,6 +321,16 @@ class SessionRecord(unittest.TestCase):
         self.assertEqual(rec.read_text(), "# Daily facsimile run, 2026-12-03\n\nWritten by hand.\n")
         self.assertEqual((self.chats / "README.md").read_text(), self.README)
 
+    def test_only_its_own_row_is_replaced(self):
+        other = ("| 2026-12-03 | [Notes](2026-12-03-notes.md) | mentions "
+                 "[the run](2026-12-03-release-day-run.md) |")
+        (self.chats / "README.md").write_text(self.README.replace("|---|---|---|\n", "|---|---|---|\n" + other + "\n"))
+        self.save(self.run_dict())
+        self.save(self.run_dict(added={"pageZ": "2026-12-03"}))
+        readme = (self.chats / "README.md").read_text()
+        self.assertIn(other, readme)
+        self.assertEqual(readme.count("[Daily facsimile run](2026-12-03-release-day-run.md)"), 1)
+
     def test_same_run_same_bytes(self):
         a = self.rd.render_record(self.run_dict(), self.posts)
         b = self.rd.render_record(self.run_dict(), self.posts)

@@ -14,9 +14,9 @@ Date: 2026-12-03 (America/New_York). Scheduled vers.forms lane run; issue #501.
   held page's reason by kind).
 - A same-day rerun keeps the pages and files an earlier run that day recorded (a `carried` comment
   line in the record), so a second run that finds nothing new does not erase the first run's log.
-- `tests/test_release_day.py`: eleven new tests (first run, rerun, a later run keeping what an
+- `tests/test_release_day.py`: thirteen new tests (first run, rerun, a later run keeping what an
   earlier one recorded, no-change rerun, dry run, operator lines, hand-written record, same bytes,
-  README without a table, and two end-to-end runs in a copy of the repository).
+  README without a table, no local path from any step, only its own README row replaced, and two end-to-end runs in a copy of the repository).
 - "No-change day" in the issue is read as a same-day rerun with the same result (writes nothing):
   a day with no repository change still gets its record, since every session logs itself.
 - `docs/release-daily.md` ("The day's session record") and the synopsis in `docs/facsimile.md`.

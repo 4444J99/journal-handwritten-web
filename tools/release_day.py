@@ -428,8 +428,8 @@ def place_row(readme: str, today: str, row: str) -> str:
     """README text with `row` as the only row linking to today's record, in the date-ordered table
     (newest first; a new row goes above every row of its own date). Raises ValueError without a table."""
     lines = readme.split("\n")
-    link = f"({record_name(today)})"
-    lines = [ln for ln in lines if not (ln.startswith("|") and link in ln)]
+    own = re.compile(r"^\| [^|]* \| \[[^\]]*\]\(" + re.escape(record_name(today)) + r"\) \|")
+    lines = [ln for ln in lines if not own.match(ln)]
     try:
         sep = next(i for i, ln in enumerate(lines) if ln.startswith("|---"))
     except StopIteration:
