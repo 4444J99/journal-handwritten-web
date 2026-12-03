@@ -16,7 +16,7 @@ posted; the post itself is made by the author. No step changes `release/public.j
 ```
 python3 studio-cf/export_db.py --from-json D1_DUMP.json --out EXPORT_DIR   # a current Studio export
 python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS              # dry run: what would change
-python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write      # do it; then the printed git add
+python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write --record   # do it; then the printed git add
 ```
 
 `tools/release_day.py [--today D] [--per-day N] --db EXPORT [--out-root POSTS] [--write]` (issue
@@ -58,6 +58,28 @@ summary
 Exit 0 when every step passed, 2 when one failed or the run had no export, 64 on a usage error.
 Like the steps it runs, it posts nothing, edits no package, and never changes
 `release/public.json` or `exports/` or confirms a line. Tests: `tests/test_release_day.py`.
+
+### The day's session record (`--record`)
+
+`--record` (issue #501) also writes the run's session record, `docs/chats/D-release-day-run.md`,
+in the format of the other records (Produced, Author decisions, Plan / next steps, Status), and
+its row in the table of `docs/chats/README.md` (newest first), and adds both to the `git add`
+list. Without `--write` it prints the record and the row instead. What it says comes from the
+run's summary only: ids, pages, dates, repository paths and folders named under `POSTS`; no local
+path, no poem text, and a held page's reason by kind (a copied passage's source is not named).
+"Author decisions" always reads "None stated in this session": the tool states nothing on the
+author's behalf; if the author said something during the run, the operator adds it by hand.
+
+- A rerun on the same day rewrites that one record and its one row, never a second; a rerun with
+  the same result writes nothing (same bytes, no new modification time).
+- A later run the same day keeps what an earlier one recorded (pages and files, in the record's
+  `carried` comment line): the second run finds nothing new in the posted sweep, but its record
+  and its `git add` list still name the page and `posted.json`.
+- Lines the operator adds by hand (a Studio export, an audit result) go between
+  `<!-- operator lines -->` and `<!-- /operator lines -->` inside Produced; a rerun keeps them.
+- A record for the day that `--record` did not write (it lacks the tool's marker line) is left as
+  it is, row included, and the run says so.
+- A `docs/chats/README.md` with no table refuses the record and fails the run (exit 2).
 
 ## The daily run, step by step (reference)
 

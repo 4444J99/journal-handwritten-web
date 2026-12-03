@@ -162,5 +162,200 @@ class ReleaseDay(unittest.TestCase):
         self.assertIn("nothing to commit", p.stdout)
 
 
+class SessionRecord(unittest.TestCase):
+    """--record (#501): the day's docs/chats record and README row, written from the run's summary."""
+
+    README = ("# Chat log\n\nIntro.\n\n| Date | Chat | Status |\n|---|---|---|\n"
+              "| 2026-12-02 | [Older](2026-12-02-older.md) | done |\n"
+              "| 2026-11-30 | [Oldest](2026-11-30-oldest.md) | done |\n\nAfter the table.\n")
+
+    def setUp(self):
+        import release_day
+        self.rd = release_day
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.chats = base / "chats"
+        self.chats.mkdir()
+        (self.chats / "README.md").write_text(self.README)
+        self.posts = (base / "posts").resolve()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_dict(self, day="2026-12-03", added=None, failing=()):
+        slot = lambda d, i, pg: {"day": d, "id": i, "page": pg, "dir": str(self.posts / d / i)}
+        queue = {"ran": True, "ok": True,
+                 "slots": [slot(day, "vf-9003", "pageB"), slot(day, "vf-9004", "pageC"),
+                           slot("2026-12-04", "vf-9005", "pageD")],
+                 "skipped": [{"id": "vf-9002", "page": "pageA", "reason": "flagged page"},
+                             {"id": "vf-9006", "page": "pageE",
+                              "reason": "copied passage, held until the author clears it (Source, 'Title')"},
+                             {"id": "vf-9007", "page": "pageF",
+                              "reason": "lighter gate failed: exposure: whole-spread scan (two pages)"}],
+                 "withdrawn": [],
+                 "retired": [{"from": str(self.posts / "2026-12-02" / "vf-9003"),
+                              "to": str(self.posts / "_superseded" / day / "2026-12-02" / "vf-9003")}]}
+        return {"today": day, "per_day": 2, "queue": queue, "added": dict(added or {}),
+                "vf": lambda pg: "vf-9001", "refresh": {"refreshed": False, "changed": [], "stale": [], "errors": []},
+                "log": [], "batches": {}, "held": [("vf-9002", "pageA", "flagged page")],
+                "failing": list(failing), "site_changed": False, "to_add": []}
+
+    def save(self, run, write=True):
+        return self.rd.save_record(self.chats, run, self.posts, write)
+
+    def test_first_run_writes_the_record_and_one_row(self):
+        res = self.save(self.run_dict())
+        self.assertEqual(res["changed"], ["docs/chats/2026-12-03-release-day-run.md", "docs/chats/README.md"])
+        text = (self.chats / "2026-12-03-release-day-run.md").read_text()
+        for head in ("## Produced", "## Author decisions", "## Plan / next steps", "## Status"):
+            self.assertIn(head, text)
+        self.assertLess(text.index("## Produced"), text.index("## Author decisions"))
+        self.assertLess(text.index("## Plan / next steps"), text.index("## Status"))
+        # only what the author stated goes under Author decisions: the tool states nothing
+        decisions = text.split("## Author decisions", 1)[1].split("##", 1)[0].strip()
+        self.assertEqual(decisions, "None stated in this session.")
+        self.assertIn("`vf-9003` (`pageB`) in `POSTS/2026-12-03/vf-9003`", text)
+        self.assertIn("Held: `vf-9002` (`pageA`), flagged page.", text)
+        # a copied passage is held by kind; its source is not named in the public record
+        self.assertIn("Held: `vf-9006` (`pageE`), copied passage, held until the author clears it.", text)
+        self.assertNotIn("Title", text)
+        # any other reason, a failed check's detail included, is kept whole
+        self.assertIn("Held: `vf-9007` (`pageF`), lighter gate failed: exposure: whole-spread scan (two pages).", text)
+        # no local path reaches the public repository
+        self.assertNotIn(str(self.posts), text)
+        self.assertNotIn(str(ROOT), text)
+        readme = (self.chats / "README.md").read_text().splitlines()
+        rows = [ln for ln in readme if "2026-12-03-release-day-run.md" in ln]
+        self.assertEqual(len(rows), 1)
+        # newest first: above the 12-02 row, inside the table
+        self.assertEqual(readme.index(rows[0]), readme.index("|---|---|---|") + 1)
+        self.assertIn("today `vf-9003`, `vf-9004`; 1 slated after today; held 1; failing 0.", rows[0])
+        self.assertTrue((self.chats / "README.md").read_text().endswith("After the table.\n"))
+
+    def test_rerun_updates_rather_than_duplicates(self):
+        self.save(self.run_dict())
+        res = self.save(self.run_dict(added={"pageZ": "2026-12-03"}, failing=["posting log: x"]))
+        self.assertEqual(sorted(res["changed"]),
+                         ["docs/chats/2026-12-03-release-day-run.md", "docs/chats/README.md"])
+        self.assertEqual(sorted(p.name for p in self.chats.iterdir()),
+                         ["2026-12-03-release-day-run.md", "README.md"])
+        readme = (self.chats / "README.md").read_text()
+        self.assertEqual(readme.count("2026-12-03-release-day-run.md"), 1)
+        self.assertIn("recorded 1;", readme)
+        text = (self.chats / "2026-12-03-release-day-run.md").read_text()
+        self.assertIn("recorded `vf-9001` (`pageZ`, 2026-12-03)", text)
+        self.assertIn("Failing steps: 1: posting log: x.", text)
+
+    def test_a_later_run_the_same_day_keeps_what_an_earlier_one_recorded(self):
+        # the second run finds nothing new (posted.json already holds the page); the record must still say it
+        first = self.run_dict(added={"pageZ": "2026-12-03"})
+        first["to_add"] = ["release/facsimile/posted.json"]
+        self.save(first)
+        res = self.save(self.run_dict())
+        self.assertEqual(res["carried"], ["release/facsimile/posted.json"])
+        text = (self.chats / "2026-12-03-release-day-run.md").read_text()
+        self.assertIn("recorded `vf-9001` (`pageZ`, 2026-12-03)", text)
+        self.assertIn("`release/facsimile/posted.json`", text)
+        self.assertIn("recorded 1;", (self.chats / "README.md").read_text())
+        self.assertEqual(self.save(self.run_dict())["changed"], [])
+
+    def test_a_no_change_rerun_writes_nothing(self):
+        self.save(self.run_dict())
+        rec, readme = self.chats / "2026-12-03-release-day-run.md", self.chats / "README.md"
+        before = (rec.read_bytes(), readme.read_bytes(), rec.stat().st_mtime_ns, readme.stat().st_mtime_ns)
+        res = self.save(self.run_dict())
+        self.assertEqual(res["changed"], [])
+        self.assertEqual(before, (rec.read_bytes(), readme.read_bytes(),
+                                  rec.stat().st_mtime_ns, readme.stat().st_mtime_ns))
+
+    def test_dry_run_writes_nothing_but_returns_the_text(self):
+        res = self.save(self.run_dict(), write=False)
+        self.assertEqual(len(res["changed"]), 2)
+        self.assertIn("# Daily facsimile run, 2026-12-03", res["text"])
+        self.assertFalse((self.chats / "2026-12-03-release-day-run.md").exists())
+        self.assertEqual((self.chats / "README.md").read_text(), self.README)
+
+    def test_operator_lines_survive_a_rerun(self):
+        self.save(self.run_dict())
+        rec = self.chats / "2026-12-03-release-day-run.md"
+        block = "<!-- operator lines -->\n- A current Studio export: 3 documents.\n<!-- /operator lines -->"
+        rec.write_text(rec.read_text().replace("\n## Author decisions", block + "\n\n## Author decisions", 1))
+        self.save(self.run_dict(added={"pageZ": "2026-12-03"}))
+        text = rec.read_text()
+        self.assertIn(block, text)
+        self.assertLess(text.index(block), text.index("## Author decisions"))
+
+    def test_a_hand_written_record_is_left_alone(self):
+        rec = self.chats / "2026-12-03-release-day-run.md"
+        rec.write_text("# Daily facsimile run, 2026-12-03\n\nWritten by hand.\n")
+        res = self.save(self.run_dict())
+        self.assertEqual(res["changed"], [])
+        self.assertIn("not written by --record", res["skipped"])
+        self.assertEqual(rec.read_text(), "# Daily facsimile run, 2026-12-03\n\nWritten by hand.\n")
+        self.assertEqual((self.chats / "README.md").read_text(), self.README)
+
+    def test_same_run_same_bytes(self):
+        a = self.rd.render_record(self.run_dict(), self.posts)
+        b = self.rd.render_record(self.run_dict(), self.posts)
+        self.assertEqual(a, b)
+
+    def test_a_readme_without_a_table_is_refused(self):
+        (self.chats / "README.md").write_text("# Chat log\n\nNo table.\n")
+        with self.assertRaises(ValueError):
+            self.save(self.run_dict())
+        self.assertFalse((self.chats / "2026-12-03-release-day-run.md").exists())
+
+    def test_the_command_writes_and_lists_the_record(self):
+        # end to end in a copy of the repository: --write --record adds both files to the git add list
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            shutil.copytree(ROOT, repo, ignore=lambda d, names: [n for n in names if n in SKIP])
+            posts = Path(tmp) / "posts"
+            run = lambda *a: subprocess.run([sys.executable, str(repo / "tools" / "release_day.py"), "--today", DAY,
+                                             "--out-root", str(posts), "--db", DB, *a],
+                                            capture_output=True, text=True, cwd=str(repo))
+            dry = run("--record")
+            self.assertIn(f"would write  docs/chats/{DAY}-release-day-run.md", dry.stdout)
+            self.assertFalse((repo / "docs" / "chats" / f"{DAY}-release-day-run.md").exists())
+            p = run("--write", "--record")
+            rec = repo / "docs" / "chats" / f"{DAY}-release-day-run.md"
+            self.assertTrue(rec.is_file(), p.stdout + p.stderr)
+            self.assertNotIn(str(posts), rec.read_text())
+            self.assertNotIn(tmp, rec.read_text())
+            adds = [ln for ln in p.stdout.splitlines() if ln.strip().startswith("git add ")]
+            self.assertEqual(len(adds), 1, p.stdout)
+            self.assertIn(f"docs/chats/{DAY}-release-day-run.md", adds[0].split())
+            self.assertIn("docs/chats/README.md", adds[0].split())
+            again = run("--write", "--record")
+            self.assertIn("up to date: nothing written", again.stdout)
+            self.assertIn("nothing to commit", again.stdout)
+
+    def test_a_rerun_after_a_real_sweep_keeps_the_recorded_page(self):
+        # end to end: run 1 records a POSTED marker; run 2 the same day has nothing new to record
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            shutil.copytree(ROOT, repo, ignore=lambda d, names: [n for n in names if n in SKIP])
+            posts = Path(tmp) / "posts"
+            vf = fp.Inputs(ROOT, None).vf(PAGE)
+            d = posts / DAY / vf
+            subprocess.run([sys.executable, str(repo / "tools" / "facsimile_post.py"), "page", PAGE, "--date", DAY,
+                            "--out", str(d)], capture_output=True, text=True, cwd=str(repo))
+            (d / "POSTED").write_text(DAY + "\n")
+            run = lambda: subprocess.run([sys.executable, str(repo / "tools" / "release_day.py"), "--today", DAY,
+                                          "--out-root", str(posts), "--write", "--record"],
+                                         capture_output=True, text=True, cwd=str(repo))
+            run()
+            rec = repo / "docs" / "chats" / f"{DAY}-release-day-run.md"
+            first = rec.read_text()
+            self.assertIn(f"recorded `{vf}` (`{PAGE}`, {DAY})", first)
+            second = run()
+            self.assertIn("nothing new to record", second.stdout)
+            self.assertIn(f"recorded `{vf}` (`{PAGE}`, {DAY})", rec.read_text())
+            self.assertIn("`release/facsimile/posted.json`", rec.read_text())
+            adds = [ln for ln in second.stdout.splitlines() if ln.strip().startswith("git add ")]
+            self.assertEqual(len(adds), 1, second.stdout)
+            self.assertIn("release/facsimile/posted.json", adds[0].split())
+
+
 if __name__ == "__main__":
     unittest.main()

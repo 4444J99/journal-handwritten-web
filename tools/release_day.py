@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One command for the operator's daily facsimile run (journal-handwritten-web #415).
 
-    python3 tools/release_day.py [--today D] [--per-day N] [--db EXPORT] [--out-root POSTS] [--write]
+    python3 tools/release_day.py [--today D] [--per-day N] [--db EXPORT] [--out-root POSTS] [--write] [--record]
 
 Runs the steps of docs/release-daily.md in their order, so that none is skipped or run out of turn:
 
@@ -27,6 +27,15 @@ never commits, and never runs tools/check.py --write; the summary says whether t
 No step posts anything, edits a package by hand, changes release/public.json or exports/, or
 confirms a line. `--per-day` is the author's pace: 1, 2 or 3 (3 is one set of three, #253); any
 other value exits 64. `--today` defaults to the date in America/New_York.
+
+--record (#501) also writes the day's session record, docs/chats/D-release-day-run.md (Produced,
+Author decisions: none stated, Plan / next steps, Status), from the run's summary, and its row in
+docs/chats/README.md, and adds both to the `git add` list; without --write it prints them. A rerun
+on the same day rewrites that one record and row (never a second), keeping the pages and files an
+earlier run that day recorded (a carried line in the record) and any lines the operator
+put between `<!-- operator lines -->` and `<!-- /operator lines -->`; a rerun with the same result
+writes nothing. A record for the day not written by --record is left as it is. The record names
+ids, pages, dates, repository paths and folders under POSTS only: no local path, no poem text.
 
 The run ends with a summary: recorded, slated today (ids and folders), held (with reasons),
 failing, and whether tools/check.py --write is needed. Output names ids, pages, dates, folders and
@@ -242,6 +251,178 @@ def step_batches(out_root: Path, db: Path | None = None) -> dict:
     return out
 
 
+# ------------------------------------------------------------------ the session record (#501)
+
+CHATS_REL = "docs/chats"
+RECORD_MARK = "<!-- written by tools/release_day.py --record; a rerun on the same day rewrites it -->"
+KEEP_OPEN, KEEP_CLOSE = "<!-- operator lines -->", "<!-- /operator lines -->"
+ROW_RX = re.compile(r"^\| (\d{4}-\d{2}-\d{2}) \|")
+CARRY_RX = re.compile(r"^<!-- carried: (\{.*\}) -->$", re.M)
+
+
+def record_name(today: str) -> str:
+    return f"{today}-release-day-run.md"
+
+
+def plain(s: str, out_root: Path) -> str:
+    """A line fit for the public repository: the posts folder and the repository become names."""
+    s = str(s).replace(str(out_root), "POSTS").replace(str(ROOT) + os.sep, "").replace(str(ROOT), ".")
+    return s.replace("|", "/")
+
+
+def under(p, out_root: Path) -> str:
+    """A package folder named relative to POSTS (never an absolute path)."""
+    try:
+        return Path(p).resolve().relative_to(out_root).as_posix()
+    except ValueError:
+        return plain(p, out_root)
+
+
+def held_reason(reason: str, out_root: Path) -> str:
+    """A held page's reason for the public record: a copied passage by kind only (its source stays in
+    the Studio); every other reason, a failed gate check included, in full."""
+    if reason.startswith("copied passage"):
+        reason = reason.split(" (", 1)[0]
+    return plain(reason, out_root)
+
+
+def carried(text: str) -> dict:
+    """What an earlier record of the same day already holds: {"recorded": {page: date}, "files": [..]}.
+    A same-day rerun finds nothing new to record (posted.json already holds it), so without this
+    it would rewrite the record as if the earlier run had recorded nothing."""
+    m = CARRY_RX.search(text or "")
+    try:
+        got = json.loads(m.group(1)) if m else {}
+    except ValueError:
+        got = {}
+    rec, files = got.get("recorded"), got.get("files")
+    return {"recorded": rec if isinstance(rec, dict) else {},
+            "files": [f for f in files if isinstance(f, str)] if isinstance(files, list) else []}
+
+
+def kept_lines(text: str) -> str:
+    """The operator's hand-written block of an earlier record, markers included ("" if none)."""
+    i, j = text.find(KEEP_OPEN), text.find(KEEP_CLOSE)
+    return text[i:j + len(KEEP_CLOSE)] if 0 <= i < j else ""
+
+
+def render_record(run: dict, out_root: Path, keep: str = "", prior: dict | None = None) -> tuple:
+    """(record text, README row) for one day's run. `run` holds the summary main() prints; the text
+    names ids, pages, dates, repository paths and folders under POSTS only, so it is the same bytes
+    for the same run and carries no poem text and no local path."""
+    today, q = run["today"], run["queue"]
+    prior = prior or {"recorded": {}, "files": []}
+    added = {**prior["recorded"], **run["added"]}          # an earlier run today still counts
+    files = list(dict.fromkeys(prior["files"] + run["to_add"]))
+    db = " --db EXPORT" if q["ran"] else ""
+    carry = json.dumps({"recorded": dict(sorted(added.items())), "files": files}, sort_keys=True)
+    out = [f"# Daily facsimile run, {today}", "", RECORD_MARK, f"<!-- carried: {carry} -->", "",
+           f"Date: {today} (America/New_York). Operator page `docs/release-daily.md`; written by",
+           f"`tools/release_day.py --today {today} --per-day {run['per_day']}{db} --write --record`.", "",
+           "## Produced", "",
+           "The packages are local state outside the repository (POSTS below). In the repository: "
+           + ", ".join(["this record"] + [f"`{p}`" for p in files]) + ".", ""]
+    if added:
+        out.append("- Posted sweep: recorded "
+                   + ", ".join(f"`{run['vf'](p)}` (`{p}`, {d})" for p, d in sorted(added.items()))
+                   + " in `release/facsimile/posted.json`.")
+    else:
+        out.append("- Posted sweep: no new `POSTED` marker; `release/facsimile/posted.json` unchanged.")
+    if not q["ran"] or not q["ok"]:
+        out.append(f"- Queue: not built ({plain(q['why'], out_root)}).")
+    else:
+        today_slots = [s for s in q["slots"] if s["day"] == today]
+        ahead = len(q["slots"]) - len(today_slots)
+        out.append(f"- Queue: {len(q['slots'])} package(s) slated, {ahead} after today. Today: "
+                   + (", ".join(f"`{s['id']}` (`{s['page']}`) in `POSTS/{under(s['dir'], out_root)}`"
+                                for s in today_slots) or "none") + ".")
+        for s in q["skipped"]:
+            out.append(f"- Held: `{s['id']}` (`{s['page']}`), {held_reason(s['reason'], out_root)}.")
+        for s in q["withdrawn"]:
+            out.append(f"- Withdrawn: `{s['id']}` (`{s['page']}`) since {s['since']}.")
+        if q["retired"]:
+            out.append(f"- Retired to `_superseded` (nothing deleted): {len(q['retired'])} folder(s), "
+                       + ", ".join(f"`POSTS/{under(r['from'], out_root)}`" for r in q["retired"]) + ".")
+    ref = run["refresh"]
+    if ref["refreshed"]:
+        out.append("- Edition, search index and notebook map refreshed: "
+                   + (", ".join(f"`{p}`" for p in ref["changed"]) or "no file changed") + ".")
+    elif ref["stale"]:
+        out.append("- Edition, search index and notebook map: stale, not refreshed by this run: "
+                   + ", ".join(ref["stale"]) + ".")
+    else:
+        out.append("- Edition, search index and notebook map up to date.")
+    out.append("- Posting log: " + ("OK." if not run["log"] else f"{len(run['log'])} finding(s)."))
+    batches = run["batches"]
+    out.append("- Hand-off batch: " + ("no batch folder." if not batches else ", ".join(
+        f"`{Path(d).name}` " + ("OK" if not p else f"{len(p)} problem(s)") for d, p in batches.items()) + "."))
+    if keep:
+        out += ["", keep]
+    out += ["", "## Author decisions", "", "None stated in this session.", "",
+            "## Plan / next steps", ""]
+    if q["ran"] and q["ok"]:
+        out.append("- The author posts today's packages; a `POSTED` file in a package folder (or the author's "
+                   "word, `facsimile_post.py posted`) is recorded by the next run, which moves the queue.")
+    else:
+        out.append("- Rerun with a current Studio export (`--db`) so the lighter gate can pass and the queue is slated.")
+    out += ["", "## Status", "",
+            "Nothing posted, no line confirmed, no piece sorted. "
+            + (f"Failing steps: {len(run['failing'])}: " + "; ".join(plain(f, out_root) for f in run["failing"]) + "."
+               if run["failing"] else "Every step passed.")
+            + (" `python3 tools/check.py --write` is needed (files under `site/` changed)." if run["site_changed"] else ""),
+            ""]
+    today_ids = [s["id"] for s in q["slots"] if s["day"] == today] if q["ran"] and q["ok"] else []
+    summary = (f"`tools/release_day.py --record`: recorded {len(added)}; today "
+               + (", ".join(f"`{i}`" for i in today_ids) or "none")
+               + (f"; {len(q['slots']) - len(today_ids)} slated after today" if q["ran"] and q["ok"] else "")
+               + f"; held {len(run['held'])}; failing {len(run['failing'])}.")
+    row = f"| {today} | [Daily facsimile run]({record_name(today)}) | {summary} |"
+    return "\n".join(out), row
+
+
+def place_row(readme: str, today: str, row: str) -> str:
+    """README text with `row` as the only row linking to today's record, in the date-ordered table
+    (newest first; a new row goes above every row of its own date). Raises ValueError without a table."""
+    lines = readme.split("\n")
+    link = f"({record_name(today)})"
+    lines = [ln for ln in lines if not (ln.startswith("|") and link in ln)]
+    try:
+        sep = next(i for i, ln in enumerate(lines) if ln.startswith("|---"))
+    except StopIteration:
+        raise ValueError(f"{CHATS_REL}/README.md has no table to add the row to")
+    at = sep + 1
+    while at < len(lines) and lines[at].startswith("|"):
+        m = ROW_RX.match(lines[at])
+        if m and m.group(1) <= today:
+            break
+        at += 1
+    lines.insert(at, row)
+    return "\n".join(lines)
+
+
+def save_record(chats: Path, run: dict, out_root: Path, write: bool) -> dict:
+    """Write (or, without write, only work out) today's record and its README row.
+    Returns {"changed": [repo paths], "text": .., "row": .., "skipped": reason or None}."""
+    path, readme = chats / record_name(run["today"]), chats / "README.md"
+    rel = f"{CHATS_REL}/{path.name}"
+    old = path.read_text() if path.is_file() else None
+    if old is not None and RECORD_MARK not in old:
+        return {"changed": [], "text": None, "row": None,
+                "skipped": f"{rel} exists and was not written by --record; left as it is"}
+    prior = carried(old or "")
+    text, row = render_record(run, out_root, kept_lines(old or ""), prior)
+    readme_old = readme.read_text() if readme.is_file() else ""
+    readme_new = place_row(readme_old, run["today"], row)
+    changed = ([rel] if old != text else []) + ([f"{CHATS_REL}/README.md"] if readme_new != readme_old else [])
+    if write:
+        if old != text:
+            path.write_text(text)
+        if readme_new != readme_old:
+            readme.write_text(readme_new)
+    return {"changed": changed, "text": text, "row": row, "skipped": None,
+            "carried": [f for f in prior["files"] if f not in run["to_add"]]}
+
+
 # ------------------------------------------------------------------ the run
 
 def main(argv=None) -> int:
@@ -251,6 +432,8 @@ def main(argv=None) -> int:
     ap.add_argument("--db", type=Path, help="Studio export (studio-cf/export_db.py); the lighter gate needs it")
     ap.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts", help="package folders (POSTS)")
     ap.add_argument("--write", action="store_true", help="perform the steps that write files (default: dry run)")
+    ap.add_argument("--record", action="store_true",
+                    help=f"also write the day's session record {CHATS_REL}/D-release-day-run.md and its README row")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -358,6 +541,17 @@ def main(argv=None) -> int:
     to_add = ([POSTED_REL] if posted_changed else []) + ref["changed"]
     to_add += [f"manifest/{p}.sha256" for p in site_changed]
 
+    rec = None
+    if a.record:
+        run = {"today": today, "per_day": a.per_day, "queue": q, "added": added, "vf": vf, "refresh": ref,
+               "log": findings, "batches": batches, "held": held, "failing": list(failing),
+               "site_changed": bool(site_changed), "to_add": list(to_add)}
+        try:
+            rec = save_record(ROOT / CHATS_REL, run, out_root, a.write)
+        except ValueError as e:
+            rec = {"changed": [], "text": None, "row": None, "skipped": None, "error": str(e)}
+            failing.append(f"record: {e}")
+
     say("\nsummary")
     say(f"  recorded       {len(added)}" + "".join(f"\n    {vf(p)}  {p}  {d}" for p, d in added.items()))
     say(f"  slated today   {len(slots_today)}"
@@ -367,6 +561,22 @@ def main(argv=None) -> int:
     say(f"  failing        {len(failing)}" + "".join(f"\n    {f}" for f in failing))
     say("  check.py --write  " + ("needed (files under site/ " + ("changed)" if a.write else "would change)")
                                   if site_changed else "not needed"))
+    if rec is not None:
+        say(f"\nsession record ({CHATS_REL}/{record_name(today)})")
+        if rec.get("error"):
+            say(f"  refused  {rec['error']}")
+        elif rec["skipped"]:
+            say(f"  {rec['skipped']}")
+        elif not rec["changed"]:
+            say("  up to date: nothing written")
+        else:
+            for p in rec["changed"]:
+                say(f"  {'write' if a.write else 'would write'}  {p}")
+            if not a.write:
+                say("  " + "\n  ".join(rec["text"].rstrip("\n").split("\n")))
+                say(f"  README row: {rec['row']}")
+        to_add += rec.get("carried", []) + rec["changed"]
+
     if a.write:
         if to_add:
             say("\nto commit (nothing was committed):")
