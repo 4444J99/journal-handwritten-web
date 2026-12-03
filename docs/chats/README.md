@@ -199,25 +199,6 @@ Conventions
 | 2026-12-01 | [Speed budget for the reader and the public site](2026-12-01-speed-budget.md) | Issue #391: `tools/speed_budget.mjs` holds the reader and a public build to per-scenario limits in the gate (`ci_local.py` suite `speed-budget`); public first paint 0.47 s to 0.30 s by moving the embedded font rule after the markup; no preload of an unshipped font; `perf_reader.mjs` no longer hangs on worker blobs. |
 | 2026-12-01 | [Erasure masked on the scan](2026-12-01-erasure-masks.md) | Issue #416: while an erasure version is in view, the reader masks its dropped lines on the scan (book, study, facsimile dialog, canvas) in the struck-line style; the Studio Cut tab previews the same masks; tested against a fixture erasure, real data unchanged. |
 | 2026-12-02 | [Codex findings, part 3 of 6](2026-12-02-codex-findings-part-3.md) | Issue #469: the 18 Codex review findings on merged PRs #320–#349 checked against main; 16 fixed with tests (fill-in font, service-worker atlases, pronunciation silence and non-word tokens, key-sheet release evidence, version order, alive reduced motion and dwell, avatar transparency and overwrite, press rights fit and URLs, archive missing images), 2 already fixed. |
-
-## Repository state (checked 2026-11-05)
-- `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
-- Tags `v2026.10.27` (`957584e`) and `v2026.11.05` (`2744d7a`) pushed to GitHub on 2026-11-05 by the local session (lightweight, unsigned).
-- GitHub Actions cannot start runners (billing); `tools/ci_local.py --status` posts a `local-ci` commit status instead (issue #111).
-- Issue #1 closed by #114; draft PR #2 closed as superseded.
-- `site/index.html` is merged-piece v4 (since 2744d7a).
-- Public site https://versforms.pages.dev/ is the reviewed reader package in `4444J99/versforms` (Cloudflare Pages Functions reading R2 `versforms-public`), title `versforms`, `noindex`. As of 2026-11-10 it serves the published `p001` snapshot (owner's Studio publication, 2026-11-07), not a blank page; see [the ledger](../launch-ledger-2026-11-10.md). No Instagram or other post is recorded.
-- Review studio live at https://versforms-studio.pages.dev/ (Pages project `versforms-studio`, direct upload), behind a Cloudflare Access login for the owner's email only. `claude/` holds the claude.ai Project's text documents; the full download is on the archive volume.
-
-## Launch list (consolidated from the open plans above)
-Owner in brackets. Order follows the 2026-11-05 advisory.
-1. [Claude] Copy merged-piece v4 `index.html` from the artifact into `site/`, refresh the manifest, commit, tag. **Done** (tag `v2026.11.05`).
-2. [Claude + author] Back up the scans and spreads outside the artifact store (R2 / Dropbox / local). **Done locally** (`Archives/versforms/journal-originals-2026-11-05/` and `claude-project-artifacts-2026-11-05/`, both hashed); an offsite copy is still open.
-3. [author] Confirm the name (`vers.forms`); [Claude] check handle and domain availability.
-4. [author] Verify the first poems in the review studio (now live behind Access); sort them into Series (issue #105).
-5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
-6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
-7. [author] Post.
 | 2026-12-01 | [Planner run: eight new workforce issues](2026-12-01-planner-queue-refill.md) | Issue #408: filed #409 to #416 (copied-passage hold, form and mode in the Studio, batch times from a stated cadence, as-posted caption drift, live-site check, typeset post options, one-command daily run, erasure masking on scans). |
 | 2026-12-01 | [Planner run: eight more workforce issues](2026-12-01-planner-queue-refill-2.md) | Issue #419: filed #420 to #427 (cadence options, readers' judgements, Left open in the Waiting list, facsimile lane in the playground, scan custody, changelog, README state, caption opening-line options). |
 | 2026-12-01 | [Typeset post option samples](2026-12-01-typeset-post-options.md) | Issue #414: `tools/typeset_post_options.py` sets a verified piece (today `p001`) seven ways as 1080 x 1350 JPEG posts with a contact sheet labelled by parameters and font licences, none chosen; three OFL book faces added to `tools/fonts/`. |
@@ -251,3 +232,22 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 | 2026-12-02 | [Review round on PR #482, after #490](2026-12-02-pr482-review-round-3.md) | Issue #471: branch brought up to `main` (which already carried #490); the five open findings fixed: ask dedup back to the #418 thresholds with three shared words for a Jaccard match, so #6/#33 stay apart while restated asks merge again; `img/i` and `img/m` required again in publishing; `networkEvent()` unit-tested; all 23 findings listed in the PR body and answered on their PRs. |
 | 2026-12-03 | [Scan size tiers in the publish validators](2026-12-03-scan-tier-validators.md) | Issue #491: #490's CodeRabbit findings were already fixed before merge; the last open Codex finding fixed: the static pre-render and the Worker `materialize` path accept `img/p480/` and `img/p800/`. |
 | 2026-12-03 | [Daily facsimile run](2026-12-03-release-day-run.md) | Scheduled run: fresh Studio export; queue slipped one day (nothing marked posted); 16 packages rebuilt, all four gate checks and seven limits PASS; today vf-0003 and vf-0004; live-site audit findings traced to an older reader build. |
+
+## Repository state (checked 2026-11-05)
+- `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
+- Tags `v2026.10.27` (`957584e`) and `v2026.11.05` (`2744d7a`) pushed to GitHub on 2026-11-05 by the local session (lightweight, unsigned).
+- GitHub Actions cannot start runners (billing); `tools/ci_local.py --status` posts a `local-ci` commit status instead (issue #111).
+- Issue #1 closed by #114; draft PR #2 closed as superseded.
+- `site/index.html` is merged-piece v4 (since 2744d7a).
+- Public site https://versforms.pages.dev/ is the reviewed reader package in `4444J99/versforms` (Cloudflare Pages Functions reading R2 `versforms-public`), title `versforms`, `noindex`. As of 2026-11-10 it serves the published `p001` snapshot (owner's Studio publication, 2026-11-07), not a blank page; see [the ledger](../launch-ledger-2026-11-10.md). No Instagram or other post is recorded.
+- Review studio live at https://versforms-studio.pages.dev/ (Pages project `versforms-studio`, direct upload), behind a Cloudflare Access login for the owner's email only. `claude/` holds the claude.ai Project's text documents; the full download is on the archive volume.
+
+## Launch list (consolidated from the open plans above)
+Owner in brackets. Order follows the 2026-11-05 advisory.
+1. [Claude] Copy merged-piece v4 `index.html` from the artifact into `site/`, refresh the manifest, commit, tag. **Done** (tag `v2026.11.05`).
+2. [Claude + author] Back up the scans and spreads outside the artifact store (R2 / Dropbox / local). **Done locally** (`Archives/versforms/journal-originals-2026-11-05/` and `claude-project-artifacts-2026-11-05/`, both hashed); an offsite copy is still open.
+3. [author] Confirm the name (`vers.forms`); [Claude] check handle and domain availability.
+4. [author] Verify the first poems in the review studio (now live behind Access); sort them into Series (issue #105).
+5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
+6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
+7. [author] Post.
