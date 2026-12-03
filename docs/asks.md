@@ -11,17 +11,19 @@ How to read it
 - "(suggestion)" marks an item the ledger counts as Claude's suggestion rather than the author's ask.
 - The asks and states are the ledgers' own words, shortened; open the issue for the whole entry.
 
-Totals by state: built today 34, done 168, not built 6, open 5, partly built 15, superseded 21, waiting 102.
+Totals by state: built today 34, done 167, not built 6, open 6, partly built 16, superseded 21, waiting 101.
 
 ## Waiting on the author
 
-Most-repeated first; 20 of 161 shown here, every one is also in its area below.
+Most-repeated first; 20 of 163 shown here, every one is also in its area below.
 
 - Follow "On a real iPhone" in `docs/switch-stutter.md` (iPhone + Mac Safari Web Inspector, about a minute) (ask: test the merged piece on a real iPhone; 3 records: #13, #14, #15)
+- Any domain purchase is his, and the no-spending rule applies (ask: settle the name, handles and domain; 2 records: #40, #41)
 - fill in and photograph the sheet, then run `python3 tools/fillin_font.py ingest` on the photographs (ask: "Fill in the font sheet (X, digits, ! ? & ( ))"; 2 records: #9, #14)
 - with the device. Open the prototype with `?motion=1` on a phone and check the permission prompt, 60 fps and Low Power Mode (ask: Real-iPhone test (an assistant suggestion); 2 records: #21, #32)
 - Creating accounts is his (ask: Reserve handles on every platform and post on two; 1 record: #41)
 - He has not decided. Studio → Decisions has a "Record GRUW skip policy" button (ask: Skip GRUW; 1 record: #41)
+- Choosing outlets, their priority and any outreach is his (ask: Pitch press at poem 10 or 25; 1 record: #43)
 - Copy `release/press/press-packet.template.json` to `release/press/press-packet.json` (ask: Write a short project description in his own words; 1 record: #43)
 - (optional): the report's full text is not in the repository, and a cloud worker can't read claude.ai artifacts (ask: "methods, standards, offensives and defensives for releasing this work; contemporaries …; 1 record: #3)
 - can act on these (ask: Copyright registration, print/zine and grant applications: only the author can act on …; 1 record: #3)
@@ -35,8 +37,6 @@ Most-repeated first; 20 of 161 shown here, every one is also in its area below.
 - (1) choose the language and script (`--language`, `--script`; there is no default); (2) pin a commit of `4444J99/linguistic-atomization-framework` and change it there to read a packet and return the … (ask: later: "break the language down to roots and glyphs" using his linguistics repos; 1 record: #12)
 - confirming each line in the Verify tab. The release gate currently reports that 4 of 5 Series pieces are blocked on `verified` (ask: "Build a transcript review page and author verifies transcripts"; 1 record: #14)
 - any name, handle or domain beyond these is still open (`docs/decisions.md`, Left open #22) (ask: "Name the new identity"; 1 record: #14)
-- Decide whether to file a GRUW batch at all (left open in `docs/decisions.md`). If he does, run `make_deposit.py` with up to 10 ids and rename the files to the titles he enters (ask: Decide whether to file a GRUW batch at all (left open in `docs/decisions.md`). If he …; 1 record: #15)
-- Fill in and photograph both pages of the fill-in sheet. Then run `python3 tools/fillin_font.py ingest --photo … --base site/fonts/handwriting.woff2 --out <dir>` and choose samples with `--pick`. … (ask: Fill in and photograph both pages of the fill-in sheet. Then run …; 1 record: #15)
 
 ## Release and posting
 
@@ -80,7 +80,7 @@ Most-repeated first; 20 of 161 shown here, every one is also in its area below.
 | What "shared from your personal profile" means | Done: Answered in the chat (Instagram Collab). Waiting on the author: Posting a piece as a Collab with the personal account is an account action: needs the author's own hand | #47 | 2026-10-31 | 2026-10-31 |
 | Add "puzzle" to the Release tab's prep checklist (suggestion) | Not built: he has not decided it | #53 | 2026-11-03 | 2026-11-03 |
 | "Release-tab warning when Series poems reuse Reserve lines" | Done: #184 | #55 | 2026-11-03 | 2026-11-03 |
-| "first 12 poems / weeks: no analytics" rule (suggestion) | Done: `docs/plan.md` | #57 | 2026-11-03 | 2026-11-03 |
+| "first 12 poems / weeks: no analytics" rule (suggestion) | Open: Not adopted, by design | #57 | 2026-11-03 | 2026-11-03 |
 | Concern: "making mistakes (tags, formats)" when posting | Done: `tools/facsimile_gate.py`, `docs/release-daily.md` | #57 | 2026-11-03 | 2026-11-03 |
 | Concern: posts getting no audience, and how to handle that | Done: `docs/audience/issue-disposition.md`, `docs/audience/decisions.md`. Waiting on the author: choose D06 (A, B or C), that is, the review interval and any numeric thresholds | #57 | 2026-11-03 | 2026-11-03 |
 | Question: does low attention mean the mechanics ("tags, timing") are wrong, or the content? | Done: `docs/chats/2026-11-03-fear-of-unseen-posts/02-distribution-vs-content.md`, `tools/facsimile_gate.py` | #58 | 2026-11-03 | 2026-11-03 |
@@ -236,7 +236,7 @@ Most-repeated first; 20 of 161 shown here, every one is also in its area below.
 | "One poem per week, with other days filled by translation, audio, animation" | Done: #179, `studio/release-lanes.mjs`, `studio/index.html` | #41 | 2026-10-31 | 2026-10-31 |
 | A 9:16 story format: photo over page over wallpaper, each layer moving. The handwriting is written onto the page, and the photo and background loop | Built today (#341): `production/kit/kit.py`, `production/exports/p001/story/`, `tests/test_media_kit_story_clips.py` | #68 | 2026-11-03 | 2026-11-03 |
 | The music generated "will sound completely different when it's translated" | Built today (#356): `931aad8`, `tools/translation_audio.py`, `tools/poem_audio.py` | #201 | 2026-11-28 | 2026-11-28 |
-| Suggestion (steps 2, 5, 6): offline and interactive tiers, IIIF and TEI timeline manifests, two listening modes in the reader (suggestion) | Not built: the author has not asked for them | #204 | 2026-11-28 | 2026-11-28 |
+| Suggestion (steps 2, 5, 6): offline and interactive tiers, IIIF and TEI timeline manifests, two listening modes in the reader (suggestion) | Not built: the author has not asked for them. Waiting on the author: Licence calls on Strudel (GPL-3.0) and RNBO, and any work in the private voice repositories, are his | #204 | 2026-11-28 | 2026-11-28 |
 | "Minotaur": MIN-uh-tor | Done: `audio_build/pronunciation/author.json`, `docs/audio/pronunciation.md` | #207 | 2026-11-29 | 2026-11-29 |
 | BPM | Waiting on the author: BPM | #207 | 2026-11-29 | 2026-11-29 |
 | Later: live writing, Twitch | Done: `docs/decisions.md`, `docs/plan.md`. Waiting on the author: and an audience | #207 | 2026-11-29 | 2026-11-29 |
@@ -355,7 +355,7 @@ Most-repeated first; 20 of 161 shown here, every one is also in its area below.
 | Connect or locate the local build folder so the deposit script can run | Done: `release/copyright/make_deposit.py`, #325, `docs/copyright-deposit.md` | #28 | 2026-10-27 | 2026-10-27 |
 | "Translate other work later" (and #201, self-translation) | Done: `source/translations/`, `tools/translations.py`, `site/translations-layer.mjs` | #33 | 2026-10-28 | 2026-10-28 |
 | He wants press and critical attention; he sees the collection as a living organism | Built today (#329): `docs/audience/release-and-press.md`, `tools/press_readiness.py`, `release/press/press-packet.template.json` | #43 | 2026-10-31 | 2026-10-31 |
-| Pitch press at poem 10 or 25 | Open: Claude's suggestion, not adopted | #43 | 2026-10-31 | 2026-10-31 |
+| Pitch press at poem 10 or 25 | Open: Claude's suggestion, not adopted. Waiting on the author: Choosing outlets, their priority and any outreach is his | #43 | 2026-10-31 | 2026-10-31 |
 | Commit the generator scripts (suggestion) | Done: `tools/`, `studio-cf/`. Waiting on the author: Any remaining local-only folders are on his machine: his hand | #71 | 2026-11-05 | 2026-11-05 |
 | "translate into all the other scripts", learning them as he goes | Done: #33, `tools/glyph_workflow.py`. Waiting on the author: (decisions.md, left open 15) | #201 | 2026-11-28 | 2026-11-28 |
 | Translate his own poems, like a self-translator, between exact and creative ("this is something I want to do myself") | Done: `tools/translations.py`, #227, `docs/translations.md`. Waiting on the author: his first translation (poem, language and script, type), written by him with `python3 tools/translations.py template …` | #201 | 2026-11-28 | 2026-11-28 |
@@ -383,8 +383,8 @@ Most-repeated first; 20 of 161 shown here, every one is also in its area below.
 | Claude: include the study view and publish the merged piece (suggestion) | Done: exchange doc 09; private artifact noted there) | #13 | 2026-10-26 | 2026-10-26 |
 | "Name the new identity" | Done: `docs/decisions.md`. Waiting on the author: any name, handle or domain beyond these is still open (`docs/decisions.md`, Left open #22) | #14 | 2026-10-26 | 2026-10-26 |
 | "Copyright prep": deposit generator, one PDF per poem, refuses unverified pieces (suggestion) | Built today (#325): `release/copyright/make_deposit.py`, `docs/copyright-deposit.md` | #15 | 2026-10-26 | 2026-10-26 |
-| Name candidates were settled later (`vers.forms`); nothing is left here | Waiting on the author: Name candidates were settled later (`vers.forms`); nothing is left here | #15 | 2026-10-26 | 2026-10-26 |
-| settle the name, handles and domain | Done: #75 | #40, #41 | 2026-10-31 | 2026-10-31 |
+| Name candidates were settled later (`vers.forms`); nothing is left here | Done: Name candidates were settled later (`vers.forms`); nothing is left here | #15 | 2026-10-26 | 2026-10-26 |
+| settle the name, handles and domain | Partly built: #75. Waiting on the author: Any domain purchase is his, and the no-spending rule applies | #40, #41 | 2026-10-31 | 2026-10-31 |
 | "The five-account idea was brainstorming" | Done: nothing to build | #41 | 2026-10-31 | 2026-10-31 |
 | Skip GRUW (suggestion) | Waiting on the author: He has not decided. Studio → Decisions has a "Record GRUW skip policy" button | #41 | 2026-10-31 | 2026-10-31 |
 | The report's eight open questions | Waiting on the author: The report's eight open questions: 1. Locks: permanent, or auto-opening after a few weeks? 2. Key sheet: cut from scans, or a font? 3. True-crime references in the notes? 4. What the metameta … | #52 | 2026-11-03 | 2026-11-03 |

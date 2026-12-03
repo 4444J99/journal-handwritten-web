@@ -2978,13 +2978,31 @@ function studyTextHTML(p){
 /* JHW #274: a thumbnail names its image in --tb and only paints it (and so only
    fetches it) once it comes within reach of the screen; a strip that is closed
    or a link list below the fold costs nothing. */
-const BG_IO = window.IntersectionObserver ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting){ BG_IO.unobserve(e.target); e.target.style.backgroundImage = "var(--tb)"; } }, {rootMargin:"300px"}) : null;
+const BG_IO = window.IntersectionObserver ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting){ BG_IO.unobserve(e.target); paintBg(e.target); } }, {rootMargin:"300px"}) : null;
+/* A page's own small scan (img/m) is optional in a published edition; its
+   full scan (img/p) is not. A thumbnail that names a fallback in --tbf first
+   loads the small scan alone and switches --tb to the fallback only if that
+   load fails, so the large file is fetched only for a page that lacks the
+   small one (two stacked background layers would fetch both every time). */
+const TB_MISS = new Set();
+function paintBg(el){
+  const fb = el.style.getPropertyValue("--tbf").trim();
+  const show = () => { el.style.backgroundImage = "var(--tb)"; };
+  if (!fb) return show();
+  const m = /^url\((.*)\)$/.exec(el.style.getPropertyValue("--tb").trim());
+  const u = m ? m[1].trim().replace(/^(["'])(.*)\1$/, "$2") : "";
+  const fall = () => { if (u) TB_MISS.add(u); el.style.setProperty("--tb", fb); show(); };
+  if (!u || TB_MISS.has(u)) return fall();
+  const im = new Image();
+  im.onload = show; im.onerror = fall;
+  im.src = u;
+}
 function observeBgs(root){
   if (!root || !root.querySelectorAll) return;
   const els = root.matches && root.matches('[style*="--tb"]') ? [root] : [];
   for (const el of [...els, ...root.querySelectorAll('[style*="--tb"]')]){
     if (el.style.backgroundImage) continue;
-    if (BG_IO) BG_IO.observe(el); else el.style.backgroundImage = "var(--tb)";
+    if (BG_IO) BG_IO.observe(el); else paintBg(el);
   }
 }
 new MutationObserver(ms => { let leaf = false; for (const m of ms){
@@ -2997,12 +3015,12 @@ new MutationObserver(ms => { let leaf = false; for (const m of ms){
 function thumbStyle(p, H, single = false){
   if(p.derivedRender==='photo' && p.photo?.url)return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${esc(JSON.stringify(p.photo.url))});background-size:contain;background-position:center;background-repeat:no-repeat`;
   if(p.derivedRender){const c=document.createElement("canvas");c.width=p.iw;c.height=p.ih;const g=c.getContext("2d");g.fillStyle=TH.sheet;g.fillRect(0,0,c.width,c.height);g.fillStyle=TH.ink;g.font='34px "Etceter4 Diary"';g.textBaseline="top";p.B[0].L.forEach((t,i)=>{const b=p.box['0-'+i];g.fillText(t,b[2]*p.iw,b[3]*p.ih);});return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${c.toDataURL()});background-size:contain`;}
-  const scanThumb = `url(${esc(scanURL(`img/m/${p.id}.jpg`))}),url(${esc(scanURL(`img/p/${p.id}.jpg`))})`;
-  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;--tb:${scanThumb};background-size:contain;background-position:center`;
+  const scanThumb = `--tb:url(${esc(scanURL(`img/m/${p.id}.jpg`))});--tbf:url(${esc(scanURL(`img/p/${p.id}.jpg`))})`;
+  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;${scanThumb};background-size:contain;background-position:center`;
   const a = p.a, AW = ATLAS_SZ[a[0]], f = H / a[4];
   // One thumbnail on its own (a study link): the page's own small scan fills
   // the same box instead of a whole page atlas (about 1 MB) fetched for it.
-  if (single) return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;--tb:${scanThumb};background-size:100% 100%`;
+  if (single) return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;${scanThumb};background-size:100% 100%`;
   return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;--tb:url(${esc(scanURL(`img/a/t${a[0]}.jpg`))});background-size:${(AW[0] * f).toFixed(1)}px ${(AW[1] * f).toFixed(1)}px;background-position:${(-a[1] * f).toFixed(1)}px ${(-a[2] * f).toFixed(1)}px`;
 }
 function curPage(){ return BYID[B.pid] || P[0] || null; }

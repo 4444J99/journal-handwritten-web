@@ -59,6 +59,29 @@ class PreparationTests(unittest.TestCase):
             self.assertEqual(prep.prepare(base/'src', base/'prepared2')['cards'], {'pages':{}})
 
     @fixtures.needs_venv
+    def test_matching_derived_previews_do_not_make_scan_twins(self):
+        # a shared scan is a byte-identical p, i or m file; two distinct scans whose 480/800 px previews
+        # happen to match stay separate pages (publishing one must not stop on the other as a shared scan)
+        self.assertIsNotNone(prep, 'offline publisher preparation is implemented')
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d); fixtures.make_private(base/'src')
+            pages=sorted(p.stem for p in (base/'src/site/img/p').glob('*.jpg'))[:2]
+            for sub in ('p480','p800'):
+                (base/'src/site/img'/sub).mkdir()
+                for pg in pages:
+                    Image.new('RGB',(8,8),(10,20,30)).save(base/'src/site/img'/sub/f'{pg}.jpg')
+            result=prep.prepare(base/'src', base/'prepared')
+            for sub in ('p480','p800'):
+                for pg in pages:
+                    self.assertIn(f'img/{sub}/{pg}.jpg', result['assets'])  # the tiers are still published
+            self.assertEqual(result['twins'], {})
+            # byte-identical full scans still are twins
+            (base/'src/site/img/p'/f'{pages[1]}.jpg').write_bytes((base/'src/site/img/p'/f'{pages[0]}.jpg').read_bytes())
+            result=prep.prepare(base/'src', base/'prepared2')
+            self.assertEqual(result['twins'], {pages[0]:[pages[1]], pages[1]:[pages[0]]})
+
+    @fixtures.needs_venv
     def test_data_parity_for_synthetic_release_lists(self):
         self.assertIsNotNone(prep, 'offline publisher preparation is implemented')
         with tempfile.TemporaryDirectory() as d:

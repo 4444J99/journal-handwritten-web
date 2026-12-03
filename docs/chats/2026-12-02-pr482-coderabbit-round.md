@@ -24,4 +24,4 @@ Scheduled worker review rounds on pull request #482 (issues #471 and #486), answ
 
 ## Status
 
-Issue #486 follow-up fixes completed on the PR branch; awaiting cross-vendor review.
+Issue #486 follow-up fixes were not pushed to #482's branch. They went to a new pull request, #490, which carries all of #482 plus these fixes. The review findings on #490 are handled in `2026-12-02-fix-pr-490-review.md` (issue #491). The two-layer thumbnail fallback described above fetched both images; it was replaced there.

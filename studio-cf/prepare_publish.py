@@ -63,7 +63,7 @@ def prepare(root, out):
         for path in sorted((root / 'site/img' / sub).glob('*.jpg')):
             data = path.read_bytes()
             add(path.relative_to(root / 'site'), data, 'image/jpeg')
-            if sub in ('p', 'i', 'm', 'p480', 'p800'):
+            if sub in ('p', 'i', 'm'):  # a shared scan is a byte-identical scan, not a matching derived preview
                 hashes.setdefault((sub, sha(data)), set()).add(path.stem)
     for name in ('reader-features.js', 'reader-packages.js', 'reader-facsimile.mjs'):
         path = root / 'site' / name

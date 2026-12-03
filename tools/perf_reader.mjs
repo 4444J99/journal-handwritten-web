@@ -136,6 +136,18 @@ export function failures(records) {
     .map(r => ({ path: new URL(r.url).pathname, error: r.failed || `HTTP ${r.status}` }));
 }
 
+/** Wire bytes from one snapshot of the requests: the total received (finished, failed part-way, or still
+ *  open) and the same total split by resource kind, so the kinds always add up to bytesTotal. */
+export function kindOf(r) {
+  let p = ""; try { p = new URL(r.url).pathname; } catch { p = r.url || ""; }
+  return r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)$/.test(p) ? "image" : /font/.test(r.mime || "") ? "font" : /json/.test(r.mime || "") ? "data" : /html/.test(r.mime || "") ? "document" : /javascript/.test(r.mime || "") ? "script" : "other";
+}
+export function byteBreakdown(reqs) {
+  const byKind = {}; let received = 0;
+  for (const r of reqs) { if (!r.bytes) continue; received += r.bytes; const k = kindOf(r); byKind[k] = (byKind[k] || 0) + r.bytes; }
+  return { received, byKind };
+}
+
 async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } = {}) {
   const { browserContextId } = await cdp.send("Target.createBrowserContext", { disposeOnDetach: true });
   const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank", browserContextId });
@@ -186,7 +198,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     while (Date.now() - t0 < timeoutMs) {
       if (await ev(`(() => { try { return !!(${sc.readable}); } catch { return false; } })()`)) {
         readableAt = await ev("performance.now()");
-        readableBytes = [...reqs.values()].reduce((n, r) => n + r.bytes, 0);
+        readableBytes = byteBreakdown([...reqs.values()]).received;
         break;
       }
       await sleep(25);
@@ -195,14 +207,12 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     const perf = await ev("window.__perf") || {};
     const done = [...reqs.values()].filter(r => r.done && !r.failed); // before UPSCALED, whose fresh Images fetch again
     // every byte received, as bytesToReadable counts them: partial transfers of failed requests and of
-    // requests still open at the timeout too (failed ones stay listed under `failed`)
-    const received = [...reqs.values()].reduce((n, r) => n + r.bytes, 0);
+    // requests still open at the timeout too (failed ones stay listed under `failed`); byKind splits the same total
+    const { received, byKind } = byteBreakdown([...reqs.values()]);
     const upscaled = await ev(UPSCALED) || [];
     const fontDisplay = await ev(`(() => { for (const f of document.fonts) if (${FONT_RE}.test(f.family)) return f.display; return null; })()`);
     const images = done.filter(r => r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)(\?|$)/.test(r.url));
     const largest = images.reduce((a, r) => (!a || r.bytes > a.bytes ? r : a), null);
-    const byKind = {};
-    for (const r of done) { const k = r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)$/.test(new URL(r.url).pathname) ? "image" : /font/.test(r.mime || "") ? "font" : /json/.test(r.mime || "") ? "data" : /html/.test(r.mime || "") ? "document" : /javascript/.test(r.mime || "") ? "script" : "other"; byKind[k] = (byKind[k] || 0) + r.bytes; }
     return {
       scenario: sc.name, hash: sc.hash,
       readableMs: readableAt === null ? null : Math.round(readableAt),

@@ -186,8 +186,9 @@ def after_marker(text: str) -> tuple[str, str] | None:
     if len(needed) < 25 and re.match(r"^(?:and|or|plus)\b", needed, re.I):
         needed = clean(text)  # "needs the author and an audience": the whole sentence says it
     # The negation counts only when it governs the marker: "Nothing in this record needs the author"
-    # (same clause), not "No further code changes are needed; waiting for the author: choose the date".
-    clause = re.split(r"[.;!?]\s+|[:—–]\s*", before)[-1]
+    # (same clause), not "No further code changes are needed; waiting for the author: choose the date"
+    # nor "No further code changes are needed, but the release is waiting for the author: ...".
+    clause = re.split(r"[.;!?]\s+|[:—–]\s*|,?\s+\b(?:but|yet|however|though|although|while|whereas)\b", before, flags=re.I)[-1]
     if NOTHING.match(clean(clause)) or NOTHING.match(needed):
         return NEGATED
     # "Waiting for the author." alone: the need is in what follows, or the marker sentence itself.
