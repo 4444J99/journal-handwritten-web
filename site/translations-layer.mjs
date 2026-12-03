@@ -115,3 +115,31 @@ export function pairRows(sourceLines, translation) {
   while (u < unnamed.length) rows.push({source: [sourceLines[unnamed[u++]]], text: ''});
   return rows;
 }
+
+// One shared coordinate grid for the original and two or more translations.
+// Each returned row has one source line and one cell per translation. A
+// translated line spanning several source lines is placed at its first anchor;
+// added lines follow the preceding anchor. This makes alignment drift explicit
+// as an empty cell rather than silently moving text to a neighbouring line.
+export function alignedRows(sourceLines, translations) {
+  const rows = sourceLines.map(source => ({source, translations: translations.map(() => [])}));
+  const pos = new Map(sourceLines.map((line, i) => [line.lineId, i]));
+  const additions = [];
+  translations.forEach((translation, ti) => {
+    let last = -1;
+    translation.lines.forEach(line => {
+      const anchors = line.lineIds.map(id => pos.get(id)).filter(i => i !== undefined);
+      if (anchors.length) {
+        last = Math.min(...anchors);
+        rows[last].translations[ti].push(line.text);
+      } else additions.push({after: last, ti, text: line.text});
+    });
+  });
+  additions.sort((a, b) => a.after - b.after || a.ti - b.ti);
+  let offset = 0;
+  for (const add of additions) {
+    const cells = translations.map(() => []); cells[add.ti].push(add.text);
+    rows.splice(add.after + 1 + offset++, 0, {source: null, translations: cells});
+  }
+  return rows;
+}

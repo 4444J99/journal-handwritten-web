@@ -50,7 +50,7 @@ here writes, suggests or generates any. Every translated line is typed by its tr
 | `translator` | `id` (lowercase slug, used in the file name), `name` (the credit, shown in the reader), `role` (`author` or `collaborator`) |
 | `date` | the translation's date, a real `YYYY-MM-DD` |
 | `status` | `draft`, `preview` or `public` — the variorum's three-state `pub_status` |
-| `lines` | the translation in its own reading order; each line has `source` (line coordinates) and `text` (one line, no line breaks) |
+| `lines` | the translation in its own reading order; each line has `source` (line coordinates) and exactly one of `text` (one line, no line breaks) or `transclude` |
 
 ### Line alignment to the variorum coordinates
 
@@ -63,6 +63,19 @@ its own; see `docs/integration/variorum-coordinates.md`). A test holds the two n
   stays `draft`.
 - `creative`: a line may name several source lines (merged), none (`[]`, a line the translation
   adds), or source lines out of order.
+
+### Build-time transclusion
+
+A version or translation line can reuse an existing version line without copying it by replacing
+`text` with `transclude`, for example `"transclude": "vf-p001.2/L01"`. The prefix is the target
+version's permanent identifier from `site/data/ids.json`; the suffix is the same poem-total `Lnn`
+coordinate used everywhere else. This wrapper does not change the frozen coordinate grammar.
+
+The build resolves the reference before writing the reader sidecar. A matching contributor line
+(same language, type and translator) is followed first, which permits reuse chains; otherwise the
+target version's reader line is used. Missing versions or lines fail with the full coordinate, and
+a chain that returns to a line fails as a transclusion cycle with that coordinate. Contributor
+files remain the source of the reference; generated output contains the resolved line only.
 
 ### Staleness
 
@@ -92,9 +105,9 @@ of the version in view whose fingerprint equals that version's current binding. 
 with a single version: the menu then shows only this control. With none, there is no control and
 nothing else changes. Tapping it opens a full-screen view: Close, one button per
 translation labelled `<language> <type>` (for example `el literal`), the translator's name, role and
-date, then two columns, source on the left and translation on the right, row by row:
+date, then one coordinate grid with the original followed by every available translation, side by side:
 
-- a translation line sits beside the source line or lines it names;
+- every translation line sits in its own column beside the source line or lines it names;
 - a source line no translation line names gets its own row with an empty translation cell, in place;
 - a line the translation adds sits beside an empty source cell.
 

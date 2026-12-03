@@ -35,6 +35,8 @@ import re
 import sys
 from pathlib import Path
 
+import validate_coord
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = Path("source/translations")
 SIDECAR = Path("site/data/translations.json")
@@ -55,7 +57,8 @@ FIELDS = ("format", "formatVersion", "id", "pieceId", "versionId", "sourceFinger
           "language", "direction", "type", "translator", "date", "status", "lines")
 OPTIONAL_FIELDS = ("fixture",)
 TRANSLATOR_FIELDS = ("id", "name", "role")
-LINE_FIELDS = ("source", "text")
+LINE_FIELDS = ("source", "text", "transclude")
+TRANSCLUSION_RE = re.compile(r"^(vf-[a-z]\d{3,}\.[1-9]\d*)/(L\d{2})$")
 
 # BCP 47, the subset a translation needs: language, optional script, optional
 # region (e.g. el, ja-Jpan, sr-Cyrl-RS, ar, zh-Hant-TW).
@@ -224,11 +227,16 @@ def validate_record(record, canonical, reader, rel=None, allow_fixture=False):
         extra = sorted(set(line) - set(LINE_FIELDS))
         if extra:
             bad(f"{where}: unknown fields {extra}")
-        text = line.get("text")
-        if not isinstance(text, str) or not text.strip():
-            bad(f"{where}: text is empty")
-        elif "\n" in text or "\r" in text:
-            bad(f"{where}: text holds a line break; one translation line per entry")
+        text, ref = line.get("text"), line.get("transclude")
+        if (text is None) == (ref is None):
+            bad(f"{where}: give exactly one of text or transclude")
+        elif text is not None:
+            if not isinstance(text, str) or not text.strip():
+                bad(f"{where}: text is empty")
+            elif "\n" in text or "\r" in text:
+                bad(f"{where}: text holds a line break; one translation line per entry")
+        elif not isinstance(ref, str) or not validate_coord.TRANSCLUSION_RE.fullmatch(ref):
+            bad(f"{where}: transclude must be a version line coordinate such as vf-p001.2/L01")
         src = line.get("source")
         if not isinstance(src, list):
             bad(f"{where}: source must be a list of line coordinates such as [\"L01\"]")
@@ -296,7 +304,78 @@ def load_records(root: Path, source_dir: Path | None = None, allow_fixture=False
         problems.extend(found)
         if not found:
             records.append(record)
+    if not problems and any("transclude" in line for record in records for line in record["lines"]):
+        try:
+            records, ref_problems = resolve_transclusions(records, canonical, reader, version_registry(root))
+            problems.extend(ref_problems)
+        except (OSError, json.JSONDecodeError) as e:
+            problems.append(f"site/data/ids.json: cannot resolve transclusions ({e})")
     return records, problems
+
+
+# ---------------------------------------------------------------- transclusion
+
+def version_registry(root: Path):
+    """Permanent version id -> native version id. The permanent coordinate form is unchanged."""
+    data = json.loads((root / "site/data/ids.json").read_text(encoding="utf-8"))
+    return {ident: entry["native"] for ident, entry in data.get("ids", {}).items()
+            if entry.get("kind") == "version" and isinstance(entry.get("native"), str)}
+
+
+def resolve_transclusions(records, canonical, reader, registry):
+    """Return deep-enough resolved records and coordinate-naming errors.
+
+    A reference first reuses a matching contributor line (same language, type and
+    translator) when one exists; otherwise it reads the referenced canonical
+    version line. Contributor chains are followed with cycle detection.
+    """
+    versions = {v["id"]: v for v in canonical["versions"]}
+    coords = {vid: {x["L"]: x for x in version_lines(canonical, vid)} for vid in versions}
+    nodes = {}
+    for record in records:
+        tr = record.get("translator", {})
+        for i, line in enumerate(record["lines"]):
+            for coord in line.get("source", []):
+                nodes[(record["language"], record["type"], tr.get("id"), record["versionId"], coord)] = (record, i)
+    memo, visiting, errors = {}, [], []
+
+    def value(record, i):
+        key = (record["id"], i)
+        line = record["lines"][i]
+        if "text" in line:
+            return line["text"]
+        ref = line["transclude"]
+        if key in memo:
+            return memo[key]
+        if key in visiting:
+            errors.append(f"{record['id']}: transclusion cycle at {ref}")
+            return None
+        visiting.append(key)
+        match = TRANSCLUSION_RE.match(ref)
+        native = registry.get(match.group(1)) if match else None
+        coord = match.group(2) if match else None
+        target = coords.get(native, {}).get(coord) if native else None
+        if target is None:
+            errors.append(f"{record['id']}: transclusion target {ref} does not exist")
+            out = None
+        else:
+            tr = record.get("translator", {})
+            linked = nodes.get((record["language"], record["type"], tr.get("id"), native, coord))
+            out = value(*linked) if linked and linked != (record, i) else reader_text(reader, target["lineId"])
+            if out is None and not linked:
+                errors.append(f"{record['id']}: transclusion target {ref} has no readable line")
+        visiting.pop()
+        memo[key] = out
+        return out
+
+    resolved = []
+    for record in records:
+        copy = {**record, "lines": []}
+        for i, line in enumerate(record["lines"]):
+            text = value(record, i)
+            copy["lines"].append({"source": list(line["source"]), "text": text} if text is not None else dict(line))
+        resolved.append(copy)
+    return resolved, errors
 
 
 # --------------------------------------------------------------------- sidecar
