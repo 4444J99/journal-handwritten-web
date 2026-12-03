@@ -1,0 +1,64 @@
+"""The suites workflow runs every ci_local suite that the check workflow does not (#503)."""
+import re
+import sys
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import ci_local  # noqa: E402
+
+WORKFLOW = ROOT / ".github" / "workflows" / "suites.yml"
+# Suites the `check` workflow already covers (check.py) or that tools/check.py runs itself.
+NOT_IN_SUITES = {"check", "public-guard", "site-addresses"}
+
+
+class SuitesWorkflow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.wf = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    def test_runs_on_pull_requests_with_read_only_permissions(self):
+        self.assertIn("pull_request", self.wf["on"])
+        self.assertEqual(self.wf["permissions"], {"contents": "read"})
+
+    def _job_runs(self, job):
+        return "\n".join(s.get("run", "") for s in job["steps"])
+
+    def test_each_ci_local_suite_has_its_own_job(self):
+        wanted = [s for s in ci_local.SUITES if s not in NOT_IN_SUITES]
+        self.assertEqual(sorted(wanted), sorted(self.wf["jobs"]))
+        for name, job in self.wf["jobs"].items():
+            runs = self._job_runs(job)
+            self.assertRegex(runs, rf"tools/ci_local\.py --only {re.escape(name)}\b", name)
+            self.assertEqual(len(re.findall(r"ci_local\.py --only", runs)), 1, name)
+
+    def test_check_workflow_is_left_as_it_was(self):
+        text = (ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
+        self.assertIn("run: python3 tools/check.py", text)
+        self.assertNotIn("ci_local", text)
+
+    def test_jobs_set_up_what_their_suite_needs(self):
+        jobs = self.wf["jobs"]
+        for name, job in jobs.items():
+            uses = " ".join(s.get("uses", "") for s in job["steps"])
+            self.assertIn("actions/setup-python@", uses, name)
+            self.assertIn("actions/setup-node@", uses, name)
+            self.assertIn("pip install", self._job_runs(job), name)
+        self.assertIn("wrangler", self._job_runs(jobs["studio-cf-node"]))
+        # node-tests and studio-cf-node also launch Chrome (reader-*.test.mjs, browser-smoke.test.mjs)
+        for name in ("node-tests", "studio-cf-node", "phone-viewports", "speed-budget"):
+            runs = self._job_runs(jobs[name])
+            self.assertIn("playwright@1.57.0 install --with-deps chromium", runs, name)
+            self.assertIn("CHROME_BIN", runs, name)
+
+    def test_pip_packages_cover_ci_local_preflight(self):
+        pkgs = self.wf["env"]["PIP_PACKAGES"].lower()
+        for pip_name in ci_local.REQUIRED_MODULES.values():
+            self.assertIn(pip_name.lower(), pkgs)
+
+
+if __name__ == "__main__":
+    unittest.main()
