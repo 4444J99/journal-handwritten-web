@@ -104,7 +104,7 @@ Tier 1 (70), Tier 2 (68), Tier 3 (16), Tier 4 (8), Negative Controls (7):
 
 Pull requests run the suites of `tools/ci_local.py` as separate jobs, so a red job names
 its suite. The `check` workflow (`python3 tools/check.py`) is unchanged and stays the
-required check. Jobs run on `ubuntu-24.04`, not `ubuntu-latest`: Playwright 1.57 cannot install Chromium on 26.04. Each job runs `python3 tools/ci_local.py --only <suite>` on Python 3.12 and
+required check. Browser jobs also lift `kernel.apparmor_restrict_unprivileged_userns` so Chromium's sandbox starts. Jobs run on `ubuntu-24.04`, not `ubuntu-latest`: Playwright 1.57 cannot install Chromium on 26.04. Each job runs `python3 tools/ci_local.py --only <suite>` on Python 3.12 and
 Node 22 with a full-history checkout (the changelog check needs the base commit).
 
 | Job | What it runs | Extra setup |

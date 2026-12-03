@@ -50,6 +50,8 @@ jobs:
       - name: Install Chromium
         run: |
           npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
@@ -92,6 +94,8 @@ jobs:
       - name: Install Chromium
         run: |
           npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
@@ -132,6 +136,8 @@ jobs:
       - name: Install Chromium
         run: |
           npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
@@ -156,6 +162,8 @@ jobs:
       - name: Install Chromium
         run: |
           npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
           test -n "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
