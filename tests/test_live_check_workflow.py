@@ -51,6 +51,17 @@ class LiveCheckWorkflowTest(unittest.TestCase):
             condition,
         )
 
+    def test_missing_report_is_a_checker_error_and_stale_reports_are_cleared(self):
+        steps = self.workflow["jobs"]["live-check"]["steps"]
+        check = next(step for step in steps if step.get("id") == "check")
+        self.assertEqual(check["run"].count("rm -f report.json"), 2)
+        upload = next(step for step in steps if step.get("name") == "Upload live-check report")
+        self.assertEqual(upload["with"]["if-no-files-found"], "warn")
+        issue = next(step for step in steps if step.get("name") == "Open or update failure issue")
+        script = issue["with"]["script"]
+        self.assertIn("catch (error)", script)
+        self.assertIn("wrote no readable report.json", script)
+
     def test_issue_distinguishes_checker_errors_and_final_status_uses_env(self):
         steps = self.workflow["jobs"]["live-check"]["steps"]
         issue = next(step for step in steps if step.get("name") == "Open or update failure issue")
