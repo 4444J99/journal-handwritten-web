@@ -719,6 +719,16 @@ def main() -> int:
     problems += len(committee_problems)
     print(f"committee: {len(committee_problems)} problem(s)")
 
+    # the generated tools index (#500): docs/tools.md is fresh and every tool has a header.
+    tools_problems = []
+    if (ROOT / "tools" / "tools_index.py").is_file():
+        import tools_index
+        tools_problems = tools_index.run_check(ROOT)
+    for p in tools_problems:
+        print(f"TOOLS {p}")
+    problems += len(tools_problems)
+    print(f"tools index: {len(tools_problems)} problem(s)")
+
     # the author's profile text (#454): a report of facts; it fails only on an Instagram limit
     # breach, a public-guard finding, or a file that cannot be read. No file: nothing to check.
     profile_problems, profile_notes = [], []
