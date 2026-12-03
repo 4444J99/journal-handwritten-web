@@ -83,6 +83,9 @@ Counts as of this state. Each is what the named command prints today, and
   one checkable folder (images, `manifest.json`, `manifest.csv`, `HANDOFF.md`) and
   `facsimile_batch.py check DIR` verifies it. Posting times come only from
   `release/facsimile/cadence.json`, which stays null until the author states a cadence.
+- **The tools index.** [docs/tools.md](docs/tools.md) lists every file in `tools/` with its purpose,
+  usage, originating issue and docs page. `tools/tools_index.py --write` generates it and
+  `tools/check.py` fails when it is stale or a tool has no header.
 - **The edition.** `tools/build_edition.py` writes `site/edition/` (one typeset page per piece
   whose every line the author has verified) and `site/data/cards.json`, the reader's facsimile
   index ([docs/edition.md](docs/edition.md)).

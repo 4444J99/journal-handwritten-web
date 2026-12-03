@@ -234,6 +234,7 @@ Conventions
 | 2026-12-02 | [Review round on PR #482, after #490](2026-12-02-pr482-review-round-3.md) | Issue #471: branch brought up to `main` (which already carried #490); the five open findings fixed: ask dedup back to the #418 thresholds with three shared words for a Jaccard match, so #6/#33 stay apart while restated asks merge again; `img/i` and `img/m` required again in publishing; `networkEvent()` unit-tested; all 23 findings listed in the PR body and answered on their PRs. |
 | 2026-12-03 | [Scan size tiers in the publish validators](2026-12-03-scan-tier-validators.md) | Issue #491: #490's CodeRabbit findings were already fixed before merge; the last open Codex finding fixed: the static pre-render and the Worker `materialize` path accept `img/p480/` and `img/p800/`. |
 | 2026-12-03 | [Daily facsimile run](2026-12-03-release-day-run.md) | Scheduled run: fresh Studio export; queue slipped one day (nothing marked posted); 16 packages rebuilt, all four gate checks and seven limits PASS; today vf-0003 and vf-0004; live-site audit findings traced to an older reader build. |
+| 2026-12-04 | [Generated tools index](2026-12-04-tools-index.md) | Issue #500: `tools/tools_index.py` writes docs/tools.md from each tool's header; `check.py` fails when it is stale or a tool lacks a header. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
