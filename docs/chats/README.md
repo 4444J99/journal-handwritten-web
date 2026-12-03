@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-03 | [Scheduled live check](2026-12-03-live-check-schedule.md) | Issue #496: daily/manual public-site check installs Chromium, retries exit 2 after ten minutes, uploads the report, and opens or updates one failure issue; workflow structure is tested. |
 | 2026-12-02 | [PR #482: review rounds](2026-12-02-pr482-coderabbit-round.md) | Issues #471 and #486: CodeRabbit and Codex findings fixed with regression tests, including ask parsing/grouping, author-waiting negation, batch overlap, performance byte counts, independent strip-label checks, scan requirements and fallback, and Waiting focus. |
 | 2026-12-02 | [Codex review findings, part 5](2026-12-02-codex-review-findings-part-5.md) | Issue #471: audited the findings on merged PRs #374, #376, #380, #382, #383, #399, #404, #405, #406 and #418; retained later fixes and completed the remaining fixes with regression coverage. |
 | 2026-12-02 | [Copied-passage scan regions](2026-12-02-copied-passage-regions.md) | Issue #456: each source in the Studio quoted-page decision row has its existing scan-tier crop and `page-block-line` coordinate; missing geometry shows "no region"; quoted JSON carries the same line and box. No copied-passage line has geometry yet, so every row shows "no region" until line boxes exist. |
