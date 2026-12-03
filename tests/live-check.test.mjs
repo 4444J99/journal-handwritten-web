@@ -128,6 +128,10 @@ test("verdict: exit 0 when all is present, 1 for anything missing, 2 when unreac
     assert.equal(v.exit, 1, JSON.stringify(patch));
     assert.match(v.findings.join("\n"), rx);
   }
+  const privateTitle = "invented private page text";
+  const titleVerdict = LC.verdict({ ...good, title: privateTitle });
+  assert.match(titleVerdict.findings.join("\n"), /title/);
+  assert.ok(!titleVerdict.findings.join("\n").includes(privateTitle), "the observed title stays out of issue findings");
   assert.equal(LC.verdict({ ...good, unreachable: "the site could not be reached (x)" }).exit, 2);
   // a site with nothing released need not draw anything
   assert.equal(LC.verdict({ ...good, ready: false, pieces: [] }).exit, 0);

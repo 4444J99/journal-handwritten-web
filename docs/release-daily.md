@@ -360,6 +360,9 @@ python3 studio-cf/backup.py restore BACKUPS/versforms-studio-backup-YYYY-MM-DD.j
 
 ## Checking the live site after a deploy
 
+The unattended version is documented in [`live-check-schedule.md`](live-check-schedule.md). Its
+`PUBLIC_SITE_URL` repository variable defaults to `https://versforms.pages.dev` when unset.
+
 `tools/live_check.mjs` (#413) opens the public site in headless Chromium and confirms the released
 work is what it shows:
 

@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-03 | [Scheduled live check](2026-12-03-live-check-schedule.md) | Issue #496: daily/manual public-site check installs Chromium, retries exit 2 after ten minutes, uploads the report, and opens or updates one failure issue; workflow structure is tested. |
 | 2026-12-03 | [Release day: the session record written by the run](2026-12-03-release-day-record.md) | Issue #501: `tools/release_day.py --record` writes the day's `docs/chats` record and README row from the run's summary; rerun updates, same result writes nothing; tests and operator page. |
 | 2026-12-03 | [Daily facsimile run](2026-12-03-release-day-run.md) | Packages `vf-0003` and `vf-0004` slated for today after the 12-02 pair slipped; 14 more built ahead; held `vf-0002` and `vf-0007`; PR #495. |
 | 2026-12-02 | [PR #482: review rounds](2026-12-02-pr482-coderabbit-round.md) | Issues #471 and #486: CodeRabbit and Codex findings fixed with regression tests, including ask parsing/grouping, author-waiting negation, batch overlap, performance byte counts, independent strip-label checks, scan requirements and fallback, and Waiting focus. |

@@ -7,6 +7,7 @@ Pillow>=11
 fonttools>=4.50
 brotli>=1.1
 Markdown>=3.5
+PyYAML>=6.0
 numpy>=1.26
 rapidfuzz>=3.0
 # Puzzle locks (tools/book_cipher.py lock/unlock, JHW #53): AES-256-GCM + PBKDF2.
