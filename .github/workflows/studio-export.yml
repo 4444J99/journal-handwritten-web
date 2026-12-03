@@ -1,0 +1,67 @@
+name: studio-export
+# Weekly export of the Studio review database (ledger asks #29/#71). Setup and restore: docs/studio-export-schedule.md.
+# The export holds unreleased text: it is uploaded as a private workflow artifact with short retention and is never committed.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check that the Cloudflare secrets are present
+        id: secrets
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::notice::Studio export skipped: repository secret(s) missing:$missing. See docs/studio-export-schedule.md."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.present == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          node-version: "22"
+      - name: Take the D1 dump
+        if: steps.secrets.outputs.present == 'true'
+        working-directory: studio-cf
+        run: |
+          npx --yes wrangler@4 d1 execute studio-documents-prod --remote --json \
+            --command "SELECT collection, id, data FROM vf_docs ORDER BY collection, id" > "$RUNNER_TEMP/d1-dump.json"
+      - name: Write the per-document export
+        if: steps.secrets.outputs.present == 'true'
+        run: python3 studio-cf/export_db.py --from-json "$RUNNER_TEMP/d1-dump.json" --out "$RUNNER_TEMP/studio-export/export"
+      - name: Write the dated backup file
+        if: steps.secrets.outputs.present == 'true'
+        run: python3 studio-cf/backup.py export --dir "$RUNNER_TEMP/studio-export/export" --out-dir "$RUNNER_TEMP/studio-export"
+      - name: Verify the restore
+        if: steps.secrets.outputs.present == 'true'
+        run: |
+          backup=$(ls "$RUNNER_TEMP"/studio-export/versforms-studio-backup-*.json)
+          python3 studio-cf/backup.py restore "$backup" --check
+          python3 studio-cf/backup.py restore "$backup" --out "$RUNNER_TEMP/restored"
+          diff -r "$RUNNER_TEMP/studio-export/export" "$RUNNER_TEMP/restored"
+      - name: Upload the export (private workflow artifact)
+        if: steps.secrets.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-export
+          path: ${{ runner.temp }}/studio-export
+          retention-days: 7
+          if-no-files-found: error
