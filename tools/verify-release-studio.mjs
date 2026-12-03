@@ -1,3 +1,4 @@
+// Offline check of the Studio release flow: runs the publish compiler against fixture data and asserts its gates.
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
