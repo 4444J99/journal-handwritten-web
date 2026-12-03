@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { failures, byteBreakdown } from "../tools/perf_reader.mjs";
+import { failures, byteBreakdown, netBytes } from "../tools/perf_reader.mjs";
 import { validateBudget, compare, table, loadBudget, BudgetError, METRICS, SCENARIOS, BUDGET_FILE, resolveExecutable, pythonBin } from "../tools/speed_budget.mjs";
 
 const limits = over => Object.fromEntries(Object.keys(METRICS).map(m => [m, 100, ...[]]).map(([m, v]) => [m, over?.[m] ?? v]));
@@ -133,4 +133,20 @@ test("the byte breakdown by kind adds up to the total, partial transfers include
   assert.equal(received, 780);
   assert.deepEqual(byKind, { document: 100, image: 650, data: 30 });
   assert.equal(Object.values(byKind).reduce((a, b) => a + b, 0), received);
+});
+
+test("an unfinished request counts the bytes that came with its headers, and a finished one is not counted twice", () => {
+  // headers only, still open (or failed later): the header bytes count
+  const open = netBytes({ bytes: 0, done: false }, "Network.responseReceived", { response: { encodedDataLength: 320 } });
+  assert.equal(open.bytes, 320);
+  // body chunks add their own lengths on top of the headers
+  netBytes(open, "Network.dataReceived", { encodedDataLength: 1000 });
+  netBytes(open, "Network.dataReceived", { encodedDataLength: 500 });
+  assert.equal(open.bytes, 1820);
+  // the final total (headers included) replaces the running count
+  netBytes(open, "Network.loadingFinished", { encodedDataLength: 1820 });
+  assert.equal(open.bytes, 1820);
+  open.done = true;
+  netBytes(open, "Network.dataReceived", { encodedDataLength: 99 });
+  assert.equal(open.bytes, 1820, "nothing is added once the request is done");
 });
