@@ -21,6 +21,13 @@ class LiveCheckWorkflowTest(unittest.TestCase):
 
     def test_permissions_are_minimal(self):
         self.assertEqual(self.workflow["permissions"], {"contents": "read", "issues": "write"})
+        self.assertNotIn("permissions", self.workflow["jobs"]["live-check"])
+
+    def test_overlapping_runs_are_serialized(self):
+        self.assertEqual(
+            self.workflow["jobs"]["live-check"]["concurrency"],
+            {"group": "live-check", "cancel-in-progress": "false"},
+        )
 
     def test_check_retry_report_and_issue_steps_are_present(self):
         steps = self.workflow["jobs"]["live-check"]["steps"]
@@ -31,8 +38,28 @@ class LiveCheckWorkflowTest(unittest.TestCase):
         self.assertIn("sleep 600", joined)
         self.assertIn("actions/upload-artifact@v4", joined)
         self.assertIn("Live check failing", joined)
-        self.assertIn("issues.createComment", joined)
-        self.assertIn("issues.create", joined)
+        self.assertIn("github.rest.issues.createComment(", joined)
+        self.assertIn("github.rest.issues.create(", joined)
+
+    def test_failure_issue_runs_after_upload_failure_for_both_failure_statuses(self):
+        steps = self.workflow["jobs"]["live-check"]["steps"]
+        issue = next(step for step in steps if step.get("name") == "Open or update failure issue")
+        condition = " ".join(issue["if"].split())
+        self.assertIn("!cancelled()", condition)
+        self.assertIn(
+            "(steps.check.outputs.status == '1' || steps.check.outputs.status == '2')",
+            condition,
+        )
+
+    def test_issue_distinguishes_checker_errors_and_final_status_uses_env(self):
+        steps = self.workflow["jobs"]["live-check"]["steps"]
+        issue = next(step for step in steps if step.get("name") == "Open or update failure issue")
+        script = issue["with"]["script"]
+        self.assertIn("Boolean(report.error)", script)
+        self.assertIn("checker itself failed", script)
+        result = next(step for step in steps if step.get("name") == "Return the live-check result")
+        self.assertEqual(result["env"]["LIVE_CHECK_STATUS"], "${{ steps.check.outputs.status }}")
+        self.assertEqual(result["run"], 'exit "${LIVE_CHECK_STATUS:-1}"')
 
     def test_no_secret_is_referenced_or_echoed(self):
         folded = self.source.casefold()

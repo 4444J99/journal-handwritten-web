@@ -12,12 +12,13 @@
 
 ## Author decisions
 
-- The issue specifies the scheduled check, retry and issue behavior implemented in this record.
+- None stated in this chat.
 
 ## Plan / next steps
 
-- None.
+- Implement the scheduled check, retry and issue behavior specified by issue #496.
 
 ## Status
 
-Complete in the pull request for issue #496.
+Complete in the pull request for issue #496. Review follow-up added exact structural coverage for
+both issue paths, failure statuses, permissions, serialization, checker errors and safe title findings.
