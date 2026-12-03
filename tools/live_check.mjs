@@ -187,7 +187,7 @@ export function verdict(obs) {
   if (obs.linesBuilt != null && obs.linesBuilt !== obs.linesExpected) findings.push(`the reader built ${obs.linesBuilt} line items; the released pieces have ${obs.linesExpected} lines`);
   else if (obs.unexpectedLines) findings.push(`${obs.unexpectedLines} line(s) in the reader belong to no released piece`);
   if (obs.dataStatus !== 200) findings.push(`data/j.json answered ${obs.dataStatus ?? "nothing"}`);
-  if (obs.title !== EXPECTED_TITLE) findings.push(`the title is ${JSON.stringify(obs.title)}, not "${EXPECTED_TITLE}"`);
+  if (obs.title !== EXPECTED_TITLE) findings.push(`the page title does not match "${EXPECTED_TITLE}"; the report has the observed title`);
   if (!obs.noindex) findings.push("no robots noindex meta tag");
   for (const p of obs.pieces || []) if (!p.ok && !(p.countOnly && !p.problems.length)) findings.push(`${p.piece}: ${p.rendered} of ${p.expected} lines render` +
     (p.missing.length ? `; not in the reader: ${p.missing.length}` : "") +

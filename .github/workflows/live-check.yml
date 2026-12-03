@@ -15,6 +15,9 @@ env:
 jobs:
   live-check:
     runs-on: ubuntu-latest
+    concurrency:
+      group: live-check
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - name: Install Chromium
@@ -46,7 +49,7 @@ jobs:
           path: report.json
           if-no-files-found: error
       - name: Open or update failure issue
-        if: steps.check.outputs.status == '1' || steps.check.outputs.status == '2'
+        if: ${{ !cancelled() && (steps.check.outputs.status == '1' || steps.check.outputs.status == '2') }}
         uses: actions/github-script@v7
         env:
           LIVE_CHECK_STATUS: ${{ steps.check.outputs.status }}
@@ -55,12 +58,15 @@ jobs:
             const fs = require('fs');
             const report = JSON.parse(fs.readFileSync('report.json', 'utf8'));
             const unreachable = process.env.LIVE_CHECK_STATUS === '2';
-            const heading = unreachable
+            const checkerError = unreachable && Boolean(report.error);
+            const heading = checkerError
+              ? 'The scheduled live check could not run (the checker itself failed, for example Chromium did not start). The site was not tested.'
+              : unreachable
               ? 'The scheduled live check could not reach the public site after one retry. This is a network availability report, not a site fault.'
               : 'The scheduled live check reached the public site and found a released-site mismatch.';
             const findings = (report.findings || []).map(value => `- ${String(value)}`);
             const body = [heading, '', `Checked: ${report.checkedAt || 'unknown'}`, `URL: ${report.url || process.env.PUBLIC_SITE_URL}`,
-              `Result: ${unreachable ? 'unreachable (exit 2)' : 'failed (exit 1)'}`, '', 'Summary:',
+              `Result: ${checkerError ? 'checker error (exit 2)' : unreachable ? 'unreachable (exit 2)' : 'failed (exit 1)'}`, '', 'Summary:',
               ...(findings.length ? findings : ['- No findings were recorded; inspect the uploaded workflow artifact.']), '',
               `Workflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`].join('\n');
             const {data: matches} = await github.rest.search.issuesAndPullRequests({
@@ -75,4 +81,6 @@ jobs:
       - name: Return the live-check result
         if: always()
         shell: bash
-        run: exit "${{ steps.check.outputs.status }}"
+        env:
+          LIVE_CHECK_STATUS: ${{ steps.check.outputs.status }}
+        run: exit "${LIVE_CHECK_STATUS:-1}"
