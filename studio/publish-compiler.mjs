@@ -273,6 +273,19 @@ function extraGates({pid, pc, sel, pages, db, shell}) {
 
 // A stopped candidate returns diagnostic IDs and gate results but no files or
 // public data. This prevents an accidental preview route bypassing the stops.
+// Catalogue cards (site/data/cards.json) for a published reader, as tools/build_public.py writes
+// them: only the pages this candidate publishes, and no edition links, because a published
+// reader does not serve edition/ pages. null when the source carries no card for those pages,
+// so no file is written. The browser path's server check (studio-cf/lib/publish-browser.js)
+// derives the same text from its trusted catalogue.
+export function publicCardsText(cards,pageIds){
+  if(!cards || typeof cards!=='object' || Array.isArray(cards))return null;
+  const pages=cards.pages && typeof cards.pages==='object' && !Array.isArray(cards.pages)?cards.pages:{};
+  const allowed=new Set(pageIds);
+  const kept=Object.fromEntries(Object.entries(pages).filter(([id,entry])=>allowed.has(id) && entry && typeof entry==='object' && !Array.isArray(entry)).map(([id,entry])=>[id,{...entry,editions:[]}]));
+  if(!Object.keys(kept).length)return null;
+  return JSON.stringify({_doc:cards._doc ?? null,generator:cards.generator ?? null,pages:kept});
+}
 export async function buildCandidate({source,db,shell,pieces=[],allVersions=[],accepted=[],force=false,publicPieces=pieces,target='production'}) {
   const gates=[],stops=[],shared=[],warnings=[],versions={};
   const result = () => ({gates,stops,shared,warnings,versions,blocked:stops.length > 0 || gates.some(g=>!g.ok && !g.overridden),files:[],data:null});
@@ -404,7 +417,12 @@ export async function buildCandidate({source,db,shell,pieces=[],allVersions=[],a
     if(Object.keys(unavailable).length)data.sourceAnchors=unavailable;
     const html=want.length ? filterMetadata(shell,source.metadata || {},source.j.pages,owners) : BLANK;
     files.push({path:'index.html',text:html,contentType:'text/html; charset=utf-8'});
-    if(want.length){files.push({path:'data/j.json',text:JSON.stringify(data),contentType:'application/json; charset=utf-8'});for(const a of ['reader-features.js','reader-packages.js'])if(source.assets[a])addAsset(a);}
+    if(want.length){
+      files.push({path:'data/j.json',text:JSON.stringify(data),contentType:'application/json; charset=utf-8'});
+      for(const a of ['reader-features.js','reader-packages.js','reader-facsimile.mjs'])if(source.assets[a])addAsset(a);
+      const cardsText=publicCardsText(source.cards,outPages.map(p=>p.id));
+      if(cardsText!==null)files.push({path:'data/cards.json',text:cardsText,contentType:'application/json; charset=utf-8'});
+    }
     const dedup=[...new Map(files.map(f=>[f.path,f])).values()].sort((a,b)=>a.path.localeCompare(b.path));
     for(const f of dedup)if(f.text !== undefined){f.sha256=await digest(f.text);f.size=encode(f.text).length;if(hasNameLeak(f.text))stop('', 'name_leak');}
     if(!/<title>versforms<\/title>/.test(html) || !/<meta[^>]+name=["']?robots["']?[^>]+noindex/i.test(html))stop('','invalid_shell');

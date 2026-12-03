@@ -112,7 +112,26 @@ class BundleTest(unittest.TestCase):
             "zenodo.json: creators is not set (release/deposit/settings.json)",
             "zenodo.json: license is not set (release/deposit/settings.json)",
             "internetarchive.csv: creator is not set (release/deposit/settings.json)",
-            "internetarchive.csv: licenseurl is not set (release/deposit/settings.json)"]))
+            "internetarchive.csv: licenseurl is not set (release/deposit/settings.json)",
+            "internetarchive.csv: source is not set (release/deposit/settings.json)",
+            "zenodo.json: related_identifiers is not set (release/deposit/settings.json)"]))
+
+    def test_an_upload_sheet_without_a_file_column_is_reported(self):
+        # CodeRabbit 4777322740: a sheet whose header lacks "file" is malformed, not a KeyError
+        with tempfile.TemporaryDirectory() as t:
+            d = write_bundle(Path(t) / self.vf, self.files)
+            (d / "internetarchive.csv").write_text("creator,licenseurl,source\na,b,c\n")
+            problems = D.check(d)
+        self.assertIn("internetarchive.csv: malformed metadata (no file column)", problems)
+
+    def test_an_unset_site_address_alone_fails_the_check(self):
+        # Codex 4756935698 (#271): creator and licence filled, site address left unset, is not OK
+        files = D.bundle_files(self.inp, PAGE, DATE, dict(self.settings, **dict(FILLED, site_url=None)))
+        with tempfile.TemporaryDirectory() as t:
+            problems = D.check(write_bundle(Path(t) / self.vf, files))
+        self.assertEqual(sorted(problems), sorted([
+            "internetarchive.csv: source is not set (release/deposit/settings.json)",
+            "zenodo.json: related_identifiers is not set (release/deposit/settings.json)"]))
 
     def test_filled_settings(self):
         files = D.bundle_files(self.inp, PAGE, DATE, dict(self.settings, **FILLED))
@@ -128,7 +147,8 @@ class BundleTest(unittest.TestCase):
         self.assertTrue(meta["description"].startswith("<pre>domain  object\n"))
         rows = list(csv.DictReader(io.StringIO(files["internetarchive.csv"].decode())))
         self.assertEqual({r["identifier"] for r in rows}, {f"versforms-{self.vf}"})
-        self.assertEqual([r["file"] for r in rows], [f"{self.vf}.jpg", "card.json", "card.txt", "id.txt", "README.txt", D.MANIFEST])
+        self.assertEqual([r["file"] for r in rows], [f"{self.vf}.jpg", "card.json", "card.txt", "id.txt", "README.txt",
+                                                       "zenodo.json", "internetarchive.csv", D.MANIFEST])
         self.assertEqual(rows[0]["licenseurl"], FILLED["license_url"])
         self.assertEqual(rows[0]["date"], DATE)
         self.assertIn(f"https://example.org/sub/id/{self.vf}", files["README.txt"].decode())
@@ -142,6 +162,24 @@ class BundleTest(unittest.TestCase):
             self.assertIn("extra.txt: not in the manifest", problems)
             (d / f"{self.vf}.jpg").unlink()
             self.assertIn(f"{self.vf}.jpg: listed but missing", D.check(d))
+
+    def test_malformed_metadata_is_reported(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = write_bundle(Path(t) / self.vf, self.files)
+            (d / "card.json").write_text("{")
+            (d / "zenodo.json").write_text("null")
+            problems = D.check(d)
+        self.assertIn("card.json: malformed metadata", problems)
+        self.assertIn("zenodo.json: malformed metadata", problems)
+
+    def test_metadata_that_is_not_an_object_is_reported(self):
+        # a "metadata" that is a list or a string is malformed, not a crash
+        for value in ([], ["creators"], "creators", 3):
+            with tempfile.TemporaryDirectory() as t:
+                d = write_bundle(Path(t) / self.vf, self.files)
+                (d / "zenodo.json").write_text(json.dumps({"metadata": value}))
+                problems = D.check(d)
+            self.assertIn("zenodo.json: malformed metadata", problems, value)
 
     def test_every_tag_reaches_both_deposit_formats(self):
         # the five tags derived from the record (#253): the Internet Archive sheet keeps all five

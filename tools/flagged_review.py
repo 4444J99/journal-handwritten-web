@@ -572,7 +572,7 @@ def queue_summary(inp: fp.Inputs, choices: dict, docs: dict | None = None) -> di
                 still.append(why[1] or why[0])
                 if why[0] == "held" and page in inp.flagged:
                     held = fp.quoted_hold(inp, page)  # before_gate stops at the first hold
-                    if held is not None:
+                    if held is not None and fp.quoted_reason(held) not in still:
                         still.append(fp.quoted_reason(held))
             if still:
                 notes[page] = still

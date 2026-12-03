@@ -65,7 +65,7 @@ def prepare(root, out):
             add(path.relative_to(root / 'site'), data, 'image/jpeg')
             if sub in ('p', 'i', 'm'):
                 hashes.setdefault((sub, sha(data)), set()).add(path.stem)
-    for name in ('reader-features.js', 'reader-packages.js'):
+    for name in ('reader-features.js', 'reader-packages.js', 'reader-facsimile.mjs'):
         path = root / 'site' / name
         if path.is_file():
             text = path.read_bytes()
@@ -74,6 +74,8 @@ def prepare(root, out):
             add(name, text, 'text/javascript; charset=utf-8')
         elif name in html:
             raise ValueError('missing reader module')
+    cards_path = root / 'site/data/cards.json'
+    cards = json.loads(cards_path.read_text()) if cards_path.is_file() else {'pages': {}}
     twins = {}
     for group in hashes.values():
         for pid in group:
@@ -106,7 +108,8 @@ def prepare(root, out):
         if build_public.is_font(match.group(1), raw):
             desc = build_public.run_font_tool('describe', raw)
             font_records.append(desc['name_records'])
-    manifest = {'schema': 1, 'j': j, 'review': review, 'variorumSupplement': read_supplement(root),
+    manifest = {'schema': 1, 'j': j, 'review': review, 'cards': cards,
+                'variorumSupplement': read_supplement(root),
                 'variorumFontEvidence': json.loads((root / 'source/variorum-font-evidence.json').read_text()) if (root / 'source/variorum-font-evidence.json').is_file() else None, 'metadata': {'PAL': pal, 'HF': hf},
                 'assets': assets, 'tiles': tiles, 'twins': {k: sorted(v) for k, v in twins.items() if v},
                 'shellSha256': sha(html.encode()), 'fonts': reports, 'fontRecords': font_records}
@@ -141,7 +144,7 @@ def prepare(root, out):
         fragment(f"pages/{page['id']}.json", {'page': page,
                  'acceptedReadings': {lid: tx for lid, tx in j.get('acceptedReadings', {}).items() if lid in local_ids}})
     catalog = {'schema': 1, 'v': j['v'], 'pieces': j['pieces'], 'groups': j['groups'],
-               'pageOrder': [p['id'] for p in j['pages']], 'assets': assets, 'tiles': tiles,
+               'pageOrder': [p['id'] for p in j['pages']], 'assets': assets, 'tiles': tiles, 'cards': cards,
                'prov': {k: v for k, v in j['prov'].items() if k in build_public.PROV_KEEP},
                'metadata': manifest['metadata'], 'fontRecords': font_records, 'fragments': fragments,
                'spreadAssets': {p['id']: [f"img/s/{p['sp']['f']}.jpg"] for p in j['pages'] if (p.get('sp') or {}).get('f')},

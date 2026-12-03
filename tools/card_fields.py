@@ -308,9 +308,27 @@ def _anchor_photo(entry: dict, entries: list) -> list[str]:
         if e is not entry and (surface is None or (w.get("codex_scan") or {}).get("surface_id") != surface):
             continue
         for ph in w.get("photo_witnesses") or []:
-            if ph.get("witnessed_at") and ph.get("photo_id"):
-                dated.append((ph["witnessed_at"], ph["photo_id"]))
-    return [min(dated)[1]] if dated else []
+            if not (isinstance(ph, dict) and ph.get("witnessed_at") and ph.get("photo_id")):
+                continue
+            instant = _instant(ph["witnessed_at"])
+            if instant is not None:
+                dated.append((instant, ph["photo_id"]))
+    # the earliest instant, as build_chronology compares them: parsed, not as raw strings, so
+    # "...T10:00:00+05:00" is earlier than "...T06:00:00Z" and a "Z" sorts with "+00:00"
+    return [min(dated, key=lambda pair: pair[0])[1]] if dated else []
+
+
+def _instant(value) -> dt.datetime | None:
+    """An ISO-8601 timestamp as an aware instant, read as tools/build_chronology.py _parse_iso_dt
+    reads it (a trailing Z is UTC; no offset is UTC); None when it is not one."""
+    raw = str(value or "").strip()
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    try:
+        out = dt.datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    return out if out.tzinfo is not None else out.replace(tzinfo=dt.timezone.utc)
 
 
 def chronology_windows(piece_ids: list[str], chron: dict | None, page_id: str | None = None) -> list[dict]:

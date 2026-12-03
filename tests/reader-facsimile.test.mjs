@@ -188,6 +188,28 @@ test('reader facsimile view: scan, reading and card, keyboard and phone width in
       assert.equal(await ev('window.__jc.openFacsimile("scan")'), null);
       assert.equal(await state(), null);
 
+      // 10b. Turning the page with the menu open re-reads the button (#267): from the page strip,
+      // a page with no package hides it and a page with one shows it, without reopening the menu.
+      {
+        await open('#read-' + withEdition, 390, 844);
+        await ev('window.__jc.ui(true)');
+        await until('!document.querySelector("#b-facs").hidden', 'button on a page with a package');
+        const turnTo = async want => ev(`(() => {
+          const pkg = new Set(window.__jc.facsPages());
+          for (const b of document.querySelectorAll("#strip button[data-i]")) {
+            b.click();
+            if (pkg.has(window.__jc.book().pid) === ${want}) return window.__jc.book().pid;
+          }
+          return null;
+        })()`);
+        const bare = await turnTo(false);
+        assert.ok(bare, 'the strip reaches a page with no package');
+        await until('document.querySelector("#b-facs").hidden', 'button hidden after the turn');
+        const packaged = await turnTo(true);
+        assert.ok(packaged, 'the strip reaches a page with a package');
+        await until('!document.querySelector("#b-facs").hidden', 'button shown again after the turn');
+      }
+
       // 11. The constellation side never offers it.
       await open('#lines-poem', 1280, 900);
       await ev('window.__jc.ui(true)');

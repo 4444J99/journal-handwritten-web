@@ -26,14 +26,15 @@ python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write      # do 
 2. the queue for today (`queue --start D --per-day N --count 16 --db EXPORT --out-root POSTS
    --json POSTS/queue-D.json`). Without `--db` the gate cannot pass: the step is not run,
    nothing is slated, and the run exits 2;
-3. when step 1 changed `posted.json`: `build_edition.py` and `notebook_map.py`, `--check` then
-   `--write`. Otherwise both are only checked, and a stale one is reported as failing;
+3. when step 1 changed `posted.json`: `build_edition.py`, `search_index.py` (the reader's search
+   index of posted cards) and `notebook_map.py`, `--check` then `--write`. Otherwise all three are
+   only checked, and a stale one is reported as failing;
 4. the posting log check (`facsimile_post.py check --out-root POSTS --per-day N`);
 5. the hand-off batch check (`facsimile_batch.py check`) for each `POSTS/batch-*` folder.
 
 It is a dry run by default: nothing in the repository or under `POSTS` is written. The sweep runs
 on a scratch copy of `posted.json`, the queue builds into a scratch copy of `POSTS`, and the
-edition and map are built into scratch folders and compared with the files on disk; each step
+edition, search index and map are built into scratch folders and compared with the files on disk; each step
 prints what it would change. With `--write` the steps that write files do so, and the run ends
 with the exact `git add` list (preceded by `python3 tools/check.py --write && python3
 tools/check.py` when a file under `site/` changed). It never commits. Steps 4 and 5 are read-only
@@ -77,11 +78,15 @@ python3 tools/facsimile_post.py drift --db EXPORT_DIR                     # repo
 python3 tools/facsimile_post.py queue --start TODAY --per-day 2 --count 16 \
     --db EXPORT_DIR --out-root POSTS --json POSTS/queue-TODAY.json
 
-# 3. If step 1 changed release/facsimile/posted.json: refresh the edition cards and the notebook map, then commit
+# 3. Every run: check the edition cards, the search index and the notebook map, and refresh any that is
+#    stale (after step 1 changed release/facsimile/posted.json, they are). set -e stops at a refused build.
+set -e
 python3 tools/build_edition.py --check || python3 tools/build_edition.py --write
+python3 tools/search_index.py --check || python3 tools/search_index.py --write
 python3 tools/notebook_map.py --check || python3 tools/notebook_map.py --write
-python3 tools/check.py --write && python3 tools/check.py
-git add release/facsimile/posted.json site/edition docs/notebooks manifest && git commit
+python3 tools/check.py --write
+python3 tools/check.py
+git add release/facsimile/posted.json site/edition site/data/search.json docs/notebooks manifest && git commit
 ```
 
 The edition's hidden catalogue card takes `entered` and `rev.date` from `posted.json`, so recording

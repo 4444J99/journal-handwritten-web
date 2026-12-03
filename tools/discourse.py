@@ -96,7 +96,10 @@ def load_pieces(root: Path):
 def read_json(path: Path, root: Path, problems: list[str]):
     rel = path.relative_to(root) if path.is_relative_to(root) else path
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8"))
+        if value is None:
+            problems.append(f"{rel}: JSON null is not an object")
+        return value
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         problems.append(f"{rel}: not readable JSON ({e.__class__.__name__})")
         return None
@@ -300,8 +303,10 @@ def page(title: str, body: str, here: str) -> str:
     )
 
 
-def render_entry(entry: dict, methods: dict) -> str:
-    """One entry's block. Refuses (raises Unrenderable) without the label and the method."""
+def render_entry(entry: dict, methods: dict, versions: dict | None = None) -> str:
+    """One entry's block. Refuses (raises Unrenderable) without the label and the method.
+    versions is {pieceId: [versionIds]} of the repository being built (load_pieces); an entry
+    with no versionId links to its piece's first version, and refuses when the piece has none."""
     if not isinstance(entry, dict):
         raise Unrenderable("an entry must be an object")
     eid = entry.get("id", "?")
@@ -319,7 +324,15 @@ def render_entry(entry: dict, methods: dict) -> str:
     if not isinstance(text, list) or not text or not all(nonempty_str(p) for p in text):
         raise Unrenderable(f"{eid}: no text")
     piece = entry.get("pieceId")
-    target = f"{piece}/{entry['versionId']}" if entry.get("versionId") else piece
+    # The reader's piece route always requires a source version: the piece's first canonical
+    # version when the entry names none (the repository passed in, never this checkout).
+    version = entry.get("versionId")
+    if not version:
+        known = (versions or {}).get(piece) or []
+        if not known or not nonempty_str(known[0]):
+            raise Unrenderable(f"{eid}: piece {piece!r} has no source version to link")
+        version = known[0]
+    target = f"{piece}/{version}"
     rows = [
         ("Label", esc(LABEL)),
         ("Piece", f'<a href="../index.html#piece/{esc(target)}">{esc(target)}</a>'),
@@ -363,7 +376,8 @@ PROCEDURE = (
 )
 
 
-def build_pages(entries: list[dict], methods: dict, method_order: list[str], pieces_order: list[str]) -> dict:
+def build_pages(entries: list[dict], methods: dict, method_order: list[str], pieces_order: list[str],
+                versions: dict | None = None) -> dict:
     """{file name: html} for site/discourse/. Raises Unrenderable for an entry that cannot render."""
     shown = [e for e in entries if e.get("status") in PUBLISHED_STATUSES]
     rank = {pid: i for i, pid in enumerate(pieces_order)}
@@ -376,7 +390,7 @@ def build_pages(entries: list[dict], methods: dict, method_order: list[str], pie
         if e["pieceId"] != current:
             current = e["pieceId"]
             parts.append(f"<h2>{esc(current)}</h2>\n")
-        parts.append(render_entry(e, methods))
+        parts.append(render_entry(e, methods, versions))
     index = page("Discourse", "".join(parts), INDEX_PAGE)
 
     mparts = ["<h1>Methods</h1>\n", '<div class="procedure">']
@@ -402,7 +416,7 @@ def collect(root: Path, allow_fixture: bool = False, source_dir: Path | None = N
     if problems:
         return None, entries, methods, problems
     try:
-        pages = build_pages(entries, methods, order, [p for p, _ in piece_list])
+        pages = build_pages(entries, methods, order, [p for p, _ in piece_list], pieces)
     except Unrenderable as e:
         return None, entries, methods, [f"unrenderable entry: {e}"]
     return pages, entries, methods, []
