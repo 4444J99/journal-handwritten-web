@@ -32,3 +32,4 @@ section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Produced
 section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Author decisions | notebook-export master index, not a chat record; sections are numbered tracks
 section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Plan / next steps | notebook-export master index, not a chat record; sections are numbered tracks
 section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Status | notebook-export master index, not a chat record; sections are numbered tracks
+name | docs/chats/2026-11-06-reader-menu-verification.json | - | machine-readable verification data kept beside the chat records, not a record itself

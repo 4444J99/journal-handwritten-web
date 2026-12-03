@@ -42,13 +42,14 @@ REQUIRED_SECTIONS = ("Produced", "Author decisions", "Plan / next steps", "Statu
 RECORD_NAME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 
 FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
+LIST_FENCE = re.compile(r"^\s*(```+|~~~+)")  # inside a list item the fence may sit deeper
 INLINE_CODE = re.compile(r"(`+)(?:(?!\1)(?!\n[ \t]*\n).)+?\1", re.S)
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
-INLINE_LINK = re.compile(r"!?\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+INLINE_LINK = re.compile(r"!?\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
 REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
-HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+CODE_OR_COMMENT = re.compile(INLINE_CODE.pattern + r"|<!--.*?(?:-->|\Z)", re.S)
 TABLE_DELIM = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 LIST_ITEM = re.compile(r"^\s{0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -74,12 +75,18 @@ def body_lines(text: str):
     nothing but whitespace after it (CommonMark), so a short fence inside a longer one stays code.
     """
     fence = None  # (character, length) of the open fence
+    in_list = False
     for n, line in enumerate(text.splitlines(), 1):
-        m = FENCE.match(line)
+        m = (LIST_FENCE if in_list or fence else FENCE).match(line)
         if fence is None:
             if m:
                 fence = (m.group(1)[0], len(m.group(1)))
                 continue
+            if line.strip():
+                if not line.startswith((" ", "\t")):
+                    in_list = bool(LIST_ITEM.match(line))
+                elif LIST_ITEM.match(line):
+                    in_list = True
             yield n, line
         elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not line.strip().strip(fence[0]):
             fence = None
@@ -171,8 +178,7 @@ def extract_links(text: str):
     kept = dict(body_lines(text))
     last = max(kept, default=0)
     joined = indented_code_free(kept, last)
-    joined = HTML_COMMENT.sub(blank_keep_newlines, joined)
-    joined = INLINE_CODE.sub(blank_keep_newlines, joined)
+    joined = CODE_OR_COMMENT.sub(blank_keep_newlines, joined)  # whichever starts first wins
     for n, line in enumerate(joined.split("\n"), 1):
         m = REF_DEF.match(line)
         if m:
@@ -269,7 +275,7 @@ def record_files(root: Path):
     d = root / CHATS
     if not d.is_dir():
         return []
-    return sorted(p for p in d.glob("*.md") if p.name not in NOT_RECORDS)
+    return sorted(p for p in d.iterdir() if p.is_file() and p.name not in NOT_RECORDS)
 
 
 def table_row_lines(lines):
@@ -353,6 +359,10 @@ def check_records(root: Path, allow: Allow):
     for path in record_files(top):
         file = rel(top, path)
         names.add(path.name)
+        if path.suffix != ".md":
+            if not allow.covers("name", file, "-"):
+                problems.append(f"{file}: not a Markdown record (name is not YYYY-MM-DD-<slug>.md)")
+            continue
         m = RECORD_NAME.match(path.name)
         if not m or not valid_date(*m.groups()[:3]):
             if not allow.covers("name", file, "-"):

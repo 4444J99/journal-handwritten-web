@@ -150,6 +150,21 @@ class Links(unittest.TestCase):
         write(self.root, "docs/guide.md", "# Guide\n\n## Setup steps\n\n## Setup\n\n## Setup\n\n## Setup-1\n\n[c](#setup-2)\n")
         self.assertEqual(len(check(self.root)), 1)
 
+    def test_comment_marker_in_inline_code_does_not_hide_the_rest(self):
+        write(self.root, "docs/guide.md", "# Guide\n\n## Setup steps\n\nUse `<!--` to open a comment.\n\n[x](nope.md)\n")
+        self.assertEqual(len(check(self.root)), 1)
+
+    def test_fence_nested_in_a_list_item_is_code(self):
+        write(self.root, "docs/guide.md",
+              "# Guide\n\n## Setup steps\n\n1. Example:\n\n    ```markdown\n\n    [example](missing.md)\n\n    ```\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_parenthesized_title(self):
+        write(self.root, "docs/guide.md", "# Guide\n\n## Setup steps\n\n[x](missing.md (Optional title))\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("missing.md", problems[0])
+
 
 class Records(unittest.TestCase):
     def setUp(self):
@@ -197,6 +212,13 @@ class Records(unittest.TestCase):
         write(self.root, "docs/chats/README.md",
               "# Chat log\n\n| 2026-01-02 | [Alpha](../../docs/chats/2026-01-02-alpha.md) | ok |\n")
         self.assertEqual(check(self.root), [])
+
+    def test_non_markdown_file_among_records_is_reported(self):
+        tree(self.root)
+        write(self.root, "docs/chats/2026-01-02-alpha.json", "{}")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("2026-01-02-alpha.json", problems[0])
 
     def test_missing_sections_are_each_reported_and_qualifiers_are_accepted(self):
         tree(self.root, record="# T\n\n## Produced\n\n## Author decisions (stated by him)\n\n## Plan / next steps (suggestions)\n")
