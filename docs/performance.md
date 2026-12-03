@@ -39,6 +39,16 @@ when it finished loading; and every `<img>` drawn bigger in device pixels
 than its file (read from a fresh `Image`, because an image chosen from
 `srcset` reports a density-adjusted `naturalWidth`).
 
+Bytes are wire bytes (the encoded length) of every request, whether it is
+finished, failed part-way or still open when the count is taken. A finished
+request counts its whole encoded length; an unfinished one counts the bytes it
+had received so far. `bytesToReadable` takes that count when the scenario
+becomes readable and `bytesTotal` once the network is quiet. `byKind` splits
+the same `bytesTotal` by resource kind, so the kinds add up to the total.
+Before #490 only finished requests were counted. The limits in
+`tools/speed-budget.json` were checked against three runs under this
+definition on 2026-12-02, and every byte value stayed within its limit.
+
 ## Before and after
 
 Median of 3 runs each, `diary1`, device scale 3. Before is `main` at

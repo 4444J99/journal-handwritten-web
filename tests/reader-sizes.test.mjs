@@ -105,7 +105,19 @@ test('reader on a phone: scan sizes, still layout, held atlases, lazy thumbnails
         // The link thumbnail paints the page's own small scan once it is near the screen.
         await s.ev('document.querySelector("#bstage .view .tb i").scrollIntoView()');
         await s.until('document.querySelector("#bstage .view .tb i").style.backgroundImage === "var(--tb)"', 'link thumbnail painted');
-        assert.match(await s.ev('document.querySelector("#bstage .view .tb i").getAttribute("style")'), /--tb: ?url\(img\/m\/[^)]+\.jpg\)/);
+        const linkStyle = await s.ev('document.querySelector("#bstage .view .tb i").getAttribute("style")');
+        const [, linked] = linkStyle.match(/--tb: ?url\(img\/m\/([^)]+)\.jpg\)/) || [];
+        assert.ok(linked, 'the link thumbnail names the linked page\'s small scan alone');
+        assert.match(linkStyle, new RegExp(`--tbf: ?url\\(img/p/${linked}\\.jpg\\)`), 'and its full scan as the fallback');
+        // The fallback is a fallback: with the small scan present, the full scan is never fetched for the thumbnail.
+        assert.ok(s.net.some(e => e.ev === 'start' && new URL(e.url).pathname === `/img/m/${linked}.jpg`), 'small scan fetched');
+        if (linked !== grouped) assert.ok(!s.net.some(e => e.ev === 'start' && new URL(e.url).pathname === `/img/p/${linked}.jpg`), 'full scan not fetched for a thumbnail whose small scan loads');
+        // A page without a small scan: the thumbnail switches to the full scan and paints it.
+        await s.ev(`(() => { const i = document.createElement('i'); i.id = 'tb-miss';
+          i.setAttribute('style', 'display:block;width:40px;height:40px;--tb:url(img/m/no-such-page.jpg);--tbf:url(img/p/${linked}.jpg)');
+          document.body.prepend(i); })()`);
+        await s.until('document.getElementById("tb-miss").style.backgroundImage === "var(--tb)"', 'fallback thumbnail painted');
+        assert.match(await s.ev('document.getElementById("tb-miss").style.getPropertyValue("--tb")'), new RegExp(`^ ?url\\(img/p/${linked}\\.jpg\\)$`));
         await s.close();
       }
 

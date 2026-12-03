@@ -49,6 +49,7 @@ const FAKE = String.raw`
   window.__writes = [];
   const snap = name => ({ docs: Object.entries(state[name] || {}).map(([id, v]) => ({ id, exists: true, data: () => JSON.parse(JSON.stringify(v)) })) });
   const fire = name => setTimeout(() => (subs[name] || []).forEach(cb => cb(snap(name))), 0);
+  window.__refire = () => Object.keys(subs).forEach(fire); // a remote snapshot arrives; nothing is written
   const db = { collection: name => ({
     onSnapshot(cb) { (subs[name] = subs[name] || []).push(cb); fire(name); return () => {}; },
     doc: id => ({
@@ -81,7 +82,7 @@ function serve(fixture, reviewFixture = null) {
   return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
 }
 
-async function openWaiting(t, { fixture = FIXTURE, reviewFixture = null, viewport = { width: 1100, height: 900 } } = {}) {
+async function openWaiting(t, { fixture = FIXTURE, reviewFixture = null, viewport = { width: 1100, height: 900 }, before = null } = {}) {
   const server = await serve(fixture, reviewFixture);
   const ctx = await browser.newContext({ viewport });
   t.after(async () => { await ctx.close(); server.close(); });
@@ -89,6 +90,7 @@ async function openWaiting(t, { fixture = FIXTURE, reviewFixture = null, viewpor
   await ctx.route('**/*', route => (route.request().url().startsWith(base) ? route.continue() : route.abort()));
   await ctx.addInitScript(() => { try { localStorage.clear(); } catch (e) { /* none */ } });
   await ctx.addInitScript(FAKE);
+  if (before) await before(ctx);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, [], 'no uncaught page errors'));
@@ -259,5 +261,45 @@ test('docs/decisions.md Left open items (#422): merged ones show the item, stand
   assert.deepEqual(await own.locator('.wl-go > *').evaluateAll(els => els.map(e => e.textContent)), ['Open tools/sharpness_options.py', 'Open #207']);
   assert.equal(await own.locator('.wl-src a').textContent(), 'docs/decisions.md, Left open 9');
   assert.equal(await own.locator('.wl-src a').getAttribute('href'), `${R}/blob/main/docs/decisions.md`);
+  assert.equal(await writes(page), 0);
+});
+
+test('a refresh or a filter press keeps keyboard focus on the same Waiting control', { skip, timeout: 60000 }, async t => {
+  const page = await openWaiting(t);
+  await page.locator('#wl-sum').waitFor();
+  const focused = () => page.evaluate(() => {
+    const a = document.activeElement, box = a && a.closest('.wl-item');
+    return { item: box ? box.dataset.id : null, filter: a && a.dataset ? a.dataset.filter || null : null, text: a ? a.textContent : null };
+  });
+  await page.locator('.wl-item[data-id="w28-batch"] .wl-go > *').nth(1).focus();
+  const before = await focused();
+  assert.deepEqual(before, { item: 'w28-batch', filter: null, text: 'Copy command' });
+  const old = await page.evaluateHandle(() => document.activeElement);
+  await page.evaluate(() => window.__refire()); // a remote snapshot update: the page schedules a refresh
+  await page.waitForFunction(e => !e.isConnected, old); // the view was rebuilt
+  assert.deepEqual(await focused(), before, 'focus is back on the matching control');
+  const filter = page.locator('.wl-filter button').nth(1);
+  const key = await filter.getAttribute('data-filter');
+  await filter.focus();
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await focused(), { item: null, filter: key, text: await page.locator(`.wl-filter [data-filter="${key}"]`).textContent() });
+  assert.equal(await writes(page), 0);
+});
+
+test('a refresh during the first Waiting load waits on that load instead of fetching again', { skip, timeout: 60000 }, async t => {
+  let fetches = 0;
+  const page = await openWaiting(t, { before: ctx => ctx.route('**/data/waiting.json', async route => {
+    // The first fetch is slow and succeeds; any second fetch would fail and, before the fix, replace the data with an error.
+    if (++fetches === 1) { await new Promise(r => setTimeout(r, 800)); return route.fulfill({ contentType: 'application/json', body: JSON.stringify(FIXTURE) }); }
+    return route.fulfill({ status: 500, body: '' });
+  }) });
+  await page.locator('#v-waiting .empty-note').waitFor(); // still loading
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__refire()); await page.waitForTimeout(50); }
+  await page.locator('#wl-sum').waitFor();
+  await page.evaluate(() => window.__refire());
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#v-waiting .err').count(), 0, 'no load error replaces the loaded data');
+  assert.equal(await page.locator('#wl-sum').textContent(), '5 waiting in 3 records · 3 in the Studio');
+  assert.equal(fetches, 1, 'one fetch of data/waiting.json');
   assert.equal(await writes(page), 0);
 });

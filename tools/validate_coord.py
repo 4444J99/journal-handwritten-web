@@ -198,6 +198,8 @@ def validate_ast(ast):
             seen_S.add(s_no)
             if "".join(c["g"] for c in word["chars"]) != word["text"]:
                 errors.append(f"word {word['text']!r}: chars do not join back to the word")
+            if [c.get("g") for c in word["chars"]] != variorum_ast.word_chars(word["text"]):
+                errors.append(f"word {word['text']!r}: chars are not its canonical character units")
             for j, c in enumerate(word["chars"], start=1):
                 if c["id"] != f"C{j:02d}":
                     errors.append(f"word {word['text']!r}: char id {c['id']!r} != C{j:02d}")

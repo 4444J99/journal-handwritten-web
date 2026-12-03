@@ -146,13 +146,19 @@ WAIT_RE = re.compile(
     r"|waits? (?:on|for) (?:the author|him|his)|still (?:the author's|his)\b|\bauthor:"
     r"|needs a person|only the author|is the author's|are the author's|go-ahead is the author's"
     r"|his (?:call|decision|choice|go-ahead|answer|job)\b|left open|left to (?:him|the author)"
-    r"|what remains is his",
+    r"|what remains is his"
+    # "... is his." closing a clause ("Any domain purchase is his."): that part is left to the author
+    r"|\b(?:is|are) his(?=\s*(?:[.;,)]|$))"
+    # "his hand" as a label of its own ("His hand.", "...on his machine: his hand") says the author must act;
+    # inside a sentence ("Done. He wrote the dedication in his hand.") it describes finished work
+    r"|(?:^|(?<=[:;.—–(])\s*)his hand\b(?=\s*(?:[.;,)]|$))",
     re.I)
 SUPERSEDED_RE = re.compile(r"superseded|overtaken|replaced by|blocked by a newer decision|no longer applies", re.I)
 BUILT_RE = re.compile(r"built in this run|built today|this run built|added in this run|built here in this run"
                       r"|filled in this run|built,? with one gap filled in this run", re.I)
 PARTLY_RE = re.compile(r"partly built|partly done|\bpartial\b|built as far as|scaffold (?:here )?(?:is )?done|tooling done"
-                       r"|delineation done|round 1 is built|scans done|done for scans|done \(code\)", re.I)
+                       r"|delineation done|round 1 is built|scans done|done for scans|done \(code\)"
+                       r"|done for (?:the|its) \w+", re.I)  # "Done for the name." (handles and domain still open)
 NOT_BUILT_RE = re.compile(r"\bnot built\b|\bnot yet built\b|\bmissing\b|\bnot started\b|nothing (?:was )?built", re.I)
 DONE_RE = re.compile(r"\b(?:done|held|recorded|delivered|answered|built|merged|in place|nothing to build"
                      r"|no build needed|covered|exists|enforced|decided since|answered in the chat)\b", re.I)
@@ -168,6 +174,7 @@ SUGGESTION_RE = re.compile(r"suggest|claude|plan item|offered|assistant", re.I)
 TABLE_HEAD_RE = re.compile(r"\bask|item|suggestion|decision", re.I)
 SUGGESTION_LEAD_RE = re.compile(r"^\(?(?:claude(?: suggestion)?|suggestion|plan)\b", re.I)
 NOT_AN_ASK_RE = re.compile(r"^(?:no (?:other )?(?:author )?(?:decisions?|asks?)\b|nothing (?:else|was)\b)", re.I)
+NOTHING_LEFT_RE = re.compile(r"\bnothing (?:else )?(?:is |was )?(?:left|remains?|outstanding)\b|\bnothing (?:more )?to do\b", re.I)
 LIST_RE = re.compile(r"^(?:\d+[.)]|[-*])\s+(.*)$")
 BOLD_HEAD_RE = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$")
 SEP_RE = re.compile(r"^\|?\s*:?-{2,}")
@@ -302,7 +309,11 @@ def parse_ledger(body):
             origin = "suggestion" if kind == "suggestion" else "author"
             if SUGGESTION_LEAD_RE.match(strip_md(text)):
                 origin = "suggestion"
-            if kind == "waiting":
+            if kind == "waiting" and NOTHING_LEFT_RE.search(strip_md(text)):
+                # a note in the list that its own item is settled ("... settled later; nothing is left here")
+                current = {"ask": clean_ask(text), "state": "Done: " + strip_md(text), "origin": origin,
+                           "waiting_section": False}
+            elif kind == "waiting":
                 current = {"ask": clean_ask(text), "state": "Needs the author: " + strip_md(text),
                            "origin": origin, "waiting_section": True}
             else:
@@ -330,6 +341,8 @@ def parse_ledger(body):
                     if part:
                         items.append({"ask": clean_ask(part), "state": "Needs the author: " + strip_md(part),
                                       "origin": "author", "waiting_section": True})
+            if kind != "waiting" and re.match(r"ledger\b", strip_md(text), re.I):
+                kind = "ask"  # the items under a ledger heading are its asks; its inline entries are kept above
         i += 1
     flush()
     return [it for it in items if it["ask"] and not NOT_AN_ASK_RE.match(it["ask"])]
@@ -364,7 +377,8 @@ def need_text(state):
         # the phrase closes its clause ("the go-ahead is the author's."): the clause is the need
         cuts = [k + 2 for k in (state.rfind(". ", 0, m.start()), state.rfind("; ", 0, m.start())) if k >= 0]
         start = max(cuts, default=0)
-        clause = state[start:m.end()].strip(" *")
+        hand = re.match(r"\W*(?:own hand|hand)\b", after)  # "needs the author's hand": the clause keeps "hand"
+        clause = state[start:m.end() + (hand.end() if hand else 0)].strip(" *")
         if len(re.findall(r"\w+", clause)) >= 5 and not re.match(r"^\W*needs?\b", clause, re.I):
             return clause.strip(" .:;,")
     after = re.sub(r"^[^\w\"“`(]*(?:\b(?:own hand|hand)\b)?[\s.:,;—–)-]*", "", after)
@@ -406,6 +420,8 @@ def classify(state):
         return "partly built", waiting
     if NOT_BUILT_RE.search(lead):
         return "not built", waiting
+    if re.search(r"\bnot adopted\b", lead, re.I):  # a suggestion the author did not take up stays open
+        return "open", waiting
     if re.match(r"^[\W_]*(?:needs?|waiting|still|left open|open)\b", lead, re.I):
         return "waiting", True
     if DONE_RE.search(lead):
@@ -421,7 +437,7 @@ def classify(state):
 
 def built_pr(state):
     m = BUILT_RE.search(state)
-    tail = state[m.start():m.start() + 120] if m else state
+    tail = state[m.start():] if m else state
     p = PR_RE.search(tail) or PR_RE.search(state)
     return f"#{p.group(1) or p.group(2)}" if p else ""
 
@@ -454,10 +470,10 @@ def same_ask(a, b):
     if a == b:
         return True
     inter = len(a & b)
-    small = min(len(a), len(b))
-    if small >= 3 and inter / small >= 0.8:
+    small, large = min(len(a), len(b)), max(len(a), len(b))
+    if small >= 3 and inter / small >= 0.8 and inter / large >= 0.6:
         return True
-    return inter / len(a | b) >= 0.5 and inter >= 2
+    return inter / len(a | b) >= 0.6 and inter >= 2
 
 
 def collect(snapshot):
@@ -533,12 +549,19 @@ def group(items):
             x = parent[x]
         return x
 
+    members = {k: [k] for k in range(len(items))}  # root -> its items
     for a in range(len(items)):
         for b in range(a + 1, len(items)):
             if same_ask(items[a]["tokens"], items[b]["tokens"]):
                 ra, rb = find(a), find(b)
-                if ra != rb:
-                    parent[max(ra, rb)] = min(ra, rb)
+                # join two groups only when every ask of one is the same ask as every ask of the other:
+                # "A handwriting font" and "Extend the handwriting font to new scripts" both match
+                # "Handwriting font scripts" but never each other, so they stay apart.
+                if ra != rb and all(same_ask(items[x]["tokens"], items[y]["tokens"])
+                                    for x in members[ra] for y in members[rb]):
+                    lo, hi = min(ra, rb), max(ra, rb)
+                    parent[hi] = lo
+                    members[lo] += members.pop(hi)
     buckets = {}
     for k, it in enumerate(items):
         buckets.setdefault(find(k), []).append(it)
