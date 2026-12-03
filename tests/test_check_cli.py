@@ -337,6 +337,22 @@ class CheckChangedGitFixtureTest(unittest.TestCase):
         self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
         self.assertTrue(bad.stderr.strip())
 
+    def test_no_merge_base_runs_all_checks(self):
+        # a clone with neither origin/main nor main (single-branch/shallow): committed changes must not be skipped
+        (self.root / "images-crops.json").write_text("{not valid json", encoding="utf-8")
+        _git(self.root, "add", "images-crops.json")
+        _git(self.root, "commit", "-qm", "break crops")
+        self.assertEqual(_git(self.root, "branch", "-m", "main", "other").returncode, 0)
+        r = _run_check(self.root, "--changed")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"running all {len(EXPECTED_CHECK_NAMES)} check(s)", r.stdout)
+        self.assertIn("crop tier: 1 problem(s)", r.stdout)
+
+    def test_profile_check_depends_on_recorded_credit(self):
+        chk = check_mod
+        sel = chk.select_changed_checks(["studio/notes.html"], list(chk.CHECKS))
+        self.assertIn("profile", [c.name for c in sel])
+
     def test_changed_combined_with_only_intersects(self):
         (self.root / "site" / "data" / "notes.json").write_text('{"edited": true}', encoding="utf-8")
         r = _run_check(self.root, "--changed", "--only", "references")

@@ -862,7 +862,7 @@ CHECKS: tuple[CheckSpec, ...] = (
         "profile",
         run_profile,
         (
-            "release/profile/", "README.md", "source/canonical.json", "site/data/j.json",
+            "release/profile/", "README.md", "studio/notes.html", "source/canonical.json", "site/data/j.json",
             "studio/data/review.json", "release/public.json", "release/facsimile/posted.json",
             "tools/profile_check.py", "tools/public_guard.py", "tools/feeds.py",
             "tools/facsimile_gate.py", "tools/match_witnesses.py",
@@ -939,12 +939,8 @@ def changed_files_against_merge_base(root: Path, base_ref: str | None = None) ->
                     label = f"merge-base with {ref}"
                     break
             if base_sha is None:
-                r = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-                if r.returncode == 0 and r.stdout.strip():
-                    base_sha = r.stdout.decode("utf-8", "replace").strip()
-                    label = "HEAD"
-                else:
-                    return None, "git merge base unavailable"
+                # no origin/main or main merge base (single-branch or shallow clone): fail safe, run everything
+                return None, "no merge base with origin/main or main"
 
         diff = _git(root, "diff", "--name-only", "--no-renames", "-z", base_sha)
         if diff.returncode != 0:
