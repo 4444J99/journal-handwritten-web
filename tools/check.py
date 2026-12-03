@@ -731,6 +731,16 @@ def main() -> int:
     print(f"profile: {len(profile_problems)} problem(s)"
           + (" (no profile text yet)" if profile_notes == ["no profile text yet"] else ""))
 
+    # relative links and anchors in the docs, and the chat records' names, rows and sections (#499).
+    docs_problems = []
+    if (ROOT / "tools" / "docs_links.py").is_file():
+        import docs_links
+        docs_problems = docs_links.run_check(ROOT)
+    for p in docs_problems:
+        print(f"DOCS    {p}  (python3 tools/docs_links.py)")
+    problems += len(docs_problems)
+    print(f"docs links: {len(docs_problems)} problem(s)")
+
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
 

@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Check the documentation's links and the chat records (journal-handwritten-web #499).
+
+    python3 tools/docs_links.py              # report; exit 1 on any problem
+    python3 tools/docs_links.py --root PATH  # check another checkout or fixture tree
+
+Two checks, both offline (external URLs are never fetched):
+
+1. Links. Every relative Markdown link and anchor in README.md, CLAUDE.md and docs/**/*.md
+   (inline `[text](target)`, images, and reference definitions `[label]: target`) must resolve
+   to an existing file or directory, and a `#fragment` on a Markdown target must match a
+   heading in it (GitHub's slug rules, including `-1`, `-2` for repeated headings). Fenced
+   code blocks and inline code are skipped. A fragment on a non-Markdown target (for example
+   `#L12`) is not checked.
+2. Chat records. Every `docs/chats/*.md` except README.md, PROCESS.md and PROMPTS.md must be
+   named `YYYY-MM-DD-<slug>.md` with a real calendar date, have a row in the table of
+   docs/chats/README.md that links to it, and carry the sections Produced, Author decisions,
+   Plan / next steps and Status (a heading may add a qualifier after the name, as in
+   "Author decisions (stated by him)"). A README row that links to a record that does not
+   exist is also a problem.
+
+Legitimate exceptions live in tools/docs_links_allow.txt, one per line, each with a reason:
+
+    <kind> | <file> | <detail> | <reason>
+
+kind is `link` (detail = the link target exactly as written), `row`, `section` (detail = the
+section name) or `name` (detail = `-`). `#` starts a comment line. An allowlist entry that no
+longer matches anything is itself reported, so the list cannot rot.
+"""
+import argparse
+import datetime
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ALLOWLIST = Path("tools") / "docs_links_allow.txt"
+CHATS = Path("docs") / "chats"
+NOT_RECORDS = {"README.md", "PROCESS.md", "PROMPTS.md"}
+REQUIRED_SECTIONS = ("Produced", "Author decisions", "Plan / next steps", "Status")
+RECORD_NAME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
+
+FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
+INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")
+INLINE_LINK = re.compile(r"!?\[(?:[^\[\]]|\[[^\]]*\])*\]\(\s*(<[^>]*>|[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
+HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
+EXTERNAL = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
+
+
+def doc_files(root: Path):
+    out = [p for p in (root / "README.md", root / "CLAUDE.md") if p.is_file()]
+    docs = root / "docs"
+    if docs.is_dir():
+        out += sorted(p for p in docs.rglob("*.md") if p.is_file())
+    return out
+
+
+def rel(root: Path, path: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def body_lines(text: str):
+    """(line number, line) outside fenced code blocks."""
+    fence = None
+    for n, line in enumerate(text.splitlines(), 1):
+        m = FENCE.match(line)
+        if m:
+            mark = m.group(1)
+            if fence is None:
+                fence = mark[0]
+            elif mark[0] == fence:
+                fence = None
+            continue
+        if fence is None:
+            yield n, line
+
+
+def slugify(heading: str) -> str:
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading)  # link text only
+    text = re.sub(r"<[^>]+>", "", text)
+    text = text.replace("`", "").replace("*", "")
+    text = text.strip().lower()
+    text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE)
+    return text.replace(" ", "-")
+
+
+def anchors(text: str) -> set:
+    seen, found = {}, set()
+    for _, line in body_lines(text):
+        m = HEADING.match(line)
+        if not m:
+            continue
+        slug = slugify(m.group(2))
+        k = seen.get(slug, 0)
+        seen[slug] = k + 1
+        found.add(slug if k == 0 else f"{slug}-{k}")
+    for m in re.finditer(r"<a\s+(?:[^>]*\s)?(?:name|id)=[\"']([^\"']+)[\"']", text):
+        found.add(m.group(1))
+    return found
+
+
+def extract_links(text: str):
+    """(line number, target as written) for each link candidate."""
+    for n, line in body_lines(text):
+        stripped = INLINE_CODE.sub("", line)
+        for m in INLINE_LINK.finditer(stripped):
+            yield n, m.group(1)
+        m = REF_DEF.match(stripped)
+        if m:
+            yield n, m.group(1)
+
+
+def load_allowlist(root: Path):
+    entries, problems = [], []
+    path = root / ALLOWLIST
+    if not path.is_file():
+        return entries, problems
+    for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [p.strip() for p in line.split("|")]
+        if len(parts) != 4 or not all(parts) or parts[0] not in ("link", "row", "section", "name"):
+            problems.append(f"{ALLOWLIST.as_posix()}:{n}: malformed entry (want: kind | file | detail | reason)")
+            continue
+        entries.append({"kind": parts[0], "file": parts[1], "detail": parts[2], "line": n, "used": False})
+    return entries, problems
+
+
+class Allow:
+    def __init__(self, entries):
+        self.entries = entries
+
+    def covers(self, kind, file, detail):
+        hit = False
+        for e in self.entries:
+            if e["kind"] == kind and e["file"] == file and e["detail"] == detail:
+                e["used"] = True
+                hit = True
+        return hit
+
+    def unused(self):
+        return [f"{ALLOWLIST.as_posix()}:{e['line']}: allowlist entry matches nothing "
+                f"({e['kind']} | {e['file']} | {e['detail']})" for e in self.entries if not e["used"]]
+
+
+def check_links(root: Path, allow: Allow):
+    problems = []
+    cache = {}
+    top = root.resolve()
+
+    def anchors_of(path: Path):
+        if path not in cache:
+            cache[path] = anchors(path.read_text(encoding="utf-8", errors="replace"))
+        return cache[path]
+
+    for path in doc_files(top):
+        name = rel(top, path)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for n, raw in extract_links(text):
+            target = raw[1:-1].strip() if raw.startswith("<") else raw
+            if not target or EXTERNAL.match(target):
+                continue
+            file_part, _, fragment = target.partition("#")
+            file_part = file_part.split("?", 1)[0]
+            file_part = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), file_part)
+            if file_part.startswith("/"):
+                dest = (top / file_part.lstrip("/")).resolve()
+            elif file_part:
+                dest = (path.parent / file_part).resolve()
+            else:
+                dest = path
+            try:
+                dest.relative_to(top)
+            except ValueError:
+                if not allow.covers("link", name, target):
+                    problems.append(f"{name}:{n}: link leaves the repository: {target}")
+                continue
+            if not dest.exists():
+                if not allow.covers("link", name, target):
+                    problems.append(f"{name}:{n}: broken link, no such path: {target}")
+                continue
+            if fragment and dest.is_file() and dest.suffix.lower() == ".md":
+                found = anchors_of(dest)
+                if fragment not in found and fragment.lower() not in found:
+                    if not allow.covers("link", name, target):
+                        problems.append(f"{name}:{n}: broken anchor, no heading '#{fragment}' in "
+                                        f"{rel(top, dest)}: {target}")
+    return problems
+
+
+def record_files(root: Path):
+    d = root / CHATS
+    if not d.is_dir():
+        return []
+    return sorted(p for p in d.glob("*.md") if p.name not in NOT_RECORDS)
+
+
+def readme_rows(root: Path):
+    """File names in docs/chats/ linked from table rows of docs/chats/README.md."""
+    readme = root / CHATS / "README.md"
+    targets = set()
+    if not readme.is_file():
+        return targets
+    for _, line in body_lines(readme.read_text(encoding="utf-8")):
+        if not line.lstrip().startswith("|"):
+            continue
+        for _, target in extract_links(line):
+            file_part = target.split("#", 1)[0]
+            if file_part and not EXTERNAL.match(file_part):
+                targets.add(Path(file_part).as_posix())
+    return targets
+
+
+def sections_of(text: str):
+    return [m.group(2).strip() for _, line in body_lines(text)
+            for m in [HEADING.match(line)] if m and m.group(1) == "##"]
+
+
+def has_section(headings, required: str) -> bool:
+    want = required.lower()
+    return any(re.match(re.escape(want) + r"(?![\w])", h.lower()) for h in headings)
+
+
+def valid_date(y, m, d) -> bool:
+    try:
+        datetime.date(int(y), int(m), int(d))
+        return True
+    except ValueError:
+        return False
+
+
+def check_records(root: Path, allow: Allow):
+    problems = []
+    top = root.resolve()
+    rows = readme_rows(top)
+    names = set()
+    for path in record_files(top):
+        file = rel(top, path)
+        names.add(path.name)
+        m = RECORD_NAME.match(path.name)
+        if not m or not valid_date(*m.groups()[:3]):
+            if not allow.covers("name", file, "-"):
+                problems.append(f"{file}: name is not YYYY-MM-DD-<slug>.md with a real date")
+        if path.name not in rows and not allow.covers("row", file, "-"):
+            problems.append(f"{file}: no row in {(CHATS / 'README.md').as_posix()} links to this record")
+        headings = sections_of(path.read_text(encoding="utf-8", errors="replace"))
+        for section in REQUIRED_SECTIONS:
+            if not has_section(headings, section) and not allow.covers("section", file, section):
+                problems.append(f"{file}: missing section '## {section}'")
+    readme = (CHATS / "README.md").as_posix()
+    for target in sorted(rows):
+        if "/" in target or not target.endswith(".md") or target in NOT_RECORDS:
+            continue
+        if target not in names and not allow.covers("row", readme, target):
+            problems.append(f"{readme}: row links to a record that does not exist: {target}")
+    return problems
+
+
+def run_check(root: Path = ROOT):
+    root = Path(root).resolve()
+    entries, problems = load_allowlist(root)
+    allow = Allow(entries)
+    problems += check_links(root, allow)
+    problems += check_records(root, allow)
+    problems += allow.unused()
+    return problems
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--root", default=str(ROOT), help="checkout or fixture tree to check")
+    args = ap.parse_args(argv)
+    root = Path(args.root).resolve()
+    problems = run_check(root)
+    for p in problems:
+        print(p)
+    print(f"docs links: {len(doc_files(root))} file(s), {len(record_files(root))} chat record(s), "
+          f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,171 @@
+"""tools/docs_links.py: relative links, anchors and chat-record completeness (journal-handwritten-web #499)."""
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import docs_links  # noqa: E402
+
+GOOD_RECORD = "# Title\n\n## Produced\n\n- x\n\n## Author decisions\n\n- none\n\n## Plan / next steps\n\n- y\n\n## Status\n\n- z\n"
+README_ROW = "| Date | Chat | Status |\n|---|---|---|\n| 2026-01-02 | [{name}]({name}.md) | ok |\n"
+
+
+def write(root, rel, text):
+    p = Path(root) / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def tree(root, record_name="2026-01-02-alpha", record=GOOD_RECORD, row=True):
+    write(root, "README.md", "# Top\n\nSee [guide](docs/guide.md#setup-steps).\n")
+    write(root, "CLAUDE.md", "# Rules\n")
+    write(root, "docs/guide.md", "# Guide\n\n## Setup steps\n\n## Setup steps\n\n[back](../README.md)\n")
+    write(root, f"docs/chats/{record_name}.md", record)
+    write(root, "docs/chats/README.md", "# Chat log\n\n" + (README_ROW.format(name=record_name) if row else ""))
+
+
+def check(root):
+    return docs_links.run_check(Path(root))
+
+
+class Links(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        tree(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_clean_tree_passes(self):
+        self.assertEqual(check(self.root), [])
+
+    def test_broken_file_link_is_reported_with_file_and_line(self):
+        write(self.root, "docs/guide.md", "# Guide\n\n## Setup steps\n\n[gone](missing.md)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("docs/guide.md:5", problems[0])
+        self.assertIn("missing.md", problems[0])
+
+    def test_broken_anchor_is_reported_and_duplicate_heading_suffix_resolves(self):
+        write(self.root, "README.md", "# Top\n\n[a](docs/guide.md#setup-steps-1) [b](docs/guide.md#nope)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("#nope", problems[0])
+
+    def test_same_file_anchor(self):
+        write(self.root, "README.md", "# Top\n\n## Part (two)\n\n[ok](#part-two) [bad](#part-three)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("part-three", problems[0])
+
+    def test_external_code_and_fenced_links_are_ignored(self):
+        write(self.root, "README.md", "# Top\n\n[w](https://example.invalid/x) [m](mailto:a@b.invalid) "
+              "`[c](nope.md)`\n\n```\n[f](nope2.md)\n```\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_reference_definition_and_directory_target(self):
+        write(self.root, "README.md", "# Top\n\n[d]: docs/\n[e]: docs/absent.md\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("absent.md", problems[0])
+
+    def test_fragment_on_non_markdown_target_is_not_checked(self):
+        write(self.root, "tools/x.py", "pass\n")
+        write(self.root, "README.md", "# Top\n\n[l](tools/x.py#L12)\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_link_outside_the_repository_is_reported(self):
+        write(self.root, "README.md", "# Top\n\n[o](../../outside.md)\n")
+        self.assertIn("leaves the repository", check(self.root)[0])
+
+
+class Records(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_record_without_row_is_reported(self):
+        tree(self.root, row=False)
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("no row", problems[0])
+
+    def test_row_pointing_at_missing_record_is_reported(self):
+        tree(self.root)
+        write(self.root, "docs/chats/README.md", "# Chat log\n\n" + README_ROW.format(name="2026-01-02-alpha")
+              + "| 2026-01-03 | [b](2026-01-03-beta.md) | ok |\n")
+        problems = check(self.root)  # reported as a broken link and as a row with no record
+        self.assertEqual(len(problems), 2)
+        self.assertTrue(any("row links to a record that does not exist" in p for p in problems))
+
+    def test_missing_sections_are_each_reported_and_qualifiers_are_accepted(self):
+        tree(self.root, record="# T\n\n## Produced\n\n## Author decisions (stated by him)\n\n## Plan / next steps (suggestions)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("Status", problems[0])
+
+    def test_bad_name_and_impossible_date(self):
+        tree(self.root, record_name="notes-alpha")
+        self.assertTrue(any("name is not" in p for p in check(self.root)))
+        tmp2 = tempfile.TemporaryDirectory()
+        tree(tmp2.name, record_name="2026-13-40-alpha")
+        self.assertTrue(any("name is not" in p for p in check(tmp2.name)))
+        tmp2.cleanup()
+
+    def test_readme_process_prompts_are_not_records(self):
+        tree(self.root)
+        write(self.root, "docs/chats/PROCESS.md", "# Process\n")
+        write(self.root, "docs/chats/PROMPTS.md", "# Prompts\n")
+        self.assertEqual(check(self.root), [])
+
+
+class Allowlist(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        tree(self.root, row=False)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_entry_with_reason_silences_and_stale_entry_is_reported(self):
+        write(self.root, "tools/docs_links_allow.txt",
+              "# comment\nrow | docs/chats/2026-01-02-alpha.md | - | index only\n")
+        self.assertEqual(check(self.root), [])
+        write(self.root, "tools/docs_links_allow.txt",
+              "row | docs/chats/2026-01-02-alpha.md | - | index only\nlink | README.md | gone.md | old\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("matches nothing", problems[0])
+
+    def test_entry_without_reason_is_malformed(self):
+        write(self.root, "tools/docs_links_allow.txt", "row | docs/chats/2026-01-02-alpha.md | -\n")
+        self.assertTrue(any("malformed" in p for p in check(self.root)))
+
+
+class Repository(unittest.TestCase):
+    def test_repository_passes(self):
+        self.assertEqual(docs_links.run_check(ROOT), [])
+
+    def test_main_exit_codes(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree(d)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(docs_links.main(["--root", d]), 0)
+            write(d, "docs/guide.md", "# Guide\n\n## Setup steps\n\n[x](nope.md)\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(docs_links.main(["--root", d]), 1)
+            self.assertIn("1 problem(s)", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

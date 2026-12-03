@@ -1,0 +1,34 @@
+# Exceptions to tools/docs_links.py. Format: kind | file | detail | reason
+# One reason per entry; an entry that matches nothing is reported, so remove it when fixed.
+section | docs/chats/2026-10-24-release-methods-and-standards.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-26-etceter4-journal-build.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-26-footnotes-and-endnotes.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-27-application-feedback-review.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-27-custom-synthetic-voice.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-27-image-upscaling-methods.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-27-product-business-model.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-27-repository-build-and-deployment.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-27-review-feedback-and-open-questions.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-28-generative-atomic-poetry.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-28-learning-world-scripts.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-29-generative-audio-from-voice.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-31-handle-and-title-meaning.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-31-instagram-short-form-video.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-10-31-poetry-archive-relaunch-plan.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-03-cipher-puzzles-and-handwriting.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-03-cut-up-technique-research.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-03-fear-of-unseen-posts.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-03-poetry-release-plan.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-03-widget-photo-page-format.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-04-profile-picture-edit.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-05-launch-day-chat-log.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-05-local-claude-code-handoff.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-05-project-advisory.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-05-t07-media-production-kit.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-05-versforms-dashboard.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+section | docs/chats/2026-11-10-launch-ledger-reconciliation.md | Status | backfilled record from before the Status section was required; its outcome is in Produced
+row | docs/chats/2026-11-22-versforms-notebook-externalization.md | - | notebook-export master index and agent hand-off, not a chat record; it is linked from its own folder
+section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Produced | notebook-export master index, not a chat record; sections are numbered tracks
+section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Author decisions | notebook-export master index, not a chat record; sections are numbered tracks
+section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Plan / next steps | notebook-export master index, not a chat record; sections are numbered tracks
+section | docs/chats/2026-11-22-versforms-notebook-externalization.md | Status | notebook-export master index, not a chat record; sections are numbered tracks
