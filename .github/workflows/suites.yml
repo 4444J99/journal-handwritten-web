@@ -47,6 +47,12 @@ jobs:
         with:
           node-version: "22"
       - run: python3 -m pip install $PIP_PACKAGES
+      - name: Install Chromium
+        run: |
+          npx --yes playwright@1.57.0 install --with-deps chromium
+          chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
+          test -n "$chrome"
+          echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
       - run: python3 tools/ci_local.py --only node-tests
 
   studio-cf-py:
@@ -81,6 +87,12 @@ jobs:
       - run: python3 -m pip install $PIP_PACKAGES
       - name: Install wrangler (the studio-cf tests boot wrangler pages dev)
         run: npm install -g wrangler
+      - name: Install Chromium
+        run: |
+          npx --yes playwright@1.57.0 install --with-deps chromium
+          chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
+          test -n "$chrome"
+          echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
       - run: python3 tools/ci_local.py --only studio-cf-node
 
   release-gate:

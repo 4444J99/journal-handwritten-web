@@ -48,7 +48,8 @@ class SuitesWorkflow(unittest.TestCase):
             self.assertIn("actions/setup-node@", uses, name)
             self.assertIn("pip install", self._job_runs(job), name)
         self.assertIn("wrangler", self._job_runs(jobs["studio-cf-node"]))
-        for name in ("phone-viewports", "speed-budget"):
+        # node-tests and studio-cf-node also launch Chrome (reader-*.test.mjs, browser-smoke.test.mjs)
+        for name in ("node-tests", "studio-cf-node", "phone-viewports", "speed-budget"):
             runs = self._job_runs(jobs[name])
             self.assertIn("playwright@1.57.0 install --with-deps chromium", runs, name)
             self.assertIn("CHROME_BIN", runs, name)
