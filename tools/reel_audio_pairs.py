@@ -239,6 +239,13 @@ def index_html(vf: str, rows: list, seconds: list, bpms: list, fps: int) -> str:
 
 # ------------------------------------------------------------------ build
 
+def input_name(path, root: Path = ROOT) -> str:
+    """The manifest's name for an input file: its path in the repository, or external/<file name>
+    for one given from outside it (--measurements), so the manifest never records a local path."""
+    p = Path(path).resolve()
+    return str(p.relative_to(Path(root).resolve())) if p.is_relative_to(Path(root).resolve()) else "external/" + p.name
+
+
 def build(page_id: str, date: str, out_dir: Path, db: Path | None, meas_path: Path, seconds=SECONDS, fps: int = FPS,
           bpms=BPMS, options=None, places=None) -> dict:
     import numpy as np
@@ -331,8 +338,7 @@ def build(page_id: str, date: str, out_dir: Path, db: Path | None, meas_path: Pa
         "page": page_id, "id": page.vf, "date": date, "seconds": list(seconds), "fps": fps, "bpm": list(bpms),
         "options": options, "places": places, "chosen": None,
         "inputs": {rel(inp.scan_path(page_id)): pa.sha256_bytes(page.scan_bytes),
-                   (rel(meas_path) if Path(meas_path).resolve().is_relative_to(ROOT)
-                    else "external/" + Path(meas_path).name): pa.sha256_bytes(Path(meas_path).read_bytes()),
+                   input_name(meas_path): pa.sha256_bytes(Path(meas_path).read_bytes()),
                    rel(inp.canon_path): pa.sha256_bytes(inp.canon_path.read_bytes())},
         "files": {str(p.relative_to(out_dir)): pa.sha256_bytes(p.read_bytes())
                   for p in sorted(out_dir.rglob("*")) if p.is_file() and p.name != "manifest.json"},

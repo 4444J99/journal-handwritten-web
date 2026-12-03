@@ -242,6 +242,8 @@ class Apply(unittest.TestCase):
         # diary19 is ruled public (vis-diary19), which lifts the flagged-page hold
         self.assertEqual(sorted(s["still_held"]), ["diary37"])
         self.assertTrue(any(w.startswith("copied passage") for w in s["still_held"]["diary37"]))
+        # each reason once: before_gate already returns the copied-passage hold of a page ruled public
+        self.assertEqual(len(s["still_held"]["diary37"]), len(set(s["still_held"]["diary37"])))
         # the export is left as it was
         self.assertNotIn("vis-diary37", self.inp.db["decisions"])
 

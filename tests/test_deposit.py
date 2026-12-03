@@ -116,6 +116,15 @@ class BundleTest(unittest.TestCase):
             "internetarchive.csv: source is not set (release/deposit/settings.json)",
             "zenodo.json: related_identifiers is not set (release/deposit/settings.json)"]))
 
+    def test_an_unset_site_address_alone_fails_the_check(self):
+        # Codex 4756935698 (#271): creator and licence filled, site address left unset, is not OK
+        files = D.bundle_files(self.inp, PAGE, DATE, dict(self.settings, **dict(FILLED, site_url=None)))
+        with tempfile.TemporaryDirectory() as t:
+            problems = D.check(write_bundle(Path(t) / self.vf, files))
+        self.assertEqual(sorted(problems), sorted([
+            "internetarchive.csv: source is not set (release/deposit/settings.json)",
+            "zenodo.json: related_identifiers is not set (release/deposit/settings.json)"]))
+
     def test_filled_settings(self):
         files = D.bundle_files(self.inp, PAGE, DATE, dict(self.settings, **FILLED))
         meta = json.loads(files["zenodo.json"])["metadata"]
@@ -154,6 +163,15 @@ class BundleTest(unittest.TestCase):
             problems = D.check(d)
         self.assertIn("card.json: malformed metadata", problems)
         self.assertIn("zenodo.json: malformed metadata", problems)
+
+    def test_metadata_that_is_not_an_object_is_reported(self):
+        # a "metadata" that is a list or a string is malformed, not a crash
+        for value in ([], ["creators"], "creators", 3):
+            with tempfile.TemporaryDirectory() as t:
+                d = write_bundle(Path(t) / self.vf, self.files)
+                (d / "zenodo.json").write_text(json.dumps({"metadata": value}))
+                problems = D.check(d)
+            self.assertIn("zenodo.json: malformed metadata", problems, value)
 
     def test_every_tag_reaches_both_deposit_formats(self):
         # the five tags derived from the record (#253): the Internet Archive sheet keeps all five

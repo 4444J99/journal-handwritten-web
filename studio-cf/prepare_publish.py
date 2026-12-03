@@ -144,7 +144,7 @@ def prepare(root, out):
         fragment(f"pages/{page['id']}.json", {'page': page,
                  'acceptedReadings': {lid: tx for lid, tx in j.get('acceptedReadings', {}).items() if lid in local_ids}})
     catalog = {'schema': 1, 'v': j['v'], 'pieces': j['pieces'], 'groups': j['groups'],
-               'pageOrder': [p['id'] for p in j['pages']], 'assets': assets, 'tiles': tiles,
+               'pageOrder': [p['id'] for p in j['pages']], 'assets': assets, 'tiles': tiles, 'cards': cards,
                'prov': {k: v for k, v in j['prov'].items() if k in build_public.PROV_KEEP},
                'metadata': manifest['metadata'], 'fontRecords': font_records, 'fragments': fragments,
                'spreadAssets': {p['id']: [f"img/s/{p['sp']['f']}.jpg"] for p in j['pages'] if (p.get('sp') or {}).get('f')},

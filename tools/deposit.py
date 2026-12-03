@@ -288,6 +288,8 @@ def check(d: Path) -> list[str]:
     if (d / "zenodo.json").is_file():
         try:
             meta = json.loads((d / "zenodo.json").read_text(encoding="utf-8"))["metadata"]
+            if not isinstance(meta, dict):
+                raise TypeError("metadata is not an object")
             for k in ("creators", "license", "related_identifiers"):
                 if not meta.get(k):
                     problems.append(f"zenodo.json: {k} is not set (release/deposit/settings.json)")

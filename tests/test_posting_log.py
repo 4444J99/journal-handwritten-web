@@ -140,6 +140,38 @@ class Slots(Base):
         self.assertEqual(self.check(), [])
         self.assertGreater(self.summary()["retired"], 0)
 
+    def test_a_retired_package_that_went_up_takes_its_place(self):
+        # #265: a package posted and later moved to _superseded/ still took a place on the day it went up
+        src = self.slot_dir(0)
+        (src / "POSTED").write_text("2026-12-02\n")
+        dest = self.out / "_superseded" / "2026-12-01" / src.parent.name / src.name
+        dest.parent.mkdir(parents=True)
+        shutil.move(str(src), str(dest))
+        f = self.check()
+        self.assertTrue(any(x.startswith("slot: 2026-12-02 has 3 packages for 2") for x in f), f)
+
+    def test_a_held_package_outside_the_window_is_still_held(self):
+        # #265: a package that failed the gate is listed as held whatever its day, not only inside the window
+        d = self.slot_dir(2)   # 2026-12-02
+        m = json.loads((d / "manifest.json").read_text())
+        m["gate"] = "fail"
+        (d / "manifest.json").write_text(json.dumps(m))
+        for today, days in (("2026-12-03", 3), ("2026-11-20", 1)):   # its day is behind, then beyond the window
+            s = self.summary(today=today, days=days)
+            self.assertEqual([(h["day"], h["id"]) for h in s["held"]], [("2026-12-02", "vf-0003")], today)
+        # a held page that went up is no longer held
+        self.write_record({s["held"][0]["page"]: "2026-12-02"})
+        self.assertEqual(self.summary(today="2026-12-03", days=3)["held"], [])
+
+
+    def test_a_fingerprint_without_a_folder_is_reported_not_a_crash(self):
+        # Codex 4756321597 (#265): {"packages": {page: {}}} with a live, unmarked package for that page
+        page = self.queued["slots"][0]["page"]
+        self.write_record({}, packages={page: {}})
+        f = self.check()
+        self.assertTrue(any(x.startswith("record:") for x in f), f)
+        self.assertFalse(any(x.startswith("rebuilt:") for x in f), f)
+
 
 class Rebuilt(Base):
     def test_build_refuses_a_folder_marked_posted(self):

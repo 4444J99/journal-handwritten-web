@@ -223,12 +223,15 @@ def main(argv=None) -> int:
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--write", action="store_true", help=f"write {OUT}")
     g.add_argument("--check", action="store_true", help=f"exit 1 when {OUT} differs from a fresh build")
+    ap.add_argument("--root", default=str(ROOT), help="repository to read (default: this checkout)")
+    ap.add_argument("--out", help=f"write or check this file instead of ROOT/{OUT} (tools/release_day.py's dry run)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 0 if e.code == 0 else 64
-    body = text(site_index(ROOT))
-    path = ROOT / OUT
+    root = Path(args.root).resolve()
+    body = text(site_index(root))
+    path = Path(args.out) if args.out else root / OUT
     if args.check:
         same = path.is_file() and path.read_text(encoding="utf-8") == body
         print(f"{OUT}: {'current' if same else 'differs from a fresh build: run tools/search_index.py --write'}")
