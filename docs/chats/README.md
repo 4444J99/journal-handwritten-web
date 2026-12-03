@@ -237,6 +237,7 @@ Conventions
 | 2026-12-03 | [Scan size tiers in the publish validators](2026-12-03-scan-tier-validators.md) | Issue #491: #490's CodeRabbit findings were already fixed before merge; the last open Codex finding fixed: the static pre-render and the Worker `materialize` path accept `img/p480/` and `img/p800/`. |
 | 2026-12-03 | [Daily facsimile run](2026-12-03-release-day-run.md) | Scheduled run: fresh Studio export; queue slipped one day (nothing marked posted); 16 packages rebuilt, all four gate checks and seven limits PASS; today vf-0003 and vf-0004; live-site audit findings traced to an older reader build. |
 | 2026-12-03 | [Fix the review findings on PR #510](2026-12-03-fix-pr-510-review.md) | Issue #511: docs link checker ignores indented code and HTML comments, checks images nested in links, disambiguates repeated slugs, reads tables without leading pipes and normalizes row destinations. |
+| 2026-12-03 | [Scheduled Studio export workflow](2026-12-03-studio-export-workflow.md) | Issue #497: `.github/workflows/studio-export.yml` (weekly D1 dump, export, backup, restore verification, private 7-day artifact; skips with a notice until the Cloudflare secrets exist), `docs/studio-export-schedule.md`, `tests/test_studio_export_workflow.py`. |
 | 2026-12-04 | [Generated tools index](2026-12-04-tools-index.md) | Issue #500: `tools/tools_index.py` writes docs/tools.md from each tool's header; `check.py` fails when it is stale or a tool lacks a header. |
 
 ## Repository state (checked 2026-11-05)
