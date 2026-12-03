@@ -18,7 +18,7 @@ env:
 
 jobs:
   py-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
       - run: python3 tools/ci_local.py --only py-tests
 
   node-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +56,7 @@ jobs:
       - run: python3 tools/ci_local.py --only node-tests
 
   studio-cf-py:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +72,7 @@ jobs:
       - run: python3 tools/ci_local.py --only studio-cf-py
 
   studio-cf-node:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +96,7 @@ jobs:
       - run: python3 tools/ci_local.py --only studio-cf-node
 
   release-gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -112,7 +112,7 @@ jobs:
       - run: python3 tools/ci_local.py --only release-gate
 
   phone-viewports:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -134,7 +134,7 @@ jobs:
       - run: python3 tools/ci_local.py --only phone-viewports
 
   speed-budget:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
