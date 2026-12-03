@@ -53,6 +53,10 @@ class Shape(unittest.TestCase):
         for needle in ("export_db.py --from-json", "backup.py export --dir", "backup.py restore", "--check", "diff -r"):
             self.assertIn(needle, self.text)
 
+    def test_both_exports_get_the_same_explicit_date(self):
+        self.assertRegex(self.text, r"export_db\.py[^\n]*(\\\n[^\n]*)*--date")
+        self.assertRegex(self.text, r'backup\.py export[^\n]*--date "\$EXPORT_DATE"')
+
     def test_doc_names_both_secrets(self):
         doc = DOC.read_text(encoding="utf-8")
         for name in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "retention", "restore"):
@@ -76,8 +80,8 @@ class Pipeline(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 return r.stdout
 
-            run(ROOT / "studio-cf/export_db.py", "--from-json", t / "dump.json", "--out", t / "out/export")
-            run(ROOT / "studio-cf/backup.py", "export", "--dir", t / "out/export", "--out-dir", t / "out")
+            run(ROOT / "studio-cf/export_db.py", "--from-json", t / "dump.json", "--out", t / "out/export", "--date", "2026-12-03")
+            run(ROOT / "studio-cf/backup.py", "export", "--dir", t / "out/export", "--out-dir", t / "out", "--date", "2026-12-03")
             backup = next((t / "out").glob("versforms-studio-backup-*.json"))
             self.assertIn("intact", run(ROOT / "studio-cf/backup.py", "restore", backup, "--check"))
             run(ROOT / "studio-cf/backup.py", "restore", backup, "--out", t / "restored")

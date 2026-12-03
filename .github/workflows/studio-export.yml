@@ -46,10 +46,14 @@ jobs:
             --command "SELECT collection, id, data FROM vf_docs ORDER BY collection, id" > "$RUNNER_TEMP/d1-dump.json"
       - name: Write the per-document export
         if: steps.secrets.outputs.present == 'true'
-        run: python3 studio-cf/export_db.py --from-json "$RUNNER_TEMP/d1-dump.json" --out "$RUNNER_TEMP/studio-export/export"
+        run: |
+          # One date for both tools: export_db.py defaults to UTC, backup.py to America/New_York.
+          echo "EXPORT_DATE=$(TZ=America/New_York date +%F)" >> "$GITHUB_ENV"
+          TZ=America/New_York python3 studio-cf/export_db.py --from-json "$RUNNER_TEMP/d1-dump.json" \
+            --out "$RUNNER_TEMP/studio-export/export" --date "$(TZ=America/New_York date +%F)"
       - name: Write the dated backup file
         if: steps.secrets.outputs.present == 'true'
-        run: python3 studio-cf/backup.py export --dir "$RUNNER_TEMP/studio-export/export" --out-dir "$RUNNER_TEMP/studio-export"
+        run: python3 studio-cf/backup.py export --dir "$RUNNER_TEMP/studio-export/export" --out-dir "$RUNNER_TEMP/studio-export" --date "$EXPORT_DATE"
       - name: Verify the restore
         if: steps.secrets.outputs.present == 'true'
         run: |
