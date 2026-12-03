@@ -150,3 +150,20 @@ test('a selected page needs its scan, line source and thumbnail; the 480/800 px 
   assert.ok(withTier.files.some(x => x.path === 'img/p480/pg1.jpg'));
   assert.equal(withTier.files.some(x => x.path.startsWith('img/p800/')), false); // absent tier: nothing copied, no stop
 });
+
+test('a release carrying the 480/800 px scan tiers renders; other img/ directories stay refused (#491)', async () => {
+  const p = await prepared();
+  for (const tier of ['p480', 'p800']) {
+    const b = new TextEncoder().encode(`bytes:img/${tier}/pg1.jpg`);
+    p.bytes[`img/${tier}/pg1.jpg`] = b;
+    p.source.assets[`img/${tier}/pg1.jpg`] = {...p.source.assets['img/p/pg1.jpg'], sha256: await digest(b), size: b.length};
+  }
+  const c = await build(p, ['p001']);
+  assert.equal(c.blocked, false, JSON.stringify(c.stops));
+  const r = await render(c, p.readAsset);
+  for (const tier of ['p480', 'p800']) assert.ok(r.entries.some(e => e.path === `img/${tier}/pg1.jpg`), tier);
+  const odd = await build(p, ['p001']);
+  const f = odd.files.find(x => x.path === 'img/p480/pg1.jpg');
+  odd.files.push({...f, path: 'img/p999/pg1.jpg', sourcePath: 'img/p480/pg1.jpg'});
+  await assert.rejects(render(odd, p.readAsset), /unsafe_path/);
+});

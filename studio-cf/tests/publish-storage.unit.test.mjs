@@ -112,3 +112,4 @@ test('browser build refuses a catalogue without a page line source or thumbnail,
  const s=await browserSetup(s=>{for(const k of Object.keys(s.f.source.assets))if(/^img\/p(480|800)\//.test(k))delete s.f.source.assets[k];});
  const c=await propose(s);assert.equal((await readyBrowser(s,c)).status,200);
 });
+test('materialize copies the 480/800 px scan tiers into the draft (#491)',async()=>{const s=await setup(),base=s.f.source.assets['img/p/pg1.jpg'];assert.ok(base,'fixture has img/p/pg1.jpg');for(const tier of ['p480','p800'])s.f.source.assets[`img/${tier}/pg1.jpg`]={...base};const c=await candidate(s);for(const tier of ['p480','p800'])assert.ok([...s.env.PHOTOS.values.keys()].some(k=>k.endsWith(`/files/img/${tier}/pg1.jpg`)),tier);assert.ok(c.id);});
