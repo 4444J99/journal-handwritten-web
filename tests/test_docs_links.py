@@ -106,6 +106,22 @@ class Links(unittest.TestCase):
         write(self.root, "README.md", "# Top\n\n[not\n\na link](missing.md)\n")
         self.assertEqual(check(self.root), [])
 
+    def test_emphasis_and_setext_headings_make_anchors(self):
+        write(self.root, "docs/h.md", "# _Setup_\n\nSetext title\n===========\n\n## snake_case_name\n")
+        write(self.root, "README.md", "# Top\n\n[a](docs/h.md#setup) [b](docs/h.md#setext-title) [c](docs/h.md#snake_case_name) [d](docs/h.md#_setup_)\n")
+        problems = check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("#_setup_", problems[0])
+
+    def test_code_span_across_lines_is_code(self):
+        write(self.root, "README.md", "# Top\n\nsee `a\n[example](missing.md)\nb` end\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_backslash_escaped_parentheses_in_destination(self):
+        write(self.root, "docs/guide(draft).md", "# G\n")
+        write(self.root, "README.md", "# Top\n\n[g](docs/guide\\(draft\\).md) [h](docs/guide(draft).md)\n")
+        self.assertEqual(check(self.root), [])
+
 
 class Records(unittest.TestCase):
     def setUp(self):
@@ -132,6 +148,12 @@ class Records(unittest.TestCase):
     def test_angle_bracket_destination_in_readme_row(self):
         tree(self.root)
         write(self.root, "docs/chats/README.md", "# Chat log\n\n| 2026-01-02 | [Alpha](<2026-01-02-alpha.md>) | ok |\n")
+        self.assertEqual(check(self.root), [])
+
+    def test_reference_style_link_in_readme_row(self):
+        tree(self.root)
+        write(self.root, "docs/chats/README.md",
+              "# Chat log\n\n| 2026-01-02 | [Alpha][a] | ok |\n\n[a]: 2026-01-02-alpha.md\n")
         self.assertEqual(check(self.root), [])
 
     def test_missing_sections_are_each_reported_and_qualifiers_are_accepted(self):

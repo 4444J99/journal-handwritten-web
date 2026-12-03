@@ -42,8 +42,11 @@ REQUIRED_SECTIONS = ("Produced", "Author decisions", "Plan / next steps", "Statu
 RECORD_NAME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 
 FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
-INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")
-INLINE_LINK = re.compile(r"!?\[(?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*\]\(\s*(<[^>]*>|[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+INLINE_CODE = re.compile(r"(`+)(?:(?!\1)(?!\n[ \t]*\n).)+?\1", re.S)
+SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
+ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
+INLINE_LINK = re.compile(r"!?\[(?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
 REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 EXTERNAL = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
@@ -83,18 +86,29 @@ def slugify(heading: str) -> str:
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading)  # link text only
     text = re.sub(r"<[^>]+>", "", text)
     text = text.replace("`", "").replace("*", "")
+    text = re.sub(r"(?<!\w)_+|_+(?!\w)", "", text)  # emphasis delimiters, not underscores inside words
     text = text.strip().lower()
     text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE)
     return text.replace(" ", "-")
 
 
+def headings_of(text: str):
+    """Heading texts in document order: ATX headings and Setext (underlined) headings."""
+    lines = list(body_lines(text))
+    for i, (_, line) in enumerate(lines):
+        m = HEADING.match(line)
+        if m:
+            yield m.group(2)
+        elif (i + 1 < len(lines) and SETEXT.match(lines[i + 1][1]) and line.strip()
+              and lines[i + 1][0] == lines[i][0] + 1
+              and not re.match(r"^\s*(?:[|>*+#-]|\d+[.)])", line)):
+            yield line.strip()
+
+
 def anchors(text: str) -> set:
     seen, found = {}, set()
-    for _, line in body_lines(text):
-        m = HEADING.match(line)
-        if not m:
-            continue
-        slug = slugify(m.group(2))
+    for heading in headings_of(text):
+        slug = slugify(heading)
         k = seen.get(slug, 0)
         seen[slug] = k + 1
         found.add(slug if k == 0 else f"{slug}-{k}")
@@ -109,17 +123,22 @@ def unwrap(target: str) -> str:
 
 
 def extract_links(text: str):
-    """(line number, target) for each link candidate; inline links may span source lines."""
-    lines = {}
-    for n, line in body_lines(text):
-        lines[n] = INLINE_CODE.sub(lambda m: " " * len(m.group(0)), line)
-        m = REF_DEF.match(lines[n])
+    """(line number, target) for each link candidate; inline links and code spans may span source lines."""
+    kept = dict(body_lines(text))
+    last = max(kept, default=0)
+    joined = "\n".join(kept.get(i, "") for i in range(1, last + 1))
+    joined = INLINE_CODE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), joined)
+    for n, line in enumerate(joined.split("\n"), 1):
+        m = REF_DEF.match(line)
         if m:
             yield n, unwrap(m.group(1))
-    last = max(lines, default=0)
-    joined = "\n".join(lines.get(i, "") for i in range(1, last + 1))
     for m in INLINE_LINK.finditer(joined):
         yield joined.count("\n", 0, m.start(1)) + 1, unwrap(m.group(1))
+
+
+def reference_defs(text: str) -> dict:
+    return {" ".join(m.group(1).lower().split()): unwrap(m.group(2))
+            for _, line in body_lines(text) for m in [re.match(r"^\s{0,3}\[([^\]]+)\]:\s*(<[^>]*>|\S+)", line)] if m}
 
 
 def load_allowlist(root: Path):
@@ -175,8 +194,8 @@ def check_links(root: Path, allow: Allow):
                 continue
             file_part, _, fragment = target.partition("#")
             file_part = file_part.split("?", 1)[0]
-            file_part = unquote(file_part)
-            fragment = unquote(fragment)
+            file_part = unquote(ESCAPE.sub(r"\1", file_part))
+            fragment = unquote(ESCAPE.sub(r"\1", fragment))
             if file_part.startswith("/"):
                 dest = (top / file_part.lstrip("/")).resolve()
             elif file_part:
@@ -215,11 +234,18 @@ def readme_rows(root: Path):
     targets = set()
     if not readme.is_file():
         return targets
-    for _, line in body_lines(readme.read_text(encoding="utf-8")):
+    text = readme.read_text(encoding="utf-8")
+    defs = reference_defs(text)
+    for _, line in body_lines(text):
         if not line.lstrip().startswith("|"):
             continue
-        for _, target in extract_links(line):
-            file_part = target.split("#", 1)[0]
+        found = [t for _, t in extract_links(line)]
+        for m in REF_USE.finditer(INLINE_CODE.sub("", line)):
+            label = " ".join((m.group(2) or m.group(1)).lower().split()) if m.group(2) != "" else " ".join(m.group(1).lower().split())
+            if label in defs:
+                found.append(defs[label])
+        for target in found:
+            file_part = unquote(ESCAPE.sub(r"\1", target.split("#", 1)[0]))
             if file_part and not EXTERNAL.match(file_part):
                 targets.add(Path(file_part).as_posix())
     return targets
