@@ -421,5 +421,44 @@ class LiveRepoTest(unittest.TestCase):
         self.assertIn(str(ROOT / "tests" / "test_translations_layer.mjs"), names["node-tests"])
 
 
+class TransclusionTest(unittest.TestCase):
+    """Build-time line reuse uses permanent version coordinates and fails clearly."""
+
+    def base(self):
+        rec = fixture(LITERAL)
+        rec["lines"] = [{"source": ["L01"], "transclude": "vf-p001.2/L01"}]
+        rec["status"] = "draft"
+        return rec
+
+    def test_resolves_another_version_line_without_copying_it(self):
+        rec = self.base()
+        resolved, errors = T.resolve_transclusions([rec], CANONICAL, READER, T.version_registry(ROOT))
+        self.assertEqual(errors, [])
+        target = T.version_registry(ROOT)["vf-p001.2"]
+        line_id = T.version_lines(CANONICAL, target)[0]["lineId"]
+        self.assertEqual(resolved[0]["lines"][0]["text"], T.reader_text(READER, line_id))
+        self.assertNotIn("transclude", resolved[0]["lines"][0])
+
+    def test_missing_target_names_the_coordinate(self):
+        rec = self.base()
+        rec["lines"][0]["transclude"] = "vf-p999.1/L01"
+        _, errors = T.resolve_transclusions([rec], CANONICAL, READER, T.version_registry(ROOT))
+        self.assertTrue(any("vf-p999.1/L01" in e and "does not exist" in e for e in errors), errors)
+
+    def test_cycle_names_the_coordinate(self):
+        a = self.base()
+        b = copy.deepcopy(a)
+        a["id"] = "a"; b["id"] = "b"
+        a["versionId"] = T.version_registry(ROOT)["vf-p001.1"]
+        b["versionId"] = T.version_registry(ROOT)["vf-p001.2"]
+        a["lines"][0]["transclude"] = "vf-p001.2/L01"
+        b["lines"][0]["transclude"] = "vf-p001.1/L01"
+        _, errors = T.resolve_transclusions([a, b], CANONICAL, READER, T.version_registry(ROOT))
+        self.assertTrue(any("cycle" in e and "vf-p001.2/L01" in e for e in errors), errors)
+
+    def test_text_and_transclusion_are_mutually_exclusive(self):
+        rec = self.base(); rec["lines"][0]["text"] = "[placeholder copied]"
+        self.assertTrue(any("exactly one" in e for e in problems(rec)), problems(rec))
+
 if __name__ == "__main__":
     unittest.main()

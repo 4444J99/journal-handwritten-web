@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   validateSidecar, indexSidecar, translationsFor, translationLabel, pairRows,
-  SIDECAR_FORMAT, SIDECAR_VERSION,
+  SIDECAR_FORMAT, SIDECAR_VERSION, alignedRows,
 } from '../site/translations-layer.mjs';
 
 // journal-handwritten-web #227: the reader half of the translations sidecar.
@@ -130,4 +130,24 @@ test('the reader hides the control unless a current translation exists', () => {
   // verUI's early return (no version stack: a piece with one version) still updates the control.
   assert.match(html, /verKey = ""; updateTranslationControl\(\); return;/);
   assert.match(html, /body\.hastrans #dock-ver\{display:flex\}/);
+});
+
+
+test('several translations share one coordinate grid and expose alignment drift', () => {
+  const a = record();
+  const b = record({id: 'p001-v.zxx.creative.second', type: 'creative', lines: [
+    {source: ['L02'], lineIds: ['pg-0-1'], text: '[placeholder second L02]'},
+    {source: [], lineIds: [], text: '[placeholder added]'},
+  ]});
+  const rows = alignedRows(SOURCE, [a, b]);
+  assert.deepEqual(rows.map(r => [r.source?.lineId || null, ...r.translations.map(x => x.length)]), [
+    ['pg-0-0', 1, 0], ['pg-0-1', 1, 1], [null, 0, 1], ['pg-0-2', 0, 0], ['pg-1-0', 0, 0],
+  ]);
+});
+
+test('reader renders every available translation beside the original only after opening', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(html, /alignedRows\(versionSourceLines\(version\),list\)/);
+  assert.match(html, /translationButton.hidden=true/);
+  assert.match(html, /gridTemplateColumns/);
 });

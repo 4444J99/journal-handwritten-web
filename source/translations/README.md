@@ -29,7 +29,7 @@ completes a translation.
    - `--role`: `author` for the poet's own translations, `collaborator` for anyone else.
    - `--translator-name` is the credit the reader shows.
 
-3. Fill in each `"text"`, one translated line per entry, no line breaks inside an entry.
+3. Fill in each `"text"`, one translated line per entry, no line breaks inside an entry. To reuse an existing version line without copying it, remove `text` and add `"transclude": "vf-p001.2/L01"`; the target must be a permanent version id and poem-total line coordinate.
 
    - `literal`: keep one entry per source line, in order (you may join neighbouring source lines
      into one entry: `"source": ["L03", "L04"]`).

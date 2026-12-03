@@ -35,6 +35,17 @@ CHAIN_RE = re.compile(
     r"|\.p(?P<p>\d+))?$"
 )
 PIECE_RE = re.compile(r"^JHW\.(?P<slot>\d{3})-(?P<genesis>[CS])(?P<gno>\d+)\.r(?P<r>\d+):")
+# Build-time transclusion wraps the already-frozen poem-total line coordinate
+# in a permanent version id. It does not introduce another line grammar.
+TRANSCLUSION_RE = re.compile(r"^(?P<version>vf-[a-z]\d{3,}\.[1-9]\d*)/(?P<line>L\d{2})$")
+
+
+def parse_transclusion(text):
+    """Return (permanent version id, Lnn), or raise a coordinate-naming error."""
+    match = TRANSCLUSION_RE.fullmatch(text or "")
+    if not match:
+        raise ValueError(f"not a version line coordinate: {text!r}")
+    return match.group("version"), match.group("line")
 
 
 def parse_coord(text):

@@ -4435,26 +4435,19 @@ function openTranslation(pieceId, versionId){
  const pc=PIECES.find(p=>p.id===pieceId);if(!pc)return;
  const version=pc.V.find(v=>v.id===versionId);if(!version)return;
  const list=translationsForVersion(pieceId,versionId);if(!list.length)return;
- const origin=document.activeElement,abort=new AbortController(),dialog=document.createElement('dialog'),toolbar=document.createElement('div'),meta=document.createElement('p'),grid=document.createElement('div');
- dialog.className='variorum-dialog translation-dialog';dialog.setAttribute('aria-label','Translation');
+ const origin=document.activeElement,abort=new AbortController(),dialog=document.createElement('dialog'),toolbar=document.createElement('div'),grid=document.createElement('div');
+ dialog.className='variorum-dialog translation-dialog';dialog.setAttribute('aria-label','Translations');
  const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const close=()=>{abort.abort();dialog.close();dialog.remove();translationClose=null;origin?.focus();};translationClose=close;
  const exit=make('button','Close');exit.type='button';exit.onclick=close;toolbar.append(exit);
- const choices=list.map((t,i)=>{const b=make('button',TRANSLATIONS_LAYER.translationLabel(t));b.type='button';b.setAttribute('aria-pressed',String(i===0));b.onclick=()=>draw(i);toolbar.append(b);return b;});
- meta.className='tr-meta';grid.className='vf-grid tr-grid';
- function draw(i){
-  const t=list[i];choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
-  meta.textContent=[t.translator.name,t.translator.role,t.date].join(' · ');
-  grid.replaceChildren();
-  for(const row of TRANSLATIONS_LAYER.pairRows(versionSourceLines(version),t)){
-   const src=make('div'),dst=make('div');src.className='vf-cell';dst.className='vf-cell';
-   for(const line of row.source)src.append(make('p',line.text));
-   if(!row.source.length)src.dataset.state='absent';
-   const p=make('p',row.text);p.lang=t.language;p.dir=t.direction;dst.append(p);if(!row.text)dst.dataset.state='absent';
-   grid.append(src,dst);
-  }
+ grid.className='vf-grid tr-grid';grid.style.gridTemplateColumns=`repeat(${list.length+1},minmax(12rem,1fr))`;
+ const original=make('div');original.className='vf-column-label';original.append(make('p','Original'));grid.append(original);
+ for(const t of list){const head=make('div');head.className='vf-column-label';head.append(make('p',TRANSLATIONS_LAYER.translationLabel(t)),make('p',[t.translator.name,t.translator.role,t.date].join(' · ')));grid.append(head);}
+ for(const row of TRANSLATIONS_LAYER.alignedRows(versionSourceLines(version),list)){
+   const src=make('div');src.className='vf-cell';if(row.source)src.append(make('p',row.source.text));else src.dataset.state='absent';grid.append(src);
+   row.translations.forEach((texts,i)=>{const dst=make('div');dst.className='vf-cell';for(const text of texts){const line=make('p',text);line.lang=list[i].language;line.dir=list[i].direction;dst.append(line);}if(!texts.length)dst.dataset.state='absent';grid.append(dst);});
  }
- dialog.append(toolbar,meta,grid);document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close();},{signal:abort.signal});document.addEventListener('reader:sourcechange',close,{signal:abort.signal});draw(0);dialog.showModal();exit.focus();
+ dialog.append(toolbar,grid);document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close();},{signal:abort.signal});document.addEventListener('reader:sourcechange',close,{signal:abort.signal});dialog.showModal();exit.focus();
 }
 const translationButton=document.createElement('button');translationButton.type='button';translationButton.className='b';translationButton.textContent='Translation';translationButton.id='v-trans-btn';translationButton.hidden=true;
 translationButton.onclick=()=>{const source=translationSource();if(source)openTranslation(source.pieceId,source.versionId);};
