@@ -59,11 +59,11 @@ def prepare(root, out):
         target.write_bytes(data)
         assets[path] = {'sha256': sha(data), 'size': len(data), 'contentType': content_type}
 
-    for sub in ('p', 'i', 'm', 's', 'h'):
+    for sub in ('p', 'i', 'm', 'p480', 'p800', 's', 'h'):
         for path in sorted((root / 'site/img' / sub).glob('*.jpg')):
             data = path.read_bytes()
             add(path.relative_to(root / 'site'), data, 'image/jpeg')
-            if sub in ('p', 'i', 'm'):
+            if sub in ('p', 'i', 'm', 'p480', 'p800'):
                 hashes.setdefault((sub, sha(data)), set()).add(path.stem)
     for name in ('reader-features.js', 'reader-packages.js'):
         path = root / 'site' / name

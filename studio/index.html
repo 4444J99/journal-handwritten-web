@@ -651,6 +651,7 @@ function refreshAll() {
   if (S.view === 'search') updatePageGrid();
   if (S.view === 'release') updateRelease();
   if (S.view === 'verify') updateVerify();
+  if (S.view === 'waiting') renderWaiting();
 }
 
 /* ------------------------------------------------------------ writes */
@@ -2795,8 +2796,34 @@ function wlControl(w, first) {
   }
   return h('a', { class: cls, href: w.url, target: '_blank', rel: 'noopener', 'data-link': w.kind }, label);
 }
+const WL_FOCUSABLE = 'a[href],button,input,select,textarea,[tabindex]';
+// Where focus sits inside the Waiting view, so a rebuild (a refresh, a filter press) can put it back.
+function wlFocusSpot(root) {
+  const a = document.activeElement;
+  if (!a || a === root || !root.contains(a)) return null;
+  if (a.dataset && a.dataset.filter) return { filter: a.dataset.filter };
+  const box = a.closest('.wl-item');
+  if (!box) return null;
+  return { id: box.dataset.id, i: [...box.querySelectorAll(WL_FOCUSABLE)].indexOf(a) };
+}
+function wlRestoreFocus(root, spot) {
+  if (!spot || root.contains(document.activeElement)) return;
+  let el = null;
+  if (spot.filter) el = root.querySelector('[data-filter="' + CSS.escape(spot.filter) + '"]');
+  else {
+    const box = root.querySelector('.wl-item[data-id="' + CSS.escape(String(spot.id)) + '"]');
+    if (box) el = box.querySelectorAll(WL_FOCUSABLE)[spot.i] || box.querySelector(WL_FOCUSABLE);
+  }
+  if (el) el.focus({ preventScroll: true });
+}
+
 function renderWaiting() {
   const root = $('#v-waiting'); if (!root) return;
+  const spot = wlFocusSpot(root);
+  try { renderWaitingInto(root); } finally { wlRestoreFocus(root, spot); }
+}
+
+function renderWaitingInto(root) {
   if (!WL_DATA && !WL_ERR) { root.textContent = ''; root.append(h('p', { class: 'empty-note' }, 'Loading…')); loadWaiting().then(() => { if (S.view === 'waiting') renderWaiting(); }); return; }
   root.textContent = '';
   if (WL_ERR) { root.append(h('p', { class: 'err' }, WL_ERR)); return; }

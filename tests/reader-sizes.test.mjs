@@ -105,7 +105,9 @@ test('reader on a phone: scan sizes, still layout, held atlases, lazy thumbnails
         // The link thumbnail paints the page's own small scan once it is near the screen.
         await s.ev('document.querySelector("#bstage .view .tb i").scrollIntoView()');
         await s.until('document.querySelector("#bstage .view .tb i").style.backgroundImage === "var(--tb)"', 'link thumbnail painted');
-        assert.match(await s.ev('document.querySelector("#bstage .view .tb i").getAttribute("style")'), /--tb: ?url\(img\/m\/[^)]+\.jpg\)/);
+        const linkStyle = await s.ev('document.querySelector("#bstage .view .tb i").getAttribute("style")');
+        assert.match(linkStyle, /--tb: ?url\(img\/m\/[^)]+\.jpg\),url\(img\/p\/[^)]+\.jpg\)/,
+          'a study-link thumbnail falls back from an optional medium scan to the required full scan');
         await s.close();
       }
 

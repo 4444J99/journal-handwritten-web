@@ -163,6 +163,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     if (m.method === "Network.requestWillBeSent" && /^(blob|data):/.test(p.request.url)) return; // made in the page, never on the network, and never reported finished
     if (m.method === "Network.requestWillBeSent" && !reqs.has(key)) { reqs.set(key, { url: p.request.url, type: p.type, bytes: 0, done: false }); inflight++; lastNet = Date.now(); }
     else if (m.method === "Network.responseReceived") { const r = reqs.get(key); if (r) { r.type = p.type || r.type; r.status = p.response.status; r.mime = p.response.mimeType; } }
+    else if (m.method === "Network.dataReceived") { const r = reqs.get(key); if (r && !r.done) r.bytes += p.encodedDataLength || 0; /* wire bytes only: a decoded dataLength would overstate them */ }
     else if (m.method === "Network.loadingFinished") { const r = reqs.get(key); if (r && !r.done) { r.bytes = p.encodedDataLength; r.done = true; r.at = Date.now(); inflight--; lastNet = Date.now(); } }
     else if (m.method === "Network.loadingFailed") { const r = reqs.get(key); if (r && !r.done) { r.done = true; r.failed = p.errorText; inflight--; lastNet = Date.now(); } }
     else if (m.method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails?.exception?.description || "exception");
@@ -185,7 +186,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     while (Date.now() - t0 < timeoutMs) {
       if (await ev(`(() => { try { return !!(${sc.readable}); } catch { return false; } })()`)) {
         readableAt = await ev("performance.now()");
-        readableBytes = [...reqs.values()].reduce((n, r) => n + (r.done ? r.bytes : 0), 0);
+        readableBytes = [...reqs.values()].reduce((n, r) => n + r.bytes, 0);
         break;
       }
       await sleep(25);
@@ -193,6 +194,9 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     while (Date.now() - t0 < timeoutMs && !(inflight <= 0 && Date.now() - lastNet >= quietMs)) await sleep(100);
     const perf = await ev("window.__perf") || {};
     const done = [...reqs.values()].filter(r => r.done && !r.failed); // before UPSCALED, whose fresh Images fetch again
+    // every byte received, as bytesToReadable counts them: partial transfers of failed requests and of
+    // requests still open at the timeout too (failed ones stay listed under `failed`)
+    const received = [...reqs.values()].reduce((n, r) => n + r.bytes, 0);
     const upscaled = await ev(UPSCALED) || [];
     const fontDisplay = await ev(`(() => { for (const f of document.fonts) if (${FONT_RE}.test(f.family)) return f.display; return null; })()`);
     const images = done.filter(r => r.mime?.startsWith("image/") || /\.(jpe?g|png|webp)(\?|$)/.test(r.url));
@@ -202,7 +206,7 @@ async function runScenario(cdp, base, sc, { timeoutMs = 90000, quietMs = 2000 } 
     return {
       scenario: sc.name, hash: sc.hash,
       readableMs: readableAt === null ? null : Math.round(readableAt),
-      bytesToReadable: readableBytes, bytesTotal: done.reduce((n, r) => n + r.bytes, 0), requests: done.length, byKind,
+      bytesToReadable: readableBytes, bytesTotal: received, requests: done.length, byKind,
       largestImage: largest ? { path: new URL(largest.url).pathname, bytes: largest.bytes } : null,
       images: images.map(r => ({ path: new URL(r.url).pathname, bytes: r.bytes })).sort((a, b) => b.bytes - a.bytes),
       firstPaintMs: perf.fcp === null || perf.fcp === undefined ? null : Math.round(perf.fcp), cls: +(perf.cls || 0).toFixed(4), lcpMs: Math.round(perf.lcp || 0), fontLoadedMs: perf.fontAt === null || perf.fontAt === undefined ? null : Math.round(perf.fontAt), fontDisplay,

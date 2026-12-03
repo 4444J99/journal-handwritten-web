@@ -173,8 +173,11 @@ def split_row(line: str) -> list[str]:
     return [c.strip() for c in cells]
 
 
+NEGATED = ()  # after_marker: a marker is present but negated ("nothing ... needs the author"); falsy, but not None
+
+
 def after_marker(text: str) -> tuple[str, str] | None:
-    """(before, needed) around the first waiting marker in text; None if there is none or it says nothing waits."""
+    """(before, needed) around the first waiting marker in text; None if there is none; NEGATED if it says nothing waits."""
     m = MARKER.search(text)
     if not m:
         return None
@@ -182,8 +185,11 @@ def after_marker(text: str) -> tuple[str, str] | None:
     needed = clean(re.sub(r"^[\s*.:;,)\]]*", "", rest))
     if len(needed) < 25 and re.match(r"^(?:and|or|plus)\b", needed, re.I):
         needed = clean(text)  # "needs the author and an audience": the whole sentence says it
-    if NOTHING.match(needed):
-        return None
+    # The negation counts only when it governs the marker: "Nothing in this record needs the author"
+    # (same clause), not "No further code changes are needed; waiting for the author: choose the date".
+    clause = re.split(r"[.;!?]\s+|[:—–]\s*", before)[-1]
+    if NOTHING.match(clean(clause)) or NOTHING.match(needed):
+        return NEGATED
     # "Waiting for the author." alone: the need is in what follows, or the marker sentence itself.
     return before, needed
 
@@ -274,7 +280,7 @@ def items_from_text(body: str, heading_waits=None) -> list[dict]:
                 m = re.search(r"#(\d+)", cells[issue_col])
                 if m:
                     ref = {"issue": int(m.group(1))}
-            hit = None
+            hit, negated = None, False
             for ci, cell in enumerate(cells):
                 if (ci == ask_col or ci == issue_col) and len(cells) > 1:
                     continue
@@ -282,8 +288,9 @@ def items_from_text(body: str, heading_waits=None) -> list[dict]:
                 if r:
                     hit = (ci, r)
                     break
+                negated = negated or r is NEGATED
             ask = clean(cells[ask_col])
-            if hit is None and in_wait_section and len(cells) > 1:
+            if hit is None and in_wait_section and not negated and len(cells) > 1:
                 need_col = next((k for k, hd in enumerate(header) if k not in (ask_col, issue_col) and re.search(r"need|wait|state|what", hd)), len(cells) - 1)
                 out.append({"ask": ask, "needed": clean(cells[min(need_col, len(cells) - 1)]), **ref})
                 continue
@@ -304,8 +311,8 @@ def items_from_text(body: str, heading_waits=None) -> list[dict]:
                 out.append({"ask": "", "needed": need})
                 continue
             r = after_marker(text)
-            if r is None:
-                if in_wait_section:
+            if not r:
+                if r is None and in_wait_section:  # a negated marker ("nothing needs the author") never waits
                     out.append({"ask": "", "needed": clean(text)})
                 continue
             before, needed = r
@@ -334,7 +341,7 @@ def items_from_text(body: str, heading_waits=None) -> list[dict]:
 
 def is_ledger(body: str) -> bool:
     first = next((l for l in body.split("\n") if l.strip()), "")
-    return bool(re.search(r"\bledger\b", first, re.I))
+    return bool(re.match(r"^\s*(?:#{1,6}\s*)?(?:\*\*)?ledger\b", first, re.I))
 
 
 def is_addendum(body: str) -> bool:

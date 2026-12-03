@@ -2987,15 +2987,22 @@ function observeBgs(root){
     if (BG_IO) BG_IO.observe(el); else el.style.backgroundImage = "var(--tb)";
   }
 }
-new MutationObserver(ms => { let leaf = false; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1){ observeBgs(n); if (!leaf && n.matches && (n.matches(".leaf,.fx-scan,.fx-dialog") || n.querySelector(".leaf,.fx-scan"))) leaf = true; } if (leaf) syncErasure(); }).observe(document.documentElement, {childList:true, subtree:true});
+new MutationObserver(ms => { let leaf = false; for (const m of ms){
+  for (const n of m.removedNodes) if (BG_IO && n.nodeType === 1){
+    if (n.matches?.('[style*="--tb"]')) BG_IO.unobserve(n);
+    n.querySelectorAll?.('[style*="--tb"]').forEach(el => BG_IO.unobserve(el));
+  }
+  for (const n of m.addedNodes) if (n.nodeType === 1){ observeBgs(n); if (!leaf && n.matches && (n.matches(".leaf,.fx-scan,.fx-dialog") || n.querySelector(".leaf,.fx-scan"))) leaf = true; }
+} if (leaf) syncErasure(); }).observe(document.documentElement, {childList:true, subtree:true});
 function thumbStyle(p, H, single = false){
   if(p.derivedRender==='photo' && p.photo?.url)return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${esc(JSON.stringify(p.photo.url))});background-size:contain;background-position:center;background-repeat:no-repeat`;
   if(p.derivedRender){const c=document.createElement("canvas");c.width=p.iw;c.height=p.ih;const g=c.getContext("2d");g.fillStyle=TH.sheet;g.fillRect(0,0,c.width,c.height);g.fillStyle=TH.ink;g.font='34px "Etceter4 Diary"';g.textBaseline="top";p.B[0].L.forEach((t,i)=>{const b=p.box['0-'+i];g.fillText(t,b[2]*p.iw,b[3]*p.ih);});return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${c.toDataURL()});background-size:contain`;}
-  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;--tb:url(${esc(scanURL(`img/m/${p.id}.jpg`))});background-size:contain;background-position:center`;
+  const scanThumb = `url(${esc(scanURL(`img/m/${p.id}.jpg`))}),url(${esc(scanURL(`img/p/${p.id}.jpg`))})`;
+  if (!p.a) return `width:${(p.iw * H / p.ih).toFixed(1)}px;height:${H}px;--tb:${scanThumb};background-size:contain;background-position:center`;
   const a = p.a, AW = ATLAS_SZ[a[0]], f = H / a[4];
   // One thumbnail on its own (a study link): the page's own small scan fills
   // the same box instead of a whole page atlas (about 1 MB) fetched for it.
-  if (single) return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;--tb:url(${esc(scanURL(`img/m/${p.id}.jpg`))});background-size:100% 100%`;
+  if (single) return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;--tb:${scanThumb};background-size:100% 100%`;
   return `width:${(a[3] * f).toFixed(1)}px;height:${H}px;--tb:url(${esc(scanURL(`img/a/t${a[0]}.jpg`))});background-size:${(AW[0] * f).toFixed(1)}px ${(AW[1] * f).toFixed(1)}px;background-position:${(-a[1] * f).toFixed(1)}px ${(-a[2] * f).toFixed(1)}px`;
 }
 function curPage(){ return BYID[B.pid] || P[0] || null; }
@@ -4789,7 +4796,7 @@ window.__jc = {openVariorum, erasure(){ return {versionId:ERASE.versionId, maske
   readDrafts(){ return [...READ_DRAFTS]; },
   layoutSig(){ const m = layoutFor(content, arr); let s = 0, n = 0; for (const [k, v] of m){ if (n++ > 40) break; s += Math.round(v.x) * 7 + Math.round(v.y); } return s; },
   mem(){ return {sprites:SP.size, sprPx, tiles:TILES.size, worker:!!(WK && wkReady), pend:PEND.size, dead:DEAD.size}; },
-  ui(on){ on ? showUI() : hideUI(true); }, open(k){ openBookFrom(BY[k]); }, close(){ closeBook(); }, get xfer(){ return xfer; }, drawNow(){ draw(performance.now()); },
+  ui(on){ on ? showUI() : hideUI(true); }, open(k){ openBookFrom(BY[k]); }, bookPieceId(){ const g = bookPiece(); return g === null || g === undefined ? null : PIECES[g].id; }, close(){ closeBook(); }, get xfer(){ return xfer; }, drawNow(){ draw(performance.now()); },
   focusOn(k){ const it = BY[k]; if (it) focusOn(it); },
   stack(){ const S = focus && !focus.out && focus.stk; if (!S) return null; const pc = PIECES[S.g];
     return {piece:pc.id, n:S.layers.length, p:+S.p.toFixed(3), pt:S.pt, front:pc.V[pc.st[S.layers[clamp(Math.round(S.p), 0, S.layers.length - 1)].v]].id,

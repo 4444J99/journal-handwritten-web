@@ -53,6 +53,12 @@ class ValidateAstTest(unittest.TestCase):
     def test_record_example_validates(self):
         self.assertEqual(validate_ast(build_example()), [])
 
+    def test_character_grouping_must_match_canonical_units(self):
+        ast = build_example()
+        word = ast["lines"][0]["words"][0]
+        word["chars"] = [{"id": "C01", "g": word["text"]}]
+        self.assertTrue(any("canonical character units" in e for e in validate_ast(ast)))
+
     def test_dangling_anchor_rejected(self):
         ast = build_example()
         ast["apparatus_notes"] = [{"id": "n1", "target_coord": "P01.S02.L02.W09"}]

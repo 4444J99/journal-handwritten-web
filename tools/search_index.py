@@ -181,8 +181,9 @@ def card_entries(data: dict, posted: dict, root: Path = ROOT) -> list[dict]:
         ident = dict(card["object"])["id"]
         for d in fp.DOMAINS:
             for key, value in card[d]:
-                # a value shorter than the shortest query the reader runs could never be found
-                if key == "domain" or value == "null" or len(value.strip()) < MIN_QUERY:
+                # Short values remain searchable together with their field name (for example a
+                # query for "stanzas 6"), so only absent values are omitted.
+                if key == "domain" or value == "null" or not value.strip():
                     continue
                 out.append({"k": "card", "page": page_id, "id": ident, "f": f"{d}.{key}", "t": value,
                             "a": f"#read-{page_id}"})
