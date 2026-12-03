@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -270,6 +271,35 @@ def plain(s: str, out_root: Path) -> str:
     return s.replace("|", "/")
 
 
+ABS_RX = re.compile(r"(?<![\w./:-])(?:[A-Za-z]:)?(?:/[^\s/'\"()]+)+/?")
+
+
+def diag(s, out_root: Path) -> str:
+    """A step's failure text for the public record: `plain`, a copied passage by kind only (the source
+    stays in the Studio), and any absolute path left over (an export outside the repository, a temp
+    folder) reduced to its file name."""
+    s = re.sub(r"(copied passage[^(]*?)\s*\([^)]*\)", r"\1", str(s))
+    s = plain(s, out_root)
+    return ABS_RX.sub(lambda m: Path(m.group(0).rstrip("/")).name or "path", s)
+
+
+def stale_site_files(files: list) -> list:
+    """The `site/` files among `files` whose manifest shard does not match the file now (a carried
+    change not yet followed by `check.py --write`)."""
+    out = []
+    for f in files:
+        if not f.startswith("site/") or not (ROOT / f).is_file():
+            continue
+        shard = ROOT / "manifest" / f"{f}.sha256"
+        try:
+            have = shard.read_text().split()[0]
+        except (OSError, IndexError):
+            have = ""
+        if hashlib.sha256((ROOT / f).read_bytes()).hexdigest() != have:
+            out.append(f)
+    return out
+
+
 def under(p, out_root: Path) -> str:
     """A package folder named relative to POSTS (never an absolute path)."""
     try:
@@ -329,7 +359,7 @@ def render_record(run: dict, out_root: Path, keep: str = "", prior: dict | None 
     else:
         out.append("- Posted sweep: no new `POSTED` marker; `release/facsimile/posted.json` unchanged.")
     if not q["ran"] or not q["ok"]:
-        out.append(f"- Queue: not built ({plain(q['why'], out_root)}).")
+        out.append(f"- Queue: not built ({diag(q['why'], out_root)}).")
     else:
         today_slots = [s for s in q["slots"] if s["day"] == today]
         ahead = len(q["slots"]) - len(today_slots)
@@ -367,7 +397,7 @@ def render_record(run: dict, out_root: Path, keep: str = "", prior: dict | None 
         out.append("- Rerun with a current Studio export (`--db`) so the lighter gate can pass and the queue is slated.")
     out += ["", "## Status", "",
             "Nothing posted, no line confirmed, no piece sorted. "
-            + (f"Failing steps: {len(run['failing'])}: " + "; ".join(plain(f, out_root) for f in run["failing"]) + "."
+            + (f"Failing steps: {len(run['failing'])}: " + "; ".join(diag(f, out_root) for f in run["failing"]) + "."
                if run["failing"] else "Every step passed.")
             + (" `python3 tools/check.py --write` is needed (files under `site/` changed)." if run["site_changed"] else ""),
             ""]
@@ -543,6 +573,11 @@ def main(argv=None) -> int:
 
     rec = None
     if a.record:
+        # a site change an earlier run of the day carried, whose shard is still old, is still pending
+        if not site_changed and out_root is not None:
+            old_rec = ROOT / CHATS_REL / record_name(today)
+            if old_rec.is_file():
+                site_changed = stale_site_files(carried(old_rec.read_text())["files"])
         run = {"today": today, "per_day": a.per_day, "queue": q, "added": added, "vf": vf, "refresh": ref,
                "log": findings, "batches": batches, "held": held, "failing": list(failing),
                "site_changed": bool(site_changed), "to_add": list(to_add)}

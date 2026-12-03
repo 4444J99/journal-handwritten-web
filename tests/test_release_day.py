@@ -232,6 +232,33 @@ class SessionRecord(unittest.TestCase):
         self.assertIn("today `vf-9003`, `vf-9004`; 1 slated after today; held 1; failing 0.", rows[0])
         self.assertTrue((self.chats / "README.md").read_text().endswith("After the table.\n"))
 
+    def test_failure_diagnostics_name_no_source_and_no_local_path(self):
+        run = self.run_dict(failing=[
+            "batch batch-1: post 1: pageE: copied passage, held until the author clears it (Source, 'Title')",
+            "batch batch-1: invalid export: --db /tmp/some dir/export.json is not a Studio export",
+            f"queue: refused: cannot read {self.posts}/2026-12-03/vf-9003/post.json"])
+        run["queue"] = {**run["queue"], "ran": False, "why": "no export at /var/tmp/x/studio-db.json"}
+        self.save(run)
+        text = (self.chats / "2026-12-03-release-day-run.md").read_text()
+        self.assertNotIn("Title", text)
+        self.assertNotIn("/tmp", text)
+        self.assertNotIn("/var", text)
+        self.assertNotIn(str(self.posts), text)
+        self.assertIn("copied passage, held until the author clears it", text)
+        self.assertIn("Queue: not built (no export at studio-db.json)", text)
+        self.assertIn("POSTS/2026-12-03/vf-9003/post.json", text)
+
+    def test_a_carried_site_change_with_an_old_shard_is_still_pending(self):
+        rel = "site/data/cards.json"
+        shard = ROOT / "manifest" / f"{rel}.sha256"
+        good = shard.read_text()
+        self.assertEqual(self.rd.stale_site_files([rel, "docs/x.md"]), [])
+        try:
+            shard.write_text("0" * 64 + f"  {rel}\n")
+            self.assertEqual(self.rd.stale_site_files([rel, "docs/x.md"]), [rel])
+        finally:
+            shard.write_text(good)
+
     def test_rerun_updates_rather_than_duplicates(self):
         self.save(self.run_dict())
         res = self.save(self.run_dict(added={"pageZ": "2026-12-03"}, failing=["posting log: x"]))
