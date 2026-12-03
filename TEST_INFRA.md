@@ -110,12 +110,12 @@ Node 22 with a full-history checkout (the changelog check needs the base commit)
 | Job | What it runs | Extra setup |
 |---|---|---|
 | `py-tests` | `unittest discover` over `tests/` | pip packages from `requirements.txt` |
-| `node-tests` | `node --test` over `tests/*.mjs` except the two browser suites | Chromium via Playwright, `CHROME_BIN` (the reader tests launch Chrome) |
+| `node-tests` | `node --test` over `tests/*.mjs` except the two browser suites | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` (the reader tests launch Chrome) |
 | `studio-cf-py` | `unittest discover` over `studio-cf/tests/` | `wrangler` is not installed here, see below |
-| `studio-cf-node` | `node --test` over `studio-cf/tests/*.test.mjs` | `npm install -g wrangler`, Chromium via Playwright, `CHROME_BIN` (`browser-smoke`) |
+| `studio-cf-node` | `node --test` over `studio-cf/tests/*.test.mjs` | `npm install -g wrangler`, Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` (`browser-smoke`) |
 | `release-gate` | `tools/release_gate.py` | none |
-| `phone-viewports` | `tests/reader-phone-viewports.test.mjs` | Chromium via Playwright, `CHROME_BIN` |
-| `speed-budget` | `tests/speed-budget.test.mjs` | Chromium via Playwright, `CHROME_BIN` |
+| `phone-viewports` | `tests/reader-phone-viewports.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
+| `speed-budget` | `tests/speed-budget.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
 
 `check`, `public-guard` and `site-addresses` are not repeated: the first is the `check`
 workflow, and `tools/check.py` already covers the other two paths it shares.

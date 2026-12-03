@@ -58,6 +58,8 @@ class SuitesWorkflow(unittest.TestCase):
             runs = self._job_runs(jobs[name])
             self.assertIn("playwright@1.57.0 install --with-deps chromium", runs, name)
             self.assertIn("CHROME_BIN", runs, name)
+            # the tests require('playwright') and skip without the package
+            self.assertIn("npm install --no-save --no-package-lock playwright@1.57.0", runs, name)
 
     def test_pip_packages_cover_ci_local_preflight(self):
         pkgs = self.wf["env"]["PIP_PACKAGES"].lower()

@@ -349,5 +349,13 @@ class InterpreterAndPreflight(unittest.TestCase):
             self.assertEqual(sorted(p.stdout.split("missing")[1].replace(",", " ").split()), sorted(bootstrap_env.MODULES.values()))
 
 
+class FailedTestNames(unittest.TestCase):
+    def test_tap_and_unittest_failures_are_named(self):
+        out = "ok 1 - fine\n    not ok 2 - placeholder case\nnot ok 3 - other\nFAIL: test_x (mod.Case)\nERROR: test_y (mod.Case)\n"
+        self.assertEqual(ci_local.failed_tests(out), [
+            "failed: placeholder case", "failed: other", "failed: FAIL: test_x (mod.Case)", "failed: ERROR: test_y (mod.Case)"])
+        self.assertEqual(ci_local.failed_tests("ok 1 - fine\n"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
