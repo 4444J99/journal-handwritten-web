@@ -254,6 +254,8 @@ def documented_commands(text: str) -> list[tuple[str, str, set[str]]]:
             if "`" in tok:  # a new code span starts: the command's flags end here
                 break
             tok = tok.strip("[]()<>,;:'\"`").rstrip(".,;:)]}")
+            if tok.startswith("--") and "=" in tok:
+                tok = tok.split("=", 1)[0]  # --option=value: the flag is the part before "="
             if tok.startswith("-") and len(tok) > 1 and any(ch.isalnum() for ch in tok):
                 flags.add(tok)
         parts = m.group(0).split()
@@ -320,8 +322,24 @@ def present(root: Path, p: str, tracked_files: set[str], ignored_set: set[str]) 
     if (root / p).exists():
         return True
     for t in tracked_files:
-        if t == p or t.startswith(p + "/") or t.startswith(p + " ") or t.startswith(p + "."):
+        if t == p or t.startswith(p + "/") or t.startswith(p + " "):
             return True
+        # Extension completion is for extensionless shorthand only; a fully
+        # named file (docs/guide.md) is not satisfied by docs/guide.md.bak.
+        if "." not in p.rsplit("/", 1)[-1] and t.startswith(p + "."):
+            return True
+    return False
+
+
+def touches_documented_path(root: Path, changed: list[str]) -> bool:
+    """True when any changed (edited, deleted or renamed) path is one the docs
+    reference, by the same prefix rules present() accepts."""
+    _, all_paths, _ = scan(root)
+    for c in changed:
+        for p in all_paths:
+            if c == p or c.startswith(p + "/") or c.startswith(p + " ") or (
+                    "." not in p.rsplit("/", 1)[-1] and c.startswith(p + ".")):
+                return True
     return False
 
 

@@ -912,15 +912,26 @@ def input_matches(path: str, pattern: str) -> bool:
     return rel == pattern
 
 
-def select_changed_checks(changed_paths, checks=CHECKS) -> list[CheckSpec]:
-    """Checks whose declared inputs intersect `changed_paths` (all checks on GLOBAL_INPUTS)."""
+def select_changed_checks(changed_paths, checks=CHECKS, root: Path | None = None) -> list[CheckSpec]:
+    """Checks whose declared inputs intersect `changed_paths` (all checks on GLOBAL_INPUTS).
+
+    With `root`, docs-paths is also selected when a changed path is one the docs
+    reference (a documented file deleted or renamed without editing the docs)."""
     normalized = [_normalize_rel(p) for p in changed_paths if _normalize_rel(p)]
     if any(input_matches(p, pat) for p in normalized for pat in GLOBAL_INPUTS):
         return list(checks)
-    return [
+    selected = [
         c for c in checks
         if any(input_matches(p, pat) for p in normalized for pat in c.inputs)
     ]
+    if root is not None and normalized:
+        dp = next((c for c in checks if c.name == "docs-paths"), None)
+        if dp is not None and dp not in selected and (root / "tools" / "docs_paths.py").is_file():
+            _ensure_tools_path(root)
+            import docs_paths
+            if docs_paths.touches_documented_path(root, normalized):
+                selected = [c for c in checks if c in selected or c is dp]
+    return selected
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -1048,7 +1059,7 @@ def main(argv=None) -> int:
         if changed is None:
             print(f"changed: {label}; running all {len(CHECKS)} check(s)")
         else:
-            selected = select_changed_checks(changed, selected)
+            selected = select_changed_checks(changed, selected, ROOT)
             if selected:
                 print(f"changed: {len(changed)} file(s) changed since {label}; "
                       f"running {len(selected)} of {len(CHECKS)} check(s): {', '.join(c.name for c in selected)}")

@@ -116,6 +116,26 @@ class FixedText(unittest.TestCase):
         self.assertEqual(problems, [], problems)
 
 
+class ReviewFindings(unittest.TestCase):
+    def test_equals_delimited_flag_is_split(self):
+        texts = {"d": ("Run `python3 tools/check.py --only=docs-paths`.", "")}
+        problems = docs_paths.evaluate(texts, all_tracked(), set(), docs_paths.repo_roots(ROOT), ROOT)
+        self.assertEqual(problems, [], problems)
+
+    def test_backup_file_does_not_satisfy_a_full_filename(self):
+        tracked_files = {"docs/guide.md.bak"}
+        self.assertFalse(docs_paths.present(ROOT, "docs/guide.md", tracked_files, set()))
+        self.assertTrue(docs_paths.present(ROOT, "docs/guide", {"docs/guide.md"}, set()))
+
+    def test_changed_selection_includes_documented_targets(self):
+        import check as chk
+        target = "schemas/witness-record.schema.json"
+        self.assertTrue(docs_paths.touches_documented_path(ROOT, [target]))
+        self.assertFalse(docs_paths.touches_documented_path(ROOT, ["nothing/documented/here.bin"]))
+        names = [c.name for c in chk.select_changed_checks([target], list(chk.CHECKS), ROOT)]
+        self.assertIn("docs-paths", names)
+
+
 class DocumentedAbsent(unittest.TestCase):
     """The allowlist: every key is still named by a scanned doc and really
     absent from git, so the list cannot hide a file that came back."""
