@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-04 | [Scheduled external-link check](2026-12-04-external-links.md) | Issue #523: polite cached checks of documentation HTTPS sources, a serialized weekly workflow that maintains one labelled failure issue, and loopback-only coverage. |
 | 2026-12-04 | [release_day --json](2026-12-04-release-day-json.md) | Issue #521: `tools/release_day.py --json PATH` writes the run's summary as JSON (recorded, slated, held, failing, runway, git add list, exit code); schema, tests and operator page. |
 | 2026-12-03 | [check.py: per-step timing, selection, and changed-file fast path](2026-12-03-check-timings-selection-changed.md) | Issue #502: `tools/check.py` gains `--list`, `--only`, `--timings` (slowest first) and `--changed`; default full run unchanged; `docs/check.md`, `docs/tools.md`, and `tests/test_check_cli.py`. |
 | 2026-12-03 | [Scheduled live check](2026-12-03-live-check-schedule.md) | Issue #496: daily/manual public-site check installs Chromium, retries exit 2 after ten minutes, uploads the report, and opens or updates one failure issue; workflow structure is tested. |
