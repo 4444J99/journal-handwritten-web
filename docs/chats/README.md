@@ -260,3 +260,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 7. [author] Post.
 
 | 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
+| 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
