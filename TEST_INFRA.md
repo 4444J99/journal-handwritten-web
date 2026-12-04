@@ -140,6 +140,16 @@ Not run on the runner, and why:
 The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
 other than the three above appears as exactly one job.
 
+## Keeping CI current
+
+Dependabot checks GitHub Actions, the general Python requirements and the Studio build
+requirements every week. Its updates are grouped by ecosystem and remain ordinary pull requests:
+they are never auto-merged and must pass review and the local gate. `tests/test_workflow_pins.py`
+checks every workflow, including scheduled workflows, so a workflow cannot use an unversioned
+action or a moving `*-latest` runner. It also keeps every Playwright install on one version and
+requires `suites.yml`'s `PIP_PACKAGES` to exactly match the CI-required (non-optional) entries in
+`requirements.txt`. Update the requirement and workflow together when changing those packages.
+
 ## After a merge or rebase
 
 Workers kept losing sessions to conflicts in files that nobody writes by hand: the manifest shards, `docs/tools.md`,
