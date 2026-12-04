@@ -22,28 +22,49 @@ def ci_requirements(text: str) -> list[str]:
 
 
 def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
+    def check_use(name: str, location: str, use: str) -> None:
+        if use.startswith("./"):
+            return
+        ref = use.rsplit("@", 1)[1] if "@" in use else ""
+        pinned = re.fullmatch(r"[0-9a-fA-F]{40}", ref) or re.fullmatch(r"v\d+(?:[.][\w.-]+)*", ref)
+        if not pinned:
+            errors.append(f"{name}: {location} is not pinned to a version tag or SHA: {use}")
+
+    def matrix_runner_values(job: dict, runner: str) -> list[str]:
+        match = re.fullmatch(r"\$\{\{\s*matrix\.([\w-]+)\s*}}", runner)
+        if not match:
+            return []
+        key = match.group(1)
+        matrix = job.get("strategy", {}).get("matrix", {})
+        values = matrix.get(key, []) if isinstance(matrix, dict) else []
+        if isinstance(values, str):
+            values = [values]
+        include = matrix.get("include", []) if isinstance(matrix, dict) else []
+        return [*values, *(entry[key] for entry in include if isinstance(entry, dict) and key in entry)]
+
     errors = []
     playwright_versions: dict[str, set[str]] = {}
     parsed = {}
     for name, text in files.items():
         parsed[name] = yaml.load(text, Loader=yaml.BaseLoader) or {}
         for job_name, job in parsed[name].get("jobs", {}).items():
+            reusable_workflow = job.get("uses")
+            if reusable_workflow:
+                check_use(name, f"job {job_name} reusable workflow", reusable_workflow)
             runners = job.get("runs-on", [])
             if isinstance(runners, str):
                 runners = [runners]
             for runner in runners:
-                if runner.endswith("-latest"):
-                    errors.append(f"{name}: job {job_name} uses forbidden moving runner: {runner}")
+                resolved_runners = matrix_runner_values(job, runner) or [runner]
+                for resolved_runner in resolved_runners:
+                    if resolved_runner.endswith("-latest"):
+                        errors.append(
+                            f"{name}: job {job_name} uses forbidden moving runner: {resolved_runner}"
+                        )
             for step_number, step in enumerate(job.get("steps", []), 1):
                 action = step.get("uses")
-                if action and not action.startswith("./"):
-                    ref = action.rsplit("@", 1)[1] if "@" in action else ""
-                    pinned = re.fullmatch(r"[0-9a-fA-F]{40}", ref) or re.fullmatch(r"v\d+(?:[.][\w.-]+)*", ref)
-                    if not pinned:
-                        errors.append(
-                            f"{name}: job {job_name} step {step_number} "
-                            f"action is not pinned to a version tag or SHA: {action}"
-                        )
+                if action:
+                    check_use(name, f"job {job_name} step {step_number} action", action)
         versions = set(re.findall(r"\bplaywright@([\w.-]+)", text))
         if versions:
             playwright_versions[name] = versions
@@ -75,6 +96,12 @@ class WorkflowPins(unittest.TestCase):
         errors = workflow_errors(self.fixture(action="actions/checkout"), "A>=1\nB>=2\n")
         self.assertTrue(any("action is not pinned" in error for error in errors), errors)
 
+    def test_fixture_rejects_unversioned_reusable_workflow(self):
+        files = self.fixture()
+        files["other.yml"] += "  reuse:\n    uses: org/repo/.github/workflows/test.yml@main\n"
+        errors = workflow_errors(files, "A>=1\nB>=2\n")
+        self.assertTrue(any("reusable workflow is not pinned" in error for error in errors), errors)
+
     def test_fixture_rejects_latest_runner(self):
         errors = workflow_errors(self.fixture(runner="ubuntu-latest"), "A>=1\nB>=2\n")
         self.assertTrue(any("moving runner" in error for error in errors), errors)
@@ -84,6 +111,16 @@ class WorkflowPins(unittest.TestCase):
             with self.subTest(runner=runner):
                 errors = workflow_errors(self.fixture(runner=runner), "A>=1\nB>=2\n")
                 self.assertTrue(any("moving runner" in error for error in errors), errors)
+
+    def test_fixture_rejects_latest_runner_selected_by_matrix(self):
+        files = self.fixture(runner="${{ matrix.os }}")
+        files["suites.yml"] = files["suites.yml"].replace(
+            "    runs-on: ${{ matrix.os }}\n",
+            "    strategy:\n      matrix:\n        os: [ubuntu-24.04, ubuntu-latest]\n"
+            "    runs-on: ${{ matrix.os }}\n",
+        )
+        errors = workflow_errors(files, "A>=1\nB>=2\n")
+        self.assertTrue(any("moving runner: ubuntu-latest" in error for error in errors), errors)
 
     def test_fixture_rejects_playwright_version_drift(self):
         errors = workflow_errors(self.fixture(playwright="1.56.0"), "A>=1\nB>=2\n")

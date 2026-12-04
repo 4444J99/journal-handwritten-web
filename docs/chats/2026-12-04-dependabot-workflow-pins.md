@@ -7,6 +7,8 @@
 - Added repository-wide workflow-policy tests, fixture regressions for every failure mode, and CI maintenance documentation.
 - Followed review by reading action and runner values from parsed YAML (including quoted values
   and runner lists) and checking both Playwright CLI and npm-package versions.
+- Followed the second review by checking reusable-workflow job references and resolving matrix
+  runner values before applying the moving-runner rule.
 
 ## Author decisions
 
@@ -18,7 +20,5 @@
 
 ## Status
 
-- Complete; review regressions cover quoted actions, quoted/list moving runners and npm-package
-  Playwright drift. The focused tests and `tools/check.py` pass. The full local gate's Python
-  suite reached its 900-second limit in an existing facsimile test, and Node 24.15.0 hit a runtime
-  assertion in seven existing reader tests.
+- Complete; review regressions cover quoted actions, reusable workflows, direct and matrix-selected
+  moving runners, and npm-package Playwright drift. Gate results are recorded in the pull request.
