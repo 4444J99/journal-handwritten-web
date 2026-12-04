@@ -1,0 +1,109 @@
+import json
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from tools import external_links
+
+
+class Handler(BaseHTTPRequestHandler):
+    hits = 0
+
+    def log_message(self, *_args):
+        pass
+
+    def do_HEAD(self):
+        self._respond(False)
+
+    def do_GET(self):
+        self._respond(True)
+
+    def _respond(self, body):
+        type(self).hits += 1
+        if self.path == "/ok":
+            self.send_response(200)
+        elif self.path == "/missing":
+            self.send_response(404)
+        elif self.path == "/redirect":
+            self.send_response(301)
+            self.send_header("Location", "/ok")
+        elif self.path == "/slow":
+            time.sleep(0.15)
+            self.send_response(200)
+        elif self.path == "/head-fails" and not body:
+            self.send_response(405)
+        else:
+            self.send_response(200)
+        self.end_headers()
+        if body:
+            try:
+                self.wfile.write(b"ok")
+            except BrokenPipeError:
+                pass
+
+
+class ExternalLinksTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"https://127.0.0.1:{cls.server.server_port}"
+        # The production collector intentionally accepts HTTPS only. Tests keep all traffic local
+        # by replacing the scheme immediately before urllib opens it.
+        cls.real_request = external_links.request_once
+
+        def local_request(url, method, timeout):
+            return cls.real_request(url.replace("https://127.0.0.1", "http://127.0.0.1"), method, timeout)
+
+        external_links.request_once = local_request
+
+    @classmethod
+    def tearDownClass(cls):
+        external_links.request_once = cls.real_request
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def fixture(self, urls, ignored=()):
+        temp = tempfile.TemporaryDirectory()
+        root = Path(temp.name)
+        (root / "docs").mkdir()
+        (root / "README.md").write_text("\n".join(urls), encoding="utf-8")
+        (root / "docs" / "more.md").write_text(urls[0], encoding="utf-8")
+        (root / "docs" / "external-links-ignore.json").write_text(
+            json.dumps([{"url": url, "reason": "local fixture"} for url in ignored]), encoding="utf-8")
+        return temp, root
+
+    def test_ok_404_timeout_redirect_allowlist_and_head_fallback(self):
+        urls = [self.base + suffix for suffix in
+                ("/ok", "/missing", "/slow", "/redirect", "/ignored", "/head-fails")]
+        temp, root = self.fixture(urls, [urls[4]])
+        self.addCleanup(temp.cleanup)
+        report = external_links.run(root, root / "cache.json", 24, 0.03, delay=0)
+        self.assertEqual(report["checked"], 5)
+        self.assertEqual(report["ignored"], 1)
+        self.assertEqual(report["failures"], 3)
+        failures = {item["url"]: item for item in report["files"]["README.md"]}
+        self.assertEqual(failures[urls[1]]["status"], 404)
+        self.assertEqual(failures[urls[2]]["kind"], "timeout")
+        self.assertEqual(failures[urls[3]]["kind"], "permanent_redirect")
+        self.assertNotIn(urls[4], failures)
+        self.assertNotIn(urls[5], failures)
+
+    def test_cache_reuses_result_without_a_request(self):
+        url = self.base + "/ok"
+        temp, root = self.fixture([url])
+        self.addCleanup(temp.cleanup)
+        cache = root / "cache.json"
+        external_links.run(root, cache, 24, 1, delay=0, now=100)
+        hits = Handler.hits
+        report = external_links.run(root, cache, 24, 1, delay=0, now=101)
+        self.assertEqual(report["cache_hits"], 1)
+        self.assertEqual(Handler.hits, hits)
+
+
+if __name__ == "__main__":
+    unittest.main()

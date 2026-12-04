@@ -26,6 +26,16 @@ class CheckWorkflows(unittest.TestCase):
                 self.assertRegex(before, r'pip install "Pillow', wf.name)
         self.assertGreaterEqual(found, 2)
 
+    def test_external_links_workflow_is_scheduled_and_can_report_one_labelled_issue(self):
+        text = (WORKFLOWS / "external-links.yml").read_text(encoding="utf-8")
+        self.assertIn("schedule:", text)
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("issues: write", text)
+        self.assertIn("python3 tools/external_links.py", text)
+        self.assertIn("labels: ['links']", text)
+        self.assertIn("issues.update", text)
+        self.assertIn("issues.create", text)
+
 
 if __name__ == "__main__":
     unittest.main()
