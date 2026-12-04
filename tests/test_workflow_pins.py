@@ -27,24 +27,31 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
     parsed = {}
     for name, text in files.items():
         parsed[name] = yaml.load(text, Loader=yaml.BaseLoader) or {}
-        for line_number, line in enumerate(text.splitlines(), 1):
-            match = re.search(r"\buses:\s*([^\s#]+)", line)
-            if match and not match.group(1).startswith("./"):
-                action = match.group(1)
-                ref = action.rsplit("@", 1)[1] if "@" in action else ""
-                if not (re.fullmatch(r"[0-9a-fA-F]{40}", ref) or re.fullmatch(r"v\d+(?:[.][\w.-]+)*", ref)):
-                    errors.append(f"{name}:{line_number}: action is not pinned to a version tag or SHA: {action}")
-            runner = re.search(r"\bruns-on:\s*([^\s#]+)", line)
-            if runner and runner.group(1).endswith("-latest"):
-                errors.append(f"{name}:{line_number}: moving runner is forbidden: {runner.group(1)}")
-        versions = set(re.findall(r"\bnpx\s+(?:--yes\s+)?playwright@([^\s]+)", text))
+        for job_name, job in parsed[name].get("jobs", {}).items():
+            runners = job.get("runs-on", [])
+            if isinstance(runners, str):
+                runners = [runners]
+            for runner in runners:
+                if runner.endswith("-latest"):
+                    errors.append(f"{name}: job {job_name} uses forbidden moving runner: {runner}")
+            for step_number, step in enumerate(job.get("steps", []), 1):
+                action = step.get("uses")
+                if action and not action.startswith("./"):
+                    ref = action.rsplit("@", 1)[1] if "@" in action else ""
+                    pinned = re.fullmatch(r"[0-9a-fA-F]{40}", ref) or re.fullmatch(r"v\d+(?:[.][\w.-]+)*", ref)
+                    if not pinned:
+                        errors.append(
+                            f"{name}: job {job_name} step {step_number} "
+                            f"action is not pinned to a version tag or SHA: {action}"
+                        )
+        versions = set(re.findall(r"\bplaywright@([\w.-]+)", text))
         if versions:
             playwright_versions[name] = versions
 
     all_playwright = {version for versions in playwright_versions.values() for version in versions}
     if len(all_playwright) > 1 or any(len(versions) > 1 for versions in playwright_versions.values()):
         detail = ", ".join(f"{name}={','.join(sorted(versions))}" for name, versions in sorted(playwright_versions.items()))
-        errors.append(f"Playwright npx versions differ between workflows: {detail}")
+        errors.append(f"Playwright versions differ between workflows: {detail}")
 
     suites = parsed.get("suites.yml", {})
     actual = suites.get("env", {}).get("PIP_PACKAGES", "").split()
@@ -72,9 +79,27 @@ class WorkflowPins(unittest.TestCase):
         errors = workflow_errors(self.fixture(runner="ubuntu-latest"), "A>=1\nB>=2\n")
         self.assertTrue(any("moving runner" in error for error in errors), errors)
 
+    def test_fixture_rejects_quoted_or_list_latest_runner(self):
+        for runner in ('"ubuntu-latest"', "'ubuntu-latest'", "[ubuntu-latest]"):
+            with self.subTest(runner=runner):
+                errors = workflow_errors(self.fixture(runner=runner), "A>=1\nB>=2\n")
+                self.assertTrue(any("moving runner" in error for error in errors), errors)
+
     def test_fixture_rejects_playwright_version_drift(self):
         errors = workflow_errors(self.fixture(playwright="1.56.0"), "A>=1\nB>=2\n")
-        self.assertTrue(any("Playwright npx versions differ" in error for error in errors), errors)
+        self.assertTrue(any("Playwright versions differ" in error for error in errors), errors)
+
+    def test_fixture_rejects_npm_package_playwright_drift(self):
+        files = self.fixture()
+        files["suites.yml"] += "      - run: npm install --no-save playwright@1.58.0\n"
+        errors = workflow_errors(files, "A>=1\nB>=2\n")
+        self.assertTrue(any("Playwright versions differ" in error for error in errors), errors)
+
+    def test_fixture_accepts_quoted_pinned_action(self):
+        for action in ("'actions/checkout@v4'", '"actions/checkout@v4"'):
+            with self.subTest(action=action):
+                errors = workflow_errors(self.fixture(action=action), "A>=1\nB>=2\n")
+                self.assertFalse(any("action is not pinned" in error for error in errors), errors)
 
     def test_fixture_rejects_pip_package_drift(self):
         errors = workflow_errors(self.fixture(packages="A>=1"), "A>=1\nB>=2\n")
