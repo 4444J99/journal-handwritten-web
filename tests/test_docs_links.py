@@ -311,6 +311,18 @@ class ReviewRegressions(unittest.TestCase):
         write(self.root, "docs/chats/2026-01-02-alpha.md", record)
         self.assertTrue([p for p in check(self.root) if "missing section" in p and "Status" in p])
 
+    def test_comment_marker_in_indented_code_opens_no_comment(self):
+        self.assertTrue(self.broken("para\n\n    <!-- example\n\n[broken](missing.md)\n"))
+
+    def test_heading_in_block_quote_is_an_anchor(self):
+        self.assertEqual(self.readme("> ## Setup\n\n[go](#setup)\n"), [])
+
+    def test_nested_parentheses_in_destination(self):
+        self.assertTrue(self.broken("[broken](missing(foo(bar)).md)\n"))
+
+    def test_emphasised_heading_slug(self):
+        self.assertEqual(self.readme("# _Setup_\n\n[go](#setup)\n"), [])
+
 
 class Allowlist(unittest.TestCase):
     def setUp(self):

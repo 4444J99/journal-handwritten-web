@@ -48,7 +48,7 @@ FENCE_LINE = re.compile(r"^([ \t]*)((?:>[ \t]*)*)(`{3,}|~{3,})(.*)$")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
-INLINE_LINK = re.compile(r"(?:(?<!(?<!\\)\\)!)?(?<!(?<!\\)\\)\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
+INLINE_LINK = re.compile(r"(?:(?<!(?<!\\)\\)!)?(?<!(?<!\\)\\)\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\((?:[^()\s]|\((?:[^()\s]|\([^()\s]*\))*\))*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
 REF_DEF = re.compile(r"^ {0,3}\[(?!\^)((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|[^\s<]\S*)", re.M)
 TABLE_DELIM = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 LIST_ITEM = re.compile(r"^\s{0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
@@ -87,11 +87,21 @@ def mask(text: str, inline: bool = False) -> str:
     n = len(text)
     i = 0
     in_list = False
+    prev_blank, in_code = True, False
     while i < n:
         if i == 0 or text[i - 1] == "\n":
             eol = text.find("\n", i)
             eol = n if eol < 0 else eol
             line = text[i:eol]
+            if line.strip():
+                indented = line.startswith(("    ", "\t"))
+                in_code = indented and (in_code or (prev_blank and not in_list))
+                prev_blank = False
+                if in_code:  # an indented code block: no comment, span or fence starts here
+                    i = eol
+                    continue
+            else:
+                prev_blank = True
             m = FENCE_LINE.match(line)
             if m and (len(m.group(1)) < 4 or m.group(2) or in_list) and not (m.group(3)[0] == "`" and "`" in m.group(4)):
                 char, length = m.group(3)[0], len(m.group(3))
@@ -157,9 +167,12 @@ def slugify(heading: str) -> str:
     return text.replace(" ", "-")
 
 
+QUOTE = re.compile(r"^\s{0,3}(?:>[ \t]?)+")
+
+
 def headings_of(text: str):
-    """Heading texts in document order: ATX headings and Setext (underlined) headings."""
-    lines = list(body_lines(text))
+    """Heading texts in document order: ATX headings and Setext (underlined) headings, also in block quotes."""
+    lines = [(n, QUOTE.sub("", line)) for n, line in body_lines(text)]
     for i, (_, line) in enumerate(lines):
         m = HEADING.match(line)
         if m:
@@ -384,7 +397,7 @@ def readme_rows(root: Path):
 
 def sections_of(text: str):
     return [m.group(2).strip() for _, line in body_lines(text)
-            for m in [HEADING.match(line)] if m and m.group(1) == "##"]
+            for m in [HEADING.match(QUOTE.sub("", line))] if m and m.group(1) == "##"]
 
 
 def has_section(headings, required: str) -> bool:
