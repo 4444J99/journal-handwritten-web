@@ -139,3 +139,26 @@ Not run on the runner, and why:
 
 The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
 other than the three above appears as exactly one job.
+
+## After a merge or rebase
+
+Workers kept losing sessions to conflicts in files that nobody writes by hand: the manifest shards, `docs/tools.md`,
+`CHANGELOG.md`, `docs/asks.md` and the row list of `docs/chats/README.md` (JHW #519). After `git merge origin/main`
+or a rebase that stops on such a conflict, do not resolve them by hand:
+
+```
+python3 tools/sync_generated.py
+```
+
+It runs, in dependency order: removes the retired `MANIFEST.sha256` if a rebase brought it back; unions the rows of
+`docs/chats/README.md` (both sides kept, exact duplicates dropped, newest date first then slug); `tools/tools_index.py
+--write`; `tools/changelog.py --write`; `tools/asks.py build` from the committed snapshot (skipped when there is none);
+`tools/check.py --write`; then `tools/check.py`. A step whose tool is not in the checkout is skipped with a line saying so.
+Regenerated paths that were unmerged are staged so `git merge --continue` or `git rebase --continue` can go on. The
+script never commits.
+
+A conflict anywhere else (a poem or source data file, a tool, a doc, a hunk in the chat README that is not a table row)
+is not guessed: the script prints `file:line` for each marker, writes nothing, and exits 1. Resolve those by hand, `git
+add` them, and run the script again. `--no-check` skips the final `check.py`; `--root DIR` syncs another checkout.
+`.gitattributes` explains why none of these files uses `merge=union`. Tested by `tests/test_sync_generated.py`, which
+merges two scratch branches that each add a chat row, a tool header and a manifest shard.
