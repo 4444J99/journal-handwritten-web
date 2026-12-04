@@ -36,7 +36,7 @@ class LiveCheckWorkflowTest(unittest.TestCase):
         self.assertIn('node tools/live_check.mjs --url "$PUBLIC_SITE_URL" --json-out report.json', joined)
         self.assertIn('if [ "$status" -eq 2 ]', joined)
         self.assertIn("sleep 600", joined)
-        self.assertIn("actions/upload-artifact@v7", joined)
+        self.assertRegex(joined, r"actions/upload-artifact@v\d+\b")
         self.assertIn("Live check failing", joined)
         self.assertIn("github.rest.issues.createComment(", joined)
         self.assertIn("github.rest.issues.create(", joined)

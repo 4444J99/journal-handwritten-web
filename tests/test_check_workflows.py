@@ -12,7 +12,19 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 
+def action_use(text: str, action: str):
+    """The match of `action` used with a pinned major tag (`@vN`); version-agnostic (pinning is enforced by test_workflow_pins)."""
+    return re.search(re.escape(action) + r"@v\d+\b", text)
+
+
 class CheckWorkflows(unittest.TestCase):
+    def test_action_use_does_not_depend_on_the_major_version(self):
+        for version in ("v4", "v6", "v99"):
+            text = "uses: actions/cache/save@%s\n" % version
+            self.assertIsNotNone(action_use(text, "actions/cache/save"), version)
+        self.assertIsNone(action_use("uses: actions/cache/save@main\n", "actions/cache/save"))
+        self.assertIsNone(action_use("uses: actions/cache/save\n", "actions/cache/save"))
+
     def test_every_check_run_installs_pillow_on_a_managed_python_first(self):
         found = 0
         for wf in sorted(WORKFLOWS.glob("*.yml")):
@@ -37,12 +49,12 @@ class CheckWorkflows(unittest.TestCase):
         self.assertIn("issues.create", text)
         self.assertIn("group: external-links", text)
         self.assertIn("cancel-in-progress: false", text)
-        self.assertIn("actions/cache/restore@v6", text)
-        self.assertIn("actions/cache/save@v6", text)
+        self.assertIsNotNone(action_use(text, "actions/cache/restore"))
+        save = action_use(text, "actions/cache/save")
+        self.assertIsNotNone(save)
         self.assertIn("failure.kind === 'permanent_redirect' && failure.destination", text)
         self.assertIn("moved to ${failure.destination}", text)
-        self.assertLess(text.index("actions/cache/save@v6"),
-                        text.index("Return the link-check result"))
+        self.assertLess(save.start(), text.index("Return the link-check result"))
 
 
 if __name__ == "__main__":
