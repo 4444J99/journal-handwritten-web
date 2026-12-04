@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      workflow-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      test-and-tool-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /studio-cf
+    schedule:
+      interval: weekly
+    groups:
+      studio-build-dependencies:
+        patterns: ["*"]
