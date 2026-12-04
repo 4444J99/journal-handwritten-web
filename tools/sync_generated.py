@@ -200,6 +200,10 @@ class Sync:
         was_unmerged = [r for r in self.unmerged() if is_generated(r)]
         conflicts = self.find_conflicts()
         hand = {r: m for r, m in conflicts.items() if not is_generated(r)}
+        # Modify/delete and binary conflicts leave an unmerged index entry and no marker at all.
+        for rel in self.unmerged():
+            if not is_generated(rel) and rel not in hand:
+                hand[rel] = [(0, "unmerged in the index with no conflict marker (modify/delete or binary conflict)")]
         # The chat README is resolved by union, so a hunk there that the union cannot take is also a hand case.
         union_text = None
         if CHATS_README in conflicts:
@@ -212,7 +216,7 @@ class Sync:
             print("Unresolved conflicts that need a person; nothing was written:")
             for rel, ms in sorted(hand.items()):
                 for line_no, text in ms:
-                    print(f"  {rel}:{line_no}  {text[:100]}")
+                    print(f"  {rel}:{line_no}  {text[:100]}" if line_no else f"  {rel}  {text[:100]}")
             print("Resolve these by hand (git add each), then run python3 tools/sync_generated.py again.")
             return 1
 

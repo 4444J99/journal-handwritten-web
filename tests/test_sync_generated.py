@@ -179,6 +179,29 @@ class EndToEndTest(SyncTestCase):
         self.assertEqual(before, {rel: self.repo.read(rel) for rel in before})
         self.assertIn("site/data/notes.json", self.repo.git("ls-files", "-u").stdout)
 
+    def test_modify_delete_conflict_without_markers_is_reported_and_nothing_is_written(self):
+        r = self.repo
+        r.git("checkout", "-q", "-B", "a", self.base, check=True)
+        r.write("site/data/notes.json", NOTES.replace("line 1\n", "line 1 by a\n"))
+        r.regenerate()
+        r.commit("a edits notes")
+        r.git("checkout", "-q", "-B", "b", self.base, check=True)
+        r.git("rm", "-q", "site/data/notes.json", check=True)
+        r.regenerate()
+        r.commit("b deletes notes")
+        r.git("checkout", "-q", "a", check=True)
+        self.assertNotEqual(r.git("merge", "--no-commit", "--no-ff", "b").returncode, 0)
+        self.assertIn("site/data/notes.json", r.git("ls-files", "-u").stdout)
+        self.assertEqual(sync_generated.markers(r.read("site/data/notes.json")), [])
+        shard = r.read("manifest/site/data/notes.json.sha256") if (r.path / "manifest/site/data/notes.json.sha256").exists() else None
+        p = self.sync()
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("site/data/notes.json  unmerged in the index", p.stdout)
+        self.assertIn("nothing was written", p.stdout)
+        self.assertIn("site/data/notes.json", r.git("ls-files", "-u").stdout)
+        self.assertEqual(shard, r.read("manifest/site/data/notes.json.sha256")
+                         if (r.path / "manifest/site/data/notes.json.sha256").exists() else None)
+
     def test_markers_left_in_a_poem_data_file_are_not_guessed_even_when_staged(self):
         self.repo.write("site/data/j.json", '<<<<<<< ours\n{"pages": []}\n=======\n{"pages": [1]}\n>>>>>>> theirs\n')
         self.repo.git("add", "-A")
