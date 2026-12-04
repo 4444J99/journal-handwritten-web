@@ -170,3 +170,6 @@ jobs:
       - name: Install the playwright package the browser tests import
         run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only speed-budget
+      - name: Print the measurements when the budget fails
+        if: failure()
+        run: node --test tests/speed-budget.test.mjs 2>&1 | head -150
