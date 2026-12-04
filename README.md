@@ -242,6 +242,7 @@ exports/                  studio database exports, one JSON file per document (r
 docs/chats/               one plan record per Project chat
 manifest/                 SHA-256 of every file in site/ and studio/, one shard per file (docs/manifest.md)
 CHANGELOG.md              one entry per tagged version
+AGENTS.md                 the repository rules for non-Claude workers; tests/test_agents_md.py keeps it equal to CLAUDE.md
 .github/workflows/        check (every push), pages (deploy site/, manual for now)
 ```
 
