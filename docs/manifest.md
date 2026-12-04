@@ -55,3 +55,5 @@ all prints `no manifest/ yet (run --write)` instead of checking checksums.
   `--write`; never hand-edit a shard to settle a conflict.
 - The shards can also be verified without Python:
   `find manifest -name '*.sha256' -exec cat {} + | sha256sum -c --quiet`.
+
+See [check.md](check.md) for `tools/check.py` check selection (`--list`, `--only`), `--timings`, and `--changed`.

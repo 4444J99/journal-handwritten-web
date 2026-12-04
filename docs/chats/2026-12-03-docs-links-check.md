@@ -21,3 +21,7 @@ Date: 2026-12-03 (America/New_York). A scheduled cloud worker run for issue #499
 ## Status
 
 - `python3 tools/check.py` passes; results of the test suites are in the pull request.
+
+## Review round 3 (2026-12-04)
+
+Cloud worker. Codex and CodeRabbit kept finding edge cases of the regex-based masking, so fences, HTML comments and inline code are now blanked in one left-to-right scan (`mask` in `tools/docs_links.py`) that every check reads. Fixed with a test each in `tests/test_docs_links.py` (`ReviewRegressions`): comment marker inside inline code, fence inside a comment, backtick info strings, fences in block quotes, escaped link openers, character references (destinations and heading slugs), footnote definitions, definitions with the destination on the next line, first definition wins, commented headings, anchors and rows, and a table required before a row counts. Merged main; the checker found three records on main without a README row, which now have one.

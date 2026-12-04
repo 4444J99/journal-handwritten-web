@@ -99,3 +99,66 @@ an already active virtualenv — never a bare system interpreter.
 
 Tier 1 (70), Tier 2 (68), Tier 3 (16), Tier 4 (8), Negative Controls (7):
 169 checks, zero skips.
+
+## Pull-request suites (`.github/workflows/suites.yml`)
+
+Pull requests run the suites of `tools/ci_local.py` as separate jobs, so a red job names
+its suite. The `check` workflow (`python3 tools/check.py`) is unchanged and stays the
+required check. Browser jobs also lift `kernel.apparmor_restrict_unprivileged_userns` so Chromium's sandbox starts. Jobs run on `ubuntu-24.04`, not `ubuntu-latest`: Playwright 1.57 cannot install Chromium on 26.04. Each job runs `python3 tools/ci_local.py --only <suite>` on Python 3.12 and
+Node 22 with a full-history checkout (the changelog check needs the base commit).
+
+| Job | What it runs | Extra setup |
+|---|---|---|
+| `py-tests` | `unittest discover` over `tests/` | pip packages from `requirements.txt` |
+| `node-tests` | `node --test` over `tests/*.mjs` except the two browser suites | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` (the reader tests launch Chrome) |
+| `studio-cf-py` | `unittest discover` over `studio-cf/tests/` | `wrangler` is not installed here, see below |
+| `studio-cf-node` | `node --test` over `studio-cf/tests/*.test.mjs` | `npm install -g wrangler`, Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` (`browser-smoke`) |
+| `release-gate` | `tools/release_gate.py` | none |
+| `phone-viewports` | `tests/reader-phone-viewports.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
+| `speed-budget` | `tests/speed-budget.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
+
+`check`, `public-guard` and `site-addresses` are not repeated: the first is the `check`
+workflow, and `tools/check.py` already covers the other two paths it shares.
+
+Not run on the runner, and why:
+
+- The variorum NLP stack (`spacy`, `morphseg`, `pronouncing`, `pyphen`) is not installed;
+  `tools/variorum_ast.py` degrades without it, and the tests that need it skip with a
+  stated reason (MorphSeg pulls a ~540 MB torch wheel). They run where `tools/bootstrap_env.py` was used.
+- WebKit-only node tests skip because only Chromium is installed.
+- `studio-cf-py` tests that need a local D1 runtime or wrangler skip with their reason; the
+  `studio-cf-py` job does not install wrangler (the `studio-cf-node` job does).
+- Failing on the runner as of #503, not yet fixed (these two jobs are red on pull requests until someone decides):
+  - `speed-budget`: "the reader and the public site stay within the speed budget" is over on `page-study`
+    (reader bytes to readable 485 KB against a 466 KB limit; public bytes to readable 293 KB against 288 KB;
+    public bytes total 332 KB against 312 KB). The same test passes on the author's machine, so the byte counts
+    differ between the two builds; the cause is not yet traced. The budget file is the author's and was not changed.
+  - `node-tests`: "the v4 site verifier passes on site/ at desktop and phone sizes, light and dark" fails on the runner
+    (436 pass, 1 fail); the error text is not in the job log and was not traced.
+- `tests/e2e_witness/` needs the external TNDC and JHW targets and runs in its own `--self-check` mode.
+
+The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
+other than the three above appears as exactly one job.
+
+## After a merge or rebase
+
+Workers kept losing sessions to conflicts in files that nobody writes by hand: the manifest shards, `docs/tools.md`,
+`CHANGELOG.md`, `docs/asks.md` and the row list of `docs/chats/README.md` (JHW #519). After `git merge origin/main`
+or a rebase that stops on such a conflict, do not resolve them by hand:
+
+```
+python3 tools/sync_generated.py
+```
+
+It runs, in dependency order: removes the retired `MANIFEST.sha256` if a rebase brought it back; unions the rows of
+`docs/chats/README.md` (both sides kept, exact duplicates dropped, newest date first then slug); `tools/tools_index.py
+--write`; `tools/changelog.py --write`; `tools/asks.py build` from the committed snapshot (skipped when there is none);
+`tools/check.py --write`; then `tools/check.py`. A step whose tool is not in the checkout is skipped with a line saying so.
+Regenerated paths that were unmerged are staged so `git merge --continue` or `git rebase --continue` can go on. The
+script never commits.
+
+A conflict anywhere else (a poem or source data file, a tool, a doc, a hunk in the chat README that is not a table row)
+is not guessed: the script prints `file:line` for each marker, writes nothing, and exits 1. Resolve those by hand, `git
+add` them, and run the script again. `--no-check` skips the final `check.py`; `--root DIR` syncs another checkout.
+`.gitattributes` explains why none of these files uses `merge=union`. Tested by `tests/test_sync_generated.py`, which
+merges two scratch branches that each add a chat row, a tool header and a manifest shard.

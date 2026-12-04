@@ -1,0 +1,175 @@
+name: suites
+# The test suites defined in tools/ci_local.py, one job each, so a failure names its suite.
+# The `check` workflow (tools/check.py) is separate and stays the required check. Jobs and
+# anything that cannot run on the runner are documented in TEST_INFRA.md.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suites-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_PACKAGES: "Pillow>=11 fonttools>=4.50 brotli>=1.1 Markdown>=3.5 PyYAML>=6.0 numpy>=1.26 rapidfuzz>=3.0 cryptography>=41"
+
+jobs:
+  py-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - run: python3 tools/ci_local.py --only py-tests
+
+  node-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - name: Install Chromium
+        run: |
+          npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
+          test -n "$chrome"
+          echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - run: python3 tools/ci_local.py --only node-tests
+
+  studio-cf-py:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - run: python3 tools/ci_local.py --only studio-cf-py
+
+  studio-cf-node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - name: Install wrangler (the studio-cf tests boot wrangler pages dev)
+        run: npm install -g wrangler
+      - name: Install Chromium
+        run: |
+          npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
+          test -n "$chrome"
+          echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - run: python3 tools/ci_local.py --only studio-cf-node
+
+  release-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - run: python3 tools/ci_local.py --only release-gate
+
+  phone-viewports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - name: Install Chromium
+        run: |
+          npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
+          test -n "$chrome"
+          echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - run: python3 tools/ci_local.py --only phone-viewports
+
+  speed-budget:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - name: Install Chromium
+        run: |
+          npx --yes playwright@1.57.0 install --with-deps chromium
+          # ubuntu-24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          chrome="$(find "$HOME/.cache/ms-playwright" -type f \( -path '*/chrome-linux/chrome' -o -path '*/chrome-linux64/chrome' \) -print -quit)"
+          test -n "$chrome"
+          echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - run: python3 tools/ci_local.py --only speed-budget
+      - name: Print the measurements when the budget fails
+        if: failure()
+        run: node --test tests/speed-budget.test.mjs 2>&1 | head -150

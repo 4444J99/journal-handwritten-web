@@ -1,0 +1,52 @@
+# Repository integrity check (`tools/check.py`)
+
+`tools/check.py` runs the repository's integrity, manifest, data, coordinate, map, prosody, pronunciation, and index checks.
+
+## Usage
+
+```
+python3 tools/check.py                       # full run (mandatory gate before commit)
+python3 tools/check.py --write               # rewrite manifest/ shards from the current tree
+python3 tools/check.py --list                # list check names and declared inputs
+python3 tools/check.py --only NAME[,NAME]    # run only the named check(s)
+python3 tools/check.py --timings             # print elapsed seconds per check, slowest first
+python3 tools/check.py --changed             # run checks whose inputs changed since merge base
+python3 tools/check.py --changed --base REF  # compare against REF's merge base instead of origin/main
+```
+
+The default run (`python3 tools/check.py` with no flags) always executes every check in order and remains the mandatory gate before committing. See [manifest.md](manifest.md) for the sharded `manifest/` layout and `--write` procedure.
+
+## Selection, timings, and `--changed` (JHW #502)
+
+- `--list` prints each check's name and its declared input patterns, then exits `0`.
+- `--only NAME[,NAME]` runs only the selected check(s) in canonical order; the flag may also be repeated (`--only references --only checksums`). Unknown check names exit `2`.
+- `--timings` prints a summary after the checks showing each executed check's elapsed seconds sorted slowest first, followed by the total time.
+- `--changed` compares `git diff --name-only --no-renames` against the merge base (`origin/main`, else `main`, else `HEAD`) plus untracked non-ignored files, and runs every check whose declared inputs intersect those changed paths (plus all checks if `tools/check.py` itself changed). If git or a merge base is unavailable, it fails safe and runs all checks.
+- Every run first checks `docs/plan.md`, `claude/plan.md`, and `docs/chats/README.md` for unresolved merge markers.
+
+## Checks and declared inputs
+
+| Check | Declared inputs |
+|---|---|
+| `references` | `site/`, `studio/` |
+| `checksums` | `site/`, `studio/`, `manifest/`, `MANIFEST.sha256` |
+| `image-tiers` | `images-manifest.json`, `images/`, `site/img/p/`, `manifest/` |
+| `crop-tier` | `images-crops.json`, `site/img/p/`, `site/img/crop/` |
+| `size-tier` | `images-sizes.json`, `site/data/j.json`, `site/img/p/`, `site/img/p480/`, `site/img/p800/` |
+| `silent-launches` | `*.py`, `*.js`, `*.mjs`, `*.cjs`, `*.ts` |
+| `variorum-coordinates` | `source/canonical.json`, `tools/variorum_ast.py`, `tools/validate_coord.py` |
+| `translations` | `source/canonical.json`, `site/data/j.json`, `source/translations/`, `site/data/translations.json`, `tools/translations.py` |
+| `discourse` | `source/canonical.json`, `source/discourse/`, `site/discourse/`, `site/index.html`, `site/edition/`, `tools/discourse.py` |
+| `witnesses` | `source/witnesses.json`, `site/data/witnesses.json`, `site/data/j.json`, `tools/witnesses.py` |
+| `corrections` | `source/corrections/`, `source/canonical.json`, `source/prosody/`, `source/witnesses.json`, `source/chronology.json`, `site/data/`, `site/edition/`, `site/img/`, `studio/data/review.json`, `release/facsimile/`, `release/public.json`, and its `tools/` modules |
+| `date-ranges` | `site/data/dates.json`, `site/data/j.json`, `release/facsimile/set-C.json`, `source/chronology.json`, `source/witnesses.json`, `tools/date_range.py`, `tools/card_fields.py`, `tools/witnesses.py` |
+| `uncertain-readings` | `source/canonical.json`, `studio/data/review.json`, `site/data/j.json`, `tools/uncertain_readings.py` |
+| `notebook-map` | `docs/notebooks/`, `release/facsimile/`, `release/public.json`, `source/canonical.json`, `studio/data/review.json`, `site/data/ids.json`, `site/data/pools.json`, `site/data/cards.json`, `site/img/p/`, `site/img/m/`, and its `tools/` modules |
+| `posting-log` | `release/facsimile/posted.json`, `release/posts/`, `source/canonical.json`, `tools/posting_log.py`, `tools/release_list.py` |
+| `cadence` | `release/facsimile/cadence.json`, `tools/facsimile_batch.py` |
+| `reader-judgements` | `release/facsimile/reader-judgements.json`, `schemas/reader-judgements.schema.json`, `source/canonical.json`, `tools/reader_judgements.py`, `tools/card_fields.py` |
+| `prosody` | `source/canonical.json`, `source/prosody/`, `tools/prosody.py` |
+| `pronunciation` | `source/canonical.json`, `audio_build/pronunciation/`, `tools/pronunciation.py`, `tools/prosody.py` |
+| `committee` | `docs/committee/`, `schemas/operator-profile.v1.schema.json`, `tools/committee.py` |
+| `tools-index` | `tools/`, `docs/` |
+| `profile` | `release/profile/`, `README.md`, `source/canonical.json`, `site/data/j.json`, `studio/data/review.json`, `release/public.json`, `release/facsimile/posted.json`, and its `tools/` modules |

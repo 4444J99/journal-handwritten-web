@@ -30,7 +30,9 @@ python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write --record  
    index of posted cards) and `notebook_map.py`, `--check` then `--write`. Otherwise all three are
    only checked, and a stale one is reported as failing;
 4. the posting log check (`facsimile_post.py check --out-root POSTS --per-day N`);
-5. the hand-off batch check (`facsimile_batch.py check`) for each `POSTS/batch-*` folder.
+5. the hand-off batch check (`facsimile_batch.py check`) for each `POSTS/batch-*` folder;
+6. the queue runway (`queue_runway.py`, see [Runway](#runway)): how many days of ready posts are
+   left. It needs `--db`, is report only, and a LOW runway does not change the exit code.
 
 It is a dry run by default: nothing in the repository or under `POSTS` is written. The sweep runs
 on a scratch copy of `posted.json`, the queue builds into a scratch copy of `POSTS`, and the
@@ -51,11 +53,30 @@ summary
     vf-NNNN  PAGE  POSTS/YYYY-MM-DD/vf-NNNN
   held           N
     vf-NNNN  PAGE  flagged page, held until the author rules on it
+  runway         N ready, A/B/C days at 1/2/3 a day (pace P: D); first block vf-NNNN PAGE after M ready (held)
   failing        0
   check.py --write  needed (files under site/ changed)
 ```
 
 Exit 0 when every step passed, 2 when one failed or the run had no export, 64 on a usage error.
+
+### The summary as JSON (`--json`)
+
+`--json PATH` (issue #521) also writes the printed summary as JSON, so the unattended worker decides
+from data and not from the text block: whether to commit `release/facsimile/posted.json` (the
+`git_add` list is the printed `git add` list, in order) and whether to notify the owner (`failing`
+is not empty, or `exit_code` is not 0). Fields: `recorded` (`id`, `page`, `date`), `slated_today`
+(`id`, `page`, `dir`), `held` (`id`, `page`, `reason`), `failing` (`step`, `message`; the printed
+line is `step: message`), `runway` (the printed runway line, or null without `--db`),
+`check_py_write_needed`, `git_add`, `exit_code`, and `day`, `pace` and `write`. The schema is
+`schemas/release-day-summary.schema.json`. `PATH` `-` writes the JSON to stdout and sends the printed
+text to stderr; otherwise the printed output is byte for byte what it is without `--json`.
+`exit_code` is 0 (every step passed) or 2 (a step failed, or no export so nothing was slated). A
+usage error (a bad pace or day, a `--json` folder that does not exist) exits 64 before the run and
+writes no JSON. If the folder exists but the file cannot be written, the run has already finished
+(with `--write`, its files are written) and the run exits 64 afterwards, so 64 does not prove nothing
+changed: check `git status`. The file carries ids, pages, dates,
+paths and messages only, no poem text.
 Like the steps it runs, it posts nothing, edits no package, and never changes
 `release/public.json` or `exports/` or confirms a line. Tests: `tests/test_release_day.py`.
 
@@ -207,6 +228,39 @@ longer slates (an earlier date for the same page, or past the new count) move in
 `POSTS/_superseded/<start>/`, so each page has one dated folder. A folder holding `POSTED`, one
 for a page in `posted.json`, or one the tool did not build is never moved; an existing archive
 is never overwritten (a repeat becomes `vf-NNNN-2`).
+
+## Runway
+
+How many days of posts are left before the queue stalls (issue #520). With 32 flagged pages held, the
+daily run can reach a held page without anyone seeing it coming; the runway shows that days ahead.
+
+```
+python3 tools/queue_runway.py --db EXPORT --per-day N [--warn-days D] [--out-root POSTS] [--json]
+```
+
+It walks the notebook order over every page not yet posted, as `queue` does, but over all of them
+rather than the next `--count`. A page is ready when it is not held, its package builds, and the
+lighter gate and the platform limits pass; otherwise it is blocked, with its reason: a flagged page or
+a copied passage held for the author (`held`), a failing gate check (`gate`), a missing Studio
+verification (`verification`, the exposure check), failing platform limits (`limits`) or a refused
+build (`refused`). Packages are built in a scratch folder that is removed afterwards: nothing in the
+repository or under `POSTS` is written, and no cadence is decided (cadence is "Left open" 7 in
+[`decisions.md`](decisions.md)).
+
+It prints:
+
+- `ready`: the count of ready pages, and `days covered` at 1, 2 and 3 a day (a short last day counts);
+- `before block`: how many ready pages come before the first blocked page in notebook order, and the
+  days they cover, and `first block`: that page with its reason;
+- `blocked`: every blocked page with its reason (ids, pages and reasons only, no poem text);
+- `runway`: `ok`, or `LOW` when the days left at `--per-day` (1 to 3) are below `--warn-days`
+  (default 5).
+
+`--json` prints the same as one JSON document (`ready`, `days`, `ready_before_first_block`,
+`first_block`, `blocked`, `low`, ...). Exit 0 normally, 3 when LOW, 64 on a usage error (a bad pace,
+day or threshold, or no `--db`: without the export the lighter gate cannot pass). `release_day.py`
+prints the same count as step 6 and as the `runway` line of its summary, at the default threshold.
+Tests: `tests/test_queue_runway.py`.
 
 ## Holding or skipping a page
 

@@ -1,0 +1,33 @@
+{
+ "$id": "versforms.release-day-summary.v1",
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Daily release run summary (journal-handwritten-web #521)",
+ "description": "What tools/release_day.py --json PATH writes: the summary the run prints, as data, for the unattended daily worker. It names ids, pages, dates, repository paths, folders under the posts folder and failure messages only; it carries no poem text. Mirrors the printed summary of docs/release-daily.md: recorded, slated today, held, failing (the printed line is 'step: message'), the runway line, whether tools/check.py --write is needed, and the git add list. exit_code is 0 (every step passed), 2 (a step failed or no Studio export). A usage error (64) exits before the run and writes no file; the exception is a JSON file that cannot be written after the run finished, which exits 64 with the run done (and, with --write, its files written). Checked in tests/test_release_day.py with tools/card_fields.check.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["schema", "day", "pace", "write", "recorded", "slated_today", "held", "failing", "runway", "check_py_write_needed", "git_add", "exit_code"],
+ "properties": {
+  "schema": {"const": "versforms.release-day-summary.v1"},
+  "day": {"type": "string"},
+  "pace": {"type": "integer", "enum": [1, 2, 3]},
+  "write": {"type": "boolean"},
+  "recorded": {"type": "array", "items": {"$ref": "#/$defs/recorded"}},
+  "slated_today": {"type": "array", "items": {"$ref": "#/$defs/slated"}},
+  "held": {"type": "array", "items": {"$ref": "#/$defs/held"}},
+  "failing": {"type": "array", "items": {"$ref": "#/$defs/failing"}},
+  "runway": {"type": ["string", "null"]},
+  "check_py_write_needed": {"type": "boolean"},
+  "git_add": {"type": "array", "items": {"type": "string"}},
+  "exit_code": {"type": "integer", "enum": [0, 2]}
+ },
+ "$defs": {
+  "recorded": {"type": "object", "additionalProperties": false, "required": ["id", "page", "date"],
+   "properties": {"id": {"type": "string"}, "page": {"type": "string"}, "date": {"type": "string"}}},
+  "slated": {"type": "object", "additionalProperties": false, "required": ["id", "page", "dir"],
+   "properties": {"id": {"type": "string"}, "page": {"type": "string"}, "dir": {"type": "string"}}},
+  "held": {"type": "object", "additionalProperties": false, "required": ["id", "page", "reason"],
+   "properties": {"id": {"type": "string"}, "page": {"type": "string"}, "reason": {"type": "string"}}},
+  "failing": {"type": "object", "additionalProperties": false, "required": ["step", "message"],
+   "properties": {"step": {"type": "string"}, "message": {"type": "string"}}}
+ }
+}

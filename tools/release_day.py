@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One command for the operator's daily facsimile run (journal-handwritten-web #415).
 
-    python3 tools/release_day.py [--today D] [--per-day N] [--db EXPORT] [--out-root POSTS] [--write] [--record]
+    python3 tools/release_day.py [--today D] [--per-day N] [--db EXPORT] [--out-root POSTS] [--write] [--record] [--json PATH]
 
 Runs the steps of docs/release-daily.md in their order, so that none is skipped or run out of turn:
 
@@ -16,6 +16,8 @@ Runs the steps of docs/release-daily.md in their order, so that none is skipped 
                       posted.json). Otherwise all three are only checked.
   4. posting log      tools/facsimile_post.py check --out-root POSTS --per-day N
   5. hand-off batch   tools/facsimile_batch.py check, for each POSTS/batch-* folder that exists
+  6. queue runway     tools/queue_runway.py's count of ready pages and the days they cover (report only;
+                      a LOW runway does not change the exit code)
 
 Dry run by default: nothing in the repository or under POSTS is written. Step 1 runs on a
 scratch copy of posted.json, step 2 builds into a scratch copy of POSTS, step 3 builds into
@@ -41,6 +43,15 @@ The run ends with a summary: recorded, slated today (ids and folders), held (wit
 failing, and whether tools/check.py --write is needed. Output names ids, pages, dates, folders and
 reasons only; it carries no poem text.
 
+--json PATH (#521) also writes the summary as JSON, for the unattended worker (schema:
+schemas/release-day-summary.schema.json; docs/release-daily.md names the fields): recorded (id, page,
+date), slated_today (id, page, dir), held (id, page, reason), failing (step, message; the printed line is
+"step: message"), runway (the printed line, or null), check_py_write_needed, git_add (the printed `git add`
+list, in order), exit_code, and the day, pace and whether --write was given. PATH `-` writes the JSON to
+stdout and then the printed text goes to stderr instead; the printed text is otherwise unchanged. A usage
+error (exit 64 before the run starts) writes no JSON; a file that cannot be written after the run
+finished exits 64 with the run done (with --write, its files are written).
+
 Exit codes: 0 every step passed; 2 a step failed or the run had no Studio export (so nothing
 was slated); 64 usage.
 """
@@ -64,6 +75,7 @@ TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 import facsimile_post as fp  # noqa: E402
 import posting_log  # noqa: E402
+import queue_runway  # noqa: E402
 
 COUNT = 16                                   # docs/release-daily.md, step 2
 POSTED_REL = "release/facsimile/posted.json"
@@ -92,8 +104,27 @@ def run_tool(script: str, *args) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, cwd=str(ROOT))
 
 
+_OUT = None      # where the printed text goes: stdout, or stderr when --json - takes stdout
+
+
 def say(line: str = "") -> None:
-    print(line, flush=True)
+    print(line, file=_OUT or sys.stdout, flush=True)
+
+
+SUMMARY_SCHEMA = "versforms.release-day-summary.v1"
+
+
+def summary_doc(run: dict) -> dict:
+    """The summary the run prints, as the document --json writes (#521)."""
+    return {"schema": SUMMARY_SCHEMA, "day": run["today"], "pace": run["per_day"], "write": run["write"],
+            "recorded": [{"id": run["vf"](p), "page": p, "date": d} for p, d in run["added"].items()],
+            "slated_today": [{"id": s["id"], "page": s["page"], "dir": s["dir"]} for s in run["slots_today"]],
+            "held": [{"id": i, "page": p, "reason": r} for i, p, r in run["held"]],
+            "failing": [{"step": st, "message": m} for st, m in run["failing"]],
+            "runway": run["runway"],
+            "check_py_write_needed": run["site_changed"],
+            "git_add": list(run["to_add"]),
+            "exit_code": run["exit_code"]}
 
 
 def shadow(root: Path, dest: Path, copies: dict) -> Path:
@@ -478,6 +509,8 @@ def main(argv=None) -> int:
     ap.add_argument("--write", action="store_true", help="perform the steps that write files (default: dry run)")
     ap.add_argument("--record", action="store_true",
                     help=f"also write the day's session record {CHATS_REL}/D-release-day-run.md and its README row")
+    ap.add_argument("--json", type=Path, metavar="PATH",
+                    help="also write the summary as JSON to PATH ('-': stdout, the printed text then goes to stderr)")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -492,6 +525,11 @@ def main(argv=None) -> int:
     if a.db is not None and not a.db.is_dir():
         print(f"--db {a.db} is not a directory (a Studio export from studio-cf/export_db.py)", file=sys.stderr)
         return 64
+    if a.json is not None and str(a.json) != "-" and not a.json.resolve().parent.is_dir():
+        print(f"--json {a.json}: its folder does not exist", file=sys.stderr)
+        return 64
+    global _OUT
+    _OUT = sys.stderr if a.json is not None and str(a.json) == "-" else None
     out_root = a.out_root.resolve()
     db = a.db.resolve() if a.db is not None else None
     inp = fp.Inputs(ROOT, None)
@@ -523,10 +561,10 @@ def main(argv=None) -> int:
         slots_today, held, failing = [], [], []
         if not q["ran"]:
             say(f"  not run: {q['why']}")
-            failing.append(f"queue: {q['why']}")
+            failing.append(("queue", q["why"]))
         elif not q["ok"]:
             say(f"  refused: {q['why']}")
-            failing.append(f"queue: refused: {q['why']}")
+            failing.append(("queue", f"refused: {q['why']}"))
         else:
             for s in q["slots"]:
                 say(f"  {would}slate  {s['day']}  {s['id']}  {s['page']}  {s['dir']}")
@@ -554,18 +592,18 @@ def main(argv=None) -> int:
             say("  posted.json unchanged: checked only")
             for name in ref["stale"]:
                 say(f"  stale  {name} (not refreshed by this run)")
-                failing.append(f"{name}: stale (run its --write)")
+                failing.append((name, "stale (run its --write)"))
             if not ref["stale"] and not ref["errors"]:
                 say("  edition, search index and notebook map up to date")
         for e in ref["errors"]:
             say(f"  refused  {e}")
-            failing.append(e)
+            failing.append(tuple(e.split(": ", 1)))
 
         say("\n4 posting log check")
         findings = step_log(out_root, a.per_day)
         for f in findings:
             say(f"  {f}")
-            failing.append(f"posting log: {f}")
+            failing.append(("posting log", f))
         if not findings:
             say("  OK")
         if not a.write and (added or (q.get("ok") and (q["slots"] or q["retired"]))):
@@ -577,9 +615,19 @@ def main(argv=None) -> int:
             say(f"  {d}: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
             for p in problems:
                 say(f"    {p}")
-                failing.append(f"batch {Path(d).name}: {p}")
+                failing.append((f"batch {Path(d).name}", p))
         if not batches:
             say("  no batch folder")
+
+        say("\n6 queue runway")
+        runway, why = None, "no Studio export: run with --db"
+        if db is not None:
+            try:
+                runway = queue_runway.runway(fp.Inputs(ROOT, db), out_root, today, a.per_day,
+                                             queue_runway.DEFAULT_WARN_DAYS, scratch / "runway")
+            except (fp.Refused, ValueError, OSError) as e:
+                why = f"refused: {e}"
+        say("  " + (queue_runway.line(runway) if runway else f"not computed: {why}"))
 
     site_changed = [p for p in ref["changed"] if p.startswith("site/")]
     to_add = ([POSTED_REL] if posted_changed else []) + ref["changed"]
@@ -593,13 +641,13 @@ def main(argv=None) -> int:
             if old_rec.is_file():
                 site_changed = stale_site_files(carried(old_rec.read_text())["files"])
         run = {"today": today, "per_day": a.per_day, "queue": q, "added": added, "vf": vf, "refresh": ref,
-               "log": findings, "batches": batches, "held": held, "failing": list(failing),
+               "log": findings, "batches": batches, "held": held, "failing": [f"{st}: {m}" for st, m in failing],
                "site_changed": bool(site_changed), "to_add": list(to_add)}
         try:
             rec = save_record(ROOT / CHATS_REL, run, out_root, a.write)
         except ValueError as e:
             rec = {"changed": [], "text": None, "row": None, "skipped": None, "error": str(e)}
-            failing.append(f"record: {e}")
+            failing.append(("record", str(e)))
 
     say("\nsummary")
     say(f"  recorded       {len(added)}" + "".join(f"\n    {vf(p)}  {p}  {d}" for p, d in added.items()))
@@ -607,7 +655,8 @@ def main(argv=None) -> int:
         + "".join(f"\n    {s['id']}  {s['page']}  {s['dir']}" for s in slots_today)
         + ("" if q["ran"] else "  (no Studio export: run with --db)"))
     say(f"  held           {len(held)}" + "".join(f"\n    {i}  {p}  {r}" for i, p, r in held))
-    say(f"  failing        {len(failing)}" + "".join(f"\n    {f}" for f in failing))
+    say("  runway         " + (queue_runway.line(runway) if runway else f"not computed ({why})"))
+    say(f"  failing        {len(failing)}" + "".join(f"\n    {st}: {m}" for st, m in failing))
     say("  check.py --write  " + ("needed (files under site/ " + ("changed)" if a.write else "would change)")
                                   if site_changed else "not needed"))
     if rec is not None:
@@ -639,7 +688,23 @@ def main(argv=None) -> int:
             say("\nnothing to commit")
     elif to_add:
         say("\nwith --write, to commit: git add " + " ".join(to_add))
-    return 2 if failing else 0
+    code = 2 if failing else 0
+    if a.json is not None:
+        doc = summary_doc({"today": today, "per_day": a.per_day, "write": a.write, "added": added, "vf": vf,
+                           "slots_today": slots_today, "held": held, "failing": failing,
+                           "runway": queue_runway.line(runway) if runway else None,
+                           "site_changed": bool(site_changed), "to_add": to_add, "exit_code": code})
+        text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+        if str(a.json) == "-":
+            sys.stdout.write(text)
+            sys.stdout.flush()
+        else:
+            try:
+                a.json.write_text(text, encoding="utf-8")
+            except OSError as e:
+                print(f"--json {a.json}: {e.strerror or e}", file=sys.stderr)
+                return 64
+    return code
 
 
 if __name__ == "__main__":
