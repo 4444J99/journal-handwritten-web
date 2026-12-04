@@ -44,11 +44,16 @@ REQUIRED_SECTIONS = ("Produced", "Author decisions", "Plan / next steps", "Statu
 RECORD_NAME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 
 INLINE_CODE = re.compile(r"(`+)(?:(?!\1)(?!\n[ \t]*\n).)+?\1", re.S)
-FENCE_LINE = re.compile(r"^([ \t]*)((?:>[ \t]*)*)(`{3,}|~{3,})(.*)$")
+QUOTE_STEP = re.compile(r"^ {0,3}>")
+FENCE_REST = re.compile(r"^([ \t]*)(`{3,}|~{3,})(.*)$")
+LIST_MARKER = re.compile(r"^( {0,3})([-+*]|\d{1,9}[.)])([ \t]+|$)")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
 INLINE_LINK = re.compile(r"(?:(?<!(?<!\\)\\)!)?(?<!(?<!\\)\\)\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\((?:[^()\s]|\((?:[^()\s]|\([^()\s]*\))*\))*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
+REF_FULL = re.compile(r"!?\[((?:[^\[\]\\]|\\.)*)\]\[((?:[^\]\\]|\\.)+)\]")
+REF_COLLAPSED = re.compile(r"!?\[((?:[^\[\]\\]|\\.)+)\]\[\]")
+REF_SHORTCUT = re.compile(r"(?<!\])!?\[((?:[^\[\]\\]|\\.)+)\](?![\[(])")
 REF_DEF = re.compile(r"^ {0,3}\[(?!\^)((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|[^\s<]\S*)", re.M)
 TABLE_DELIM = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 LIST_ITEM = re.compile(r"^\s{0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
@@ -74,56 +79,115 @@ def blank(buf, start: int, end: int):
             buf[k] = " "
 
 
+def _indent_cols(prefix: str, start_col: int = 0) -> int:
+    col = start_col
+    for ch in prefix:
+        col += (4 - (col % 4)) if ch == "\t" else 1
+    return col
+
+
+def _strip_quotes(line: str, max_depth: int | None = None) -> tuple[int, str]:
+    """Strip CommonMark blockquote markers (`^ {0,3}> ?`), returning `(depth, rest)`."""
+    depth = 0
+    rest = line
+    while max_depth is None or depth < max_depth:
+        m = QUOTE_STEP.match(rest)
+        if not m:
+            break
+        depth += 1
+        pos = m.end()
+        if pos < len(rest) and rest[pos] == " ":
+            rest = rest[pos + 1:]
+        elif pos < len(rest) and rest[pos] == "\t":
+            col = len(m.group(0))
+            spaces = (4 - (col % 4)) - 1
+            rest = (" " * spaces) + rest[pos + 1:]
+        else:
+            rest = rest[pos:]
+    return depth, rest
+
+
 def mask(text: str, inline: bool = False) -> str:
     """The text with what is not rendered Markdown blanked out, newlines kept so line numbers hold.
 
     Blanked: fenced code blocks (also inside block quotes and list items; a fence closes only on the
-    same character, at least as long as the opening one, with nothing after it, and a backtick fence's
-    info string has no backtick) and HTML comments. With `inline`, inline code spans are blanked too.
-    Everything is decided in one left-to-right scan, so whichever construct starts first wins: a
-    `<!--` inside inline code opens no comment, and a fence inside a comment opens no code block.
+    same character, at least as long as the opening one, with nothing after it, fewer than 4 spaces
+    of container-relative indentation, and before its enclosing blockquote or list item ends; a
+    backtick fence's info string has no backtick) and HTML comments. With `inline`, inline code spans
+    are blanked too. Everything is decided in one left-to-right scan, so whichever construct starts
+    first wins: a `<!--` inside inline code opens no comment, and a fence inside a comment opens no
+    code block.
     """
     buf = list(text)
     n = len(text)
     i = 0
-    in_list = False
+    list_indent: int | None = None
+    prev_qdepth = 0
     prev_blank, in_code = True, False
     while i < n:
         if i == 0 or text[i - 1] == "\n":
             eol = text.find("\n", i)
             eol = n if eol < 0 else eol
             line = text[i:eol]
-            if line.strip():
-                indented = line.startswith(("    ", "\t"))
-                in_code = indented and (in_code or (prev_blank and not in_list))
+            qdepth, rest = _strip_quotes(line)
+            if qdepth != prev_qdepth:
+                list_indent = None
+                in_code = False
+                prev_blank = True
+                prev_qdepth = qdepth
+            lead_cols = _indent_cols(rest[:len(rest) - len(rest.lstrip(" \t"))])
+            if rest.strip():
+                if list_indent is not None and lead_cols < list_indent and prev_blank:
+                    list_indent = None
+                base_indent = list_indent if (list_indent is not None and lead_cols >= list_indent) else 0
+                indented = (lead_cols - base_indent) >= 4
+                in_code = indented and (in_code or prev_blank)
                 prev_blank = False
                 if in_code:  # an indented code block: no comment, span or fence starts here
                     i = eol
                     continue
             else:
                 prev_blank = True
-            m = FENCE_LINE.match(line)
-            if m and (len(m.group(1)) < 4 or m.group(2) or in_list) and not (m.group(3)[0] == "`" and "`" in m.group(4)):
-                char, length = m.group(3)[0], len(m.group(3))
-                j = eol
-                while True:
-                    nxt = text.find("\n", j + 1)
-                    nxt = n if nxt < 0 else nxt
-                    if j >= n:
-                        break
-                    close = FENCE_LINE.match(text[j + 1:nxt])
-                    j = nxt
-                    if (close and close.group(3)[0] == char and len(close.group(3)) >= length
-                            and not close.group(4).strip()):
-                        break
-                blank(buf, i, min(j, n))
-                i = min(j, n)
-                continue
-            if line.strip():
-                if not line.startswith((" ", "\t")):
-                    in_list = bool(LIST_ITEM.match(line))
-                elif LIST_ITEM.match(line):
-                    in_list = True
+                base_indent = 0
+            m = FENCE_REST.match(rest)
+            if m:
+                open_cols = _indent_cols(m.group(1))
+                open_base = list_indent if (list_indent is not None and open_cols >= list_indent) else 0
+                if (open_cols - open_base) < 4 and not (m.group(2)[0] == "`" and "`" in m.group(3)):
+                    char, length = m.group(2)[0], len(m.group(2))
+                    j = eol
+                    while True:
+                        if j >= n:
+                            break
+                        nxt = text.find("\n", j + 1)
+                        nxt = n if nxt < 0 else nxt
+                        next_line = text[j + 1:nxt]
+                        cdepth, crest = _strip_quotes(next_line, max_depth=qdepth)
+                        if cdepth < qdepth:
+                            break
+                        if open_base > 0 and crest.strip():
+                            crest_cols = _indent_cols(crest[:len(crest) - len(crest.lstrip(" \t"))])
+                            if crest_cols < open_base:
+                                break
+                        j = nxt
+                        close = FENCE_REST.match(crest)
+                        if (close and (_indent_cols(close.group(1)) - open_base) < 4
+                                and close.group(2)[0] == char and len(close.group(2)) >= length
+                                and not close.group(3).strip()):
+                            break
+                    blank(buf, i, min(j, n))
+                    i = min(j, n)
+                    continue
+            if rest.strip():
+                probe = rest[base_indent:] if (base_indent > 0 and rest[:base_indent] == " " * base_indent) else rest
+                lm = LIST_MARKER.match(probe)
+                if lm:
+                    marker_end = len(lm.group(1)) + len(lm.group(2))
+                    space_cols = _indent_cols(lm.group(3), marker_end) - marker_end
+                    delta = 1 if (not lm.group(3) or space_cols >= 5) else space_cols
+                    list_indent = (base_indent if probe is not rest else 0) + marker_end + delta
+                elif lead_cols == 0:
+                    list_indent = None
         c = text[i]
         if c == "\\":
             i += 2
@@ -157,11 +221,105 @@ def body_lines(text: str):
     return enumerate(mask(text).split("\n"), 1)
 
 
-def slugify(heading: str) -> str:
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading)  # link text only
+def _split_inline_code(text: str):
+    """Yield `(is_code, inner_or_text, raw)` across `text`, matching CommonMark backtick runs."""
+    n = len(text)
+    i = 0
+    plain_start = 0
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 2
+        elif c == "`":
+            k = i
+            while k < n and text[k] == "`":
+                k += 1
+            run = k - i
+            end = re.compile(r"(?<!`)`{%d}(?!`)" % run)
+            close = end.search(text, k)
+            if close:
+                if i > plain_start:
+                    seg = text[plain_start:i]
+                    yield False, seg, seg
+                inner = text[k:close.start()]
+                if len(inner) >= 2 and inner[0] == " " and inner[-1] == " " and inner.strip():
+                    inner = inner[1:-1]
+                yield True, inner, text[i:close.end()]
+                i = close.end()
+                plain_start = i
+            else:
+                i = k
+        else:
+            i += 1
+    if plain_start < n:
+        seg = text[plain_start:]
+        yield False, seg, seg
+
+
+def _unescaped_at(text: str, pos: int) -> bool:
+    bs = 0
+    k = pos - 1
+    while k >= 0 and text[k] == "\\":
+        bs += 1
+        k -= 1
+    return (bs % 2) == 0
+
+
+def _strip_heading_links(seg: str, defs: dict | None, code_spans: list[tuple[str, str]] | None = None) -> str:
+    """Replace inline and reference-style links/images in `seg` with their displayed text."""
+    out = seg
+    while True:
+        changed = False
+
+        def sub_inline(m):
+            nonlocal changed
+            changed = True
+            return m.group(1)
+
+        out = INLINE_LINK.sub(sub_inline, out)
+        if defs:
+            def sub_ref(m, has_label=True):
+                nonlocal changed
+                s = m.group(0)
+                start = m.start()
+                bang_escaped = s.startswith("!") and not _unescaped_at(out, start)
+                if not s.startswith("!") and not _unescaped_at(out, start):
+                    return s
+                raw_label = m.group(2) if has_label else m.group(1)
+                if code_spans:
+                    raw_label = re.sub(r"\x00(\d+)\x00", lambda cm: code_spans[int(cm.group(1))][1], raw_label)
+                label = " ".join(raw_label.lower().split())
+                if label in defs:
+                    changed = True
+                    return ("!" if bang_escaped else "") + m.group(1)
+                return s
+
+            for pat, has_label in ((REF_FULL, True), (REF_COLLAPSED, False), (REF_SHORTCUT, False)):
+                prev = out
+                out = pat.sub(lambda m, hl=has_label: sub_ref(m, hl), out)
+                if out != prev:
+                    break
+        if not changed:
+            break
+    return out
+
+
+def slugify(heading: str, defs: dict | None = None) -> str:
+    code_spans: list[tuple[str, str]] = []
+    masked_parts = []
+    for is_code, seg, raw in _split_inline_code(heading):
+        if is_code:
+            masked_parts.append(f"\x00{len(code_spans)}\x00")
+            code_spans.append((seg, raw))
+        else:
+            masked_parts.append(seg)
+    text = _strip_heading_links("".join(masked_parts), defs, code_spans)
     text = html.unescape(re.sub(r"<[^>]+>", "", text))
-    text = text.replace("`", "").replace("*", "")
-    text = re.sub(r"(?<!\w)_+|_+(?!\w)", "", text)  # emphasis delimiters, not underscores inside words
+    text = re.sub(r"(?<!\\)\*", "", text)
+    text = re.sub(r"(?<!\\)(?:(?<!\w)_+|_+(?!\w))", "", text)
+    text = ESCAPE.sub(r"\1", text)
+    if code_spans:
+        text = re.sub(r"\x00(\d+)\x00", lambda m: code_spans[int(m.group(1))][0], text)
     text = text.strip().lower()
     text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE)
     return text.replace(" ", "-")
@@ -184,9 +342,10 @@ def headings_of(text: str):
 
 
 def anchors(text: str) -> set:
+    defs = reference_defs(text)
     seen, found = {}, set()
     for heading in headings_of(text):
-        slug = slugify(heading)
+        slug = slugify(heading, defs)
         k = seen.get(slug, 0)
         candidate = slug if k == 0 else f"{slug}-{k}"
         while candidate in found:  # GitHub keeps counting until the anchor is unused
@@ -249,8 +408,10 @@ def extract_links(text: str):
 
 def reference_defs(text: str) -> dict:
     """label -> destination; the first definition of a label wins."""
+    kept = dict(enumerate(mask(text).split("\n"), 1))
+    joined = indented_code_free(kept, max(kept, default=0))
     defs = {}
-    for m in REF_DEF.finditer(mask(text)):
+    for m in REF_DEF.finditer(joined):
         defs.setdefault(" ".join(m.group(1).lower().split()), unwrap(m.group(2)))
     return defs
 

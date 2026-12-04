@@ -140,6 +140,31 @@ Not run on the runner, and why:
 The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
 other than the three above appears as exactly one job.
 
+## Keeping CI current
+
+Dependabot checks GitHub Actions, the general Python requirements and the Studio build
+requirements every week. Its updates are grouped by ecosystem and remain ordinary pull requests:
+they are never auto-merged and must pass review and the local gate. `tests/test_workflow_pins.py`
+checks every workflow, including scheduled workflows, so a workflow cannot use an unversioned
+action or a moving `*-latest` runner. It also keeps every Playwright CLI and npm-package install
+on one version and
+requires `suites.yml`'s `PIP_PACKAGES` to exactly match the CI-required (non-optional) entries in
+`requirements.txt`. Update the requirement and workflow together when changing those packages.
+
+## Scheduled external-link check
+
+`python3 tools/external_links.py` checks the unique HTTPS URLs cited by `README.md` and
+`docs/**/*.md`. It tries HEAD before a GET fallback, uses a 10-second timeout, waits one second
+between requests to the same host, and caches results for 24 hours in the git-ignored
+`.cache/external-links.json`. `docs/external-links-ignore.json` records URLs whose sites block
+automated requests; every entry requires a reason. The check is deliberately not part of
+`tools/check.py`, because the repository gate does not depend on the network.
+
+`.github/workflows/external-links.yml` runs the check weekly and on dispatch. When failures exist,
+it creates or updates the single open `Documentation external links failing` issue with the `links`
+label. The issue body contains only failed URLs grouped by citing file. Unit tests use a loopback
+HTTP server and never contact the network.
+
 ## After a merge or rebase
 
 Workers kept losing sessions to conflicts in files that nobody writes by hand: the manifest shards, `docs/tools.md`,

@@ -18,9 +18,12 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: rule file for Codex and other-vendor agents; gate passes. |
-| 2026-12-04 | [sync_generated](2026-12-04-sync-generated.md) | Issue #519: one command regenerates the generated files after a merge or rebase. |
-| 2026-12-03 | [Transclusion primitive and translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: transclusion primitive and aligned translation grid; no poem or translated text added. |
+| 2026-12-04 | [Daily facsimile run](2026-12-04-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
+| 2026-12-04 | [Scheduled external-link check](2026-12-04-external-links.md) | Issue #523: polite cached checks of documentation HTTPS sources, a serialized weekly workflow that maintains one labelled failure issue, and loopback-only coverage. |
+| 2026-12-04 | [Tests for the release-path tools](2026-12-04-release-tool-tests.md) | Issue #525: dedicated tests for `studio_files`, `release_gate`, `audience_release` and `check_site_addresses`, and `tests/test_tool_coverage.py` with a shrink-only `NO_TEST_YET` map. |
+| 2026-12-04 | [One command after a merge or rebase](2026-12-04-sync-generated.md) | Issue #519: `tools/sync_generated.py` regenerates the manifest shards, `docs/tools.md`, `CHANGELOG.md` and `docs/asks.md` and unions the chat README rows after a merge or rebase; conflicts elsewhere are reported by file and line, never guessed; tested on a scratch two-branch merge. |
+| 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
+| 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
 | 2026-12-04 | [release_day --json](2026-12-04-release-day-json.md) | Issue #521: `tools/release_day.py --json PATH` writes the run's summary as JSON (recorded, slated, held, failing, runway, git add list, exit code); schema, tests and operator page. |
 | 2026-12-03 | [Docs link checker and chat-record check](2026-12-03-docs-links-check.md) | Issue #499: `tools/docs_links.py` in `check.py`: relative links and anchors in README, CLAUDE.md and docs, plus each chat record's name, README row and four sections; exceptions in `tools/docs_links_allow.txt` with reasons; first-run breakages fixed. |
 | 2026-12-03 | [check.py: per-step timing, selection, and changed-file fast path](2026-12-03-check-timings-selection-changed.md) | Issue #502: `tools/check.py` gains `--list`, `--only`, `--timings` (slowest first) and `--changed`; default full run unchanged; `docs/check.md`, `docs/tools.md`, and `tests/test_check_cli.py`. |
@@ -246,6 +249,7 @@ Conventions
 | 2026-12-04 | [CI: suites on pull requests](2026-12-04-ci-suites-on-pull-requests.md) | Issue #503: `.github/workflows/suites.yml` runs each `tools/ci_local.py` suite as its own job on pull requests; `check` unchanged; jobs and runner gaps in `TEST_INFRA.md`; workflow asserted by `tests/test_suites_workflow.py`. |
 | 2026-12-04 | [Queue runway](2026-12-04-queue-runway.md) | Issue #520: `tools/queue_runway.py` reports ready pages, days left at 1/2/3 a day, the first blocker and a LOW marker; `release_day.py` prints the runway line. |
 | 2026-12-04 | [Generated tools index](2026-12-04-tools-index.md) | Issue #500: `tools/tools_index.py` writes docs/tools.md from each tool's header; `check.py` fails when it is stale or a tool lacks a header. |
+| 2026-12-04 | [Dependabot and workflow pins](2026-12-04-dependabot-workflow-pins.md) | Issue #524: weekly grouped Dependabot updates for Actions and both Python requirement sets; fixed Ubuntu 24.04 runners; parsed-YAML action, reusable-workflow and direct/matrix/mapping runner checks plus Playwright CLI/package and pip synchronization regressions. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
@@ -265,7 +269,3 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
-
-| 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
-| 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
-| 2026-12-04 | [One command after a merge or rebase](2026-12-04-sync-generated.md) | Issue #519: `tools/sync_generated.py` regenerates the manifest shards, `docs/tools.md`, `CHANGELOG.md` and `docs/asks.md` and unions the chat README rows after a merge or rebase; conflicts elsewhere are reported by file and line, never guessed; tested on a scratch two-branch merge. |

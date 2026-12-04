@@ -64,7 +64,7 @@ class Links(unittest.TestCase):
         self.assertIn("part-three", problems[0])
 
     def test_external_code_and_fenced_links_are_ignored(self):
-        write(self.root, "README.md", "# Top\n\n[w](https://example.invalid/x) [m](mailto:a@b.invalid) "
+        write(self.root, "README.md", "# Top\n\n[w](https://example.invalid/x) [m](mailto:noreply@example.com) "
               "`[c](nope.md)`\n\n```\n[f](nope2.md)\n```\n")
         self.assertEqual(check(self.root), [])
 
@@ -322,6 +322,32 @@ class ReviewRegressions(unittest.TestCase):
 
     def test_emphasised_heading_slug(self):
         self.assertEqual(self.readme("# _Setup_\n\n[go](#setup)\n"), [])
+
+    def test_quoted_unclosed_fence_ends_with_blockquote(self):
+        self.assertTrue(self.broken("> ```md\n> example\n\n[broken](missing.md)\n"))
+        self.assertTrue(self.broken("> > ```md\n> > example\n> [broken](missing.md)\n"))
+        self.assertEqual(self.broken("> ```md\n> > ```\n> [example](missing.md)\n> ```\n"), [])
+
+    def test_indented_closing_fence_is_code_content(self):
+        self.assertEqual(self.broken("```\n    ```\n[example](absent.md)\n```\n"), [])
+        self.assertEqual(self.broken("```\n\t```\n[example](absent.md)\n```\n"), [])
+        self.assertEqual(self.broken("> ```\n>     ```\n> [example](absent.md)\n> ```\n"), [])
+        self.assertTrue(self.broken("```\n   ```\n[real](absent.md)\n"))
+
+    def test_heading_reference_links_use_display_text_for_slug(self):
+        self.assertEqual(self.readme("# [Setup][guide]\n\n[guide]: docs/guide.md\n\n[go](#setup)\n"), [])
+        bad = self.readme("# [Setup][guide]\n\n[guide]: docs/guide.md\n\n[bad](#setupguide)\n")
+        self.assertEqual(len(bad), 1)
+        self.assertIn("#setupguide", bad[0])
+        self.assertEqual(self.readme("# [Setup][]\n\n[setup]: docs/guide.md\n\n[go](#setup)\n"), [])
+        self.assertEqual(self.readme("# [Setup][undef]\n\n[go](#setupundef)\n"), [])
+        self.assertEqual(self.readme("# `[Setup][guide]`\n\n[guide]: docs/guide.md\n\n[go](#setupguide)\n"), [])
+        self.assertEqual(self.readme("# [`Setup`][guide]\n\n[guide]: docs/guide.md\n\n[go](#setup)\n"), [])
+        self.assertEqual(self.readme("# [`check.py`](docs/guide.md)\n\n[go](#checkpy)\n"), [])
+        self.assertEqual(
+            self.readme("# [![Logo][img]][guide]\n\n[img]: docs/guide.md\n[guide]: docs/guide.md\n\n[go](#logo)\n"),
+            [],
+        )
 
 
 class Allowlist(unittest.TestCase):

@@ -8,7 +8,7 @@ Cloud worker session. Issue #521 asked for the daily run's summary as machine-re
   recorded (id, page, date), slated_today, held, failing (step, message), runway, check_py_write_needed,
   git_add, exit_code, day, pace and write. Without `--json` the printed output is unchanged. A usage
   error exits 64 before the run and writes no JSON.
-- `schemas/release-day-summary.schema.json`, checked with `tools/card_fields.check`.
+- `schemas/release-day-summary.schema.json`, checked with the `check` function of `tools/card_fields.py`.
 - `tests/test_release_day.py`: `JsonSummary` cases proving the JSON equals the printed summary for a
   recorded day, a held day and a failing step, plus unchanged text, stdout mode, usage errors, schema.
 - `docs/release-daily.md`: a "The summary as JSON" section naming the file, fields and exit codes.

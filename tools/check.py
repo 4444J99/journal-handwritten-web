@@ -796,6 +796,22 @@ def run_tools_index(root: Path) -> int:
     return len(tools_problems)
 
 
+def run_docs_paths(root: Path) -> int:
+    # docs-paths (#522): only runs when docs_paths.py is in the checkout
+    # (minimal fixtures and scratch copies don't carry it).
+    if not (root / "tools" / "docs_paths.py").is_file():
+        return 0
+    _ensure_tools_path(root)
+    import docs_paths
+    problems = docs_paths.check(root)
+    _, all_paths, commands = docs_paths.scan(root)
+    for p in problems:
+        print(f"DOCS-PATHS {p}")
+    print(f"docs paths: {len(all_paths) + len(commands)} referenced paths and commands checked, "
+          f"{len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_profile(root: Path) -> int:
     # the author's profile text (#454): a report of facts; it fails only on an Instagram limit
     # breach, a public-guard finding, or a file that cannot be read. No file: nothing to check.
@@ -872,6 +888,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
+    CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),
     CheckSpec(
         "profile",
         run_profile,
@@ -909,15 +926,26 @@ def input_matches(path: str, pattern: str) -> bool:
     return rel == pattern
 
 
-def select_changed_checks(changed_paths, checks=CHECKS) -> list[CheckSpec]:
-    """Checks whose declared inputs intersect `changed_paths` (all checks on GLOBAL_INPUTS)."""
+def select_changed_checks(changed_paths, checks=CHECKS, root: Path | None = None) -> list[CheckSpec]:
+    """Checks whose declared inputs intersect `changed_paths` (all checks on GLOBAL_INPUTS).
+
+    With `root`, docs-paths is also selected when a changed path is one the docs
+    reference (a documented file deleted or renamed without editing the docs)."""
     normalized = [_normalize_rel(p) for p in changed_paths if _normalize_rel(p)]
     if any(input_matches(p, pat) for p in normalized for pat in GLOBAL_INPUTS):
         return list(checks)
-    return [
+    selected = [
         c for c in checks
         if any(input_matches(p, pat) for p in normalized for pat in c.inputs)
     ]
+    if root is not None and normalized:
+        dp = next((c for c in checks if c.name == "docs-paths"), None)
+        if dp is not None and dp not in selected and (root / "tools" / "docs_paths.py").is_file():
+            _ensure_tools_path(root)
+            import docs_paths
+            if docs_paths.touches_documented_path(root, normalized):
+                selected = [c for c in checks if c in selected or c is dp]
+    return selected
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -1045,7 +1073,7 @@ def main(argv=None) -> int:
         if changed is None:
             print(f"changed: {label}; running all {len(CHECKS)} check(s)")
         else:
-            selected = select_changed_checks(changed, selected)
+            selected = select_changed_checks(changed, selected, ROOT)
             if selected:
                 print(f"changed: {len(changed)} file(s) changed since {label}; "
                       f"running {len(selected)} of {len(CHECKS)} check(s): {', '.join(c.name for c in selected)}")
