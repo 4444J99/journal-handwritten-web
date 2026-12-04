@@ -29,9 +29,11 @@ Suites (each runs only if its files exist):
     studio-cf-node  node --test --test-concurrency=1 studio-cf/tests/*.test.mjs   (starts wrangler dev)
 
 After the suites, `tools/changelog.py --check` runs when present (issue #425). A CHANGELOG.md that
-lacks a merged subject is a warning in the receipt's notes, never a failure: every merge to main adds a
-subject the changelog cannot hold until someone runs `python3 tools/changelog.py --write`, and that
-must not break the next worker's gate.
+lacks a merged subject older than the newest CHANGELOG_LAG merges, or whose hand-written sections were
+altered, fails the run (issue #552): run `python3 tools/changelog.py --write`. The newest merges are
+tolerated, because every merge to main adds a subject the changelog cannot hold yet and that must not
+break the next worker's gate. When the history cannot be read (a shallow clone, exit 2) the check cannot
+judge and the receipt carries a warning note instead.
 
 Skipped tests are listed after the receipt, grouped by the reason each test gave, so a pass with
 skips says what it did not cover and why (for example: wrangler or a browser is not installed).
@@ -235,16 +237,23 @@ def git(root, *args):
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
-def changelog_warning(root, python, env, timeout=120):
-    """A note when `tools/changelog.py --check` does not pass, else None. Never fails the run (issue #425)."""
+CHANGELOG_LAG = 5
+
+
+def changelog_status(root, python, env, timeout=120):
+    """(failed, note) for `tools/changelog.py --check --lag CHANGELOG_LAG`; (False, None) when it passes or
+    the tool is absent. Exit 1 is a failure (issue #552); a refusal (exit 2) is only a note."""
     tool = root / "tools" / "changelog.py"
     if not tool.exists():
-        return None
-    code, out, _ = run([python, str(tool), "--check", "--root", str(root)], str(root), timeout, env)
+        return False, None
+    code, out, _ = run([python, str(tool), "--check", "--lag", str(CHANGELOG_LAG), "--root", str(root)],
+                       str(root), timeout, env)
     if code == 0:
-        return None
+        return False, None
     last = out.strip().splitlines()[-1] if out.strip() else f"exit {code}"
-    return f"warning (not a failure): changelog --check exit {code}: {last}"
+    if code == 1:
+        return True, f"FAIL changelog --check exit 1: {last}"
+    return False, f"warning (not a failure): changelog --check exit {code}: {last}"
 
 
 def main():
@@ -342,10 +351,10 @@ def main():
     if not results:
         print("refused: no suite selected", file=sys.stderr)
         return 2
-    warn = changelog_warning(root, python, env)
-    if warn:
-        notes.append(warn)
-    passed = all(r["ok"] for r in results)
+    changelog_failed, changelog_note = changelog_status(root, python, env)
+    if changelog_note:
+        notes.append(changelog_note)
+    passed = all(r["ok"] for r in results) and not changelog_failed
 
     print(f"local-ci  {branch}@{sha[:8]}  root={root}  tree={'dirty' if dirty else 'clean'}")
     for r in results:
