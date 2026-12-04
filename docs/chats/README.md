@@ -250,6 +250,11 @@ Conventions
 | 2026-12-04 | [Queue runway](2026-12-04-queue-runway.md) | Issue #520: `tools/queue_runway.py` reports ready pages, days left at 1/2/3 a day, the first blocker and a LOW marker; `release_day.py` prints the runway line. |
 | 2026-12-04 | [Generated tools index](2026-12-04-tools-index.md) | Issue #500: `tools/tools_index.py` writes docs/tools.md from each tool's header; `check.py` fails when it is stale or a tool lacks a header. |
 | 2026-12-04 | [Dependabot and workflow pins](2026-12-04-dependabot-workflow-pins.md) | Issue #524: weekly grouped Dependabot updates for Actions and both Python requirement sets; fixed Ubuntu 24.04 runners; parsed-YAML action, reusable-workflow and direct/matrix/mapping runner checks plus Playwright CLI/package and pip synchronization regressions. |
+| 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
+| 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
+| 2026-12-04 | [One command after a merge or rebase](2026-12-04-sync-generated.md) | Issue #519: `tools/sync_generated.py` regenerates the manifest shards, `docs/tools.md`, `CHANGELOG.md` and `docs/asks.md` and unions the chat README rows after a merge or rebase; conflicts elsewhere are reported by file and line, never guessed; tested on a scratch two-branch merge. |
+| 2026-12-04 | [Tests for the release-path tools](2026-12-04-release-tool-tests.md) | Issue #525: dedicated tests for `studio_files`, `release_gate`, `audience_release` and `check_site_addresses`, and `tests/test_tool_coverage.py` with a shrink-only `NO_TEST_YET` map. |
+| 2026-12-04 | [Suites runner baseline and diagnostics](2026-12-04-suites-runner-baseline.md) | Issue #551: `page-study` byte limits set from the hosted-runner baseline; CI prints the v4 verifier output and ci_local shows block-scalar TAP errors; the verifier failure is not yet reproduced. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
@@ -269,3 +274,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
+

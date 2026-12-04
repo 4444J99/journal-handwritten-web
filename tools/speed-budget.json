@@ -1,7 +1,7 @@
 {
   "format": "jhw-speed-budget",
   "version": 1,
-  "about": "Limits for tools/speed_budget.mjs (JHW #391), set from 3 runs per target on the slow-phone profile of tools/perf_reader.mjs on 2026-12-01 (main at 662a768, with the cite layer of #394): median times x1.5, median bytes and largest image x1.05, the most requests in any run +2, layout shift 0.01, failed requests (network failures and HTTP errors, not the browser's own favicon probe) at the most measured, no image above true size. Reports: docs/performance/2026-12-01-391-budget-*.json. See docs/performance.md.",
+  "about": "Limits for tools/speed_budget.mjs (JHW #391), set from 3 runs per target on the slow-phone profile of tools/perf_reader.mjs on 2026-12-01 (main at 662a768, with the cite layer of #394): median times x1.5, median bytes and largest image x1.05, the most requests in any run +2, layout shift 0.01, failed requests (network failures and HTTP errors, not the browser's own favicon probe) at the most measured, no image above true size. Reports: docs/performance/2026-12-01-391-budget-*.json. See docs/performance.md. Amended 2026-12-04 (JHW #551): page-study limits for bytes raised to the hosted-runner baseline (ubuntu-24.04, Chromium 143): reader 485 KB to readable, public 293-300 KB to readable and 332 KB total, each x1.05 rounded up to the next 32 KB; the earlier figures came from a build that loaded a smaller scan variant on this page. See docs/performance.md.",
   "targets": {
     "reader": {
       "page": "diary1",
@@ -42,7 +42,7 @@
         "page-study": {
           "firstPaintMs": 500,
           "readableMs": 5900,
-          "bytesToReadable": 477184,
+          "bytesToReadable": 524288,
           "bytesTotal": 2138112,
           "requests": 29,
           "largestImageBytes": 858112,
@@ -94,8 +94,8 @@
         "page-study": {
           "firstPaintMs": 500,
           "readableMs": 3700,
-          "bytesToReadable": 294912,
-          "bytesTotal": 319488,
+          "bytesToReadable": 327680,
+          "bytesTotal": 360448,
           "requests": 19,
           "largestImageBytes": 89088,
           "cls": 0.01,

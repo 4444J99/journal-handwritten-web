@@ -58,6 +58,9 @@ jobs:
       - name: Install the playwright package the browser tests import
         run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only node-tests
+      - name: Print the v4 verifier output when node-tests fails
+        if: failure()
+        run: node --test tests/test_verify_site_v4.mjs 2>&1 | head -150
 
   studio-cf-py:
     runs-on: ubuntu-24.04
