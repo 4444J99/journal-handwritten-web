@@ -25,22 +25,40 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
     def check_use(name: str, location: str, use: str) -> None:
         if use.startswith("./"):
             return
+        if use.startswith("docker://"):
+            image = use[len("docker://"):]
+            tagged = re.fullmatch(r"[^@\s]+@sha256:[0-9a-fA-F]{64}", image) or re.fullmatch(
+                r"(?:[^/:@\s]+(?::\d+)?/)*[^/:@\s]+:[\w][\w.-]*", image
+            )
+            if not tagged:
+                errors.append(f"{name}: {location} is not pinned to a tag or digest: {use}")
+            return
         ref = use.rsplit("@", 1)[1] if "@" in use else ""
         pinned = re.fullmatch(r"[0-9a-fA-F]{40}", ref) or re.fullmatch(r"v\d+(?:[.][\w.-]+)*", ref)
         if not pinned:
             errors.append(f"{name}: {location} is not pinned to a version tag or SHA: {use}")
 
     def matrix_runner_values(job: dict, runner: str) -> list[str]:
-        match = re.fullmatch(r"\$\{\{\s*matrix\.([\w-]+)\s*}}", runner)
+        match = re.fullmatch(r"\$\{\{\s*matrix\.([\w-]+(?:\.[\w-]+)*)\s*}}", runner)
         if not match:
             return []
-        key = match.group(1)
+        path = match.group(1).split(".")
         matrix = job.get("strategy", {}).get("matrix", {})
-        values = matrix.get(key, []) if isinstance(matrix, dict) else []
-        if isinstance(values, str):
-            values = [values]
-        include = matrix.get("include", []) if isinstance(matrix, dict) else []
-        return [*values, *(entry[key] for entry in include if isinstance(entry, dict) and key in entry)]
+        if not isinstance(matrix, dict):
+            return []
+
+        def walk(value, keys):
+            if not keys and isinstance(value, str):
+                return [value]
+            if isinstance(value, list):
+                return [found for item in value for found in walk(item, keys)]
+            if isinstance(value, dict) and keys[0] in value:
+                return walk(value[keys[0]], keys[1:])
+            return []
+
+        include = matrix.get("include", [])
+        entries = include if isinstance(include, list) else []
+        return [*walk(matrix.get(path[0], []), path[1:]), *(v for e in entries for v in walk(e.get(path[0]) if isinstance(e, dict) else None, path[1:]))]
 
     def job_runner_values(job: dict) -> list[str]:
         runners = job.get("runs-on", [])
@@ -70,7 +88,7 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
                 action = step.get("uses")
                 if action:
                     check_use(name, f"job {job_name} step {step_number} action", action)
-        versions = set(re.findall(r"\bplaywright@([\w.-]+)", text))
+        versions = set(re.findall(r"(?<![\w@/.-])playwright@([\w.-]+)", text))
         if versions:
             playwright_versions[name] = versions
 
@@ -133,6 +151,30 @@ class WorkflowPins(unittest.TestCase):
             "A>=1\nB>=2\n",
         )
         self.assertTrue(any("moving runner: ubuntu-latest" in error for error in errors), errors)
+
+    def test_fixture_resolves_nested_matrix_runner(self):
+        for os_name, rejected in (("ubuntu-latest", True), ("ubuntu-24.04", False)):
+            with self.subTest(os=os_name):
+                files = self.fixture(runner="${{ matrix.target.os }}")
+                files["suites.yml"] = files["suites.yml"].replace(
+                    "    runs-on: ${{ matrix.target.os }}\n",
+                    f"    strategy:\n      matrix:\n        target:\n          - os: {os_name}\n"
+                    "    runs-on: ${{ matrix.target.os }}\n",
+                )
+                errors = workflow_errors(files, "A>=1\nB>=2\n")
+                self.assertEqual(any("moving runner" in error for error in errors), rejected, errors)
+
+    def test_fixture_docker_action_references(self):
+        for action, rejected in (("docker://alpine:3.8", True), ("docker://alpine", False)):
+            with self.subTest(action=action):
+                errors = workflow_errors(self.fixture(action=action), "A>=1\nB>=2\n")
+                self.assertEqual(any("not pinned" in error for error in errors), not rejected, errors)
+
+    def test_fixture_ignores_scoped_playwright_packages(self):
+        files = self.fixture()
+        files["suites.yml"] += "      - run: npm install --no-save @axe-core/playwright@4.10.0\n"
+        errors = workflow_errors(files, "A>=1\nB>=2\n")
+        self.assertFalse(any("Playwright versions differ" in error for error in errors), errors)
 
     def test_fixture_rejects_playwright_version_drift(self):
         errors = workflow_errors(self.fixture(playwright="1.56.0"), "A>=1\nB>=2\n")
