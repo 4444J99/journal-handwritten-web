@@ -190,13 +190,13 @@ class Records(unittest.TestCase):
 
     def test_angle_bracket_destination_in_readme_row(self):
         tree(self.root)
-        write(self.root, "docs/chats/README.md", "# Chat log\n\n| 2026-01-02 | [Alpha](<2026-01-02-alpha.md>) | ok |\n")
+        write(self.root, "docs/chats/README.md", "# Chat log\n\n| Date | Chat | Status |\n|---|---|---|\n| 2026-01-02 | [Alpha](<2026-01-02-alpha.md>) | ok |\n")
         self.assertEqual(check(self.root), [])
 
     def test_reference_style_link_in_readme_row(self):
         tree(self.root)
         write(self.root, "docs/chats/README.md",
-              "# Chat log\n\n| 2026-01-02 | [Alpha][a] | ok |\n\n[a]: 2026-01-02-alpha.md\n")
+              "# Chat log\n\n| Date | Chat | Status |\n|---|---|---|\n| 2026-01-02 | [Alpha][a] | ok |\n\n[a]: 2026-01-02-alpha.md\n")
         self.assertEqual(check(self.root), [])
 
     def test_table_without_leading_pipe(self):
@@ -207,10 +207,10 @@ class Records(unittest.TestCase):
 
     def test_row_destination_with_query_or_dotdot_is_normalized(self):
         tree(self.root)
-        write(self.root, "docs/chats/README.md", "# Chat log\n\n| 2026-01-02 | [Alpha](2026-01-02-alpha.md?raw=1) | ok |\n")
+        write(self.root, "docs/chats/README.md", "# Chat log\n\n| Date | Chat | Status |\n|---|---|---|\n| 2026-01-02 | [Alpha](2026-01-02-alpha.md?raw=1) | ok |\n")
         self.assertEqual(check(self.root), [])
         write(self.root, "docs/chats/README.md",
-              "# Chat log\n\n| 2026-01-02 | [Alpha](../../docs/chats/2026-01-02-alpha.md) | ok |\n")
+              "# Chat log\n\n| Date | Chat | Status |\n|---|---|---|\n| 2026-01-02 | [Alpha](../../docs/chats/2026-01-02-alpha.md) | ok |\n")
         self.assertEqual(check(self.root), [])
 
     def test_non_markdown_file_among_records_is_reported(self):
@@ -239,6 +239,77 @@ class Records(unittest.TestCase):
         write(self.root, "docs/chats/PROCESS.md", "# Process\n")
         write(self.root, "docs/chats/PROMPTS.md", "# Prompts\n")
         self.assertEqual(check(self.root), [])
+
+
+class ReviewRegressions(unittest.TestCase):
+    """One case per Codex / CodeRabbit finding on PR #510 (rounds 3 onward)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        tree(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def readme(self, body):
+        write(self.root, "README.md", body)
+        return check(self.root)
+
+    def broken(self, body):
+        return [p for p in self.readme(body) if "broken" in p]
+
+    def test_comment_marker_in_inline_code_opens_no_comment(self):
+        self.assertTrue(self.broken("Use `<!--` to open a comment.\n\n[x](missing.md)\n"))
+
+    def test_fence_in_comment_opens_no_code_block(self):
+        self.assertTrue(self.broken("<!--\n```\n-->\n\n[x](missing.md)\n"))
+
+    def test_fence_with_backtick_info_string_is_not_a_fence(self):
+        self.assertTrue(self.broken("```token``` text\n\n[x](missing.md)\n"))
+
+    def test_fence_inside_blockquote_is_code(self):
+        self.assertEqual(self.broken("> ~~~markdown\n> [example](missing.md)\n> ~~~\n"), [])
+
+    def test_escaped_opening_bracket_is_not_a_link(self):
+        self.assertEqual(self.broken("\\[example](missing.md)\n"), [])
+        self.assertTrue(self.broken("\\\\[example](missing.md)\n"))
+
+    def test_heading_character_reference_decoded_for_slug(self):
+        self.assertEqual(self.readme("# Caf&eacute;\n\n[go](#caf%C3%A9)\n"), [])
+
+    def test_footnote_definition_is_not_a_link(self):
+        self.assertEqual(self.readme("A statement.[^1]\n\n[^1]: Supporting evidence.\n"), [])
+
+    def test_reference_definition_destination_on_next_line(self):
+        self.assertTrue(self.broken("[guide][g]\n\n[g]:\n  missing.md\n"))
+
+    def test_first_reference_definition_wins(self):
+        self.assertEqual(docs_links.reference_defs("[a]: alpha.md\n\n[a]: beta.md\n"), {"a": "alpha.md"})
+
+    def test_commented_heading_is_not_an_anchor(self):
+        self.assertTrue(self.broken("<!--\n## Hidden\n-->\n\n[x](#hidden)\n"))
+
+    def test_explicit_anchor_in_fence_or_comment_does_not_count(self):
+        self.assertTrue(self.broken('```\n<a id="ghost"></a>\n```\n\n[x](#ghost)\n'))
+        self.assertTrue(self.broken('<!-- <a id="ghost"></a> -->\n\n[x](#ghost)\n'))
+
+    def test_character_reference_in_destination(self):
+        write(self.root, "docs/a&b.md", "# A\n")
+        self.assertEqual(self.readme("[x](docs/a&amp;b.md)\n"), [])
+
+    def test_row_needs_a_table(self):
+        write(self.root, "docs/chats/README.md", "# Chat log\n\n| [Alpha](2026-01-02-alpha.md) |\n")
+        self.assertTrue([p for p in check(self.root) if "no row" in p])
+
+    def test_table_inside_comment_is_not_a_row(self):
+        write(self.root, "docs/chats/README.md", "# Chat log\n\n<!--\n" + README_ROW.format(name="2026-01-02-alpha") + "-->\n")
+        self.assertTrue([p for p in check(self.root) if "no row" in p])
+
+    def test_commented_section_does_not_count(self):
+        record = GOOD_RECORD.replace("## Status\n\n- z\n", "<!--\n## Status\nTODO\n-->\n")
+        write(self.root, "docs/chats/2026-01-02-alpha.md", record)
+        self.assertTrue([p for p in check(self.root) if "missing section" in p and "Status" in p])
 
 
 class Allowlist(unittest.TestCase):

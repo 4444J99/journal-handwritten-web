@@ -23,12 +23,14 @@ Legitimate exceptions live in tools/docs_links_allow.txt, one per line, each wit
 
     <kind> | <file> | <detail> | <reason>
 
-kind is `link` (detail = the link target exactly as written), `row`, `section` (detail = the
+kind is `link` (detail = the link target as the checker reads it: written without the `<>` wrapper,
+character references such as `&amp;` decoded), `row`, `section` (detail = the
 section name) or `name` (detail = `-`). `#` starts a comment line. An allowlist entry that no
 longer matches anything is itself reported, so the list cannot rot.
 """
 import argparse
 import datetime
+import html
 import re
 import sys
 from urllib.parse import unquote
@@ -41,15 +43,13 @@ NOT_RECORDS = {"README.md", "PROCESS.md", "PROMPTS.md"}
 REQUIRED_SECTIONS = ("Produced", "Author decisions", "Plan / next steps", "Status")
 RECORD_NAME = re.compile(r"^(\d{4})-(\d{2})-(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 
-FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
-LIST_FENCE = re.compile(r"^\s*(```+|~~~+)")  # inside a list item the fence may sit deeper
 INLINE_CODE = re.compile(r"(`+)(?:(?!\1)(?!\n[ \t]*\n).)+?\1", re.S)
+FENCE_LINE = re.compile(r"^([ \t]*)((?:>[ \t]*)*)(`{3,}|~{3,})(.*)$")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
-INLINE_LINK = re.compile(r"!?\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
-REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
-CODE_OR_COMMENT = re.compile(INLINE_CODE.pattern + r"|<!--.*?(?:-->|\Z)", re.S)
+INLINE_LINK = re.compile(r"(?:(?<!(?<!\\)\\)!)?(?<!(?<!\\)\\)\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\([^()\s]*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
+REF_DEF = re.compile(r"^ {0,3}\[(?!\^)((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|[^\s<]\S*)", re.M)
 TABLE_DELIM = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 LIST_ITEM = re.compile(r"^\s{0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -68,33 +68,88 @@ def rel(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def body_lines(text: str):
-    """(line number, line) outside fenced code blocks.
+def blank(buf, start: int, end: int):
+    for k in range(start, end):
+        if buf[k] != "\n":
+            buf[k] = " "
 
-    A fence closes only on the same character, at least as long as the opening one, with
-    nothing but whitespace after it (CommonMark), so a short fence inside a longer one stays code.
+
+def mask(text: str, inline: bool = False) -> str:
+    """The text with what is not rendered Markdown blanked out, newlines kept so line numbers hold.
+
+    Blanked: fenced code blocks (also inside block quotes and list items; a fence closes only on the
+    same character, at least as long as the opening one, with nothing after it, and a backtick fence's
+    info string has no backtick) and HTML comments. With `inline`, inline code spans are blanked too.
+    Everything is decided in one left-to-right scan, so whichever construct starts first wins: a
+    `<!--` inside inline code opens no comment, and a fence inside a comment opens no code block.
     """
-    fence = None  # (character, length) of the open fence
+    buf = list(text)
+    n = len(text)
+    i = 0
     in_list = False
-    for n, line in enumerate(text.splitlines(), 1):
-        m = (LIST_FENCE if in_list or fence else FENCE).match(line)
-        if fence is None:
-            if m:
-                fence = (m.group(1)[0], len(m.group(1)))
+    while i < n:
+        if i == 0 or text[i - 1] == "\n":
+            eol = text.find("\n", i)
+            eol = n if eol < 0 else eol
+            line = text[i:eol]
+            m = FENCE_LINE.match(line)
+            if m and (len(m.group(1)) < 4 or m.group(2) or in_list) and not (m.group(3)[0] == "`" and "`" in m.group(4)):
+                char, length = m.group(3)[0], len(m.group(3))
+                j = eol
+                while True:
+                    nxt = text.find("\n", j + 1)
+                    nxt = n if nxt < 0 else nxt
+                    if j >= n:
+                        break
+                    close = FENCE_LINE.match(text[j + 1:nxt])
+                    j = nxt
+                    if (close and close.group(3)[0] == char and len(close.group(3)) >= length
+                            and not close.group(4).strip()):
+                        break
+                blank(buf, i, min(j, n))
+                i = min(j, n)
                 continue
             if line.strip():
                 if not line.startswith((" ", "\t")):
                     in_list = bool(LIST_ITEM.match(line))
                 elif LIST_ITEM.match(line):
                     in_list = True
-            yield n, line
-        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not line.strip().strip(fence[0]):
-            fence = None
+        c = text[i]
+        if c == "\\":
+            i += 2
+        elif c == "`":
+            k = i
+            while k < n and text[k] == "`":
+                k += 1
+            run = k - i
+            end = re.compile(r"(?<!`)`{%d}(?!`)" % run)
+            stop = re.search(r"\n[ \t]*\n", text[k:])
+            limit = n if not stop else k + stop.start()
+            close = end.search(text, k, limit)
+            if close:
+                if inline:
+                    blank(buf, i, close.end())
+                i = close.end()
+            else:
+                i = k
+        elif text.startswith("<!--", i):
+            close = text.find("-->", i + 4)
+            end = n if close < 0 else close + 3
+            blank(buf, i, end)
+            i = end
+        else:
+            i += 1
+    return "".join(buf)
+
+
+def body_lines(text: str):
+    """(line number, line) of the text with fenced code blocks and HTML comments blanked."""
+    return enumerate(mask(text).split("\n"), 1)
 
 
 def slugify(heading: str) -> str:
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading)  # link text only
-    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
     text = text.replace("`", "").replace("*", "")
     text = re.sub(r"(?<!\w)_+|_+(?!\w)", "", text)  # emphasis delimiters, not underscores inside words
     text = text.strip().lower()
@@ -126,14 +181,15 @@ def anchors(text: str) -> set:
             candidate = f"{slug}-{k}"
         seen[slug] = k + 1
         found.add(candidate)
-    for m in re.finditer(r"<a\s+(?:[^>]*\s)?(?:name|id)=[\"']([^\"']+)[\"']", text):
+    for m in re.finditer(r"<a\s+(?:[^>]*\s)?(?:name|id)=[\"']([^\"']+)[\"']", mask(text, inline=True)):
         found.add(m.group(1))
     return found
 
 
 def unwrap(target: str) -> str:
     target = target.strip()
-    return target[1:-1].strip() if target.startswith("<") and target.endswith(">") else target
+    target = target[1:-1].strip() if target.startswith("<") and target.endswith(">") else target
+    return html.unescape(target)
 
 
 def indented_code_free(lines: dict, last: int) -> str:
@@ -159,10 +215,6 @@ def indented_code_free(lines: dict, last: int) -> str:
     return "\n".join(out)
 
 
-def blank_keep_newlines(m) -> str:
-    return re.sub(r"[^\n]", " ", m.group(0))
-
-
 def inline_links(text: str, base: int = 1):
     """(line, target) of inline links and images, including images nested in a link's text."""
     for m in INLINE_LINK.finditer(text):
@@ -175,20 +227,19 @@ def extract_links(text: str):
 
     Fenced and indented code blocks, HTML comments and inline code are not links.
     """
-    kept = dict(body_lines(text))
-    last = max(kept, default=0)
-    joined = indented_code_free(kept, last)
-    joined = CODE_OR_COMMENT.sub(blank_keep_newlines, joined)  # whichever starts first wins
-    for n, line in enumerate(joined.split("\n"), 1):
-        m = REF_DEF.match(line)
-        if m:
-            yield n, unwrap(m.group(1))
+    kept = dict(enumerate(mask(text, inline=True).split("\n"), 1))
+    joined = indented_code_free(kept, max(kept, default=0))
+    for m in REF_DEF.finditer(joined):
+        yield joined.count("\n", 0, m.start(2)) + 1, unwrap(m.group(2))
     yield from inline_links(joined)
 
 
 def reference_defs(text: str) -> dict:
-    return {" ".join(m.group(1).lower().split()): unwrap(m.group(2))
-            for _, line in body_lines(text) for m in [re.match(r"^\s{0,3}\[([^\]]+)\]:\s*(<[^>]*>|\S+)", line)] if m}
+    """label -> destination; the first definition of a label wins."""
+    defs = {}
+    for m in REF_DEF.finditer(mask(text)):
+        defs.setdefault(" ".join(m.group(1).lower().split()), unwrap(m.group(2)))
+    return defs
 
 
 def load_allowlist(root: Path):
@@ -294,8 +345,6 @@ def table_row_lines(lines):
                 j += 1
             i = j
             continue
-        if line.lstrip().startswith("|"):
-            rows.append(lines[i])
         i += 1
     return rows
 
@@ -310,10 +359,10 @@ def readme_rows(root: Path):
     targets = set()
     if not readme.is_file():
         return targets
-    text = readme.read_text(encoding="utf-8")
+    text = mask(readme.read_text(encoding="utf-8"))
     defs = reference_defs(text)
     chats = (root / CHATS).resolve()
-    for _, line in table_row_lines(list(body_lines(text))):
+    for _, line in table_row_lines(list(enumerate(text.split("\n"), 1))):
         found = [t for _, t in extract_links(line)]
         for m in REF_USE.finditer(INLINE_CODE.sub("", line)):
             label = " ".join((m.group(2) or m.group(1)).lower().split()) if m.group(2) != "" else " ".join(m.group(1).lower().split())
