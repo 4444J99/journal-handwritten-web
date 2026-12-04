@@ -99,6 +99,13 @@ class ReleaseDay(unittest.TestCase):
         summary = p.stdout.split("\nsummary\n", 1)[1]
         self.assertRegex(summary, r"slated today   [12]\n")
         self.assertIn(str(self.posts / DAY), summary)
+        # the runway (#520): reported in step 6 and in the summary, and the run still writes nothing
+        self.assertRegex(summary, r"runway         \d+ ready, \d+/\d+/\d+ days at 1/2/3 a day")
+        self.assertIn("\n6 queue runway\n", p.stdout)
+
+    def test_without_an_export_the_runway_is_not_computed(self):
+        p = self.run_day()
+        self.assertIn("runway         not computed (no Studio export: run with --db)", p.stdout)
 
     # ------------------------------------------------------------------ --write
 
