@@ -169,15 +169,18 @@ def build(text, rows):
     return head + render(rows) + tail
 
 
-def check(text, rows, hand_sha=HAND_SHA256):
-    """Problems: subjects missing from the generated entries, and an altered hand-written tail."""
+def check(text, rows, hand_sha=HAND_SHA256, lag=0):
+    """Problems: subjects missing from the generated entries, and an altered hand-written tail.
+
+    The `lag` newest merged subjects may be missing: a merge adds its own subject after the
+    changelog it merged, so the newest few cannot be there yet."""
     problems = []
     head, tail = split(text)
     if hashlib.sha256(tail.encode()).hexdigest() != hand_sha:
         problems.append(f"the hand-written sections from `{HAND_HEADING}` on have changed")
     block = text[len(head):len(text) - len(tail)]
     have = {m.group(1) for m in map(ENTRY.match, block.splitlines()) if m}
-    for _, subject in rows:
+    for _, subject in rows[lag:]:
         if subject not in have:
             problems.append(f"missing: {subject}")
     return problems
@@ -188,6 +191,8 @@ def main(argv=None):
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--write", action="store_true", help="rewrite the generated part of CHANGELOG.md")
     g.add_argument("--check", action="store_true", help="exit 1 if CHANGELOG.md lacks a merged subject")
+    ap.add_argument("--lag", type=int, default=0, metavar="N",
+                    help="with --check: tolerate a missing subject among the N newest merges (default 0)")
     ap.add_argument("--root", default=str(ROOT), help="repository (default: this one)")
     ap.add_argument("--ref", help="history to read (default origin/main, else main, else HEAD)")
     ap.add_argument("--base", default=BASE_COMMIT, help=argparse.SUPPRESS)
@@ -203,7 +208,7 @@ def main(argv=None):
         rows = merged(root, ref, a.base)
         text = path.read_text()
         if a.check:
-            problems = check(text, rows, a.hand_sha256)
+            problems = check(text, rows, a.hand_sha256, a.lag)
             for p in problems:
                 print(p)
             print(f"changelog: {len(rows)} merged subjects through {ref}; "

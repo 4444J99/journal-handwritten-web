@@ -153,14 +153,22 @@ class ChangelogTest(unittest.TestCase):
         with Quiet():
             self.assertEqual(changelog.main(["--root", str(self.repo.path), "--ref", "main", "--base", "0" * 40]), 2)
 
-    def test_ci_local_reports_a_stale_changelog_as_a_warning_only(self):
-        # A root without tools/changelog.py gives no note.
-        self.assertIsNone(ci_local.changelog_warning(self.repo.path, sys.executable, dict(os.environ)))
-        # With the tool present and a changelog that cannot pass, the result is a note, not a failed suite.
+    def test_lag_tolerates_only_the_newest_missing_subjects(self):
+        rows = [(None, "newest (#3)"), (None, "middle (#2)"), (None, "oldest (#1)")]
+        sha = changelog.hashlib.sha256(changelog.split(TITLE + HAND)[1].encode()).hexdigest()
+        text = TITLE + HAND
+        self.assertEqual(len(changelog.check(text, rows, sha)), 3)
+        self.assertEqual(changelog.check(text, rows, sha, lag=2), ["missing: oldest (#1)"])
+
+    def test_ci_local_fails_on_a_stale_changelog_and_only_notes_a_refusal(self):
+        # A root without tools/changelog.py gives no note and no failure.
+        self.assertEqual(ci_local.changelog_status(self.repo.path, sys.executable, dict(os.environ)), (False, None))
         (self.repo.path / "tools").mkdir()
         (self.repo.path / "tools" / "changelog.py").write_text((ROOT / "tools" / "changelog.py").read_text())
-        note = ci_local.changelog_warning(self.repo.path, sys.executable, dict(os.environ))
-        self.assertTrue(note.startswith("warning (not a failure): changelog --check exit"), note)
+        # The default base is not in this temporary history: the tool refuses (exit 2): a note, not a failure.
+        failed, note = ci_local.changelog_status(self.repo.path, sys.executable, dict(os.environ))
+        self.assertFalse(failed)
+        self.assertTrue(note.startswith("warning (not a failure): changelog --check exit 2"), note)
         self.assertNotIn("changelog", ci_local.SUITES)
 
 
