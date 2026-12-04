@@ -36,6 +36,12 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/redirect":
             self.send_response(301)
             self.send_header("Location", "/ok")
+        elif self.path == "/redirect-missing":
+            self.send_response(301)
+            self.send_header("Location", "/missing")
+        elif self.path == "/redirect-disconnect":
+            self.send_response(308)
+            self.send_header("Location", "/disconnect")
         elif self.path == "/slow":
             time.sleep(0.15)
             self.send_response(200)
@@ -150,6 +156,18 @@ class ExternalLinksTest(unittest.TestCase):
         self.assertEqual(failure["url"], urls[0])
         self.assertEqual(failure["kind"], "network")
         self.assertEqual(failure["error"], "RemoteDisconnected")
+
+    def test_permanent_redirect_is_kept_when_destination_fails(self):
+        for source, destination, kind in (("/redirect-missing", "/missing", "http"),
+                                          ("/redirect-disconnect", "/disconnect", "network")):
+            result = external_links.check_url(self.base + source, 1, 0)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["kind"], kind)
+            self.assertTrue(result["permanent_redirect_destination"].endswith(destination))
+            self.assertIn(result["permanent_redirect_status"], (301, 308))
+        direct = external_links.check_url(self.base + "/disconnect", 1, 0)
+        self.assertEqual(direct["kind"], "network")
+        self.assertNotIn("permanent_redirect_status", direct)
 
 
 if __name__ == "__main__":

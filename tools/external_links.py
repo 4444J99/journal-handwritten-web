@@ -104,6 +104,14 @@ def load_ignore(path: Path) -> set[str]:
     return {x["url"] for x in data}
 
 
+def with_redirect(result: dict, redirects: RedirectRecorder) -> dict:
+    """Keep a recorded 301/308 on a failed result so the failure still names the moved source."""
+    if redirects.permanent:
+        code, destination = redirects.permanent[0]
+        result.update({"permanent_redirect_status": code, "permanent_redirect_destination": destination})
+    return result
+
+
 def request_once(url: str, method: str, timeout: float, limiter: HostLimiter | None = None) -> dict:
     redirects = RedirectRecorder()
     limiter = limiter or HostLimiter(0)
@@ -125,12 +133,12 @@ def request_once(url: str, method: str, timeout: float, limiter: HostLimiter | N
     except urllib.error.HTTPError as exc:
         status = exc.code
         exc.close()
-        return {"ok": False, "kind": "http", "status": status}
+        return with_redirect({"ok": False, "kind": "http", "status": status}, redirects)
     except (urllib.error.URLError, http.client.HTTPException, ConnectionError,
             TimeoutError, socket.timeout) as exc:
         reason = getattr(exc, "reason", exc)
         kind = "timeout" if isinstance(reason, (TimeoutError, socket.timeout)) or "timed out" in str(reason).lower() else "network"
-        return {"ok": False, "kind": kind, "error": type(reason).__name__}
+        return with_redirect({"ok": False, "kind": kind, "error": type(reason).__name__}, redirects)
 
 
 def check_url(url: str, timeout: float, request_delay: float = 1.0,
