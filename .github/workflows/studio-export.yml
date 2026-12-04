@@ -28,13 +28,13 @@ jobs:
           else
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.secrets.outputs.present == 'true'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.secrets.outputs.present == 'true'
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         if: steps.secrets.outputs.present == 'true'
         with:
           node-version: "22"
@@ -63,7 +63,7 @@ jobs:
           diff -r "$RUNNER_TEMP/studio-export/export" "$RUNNER_TEMP/restored"
       - name: Upload the export (private workflow artifact)
         if: steps.secrets.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: studio-export
           path: ${{ runner.temp }}/studio-export
