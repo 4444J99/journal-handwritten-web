@@ -1,5 +1,5 @@
 # Versions used to produce the approved shell and lossless tiles.
 Pillow==13.0.0
-fonttools==4.68.0
+fonttools==4.69.1
 brotli==1.2.1
-Markdown==3.11
+Markdown==3.11.4
