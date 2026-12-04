@@ -37,11 +37,11 @@ class CheckWorkflows(unittest.TestCase):
         self.assertIn("issues.create", text)
         self.assertIn("group: external-links", text)
         self.assertIn("cancel-in-progress: false", text)
-        self.assertIn("actions/cache/restore@v4", text)
-        self.assertIn("actions/cache/save@v4", text)
+        self.assertIn("actions/cache/restore@v6", text)
+        self.assertIn("actions/cache/save@v6", text)
         self.assertIn("failure.kind === 'permanent_redirect' && failure.destination", text)
         self.assertIn("moved to ${failure.destination}", text)
-        self.assertLess(text.index("actions/cache/save@v4"),
+        self.assertLess(text.index("actions/cache/save@v6"),
                         text.index("Return the link-check result"))
 
 
