@@ -118,6 +118,26 @@ def count_unittest(out):
     return int(m.group(1)) if m else None
 
 
+def failed_tests(out, limit=30):
+    """Names of the failing tests: TAP `not ok N - name` lines (node) and unittest FAIL:/ERROR: lines,
+    each followed by the first `error:` line of its TAP diagnostic block when there is one."""
+    names, lines = [], out.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r"\s*not ok \d+ - (.*)", line) or re.match(r"((?:FAIL|ERROR): .*)", line)
+        if not m or any(n[0] == m.group(1) for n in names):
+            continue
+        reason = ""
+        for nxt in lines[i + 1:i + 40]:
+            if re.match(r"\s*(not )?ok \d+ - ", nxt):
+                break
+            e = re.match(r"\s*error: (.*)", nxt)
+            if e:
+                reason = e.group(1).strip()[:300]
+                break
+        names.append((m.group(1), reason))
+    return [f"failed: {n}" + (f" -- {r}" if r else "") for n, r in names[:limit]]
+
+
 def count_node(out):
     ok = re.search(r"(?:%s|#)\s+pass\s+(\d+)" % INFO, out)
     bad = re.search(r"(?:%s|#)\s+fail\s+(\d+)" % INFO, out)
@@ -312,6 +332,7 @@ def main():
             detail += f", {skipped} skipped"
         results.append({"suite": name, "ok": code == 0, "exit": code, "seconds": round(secs, 1), "detail": detail,
                         "skipped": skipped, "skip_reasons": skip_reasons(out, counter),
+                        "failed": failed_tests(out) if code else [],
                         "tail": out.strip().splitlines()[-12:] if code else []})
 
     if not results:
@@ -325,6 +346,8 @@ def main():
     print(f"local-ci  {branch}@{sha[:8]}  root={root}  tree={'dirty' if dirty else 'clean'}")
     for r in results:
         print(f"  {'PASS' if r['ok'] else 'FAIL'}  {r['suite']:<15} {r['detail']:<28} {r['seconds']:>6.1f}s")
+        for line in r["failed"]:
+            print("        " + line)
         for line in r["tail"]:
             print("        " + line)
     total_skipped = sum(r["skipped"] for r in results)

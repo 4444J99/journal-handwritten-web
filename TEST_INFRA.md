@@ -104,18 +104,18 @@ Tier 1 (70), Tier 2 (68), Tier 3 (16), Tier 4 (8), Negative Controls (7):
 
 Pull requests run the suites of `tools/ci_local.py` as separate jobs, so a red job names
 its suite. The `check` workflow (`python3 tools/check.py`) is unchanged and stays the
-required check. Jobs run on `ubuntu-24.04`, not `ubuntu-latest`: Playwright 1.57 cannot install Chromium on 26.04. Each job runs `python3 tools/ci_local.py --only <suite>` on Python 3.12 and
+required check. Browser jobs also lift `kernel.apparmor_restrict_unprivileged_userns` so Chromium's sandbox starts. Jobs run on `ubuntu-24.04`, not `ubuntu-latest`: Playwright 1.57 cannot install Chromium on 26.04. Each job runs `python3 tools/ci_local.py --only <suite>` on Python 3.12 and
 Node 22 with a full-history checkout (the changelog check needs the base commit).
 
 | Job | What it runs | Extra setup |
 |---|---|---|
 | `py-tests` | `unittest discover` over `tests/` | pip packages from `requirements.txt` |
-| `node-tests` | `node --test` over `tests/*.mjs` except the two browser suites | Chromium via Playwright, `CHROME_BIN` (the reader tests launch Chrome) |
+| `node-tests` | `node --test` over `tests/*.mjs` except the two browser suites | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` (the reader tests launch Chrome) |
 | `studio-cf-py` | `unittest discover` over `studio-cf/tests/` | `wrangler` is not installed here, see below |
-| `studio-cf-node` | `node --test` over `studio-cf/tests/*.test.mjs` | `npm install -g wrangler`, Chromium via Playwright, `CHROME_BIN` (`browser-smoke`) |
+| `studio-cf-node` | `node --test` over `studio-cf/tests/*.test.mjs` | `npm install -g wrangler`, Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` (`browser-smoke`) |
 | `release-gate` | `tools/release_gate.py` | none |
-| `phone-viewports` | `tests/reader-phone-viewports.test.mjs` | Chromium via Playwright, `CHROME_BIN` |
-| `speed-budget` | `tests/speed-budget.test.mjs` | Chromium via Playwright, `CHROME_BIN` |
+| `phone-viewports` | `tests/reader-phone-viewports.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
+| `speed-budget` | `tests/speed-budget.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
 
 `check`, `public-guard` and `site-addresses` are not repeated: the first is the `check`
 workflow, and `tools/check.py` already covers the other two paths it shares.
@@ -128,6 +128,13 @@ Not run on the runner, and why:
 - WebKit-only node tests skip because only Chromium is installed.
 - `studio-cf-py` tests that need a local D1 runtime or wrangler skip with their reason; the
   `studio-cf-py` job does not install wrangler (the `studio-cf-node` job does).
+- Failing on the runner as of #503, not yet fixed (these two jobs are red on pull requests until someone decides):
+  - `speed-budget`: "the reader and the public site stay within the speed budget" is over on `page-study`
+    (reader bytes to readable 485 KB against a 466 KB limit; public bytes to readable 293 KB against 288 KB;
+    public bytes total 332 KB against 312 KB). The same test passes on the author's machine, so the byte counts
+    differ between the two builds; the cause is not yet traced. The budget file is the author's and was not changed.
+  - `node-tests`: "the v4 site verifier passes on site/ at desktop and phone sizes, light and dark" fails on the runner
+    (436 pass, 1 fail); the error text is not in the job log and was not traced.
 - `tests/e2e_witness/` needs the external TNDC and JHW targets and runs in its own `--self-check` mode.
 
 The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
