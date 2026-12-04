@@ -147,7 +147,11 @@ def check_url(url: str, timeout: float, request_delay: float = 1.0,
     head = request_once(url, "HEAD", timeout, limiter)
     if head["ok"] or head["kind"] == "permanent_redirect":
         return head
-    return request_once(url, "GET", timeout, limiter)
+    result = request_once(url, "GET", timeout, limiter)
+    if "permanent_redirect_status" not in result and "permanent_redirect_status" in head:
+        for key in ("permanent_redirect_status", "permanent_redirect_destination"):
+            result[key] = head[key]
+    return result
 
 
 def run(root: Path, cache_path: Path, max_age_hours: float, timeout: float,

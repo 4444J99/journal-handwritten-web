@@ -54,7 +54,10 @@ jobs:
             for (const [file, failures] of Object.entries(report.files || {})) {
               lines.push(`### ${file}`);
               for (const failure of failures) {
-                const detail = failure.status ? `${failure.kind} ${failure.status}` : failure.kind;
+                let detail = failure.status ? `${failure.kind} ${failure.status}` : failure.kind;
+                if (failure.permanent_redirect_status) {
+                  detail += ` (permanent redirect ${failure.permanent_redirect_status} to ${failure.permanent_redirect_destination})`;
+                }
                 lines.push(`- ${failure.url} — ${detail}`);
               }
               lines.push('');

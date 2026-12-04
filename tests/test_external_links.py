@@ -39,6 +39,11 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/redirect-missing":
             self.send_response(301)
             self.send_header("Location", "/missing")
+        elif self.path == "/head-redirects" and not body:
+            self.send_response(301)
+            self.send_header("Location", "/missing")
+        elif self.path == "/head-redirects":
+            self.send_response(404)
         elif self.path == "/redirect-disconnect":
             self.send_response(308)
             self.send_header("Location", "/disconnect")
@@ -165,6 +170,10 @@ class ExternalLinksTest(unittest.TestCase):
             self.assertEqual(result["kind"], kind)
             self.assertTrue(result["permanent_redirect_destination"].endswith(destination))
             self.assertIn(result["permanent_redirect_status"], (301, 308))
+        method_dependent = external_links.check_url(self.base + "/head-redirects", 1, 0)
+        self.assertEqual((method_dependent["kind"], method_dependent["status"]), ("http", 404))
+        self.assertEqual(method_dependent["permanent_redirect_status"], 301)
+        self.assertTrue(method_dependent["permanent_redirect_destination"].endswith("/missing"))
         direct = external_links.check_url(self.base + "/disconnect", 1, 0)
         self.assertEqual(direct["kind"], "network")
         self.assertNotIn("permanent_redirect_status", direct)
