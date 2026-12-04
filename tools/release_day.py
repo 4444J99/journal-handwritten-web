@@ -49,7 +49,8 @@ date), slated_today (id, page, dir), held (id, page, reason), failing (step, mes
 "step: message"), runway (the printed line, or null), check_py_write_needed, git_add (the printed `git add`
 list, in order), exit_code, and the day, pace and whether --write was given. PATH `-` writes the JSON to
 stdout and then the printed text goes to stderr instead; the printed text is otherwise unchanged. A usage
-error (exit 64 before the run starts) writes no JSON.
+error (exit 64 before the run starts) writes no JSON; a file that cannot be written after the run
+finished exits 64 with the run done (with --write, its files are written).
 
 Exit codes: 0 every step passed; 2 a step failed or the run had no Studio export (so nothing
 was slated); 64 usage.

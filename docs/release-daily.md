@@ -72,7 +72,10 @@ line is `step: message`), `runway` (the printed runway line, or null without `--
 `schemas/release-day-summary.schema.json`. `PATH` `-` writes the JSON to stdout and sends the printed
 text to stderr; otherwise the printed output is byte for byte what it is without `--json`.
 `exit_code` is 0 (every step passed) or 2 (a step failed, or no export so nothing was slated). A
-usage error (exit 64) happens before the run and writes no JSON. The file carries ids, pages, dates,
+usage error (a bad pace or day, a `--json` folder that does not exist) exits 64 before the run and
+writes no JSON. If the folder exists but the file cannot be written, the run has already finished
+(with `--write`, its files are written) and the run exits 64 afterwards, so 64 does not prove nothing
+changed: check `git status`. The file carries ids, pages, dates,
 paths and messages only, no poem text.
 Like the steps it runs, it posts nothing, edits no package, and never changes
 `release/public.json` or `exports/` or confirms a line. Tests: `tests/test_release_day.py`.
