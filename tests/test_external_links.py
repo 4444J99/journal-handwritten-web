@@ -11,6 +11,7 @@ from tools import external_links
 
 class Handler(BaseHTTPRequestHandler):
     hits = 0
+    requests = []
 
     def log_message(self, *_args):
         pass
@@ -23,6 +24,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _respond(self, body):
         type(self).hits += 1
+        type(self).requests.append((self.path, time.monotonic()))
+        if self.path == "/disconnect":
+            self.connection.shutdown(2)
+            self.connection.close()
+            return
         if self.path == "/ok":
             self.send_response(200)
         elif self.path == "/missing":
@@ -56,8 +62,10 @@ class ExternalLinksTest(unittest.TestCase):
         # by replacing the scheme immediately before urllib opens it.
         cls.real_request = external_links.request_once
 
-        def local_request(url, method, timeout):
-            return cls.real_request(url.replace("https://127.0.0.1", "http://127.0.0.1"), method, timeout)
+        def local_request(url, method, timeout, limiter=None):
+            return cls.real_request(
+                url.replace("https://127.0.0.1", "http://127.0.0.1"),
+                method, timeout, limiter)
 
         external_links.request_once = local_request
 
@@ -103,6 +111,45 @@ class ExternalLinksTest(unittest.TestCase):
         report = external_links.run(root, cache, 24, 1, delay=0, now=101)
         self.assertEqual(report["cache_hits"], 1)
         self.assertEqual(Handler.hits, hits)
+
+    def test_collect_preserves_balanced_parentheses_and_removes_markdown_delimiter(self):
+        temp, root = self.fixture([
+            "[source](https://example.org/Foo_(bar))",
+            "[ordinary](https://example.org/plain)",
+        ])
+        self.addCleanup(temp.cleanup)
+        citations = external_links.collect(root)
+        self.assertIn("https://example.org/Foo_(bar)", citations)
+        self.assertIn("https://example.org/plain", citations)
+
+    def test_limiter_applies_to_redirect_hops_and_get_fallback(self):
+        Handler.requests = []
+        delay = 0.04
+        redirect = self.base + "/redirect"
+        result = external_links.check_url(redirect, 1, delay)
+        self.assertEqual(result["kind"], "permanent_redirect")
+        redirect_requests = Handler.requests[-2:]
+        self.assertEqual([item[0] for item in redirect_requests], ["/redirect", "/ok"])
+        self.assertGreaterEqual(redirect_requests[1][1] - redirect_requests[0][1], delay * 0.8)
+
+        Handler.requests = []
+        result = external_links.check_url(self.base + "/head-fails", 1, delay)
+        self.assertTrue(result["ok"])
+        fallback_requests = Handler.requests[-2:]
+        self.assertEqual([item[0] for item in fallback_requests], ["/head-fails", "/head-fails"])
+        self.assertGreaterEqual(fallback_requests[1][1] - fallback_requests[0][1], delay * 0.8)
+
+    def test_remote_disconnect_is_reported_per_url_and_scan_continues(self):
+        urls = [self.base + "/disconnect", self.base + "/ok"]
+        temp, root = self.fixture(urls)
+        self.addCleanup(temp.cleanup)
+        report = external_links.run(root, root / "cache.json", 24, 1, delay=0)
+        self.assertEqual(report["checked"], 2)
+        self.assertEqual(report["failures"], 1)
+        failure = report["files"]["README.md"][0]
+        self.assertEqual(failure["url"], urls[0])
+        self.assertEqual(failure["kind"], "network")
+        self.assertEqual(failure["error"], "RemoteDisconnected")
 
 
 if __name__ == "__main__":

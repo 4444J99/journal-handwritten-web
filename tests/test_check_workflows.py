@@ -35,6 +35,12 @@ class CheckWorkflows(unittest.TestCase):
         self.assertIn("labels: ['links']", text)
         self.assertIn("issues.update", text)
         self.assertIn("issues.create", text)
+        self.assertIn("group: external-links", text)
+        self.assertIn("cancel-in-progress: false", text)
+        self.assertIn("actions/cache/restore@v4", text)
+        self.assertIn("actions/cache/save@v4", text)
+        self.assertLess(text.index("actions/cache/save@v4"),
+                        text.index("Return the link-check result"))
 
 
 if __name__ == "__main__":

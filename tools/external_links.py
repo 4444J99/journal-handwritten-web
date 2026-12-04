@@ -13,9 +13,11 @@ Exit codes: 0 all checked links pass; 1 an HTTP error, timeout or permanent redi
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
 import socket
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -25,7 +27,42 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 URL_RE = re.compile(r'https://[^\s<>"\'`]+')
-TRAILING = ").,;:!?]}"
+TRAILING = ".,;:!?]}"
+
+
+class HostLimiter:
+    def __init__(self, delay: float) -> None:
+        self.delay = delay
+        self.last_request: dict[str, float] = {}
+        self.lock = threading.Lock()
+
+    def wait(self, url: str) -> None:
+        host = urlsplit(url).netloc.lower()
+        with self.lock:
+            wait = self.delay - (time.monotonic() - self.last_request.get(host, 0))
+            if wait > 0:
+                time.sleep(wait)
+            self.last_request[host] = time.monotonic()
+
+
+class LimitedHTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, limiter: HostLimiter) -> None:
+        super().__init__()
+        self.limiter = limiter
+
+    def http_open(self, req):  # noqa: ANN001
+        self.limiter.wait(req.full_url)
+        return super().http_open(req)
+
+
+class LimitedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, limiter: HostLimiter) -> None:
+        super().__init__()
+        self.limiter = limiter
+
+    def https_open(self, req):  # noqa: ANN001
+        self.limiter.wait(req.full_url)
+        return super().https_open(req)
 
 
 class RedirectRecorder(urllib.request.HTTPRedirectHandler):
@@ -48,6 +85,8 @@ def collect(root: Path) -> dict[str, list[str]]:
         relative = path.relative_to(root).as_posix()
         for match in URL_RE.findall(path.read_text(encoding="utf-8")):
             url = match.rstrip(TRAILING)
+            while url.endswith(")") and url.count(")") > url.count("("):
+                url = url[:-1]
             if relative not in by_url[url]:
                 by_url[url].append(relative)
     return dict(sorted(by_url.items()))
@@ -65,9 +104,11 @@ def load_ignore(path: Path) -> set[str]:
     return {x["url"] for x in data}
 
 
-def request_once(url: str, method: str, timeout: float) -> dict:
+def request_once(url: str, method: str, timeout: float, limiter: HostLimiter | None = None) -> dict:
     redirects = RedirectRecorder()
-    opener = urllib.request.build_opener(redirects)
+    limiter = limiter or HostLimiter(0)
+    opener = urllib.request.build_opener(
+        redirects, LimitedHTTPHandler(limiter), LimitedHTTPSHandler(limiter))
     request = urllib.request.Request(url, method=method, headers={
         "User-Agent": "versforms-doc-link-check/1.0 (+https://github.com/4444J99/journal-handwritten-web)",
         "Accept": "text/html,application/xhtml+xml,*/*;q=0.1",
@@ -85,19 +126,20 @@ def request_once(url: str, method: str, timeout: float) -> dict:
         status = exc.code
         exc.close()
         return {"ok": False, "kind": "http", "status": status}
-    except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, ConnectionError,
+            TimeoutError, socket.timeout) as exc:
         reason = getattr(exc, "reason", exc)
         kind = "timeout" if isinstance(reason, (TimeoutError, socket.timeout)) or "timed out" in str(reason).lower() else "network"
         return {"ok": False, "kind": kind, "error": type(reason).__name__}
 
 
-def check_url(url: str, timeout: float, request_delay: float = 1.0) -> dict:
-    head = request_once(url, "HEAD", timeout)
+def check_url(url: str, timeout: float, request_delay: float = 1.0,
+              limiter: HostLimiter | None = None) -> dict:
+    limiter = limiter or HostLimiter(request_delay)
+    head = request_once(url, "HEAD", timeout, limiter)
     if head["ok"] or head["kind"] == "permanent_redirect":
         return head
-    if request_delay > 0:
-        time.sleep(request_delay)
-    return request_once(url, "GET", timeout)
+    return request_once(url, "GET", timeout, limiter)
 
 
 def run(root: Path, cache_path: Path, max_age_hours: float, timeout: float,
@@ -112,7 +154,7 @@ def run(root: Path, cache_path: Path, max_age_hours: float, timeout: float,
     except (OSError, json.JSONDecodeError):
         cache = {}
     results: dict[str, dict] = {}
-    last_request: dict[str, float] = {}
+    limiter = HostLimiter(delay)
     cache_hits = 0
     for url in citations:
         if url in ignored:
@@ -123,12 +165,7 @@ def run(root: Path, cache_path: Path, max_age_hours: float, timeout: float,
             results[url] = saved["result"]
             cache_hits += 1
             continue
-        host = urlsplit(url).netloc.lower()
-        wait = delay - (time.monotonic() - last_request.get(host, 0))
-        if wait > 0:
-            time.sleep(wait)
-        results[url] = check_url(url, timeout, delay)
-        last_request[host] = time.monotonic()
+        results[url] = check_url(url, timeout, delay, limiter)
         cache[url] = {"checked_at": now, "result": results[url]}
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(cache, indent=2, sort_keys=True) + "\n", encoding="utf-8")

@@ -9,9 +9,11 @@ weekly issue-reporting workflow.
   reasoned allowlist, checks with HEAD and GET fallback, rate limits by host, caches for 24 hours,
   and reports failures grouped by citing file.
 - `.github/workflows/external-links.yml`: weekly and manual checks that create or update one issue
-  labelled `links` with only failed URLs.
+  labelled `links` with failed URLs or a checker error when no report is available.
 - Loopback-only tests for success, HTTP failure, timeout, permanent redirect, allowlisting, HEAD
   fallback and caching; workflow assertions and test-infrastructure documentation.
+- Review follow-up: balanced-parenthesis URL collection, per-request host throttling, recoverable
+  protocol errors, serialized workflow runs, and cache saving before a failed result is returned.
 
 ## Author decisions
 

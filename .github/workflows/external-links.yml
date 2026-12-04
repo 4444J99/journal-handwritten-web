@@ -9,13 +9,17 @@ permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: external-links
+  cancel-in-progress: false
+
 jobs:
   external-links:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Restore link-check cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .cache/external-links.json
           key: external-links-${{ runner.os }}-${{ github.run_id }}
@@ -28,6 +32,12 @@ jobs:
           python3 tools/external_links.py --json-out external-links-report.json
           echo "status=$?" >> "$GITHUB_OUTPUT"
           exit 0
+      - name: Save link-check cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/external-links.json
+          key: external-links-${{ runner.os }}-${{ github.run_id }}
       - name: Open or update the link-failure issue
         if: ${{ !cancelled() && steps.check.outputs.status != '0' }}
         uses: actions/github-script@v7
