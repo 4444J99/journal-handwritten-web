@@ -9,6 +9,7 @@
   and runner lists) and checking both Playwright CLI and npm-package versions.
 - Followed the second review by checking reusable-workflow job references and resolving matrix
   runner values before applying the moving-runner rule.
+- Followed the third review by checking the labels in the mapping form of `runs-on`.
 
 ## Author decisions
 
@@ -20,5 +21,6 @@
 
 ## Status
 
-- Complete; review regressions cover quoted actions, reusable workflows, direct and matrix-selected
-  moving runners, and npm-package Playwright drift. Gate results are recorded in the pull request.
+- Complete; review regressions cover quoted actions, reusable workflows, direct, matrix-selected
+  and runner-group mapping moving runners, and npm-package Playwright drift. Gate results are
+  recorded in the pull request.

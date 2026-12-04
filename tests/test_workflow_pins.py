@@ -42,6 +42,14 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
         include = matrix.get("include", []) if isinstance(matrix, dict) else []
         return [*values, *(entry[key] for entry in include if isinstance(entry, dict) and key in entry)]
 
+    def job_runner_values(job: dict) -> list[str]:
+        runners = job.get("runs-on", [])
+        if isinstance(runners, dict):
+            runners = runners.get("labels", [])
+        if isinstance(runners, str):
+            runners = [runners]
+        return runners
+
     errors = []
     playwright_versions: dict[str, set[str]] = {}
     parsed = {}
@@ -51,10 +59,7 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
             reusable_workflow = job.get("uses")
             if reusable_workflow:
                 check_use(name, f"job {job_name} reusable workflow", reusable_workflow)
-            runners = job.get("runs-on", [])
-            if isinstance(runners, str):
-                runners = [runners]
-            for runner in runners:
+            for runner in job_runner_values(job):
                 resolved_runners = matrix_runner_values(job, runner) or [runner]
                 for resolved_runner in resolved_runners:
                     if resolved_runner.endswith("-latest"):
@@ -120,6 +125,13 @@ class WorkflowPins(unittest.TestCase):
             "    runs-on: ${{ matrix.os }}\n",
         )
         errors = workflow_errors(files, "A>=1\nB>=2\n")
+        self.assertTrue(any("moving runner: ubuntu-latest" in error for error in errors), errors)
+
+    def test_fixture_rejects_latest_runner_in_group_labels_mapping(self):
+        errors = workflow_errors(
+            self.fixture(runner="{group: hosted, labels: ubuntu-latest}"),
+            "A>=1\nB>=2\n",
+        )
         self.assertTrue(any("moving runner: ubuntu-latest" in error for error in errors), errors)
 
     def test_fixture_rejects_playwright_version_drift(self):

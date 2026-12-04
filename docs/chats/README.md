@@ -241,7 +241,7 @@ Conventions
 | 2026-12-04 | [CI: suites on pull requests](2026-12-04-ci-suites-on-pull-requests.md) | Issue #503: `.github/workflows/suites.yml` runs each `tools/ci_local.py` suite as its own job on pull requests; `check` unchanged; jobs and runner gaps in `TEST_INFRA.md`; workflow asserted by `tests/test_suites_workflow.py`. |
 | 2026-12-04 | [Queue runway](2026-12-04-queue-runway.md) | Issue #520: `tools/queue_runway.py` reports ready pages, days left at 1/2/3 a day, the first blocker and a LOW marker; `release_day.py` prints the runway line. |
 | 2026-12-04 | [Generated tools index](2026-12-04-tools-index.md) | Issue #500: `tools/tools_index.py` writes docs/tools.md from each tool's header; `check.py` fails when it is stale or a tool lacks a header. |
-| 2026-12-04 | [Dependabot and workflow pins](2026-12-04-dependabot-workflow-pins.md) | Issue #524: weekly grouped Dependabot updates for Actions and both Python requirement sets; fixed Ubuntu 24.04 runners; parsed-YAML action, reusable-workflow and direct/matrix runner checks plus Playwright CLI/package and pip synchronization regressions. |
+| 2026-12-04 | [Dependabot and workflow pins](2026-12-04-dependabot-workflow-pins.md) | Issue #524: weekly grouped Dependabot updates for Actions and both Python requirement sets; fixed Ubuntu 24.04 runners; parsed-YAML action, reusable-workflow and direct/matrix/mapping runner checks plus Playwright CLI/package and pip synchronization regressions. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
