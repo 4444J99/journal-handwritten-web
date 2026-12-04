@@ -4,14 +4,14 @@
 # stay pinned in studio-cf/requirements-build.txt and are used only by that build.
 # Node (>= 22) and wrangler on PATH are also needed for the node and studio-cf-node suites.
 Pillow>=11
-fonttools>=4.50
+fonttools>=4.69.1
 brotli>=1.1
-Markdown>=3.5
-PyYAML>=6.0
-numpy>=1.26
-rapidfuzz>=3.0
+Markdown>=3.11.4
+PyYAML>=6.0.4
+numpy>=2.5.5
+rapidfuzz>=3.14.6
 # Puzzle locks (tools/book_cipher.py lock/unlock, JHW #53): AES-256-GCM + PBKDF2.
-cryptography>=41
+cryptography>=50.0.2
 # Variorum AST enrichment (JHW #198 step 2): spaCy UD features, MorphSeg
 # morphemes, pronouncing + pyphen syllables. Optional at runtime --
 # tools/variorum_ast.py builds the canonical core without them -- so they
@@ -19,7 +19,7 @@ cryptography>=41
 # tools/ci_local.py (the gate must run on a bare checkout). MorphSeg pulls
 # torch (~540 MB wheel); if that is too heavy, install the other three and
 # the builder simply leaves morphemes empty.
-spacy>=3.7
-morphseg>=0.1
-pronouncing>=0.2
-pyphen>=0.14
+spacy>=3.8.18
+morphseg>=0.2.5.1
+pronouncing>=0.3.0
+pyphen>=0.19.0
