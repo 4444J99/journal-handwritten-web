@@ -783,6 +783,22 @@ def run_tools_index(root: Path) -> int:
     return len(tools_problems)
 
 
+def run_docs_paths(root: Path) -> int:
+    # docs-paths (#522): only runs when docs_paths.py is in the checkout
+    # (minimal fixtures and scratch copies don't carry it).
+    if not (root / "tools" / "docs_paths.py").is_file():
+        return 0
+    _ensure_tools_path(root)
+    import docs_paths
+    problems = docs_paths.check(root)
+    _, all_paths, commands = docs_paths.scan(root)
+    for p in problems:
+        print(f"DOCS-PATHS {p}")
+    print(f"docs paths: {len(all_paths) + len(commands)} referenced paths and commands checked, "
+          f"{len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_profile(root: Path) -> int:
     # the author's profile text (#454): a report of facts; it fails only on an Instagram limit
     # breach, a public-guard finding, or a file that cannot be read. No file: nothing to check.
@@ -858,6 +874,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
+    CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),
     CheckSpec(
         "profile",
         run_profile,
