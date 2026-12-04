@@ -238,6 +238,7 @@ Conventions
 | 2026-12-03 | [Daily facsimile run](2026-12-03-release-day-run.md) | Scheduled run: fresh Studio export; queue slipped one day (nothing marked posted); 16 packages rebuilt, all four gate checks and seven limits PASS; today vf-0003 and vf-0004; live-site audit findings traced to an older reader build. |
 | 2026-12-03 | [Scheduled Studio export workflow](2026-12-03-studio-export-workflow.md) | Issue #497: `.github/workflows/studio-export.yml` (weekly D1 dump, export, backup, restore verification, private 7-day artifact; skips with a notice until the Cloudflare secrets exist), `docs/studio-export-schedule.md`, `tests/test_studio_export_workflow.py`. |
 | 2026-12-04 | [CI: suites on pull requests](2026-12-04-ci-suites-on-pull-requests.md) | Issue #503: `.github/workflows/suites.yml` runs each `tools/ci_local.py` suite as its own job on pull requests; `check` unchanged; jobs and runner gaps in `TEST_INFRA.md`; workflow asserted by `tests/test_suites_workflow.py`. |
+| 2026-12-04 | [Queue runway](2026-12-04-queue-runway.md) | Issue #520: `tools/queue_runway.py` reports ready pages, days left at 1/2/3 a day, the first blocker and a LOW marker; `release_day.py` prints the runway line. |
 | 2026-12-04 | [Generated tools index](2026-12-04-tools-index.md) | Issue #500: `tools/tools_index.py` writes docs/tools.md from each tool's header; `check.py` fails when it is stale or a tool lacks a header. |
 
 ## Repository state (checked 2026-11-05)

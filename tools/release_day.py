@@ -16,6 +16,8 @@ Runs the steps of docs/release-daily.md in their order, so that none is skipped 
                       posted.json). Otherwise all three are only checked.
   4. posting log      tools/facsimile_post.py check --out-root POSTS --per-day N
   5. hand-off batch   tools/facsimile_batch.py check, for each POSTS/batch-* folder that exists
+  6. queue runway     tools/queue_runway.py's count of ready pages and the days they cover (report only;
+                      a LOW runway does not change the exit code)
 
 Dry run by default: nothing in the repository or under POSTS is written. Step 1 runs on a
 scratch copy of posted.json, step 2 builds into a scratch copy of POSTS, step 3 builds into
@@ -64,6 +66,7 @@ TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 import facsimile_post as fp  # noqa: E402
 import posting_log  # noqa: E402
+import queue_runway  # noqa: E402
 
 COUNT = 16                                   # docs/release-daily.md, step 2
 POSTED_REL = "release/facsimile/posted.json"
@@ -581,6 +584,16 @@ def main(argv=None) -> int:
         if not batches:
             say("  no batch folder")
 
+        say("\n6 queue runway")
+        runway, why = None, "no Studio export: run with --db"
+        if db is not None:
+            try:
+                runway = queue_runway.runway(fp.Inputs(ROOT, db), out_root, today, a.per_day,
+                                             queue_runway.DEFAULT_WARN_DAYS, scratch / "runway")
+            except (fp.Refused, ValueError, OSError) as e:
+                why = f"refused: {e}"
+        say("  " + (queue_runway.line(runway) if runway else f"not computed: {why}"))
+
     site_changed = [p for p in ref["changed"] if p.startswith("site/")]
     to_add = ([POSTED_REL] if posted_changed else []) + ref["changed"]
     to_add += [f"manifest/{p}.sha256" for p in site_changed]
@@ -607,6 +620,7 @@ def main(argv=None) -> int:
         + "".join(f"\n    {s['id']}  {s['page']}  {s['dir']}" for s in slots_today)
         + ("" if q["ran"] else "  (no Studio export: run with --db)"))
     say(f"  held           {len(held)}" + "".join(f"\n    {i}  {p}  {r}" for i, p, r in held))
+    say("  runway         " + (queue_runway.line(runway) if runway else f"not computed ({why})"))
     say(f"  failing        {len(failing)}" + "".join(f"\n    {f}" for f in failing))
     say("  check.py --write  " + ("needed (files under site/ " + ("changed)" if a.write else "would change)")
                                   if site_changed else "not needed"))
