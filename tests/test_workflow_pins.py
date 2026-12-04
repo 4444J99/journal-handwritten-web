@@ -30,6 +30,8 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
             tagged = re.fullmatch(r"[^@\s]+@sha256:[0-9a-fA-F]{64}", image) or re.fullmatch(
                 r"(?:[^/:@\s]+(?::\d+)?/)*[^/:@\s]+:[\w][\w.-]*", image
             )
+            if "@" not in image and image.rsplit(":", 1)[-1].lower().endswith("latest"):
+                tagged = None
             if not tagged:
                 errors.append(f"{name}: {location} is not pinned to a tag or digest: {use}")
             return
@@ -165,10 +167,17 @@ class WorkflowPins(unittest.TestCase):
                 self.assertEqual(any("moving runner" in error for error in errors), rejected, errors)
 
     def test_fixture_docker_action_references(self):
-        for action, rejected in (("docker://alpine:3.8", True), ("docker://alpine", False)):
+        cases = (
+            ("docker://alpine:3.8", False),
+            ("docker://alpine", True),
+            ("docker://alpine:latest", True),
+            ("docker://ghcr.io/x/y:latest", True),
+            ("docker://ghcr.io/x/y:edge-latest", True),
+        )
+        for action, rejected in cases:
             with self.subTest(action=action):
                 errors = workflow_errors(self.fixture(action=action), "A>=1\nB>=2\n")
-                self.assertEqual(any("not pinned" in error for error in errors), not rejected, errors)
+                self.assertEqual(any("not pinned" in error for error in errors), rejected, errors)
 
     def test_fixture_ignores_scoped_playwright_packages(self):
         files = self.fixture()

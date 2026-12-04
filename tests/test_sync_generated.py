@@ -5,6 +5,7 @@ studio/, a chat README, a tools index and a changelog), merge two branches that 
 tool header and a manifest shard, and run the script. The real tree is never touched.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,7 @@ TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 import sync_generated  # noqa: E402
 
-COPIED = ("check.py", "silent_launch_lint.py", "tools_index.py", "changelog.py", "sync_generated.py")
+COPIED = ("check.py", "docs_paths.py", "silent_launch_lint.py", "tools_index.py", "changelog.py", "sync_generated.py")
 README = (
     "# Chat log\n\nConventions\n- One file per chat.\n\n## Chats\n\n| Date | Chat | Status |\n|---|---|---|\n"
     "| 2026-12-01 | [Base record](2026-12-01-base.md) | The base. |\n"
@@ -93,6 +94,7 @@ class SyncTestCase(unittest.TestCase):
         r.write("studio/index.html", "<html>studio</html>")
         r.write("studio/data/review.json", '{"pages": []}')
         r.write("docs/chats/README.md", README)
+        r.write("docs/chats/2026-12-01-base.md", "the base chat record\n")
         r.write("CHANGELOG.md", "# Changelog\n\n## v2026.11.05 — merged piece v4\n\n- hand written.\n")
         r.regenerate()
         self.base = r.commit("site: base")
@@ -108,6 +110,9 @@ class SyncTestCase(unittest.TestCase):
             r.write("site/data/notes.json", "".join(lines))
         if chat:
             r.write("docs/chats/README.md", r.read("docs/chats/README.md") + chat + "\n")
+            m = re.search(r"\]\(([^)]+\.md)\)", chat)
+            if m:
+                r.write("docs/chats/" + m.group(1), "chat record\n")
         if tool:
             r.write(f"tools/{tool}.py", tool_source(tool))
         r.regenerate()

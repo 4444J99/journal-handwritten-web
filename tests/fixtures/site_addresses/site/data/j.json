@@ -1,0 +1,6 @@
+{"pages": [{"id": "diary1", "B": [{"L": ["a", "b"]}, {"L": ["c"]}]}, {"id": "diary2", "B": [{"L": ["d"]}]}],
+ "pieces": [
+  {"id": "p001", "top": 0, "V": [{"id": "p001-diary1-0", "s": "j", "P": [["diary1", [0]]]}]},
+  {"id": "p002", "top": 0, "V": [{"id": "p002-diary2-0", "s": "j", "P": [["diary2", [0]]]}]},
+  {"id": "p003", "top": 0, "V": [{"id": "p003-typeset", "s": "j", "render": "typeset", "P": []}]}],
+ "atlas": []}

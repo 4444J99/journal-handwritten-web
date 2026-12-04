@@ -18,6 +18,8 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-04 | [Daily facsimile run](2026-12-04-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
+| 2026-12-04 | [Scheduled external-link check](2026-12-04-external-links.md) | Issue #523: polite cached checks of documentation HTTPS sources, a serialized weekly workflow that maintains one labelled failure issue, and loopback-only coverage. |
 | 2026-12-04 | [release_day --json](2026-12-04-release-day-json.md) | Issue #521: `tools/release_day.py --json PATH` writes the run's summary as JSON (recorded, slated, held, failing, runway, git add list, exit code); schema, tests and operator page. |
 | 2026-12-03 | [check.py: per-step timing, selection, and changed-file fast path](2026-12-03-check-timings-selection-changed.md) | Issue #502: `tools/check.py` gains `--list`, `--only`, `--timings` (slowest first) and `--changed`; default full run unchanged; `docs/check.md`, `docs/tools.md`, and `tests/test_check_cli.py`. |
 | 2026-12-03 | [Scheduled live check](2026-12-03-live-check-schedule.md) | Issue #496: daily/manual public-site check installs Chromium, retries exit 2 after ten minutes, uploads the report, and opens or updates one failure issue; workflow structure is tested. |
@@ -265,3 +267,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 | 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
 | 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
 | 2026-12-04 | [One command after a merge or rebase](2026-12-04-sync-generated.md) | Issue #519: `tools/sync_generated.py` regenerates the manifest shards, `docs/tools.md`, `CHANGELOG.md` and `docs/asks.md` and unions the chat README rows after a merge or rebase; conflicts elsewhere are reported by file and line, never guessed; tested on a scratch two-branch merge. |
+| 2026-12-04 | [Tests for the release-path tools](2026-12-04-release-tool-tests.md) | Issue #525: dedicated tests for `studio_files`, `release_gate`, `audience_release` and `check_site_addresses`, and `tests/test_tool_coverage.py` with a shrink-only `NO_TEST_YET` map. |

@@ -26,6 +26,24 @@ class CheckWorkflows(unittest.TestCase):
                 self.assertRegex(before, r'pip install "Pillow', wf.name)
         self.assertGreaterEqual(found, 2)
 
+    def test_external_links_workflow_is_scheduled_and_can_report_one_labelled_issue(self):
+        text = (WORKFLOWS / "external-links.yml").read_text(encoding="utf-8")
+        self.assertIn("schedule:", text)
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("issues: write", text)
+        self.assertIn("python3 tools/external_links.py", text)
+        self.assertIn("labels: ['links']", text)
+        self.assertIn("issues.update", text)
+        self.assertIn("issues.create", text)
+        self.assertIn("group: external-links", text)
+        self.assertIn("cancel-in-progress: false", text)
+        self.assertIn("actions/cache/restore@v4", text)
+        self.assertIn("actions/cache/save@v4", text)
+        self.assertIn("failure.kind === 'permanent_redirect' && failure.destination", text)
+        self.assertIn("moved to ${failure.destination}", text)
+        self.assertLess(text.index("actions/cache/save@v4"),
+                        text.index("Return the link-check result"))
+
 
 if __name__ == "__main__":
     unittest.main()
