@@ -1,7 +1,7 @@
 # Working in this repository (for agents of any vendor)
 
 This is the rule file for workers that are not Claude (Codex and others). `CLAUDE.md` holds the same
-rules for Claude; `tests/test_agents_md.py` fails if the two drift. Read `CLAUDE.md`, this file and
+rules for Claude; `tests/test_agents_md.py` fails if the session-log, standing-rule and daily-release bullets of `CLAUDE.md` are missing or changed here. Read `CLAUDE.md`, this file and
 `README.md` before changing anything.
 
 This repository is the source of record for the claude.ai Project **journal-handwritten-web**.

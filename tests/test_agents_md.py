@@ -2,8 +2,10 @@
 
 AGENTS.md is the rule file for non-Claude workers. Three checks:
 
-1. The "Every session logs itself" and "Standing rules (author)" bullets and the daily-release
-   sentence of CLAUDE.md appear verbatim in AGENTS.md.
+1. Each bullet of the "Every session logs itself", "Standing rules (author)" and "Daily facsimile
+   release" sections of CLAUDE.md is a complete bullet of the same section of AGENTS.md. Only those
+   sections are compared, and only in that direction: AGENTS.md may add bullets (it also has its own
+   sections); CLAUDE.md's other sections are not checked.
 2. Every repository path AGENTS.md names exists (the path rules are those of tests/test_readme_paths.py,
    imported, not copied).
 3. Every `python3 tools/...` command AGENTS.md names points to a tool that exists, and every
@@ -52,9 +54,10 @@ class AgentsMd(unittest.TestCase):
             bullets = section_bullets(self.claude, heading)
             self.assertTrue(bullets, f"CLAUDE.md has no bullets under {heading!r}")
             self.assertIn(f"## {heading}", self.agents, f"AGENTS.md lacks the section {heading!r}")
+            carried = section_bullets(self.agents, heading)
             for b in bullets:
                 with self.subTest(heading=heading, bullet=b[:60]):
-                    self.assertIn(b, self.agents, f"AGENTS.md does not carry this CLAUDE.md line verbatim: {b}")
+                    self.assertIn(b, carried, f"AGENTS.md does not carry this CLAUDE.md bullet whole, in that section: {b}")
 
     def test_named_paths_exist(self):
         found = candidates(self.agents)
