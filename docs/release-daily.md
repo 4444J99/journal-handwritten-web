@@ -59,6 +59,24 @@ summary
 ```
 
 Exit 0 when every step passed, 2 when one failed or the run had no export, 64 on a usage error.
+
+### The summary as JSON (`--json`)
+
+`--json PATH` (issue #521) also writes the printed summary as JSON, so the unattended worker decides
+from data and not from the text block: whether to commit `release/facsimile/posted.json` (the
+`git_add` list is the printed `git add` list, in order) and whether to notify the owner (`failing`
+is not empty, or `exit_code` is not 0). Fields: `recorded` (`id`, `page`, `date`), `slated_today`
+(`id`, `page`, `dir`), `held` (`id`, `page`, `reason`), `failing` (`step`, `message`; the printed
+line is `step: message`), `runway` (the printed runway line, or null without `--db`),
+`check_py_write_needed`, `git_add`, `exit_code`, and `day`, `pace` and `write`. The schema is
+`schemas/release-day-summary.schema.json`. `PATH` `-` writes the JSON to stdout and sends the printed
+text to stderr; otherwise the printed output is byte for byte what it is without `--json`.
+`exit_code` is 0 (every step passed) or 2 (a step failed, or no export so nothing was slated). A
+usage error (a bad pace or day, a `--json` folder that does not exist) exits 64 before the run and
+writes no JSON. If the folder exists but the file cannot be written, the run has already finished
+(with `--write`, its files are written) and the run exits 64 afterwards, so 64 does not prove nothing
+changed: check `git status`. The file carries ids, pages, dates,
+paths and messages only, no poem text.
 Like the steps it runs, it posts nothing, edits no package, and never changes
 `release/public.json` or `exports/` or confirms a line. Tests: `tests/test_release_day.py`.
 
