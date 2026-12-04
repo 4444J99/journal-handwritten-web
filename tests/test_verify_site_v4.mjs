@@ -15,6 +15,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { judgeUnfoldDim, judgeCanvasTiles, judgeThemeFrame } from '../tools/site_v4_render_probes.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERIFIER = join(here, '..', 'tools', 'verify_site.mjs');
@@ -36,7 +37,7 @@ function chromeBin() {
 
 const MUST_PASS = ['menu-closed-rest', 'menu-opens-tap', 'menu-close-button', 'menu-close-esc', 'menu-close-outside',
   'menu-open-poem', 'focus-exit-esc', 'focus-exit-tap', 'buttons-pressed', 'zoom-cap', 'upright-close', 'stack-reading', 'strip-labels',
-  'theme-switch'];
+  'theme-switch', 'unfold-own-lines', 'canvas-tiles', 'canvas-theme-frame'];
 
 test('the v4 site verifier passes on site/ at desktop and phone sizes, light and dark', { timeout: 600000 }, async (t) => {
   const chrome = chromeBin();
@@ -67,4 +68,30 @@ test('the v4 site verifier passes on site/ at desktop and phone sizes, light and
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// The verdicts of tools/site_v4_render_probes.mjs on made-up probe results: each pass and each failure it must tell apart.
+test('the frame probes judge dimmed own lines, blank tiles and a missing held frame', () => {
+  const unfold = { error: null, focusKind: 'p', focusPi: 3, focusF: 1, zoomBack: 1 };
+  assert.equal(judgeUnfoldDim({ ...unfold, own: [1, 1], other: [0.22] })[0], 'EXERCISED-PASS');
+  assert.equal(judgeUnfoldDim({ ...unfold, own: [0.22, 1], other: [0.22] })[0], 'EXERCISED-FAIL');
+  assert.equal(judgeUnfoldDim({ ...unfold, own: [1], other: [] })[0], 'NOT-EXERCISED');
+  assert.equal(judgeUnfoldDim({ ...unfold, own: [], other: [0.22] })[0], 'NOT-EXERCISED');
+  assert.equal(judgeUnfoldDim({ error: 'no page' })[0], 'NOT-EXERCISED');
+
+  const tiles = { error: null, state: 'lines-poem', camS: 0.24, tileMaxS: 0.3, cells: 30, inked: 20, short: [], blankTiles: [], tilesChecked: 50, composedInFirstFrame: 2, pendingAfter: false };
+  assert.equal(judgeCanvasTiles(tiles)[0], 'EXERCISED-PASS');
+  assert.equal(judgeCanvasTiles({ ...tiles, short: [{ tx: 0, ty: 0, ref: 900, drawn: 0 }] })[0], 'EXERCISED-FAIL');
+  assert.equal(judgeCanvasTiles({ ...tiles, blankTiles: ['1,1: composed 0px, drawn 500px'] })[0], 'EXERCISED-FAIL');
+  assert.equal(judgeCanvasTiles({ ...tiles, camS: 0.9 })[0], 'NOT-EXERCISED');
+  assert.equal(judgeCanvasTiles({ ...tiles, inked: 0 })[0], 'NOT-EXERCISED');
+
+  const theme = { error: null, before: { dark: false, side: 'canvas', motion: true }, n: 40, veilSeen: true, gone: true, switched: true, fadeSeen: true,
+    pendingWithoutFullVeil: 0, pendingSamples: 12, veilVsBefore: 1.2, canvasVsBefore: 140 };
+  assert.equal(judgeThemeFrame(theme)[0], 'EXERCISED-PASS');
+  assert.equal(judgeThemeFrame({ ...theme, veilSeen: false })[0], 'EXERCISED-FAIL');
+  assert.equal(judgeThemeFrame({ ...theme, veilVsBefore: 60 })[0], 'EXERCISED-FAIL');
+  assert.equal(judgeThemeFrame({ ...theme, pendingWithoutFullVeil: 3 })[0], 'EXERCISED-FAIL');
+  assert.equal(judgeThemeFrame({ ...theme, fadeSeen: false })[0], 'EXERCISED-FAIL');
+  assert.equal(judgeThemeFrame({ ...theme, switched: false })[0], 'NOT-EXERCISED');
 });

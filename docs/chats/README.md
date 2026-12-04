@@ -271,3 +271,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 | 2026-12-04 | [Suites runner baseline and diagnostics](2026-12-04-suites-runner-baseline.md) | Issue #551: `page-study` byte limits set from the hosted-runner baseline; CI prints the v4 verifier output and ci_local shows block-scalar TAP errors; the verifier failure is not yet reproduced. |
 | 2026-12-04 | [Changelog check inside the gate](2026-12-04-changelog-gate.md) | Issue #552: `CHANGELOG.md` regenerated; `changelog --check --lag N`; a stale changelog now fails `ci_local`. |
 | 2026-12-04 | [Tests that survive Dependabot](2026-12-04-test-action-pins.md) | Issue #553: action-version assertions in tests/ match any pinned major tag; a fixture test proves it. |
+| 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
