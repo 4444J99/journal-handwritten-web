@@ -261,6 +261,7 @@ Conventions
 | 2026-12-04 | [Tests for the release-path tools](2026-12-04-release-tool-tests.md) | Issue #525: dedicated tests for `studio_files`, `release_gate`, `audience_release` and `check_site_addresses`, and `tests/test_tool_coverage.py` with a shrink-only `NO_TEST_YET` map. |
 | 2026-12-04 | [Suites runner baseline and diagnostics](2026-12-04-suites-runner-baseline.md) | Issue #551: `page-study` byte limits set from the hosted-runner baseline; CI prints the v4 verifier output and ci_local shows block-scalar TAP errors; the verifier failure is not yet reproduced. |
 | 2026-12-04 | [Changelog check inside the gate](2026-12-04-changelog-gate.md) | Issue #552: `CHANGELOG.md` regenerated; `changelog --check --lag N`; a stale changelog now fails `ci_local`. |
+| 2026-12-04 | [Tests that survive Dependabot](2026-12-04-test-action-pins.md) | Issue #553: action-version assertions in tests/ match any pinned major tag; a fixture test proves it. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
