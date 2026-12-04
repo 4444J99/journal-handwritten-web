@@ -360,6 +360,10 @@ class FailedTestNames(unittest.TestCase):
         out = "not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  ...\nnot ok 2 - case b\n"
         self.assertEqual(ci_local.failed_tests(out), ["failed: case a -- 'placeholder reason'", "failed: case b"])
 
+    def test_tap_block_scalar_error_shows_its_first_line(self):
+        out = "not ok 1 - case a\n  ---\n  error: |-\n    first line\n    second line\n  code: 'X'\n  ...\n"
+        self.assertEqual(ci_local.failed_tests(out), ["failed: case a -- first line"])
+
 
 if __name__ == "__main__":
     unittest.main()
