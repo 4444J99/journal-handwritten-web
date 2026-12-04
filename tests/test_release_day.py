@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import card_fields  # noqa: E402
 import facsimile_post as fp  # noqa: E402
 
 DB = ROOT / "exports" / "studio-db-delta-2026-11-14"
@@ -407,6 +408,157 @@ class SessionRecord(unittest.TestCase):
             self.assertIn(f"docs/chats/{DAY}-release-day-run.md", adds[0].split())
             self.assertIn("docs/chats/README.md", adds[0].split())
             self.assertIn("python3 tools/check.py --write", second.stdout)
+
+
+
+
+def printed_summary(text: str) -> dict:
+    """The printed summary block, read back into the shape --json writes (#521)."""
+    block = text.split("\nsummary\n", 1)[1].split("\n\n", 1)[0].split("\n")
+    out, key = {"recorded": [], "slated_today": [], "held": [], "failing": []}, None
+    names = {"recorded": "recorded", "slated today": "slated_today", "held": "held", "failing": "failing"}
+    for ln in block:
+        if ln.startswith("    "):
+            row = ln.strip()
+            if key == "recorded":
+                i, page, date = row.split()
+                out[key].append({"id": i, "page": page, "date": date})
+            elif key == "slated_today":
+                i, page, d = row.split(None, 2)
+                out[key].append({"id": i, "page": page, "dir": d})
+            elif key == "held":
+                i, page, reason = row.split(None, 2)
+                out[key].append({"id": i, "page": page, "reason": reason})
+            else:
+                step, _, msg = row.partition(": ")
+                out[key].append({"step": step, "message": msg})
+            continue
+        head = ln.strip()
+        for label, k in names.items():
+            if head.startswith(label + " ") and head[len(label):].strip().split(" ")[0].isdigit():
+                key = k
+                break
+        else:
+            key = None
+            if head.startswith("runway "):
+                r = head[len("runway"):].strip()
+                out["runway"] = None if r.startswith("not computed") else r
+            elif head.startswith("check.py --write"):
+                out["check_py_write_needed"] = head[len("check.py --write"):].strip().startswith("needed")
+    return out
+
+
+class JsonSummary(unittest.TestCase):
+    """--json PATH (#521): the printed summary as stable JSON; the printed text is unchanged."""
+    setUp, tearDown, run_day = ReleaseDay.setUp, ReleaseDay.tearDown, ReleaseDay.run_day
+    marked_package, watched = ReleaseDay.marked_package, ReleaseDay.watched
+
+    def run_json(self, *args, name="summary.json"):
+        path = Path(self._tmp.name) / name
+        p = self.run_day("--json", path, *args)
+        self.assertTrue(path.is_file(), p.stdout + p.stderr)
+        return p, json.loads(path.read_text(encoding="utf-8"))
+
+    def schema_problems(self, doc):
+        schema = json.loads((ROOT / "schemas" / "release-day-summary.schema.json").read_text(encoding="utf-8"))
+        return card_fields.check(doc, schema, "summary")
+
+    def assert_mirrors(self, p, doc):
+        self.assertEqual(self.schema_problems(doc), [])
+        want = printed_summary(p.stdout)
+        for k, v in want.items():
+            self.assertEqual(doc[k], v, k)
+        self.assertEqual(doc["exit_code"], p.returncode)
+
+    def test_a_recorded_day_equals_the_printed_summary(self):
+        self.marked_package()
+        p, doc = self.run_json("--db", DB)
+        self.assertEqual(doc["recorded"], [{"id": self.vf, "page": PAGE, "date": DAY}])
+        self.assertEqual(doc["day"], DAY)
+        self.assertEqual(doc["pace"], 2)
+        self.assertFalse(doc["write"])
+        self.assertIn("release/facsimile/posted.json", doc["git_add"])
+        self.assertIn(" ".join(["git add", *doc["git_add"]]), p.stdout)
+        self.assertEqual(doc["check_py_write_needed"], any(f.startswith("site/") for f in doc["git_add"]))
+        self.assert_mirrors(p, doc)
+
+    def test_a_written_recorded_day(self):
+        self.marked_package()
+        p, doc = self.run_json("--db", DB, "--write")
+        self.assertTrue(doc["write"])
+        self.assertEqual([r["page"] for r in doc["recorded"]], [PAGE])
+        self.assertTrue(doc["check_py_write_needed"])
+        self.assertIn(f"manifest/site/data/search.json.sha256", doc["git_add"])
+        self.assertIn(" ".join(["git add", *doc["git_add"]]), p.stdout)
+        self.assert_mirrors(p, doc)
+
+    def test_a_held_day_equals_the_printed_summary(self):
+        p, doc = self.run_json("--db", DB)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertTrue(doc["held"], "the fixture export holds at least one page")
+        self.assertTrue(doc["slated_today"])
+        for h in doc["held"]:
+            self.assertEqual(set(h), {"id", "page", "reason"})
+        self.assertIsInstance(doc["runway"], str)
+        self.assertEqual(doc["failing"], [])
+        self.assertEqual(doc["exit_code"], 0)
+        self.assert_mirrors(p, doc)
+
+    def test_a_failing_step_equals_the_printed_summary(self):
+        # no export: the queue is not run and nothing is slated
+        p, doc = self.run_json()
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(doc["exit_code"], 2)
+        self.assertEqual([f["step"] for f in doc["failing"]], ["queue"])
+        self.assertEqual(doc["slated_today"], [])
+        self.assertIsNone(doc["runway"])
+        self.assert_mirrors(p, doc)
+        # a failing hand-off batch is a step of its own
+        bad = self.posts / "batch-bad"
+        bad.mkdir(parents=True)
+        (bad / "batch.json").write_text("{}")
+        p, doc = self.run_json("--db", DB, name="second.json")
+        self.assertEqual(p.returncode, 2, p.stdout)
+        self.assertIn("batch batch-bad", [f["step"] for f in doc["failing"]])
+        self.assert_mirrors(p, doc)
+
+    def test_the_printed_output_is_unchanged_by_json(self):
+        plain = self.run_day("--db", DB)
+        p, _ = self.run_json("--db", DB)
+        norm = lambda t: t.replace(str(self.posts), "POSTS")
+        self.assertEqual(norm(p.stdout), norm(plain.stdout))
+        self.assertEqual(p.stderr, plain.stderr)
+
+    def test_dash_writes_the_json_to_stdout_and_the_text_to_stderr(self):
+        p = self.run_day("--db", DB, "--json", "-")
+        doc = json.loads(p.stdout)
+        self.assertEqual(self.schema_problems(doc), [])
+        self.assertIn("\nsummary\n", p.stderr)
+        self.assertEqual(doc["exit_code"], p.returncode)
+
+    def test_json_changes_nothing_else(self):
+        before = self.watched()
+        self.run_json("--db", DB)
+        self.assertEqual(self.watched(), before)
+
+    def test_a_missing_folder_is_a_usage_error(self):
+        p = self.run_day("--json", Path(self._tmp.name) / "none" / "x.json")
+        self.assertEqual(p.returncode, 64)
+        self.assertIn("does not exist", p.stderr)
+
+    def test_a_usage_error_writes_no_json(self):
+        path = Path(self._tmp.name) / "u.json"
+        p = self.run_day("--per-day", 4, "--json", path)
+        self.assertEqual(p.returncode, 64)
+        self.assertFalse(path.exists())
+
+    def test_the_schema_rejects_a_wrong_document(self):
+        _, doc = self.run_json("--db", DB)
+        bad = dict(doc, extra=1)
+        del bad["held"]
+        self.assertEqual(sorted(self.schema_problems(bad)), ["summary: missing held", "summary: unexpected extra"])
+        self.assertTrue(self.schema_problems(dict(doc, exit_code=1)))
+        self.assertTrue(self.schema_problems(dict(doc, failing=[{"step": "queue"}])))
 
 
 if __name__ == "__main__":
