@@ -41,6 +41,12 @@ class LiveCheckWorkflowTest(unittest.TestCase):
         self.assertIn("github.rest.issues.createComment(", joined)
         self.assertIn("github.rest.issues.create(", joined)
 
+    def test_chromium_sandbox_can_start_as_the_runner_user(self):
+        # live_check.mjs adds --no-sandbox only as root; on ubuntu-24.04 the sandbox needs user namespaces.
+        self.assertEqual(self.workflow["jobs"]["live-check"]["runs-on"], "ubuntu-24.04")
+        install = next(step for step in self.workflow["jobs"]["live-check"]["steps"] if step.get("name") == "Install Chromium")
+        self.assertIn("sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0", install["run"])
+
     def test_failure_issue_runs_after_upload_failure_for_both_failure_statuses(self):
         steps = self.workflow["jobs"]["live-check"]["steps"]
         issue = next(step for step in steps if step.get("name") == "Open or update failure issue")
