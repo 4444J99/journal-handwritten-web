@@ -8,7 +8,7 @@ docs/external-links-ignore.json. Requests are limited to one per host per second
 is tried first and a GET is used when HEAD does not establish success. Results are cached for 24
 hours by default. Output groups failures by the files that cite them and never includes page bodies.
 
-Exit codes: 0 all checked links pass; 1 an HTTP error, timeout or permanent redirect; 64 bad input.
+Exit codes: 0 all checked links pass; 1 an HTTP error, timeout or permanent redirect; 2 bad input (an unreadable allowlist).
 """
 from __future__ import annotations
 
@@ -134,8 +134,7 @@ def request_once(url: str, method: str, timeout: float, limiter: HostLimiter | N
         status = exc.code
         exc.close()
         return with_redirect({"ok": False, "kind": "http", "status": status}, redirects)
-    except (urllib.error.URLError, http.client.HTTPException, ConnectionError,
-            TimeoutError, socket.timeout) as exc:
+    except (OSError, http.client.HTTPException) as exc:  # URLError, ConnectionError, ssl.SSLError, timeouts
         reason = getattr(exc, "reason", exc)
         kind = "timeout" if isinstance(reason, (TimeoutError, socket.timeout)) or "timed out" in str(reason).lower() else "network"
         return with_redirect({"ok": False, "kind": kind, "error": type(reason).__name__}, redirects)

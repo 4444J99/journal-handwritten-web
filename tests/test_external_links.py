@@ -1,8 +1,13 @@
 import json
+import ssl
+import subprocess
+import sys
 import tempfile
 import threading
 import time
 import unittest
+import urllib.request
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -177,6 +182,21 @@ class ExternalLinksTest(unittest.TestCase):
         direct = external_links.check_url(self.base + "/disconnect", 1, 0)
         self.assertEqual(direct["kind"], "network")
         self.assertNotIn("permanent_redirect_status", direct)
+
+    def test_tls_eof_is_a_network_failure_not_a_crash(self):
+        with mock.patch.object(urllib.request.OpenerDirector, "open", side_effect=ssl.SSLEOFError(8, "EOF")):
+            result = external_links.request_once("https://example.org/", "HEAD", 1)
+        self.assertEqual((result["ok"], result["kind"], result["error"]), (False, "network", "SSLEOFError"))
+
+    def test_bad_allowlist_exits_2_as_documented(self):
+        temp, root = self.fixture([self.base + "/ok"])
+        self.addCleanup(temp.cleanup)
+        (root / "docs" / "external-links-ignore.json").write_text("not json", encoding="utf-8")
+        done = subprocess.run([sys.executable, str(Path(external_links.__file__)), "--root", str(root)],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("Exit codes: 0 all checked links pass;", external_links.__doc__)
+        self.assertIn("2 bad input", external_links.__doc__)
 
 
 if __name__ == "__main__":

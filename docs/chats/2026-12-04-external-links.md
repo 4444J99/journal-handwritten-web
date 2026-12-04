@@ -14,6 +14,8 @@ weekly issue-reporting workflow.
   fallback and caching; workflow assertions and test-infrastructure documentation.
 - Review follow-up: balanced-parenthesis URL collection, per-request host throttling, recoverable
   protocol errors, serialized workflow runs, and cache saving before a failed result is returned.
+- Second review follow-up (#540): any `OSError` (TLS EOF included) is a per-URL network failure,
+  the documented bad-input exit code is 2, and the issue text names where a moved source now lives.
 
 ## Author decisions
 

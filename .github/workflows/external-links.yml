@@ -55,7 +55,9 @@ jobs:
               lines.push(`### ${file}`);
               for (const failure of failures) {
                 let detail = failure.status ? `${failure.kind} ${failure.status}` : failure.kind;
-                if (failure.permanent_redirect_status) {
+                if (failure.kind === 'permanent_redirect' && failure.destination) {
+                  detail += ` (moved to ${failure.destination})`;
+                } else if (failure.permanent_redirect_status) {
                   detail += ` (permanent redirect ${failure.permanent_redirect_status} to ${failure.permanent_redirect_destination})`;
                 }
                 lines.push(`- ${failure.url} — ${detail}`);
