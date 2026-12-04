@@ -4807,6 +4807,12 @@ window.__jc = {openVariorum, erasure(){ return {versionId:ERASE.versionId, maske
   readCount(){ return READ ? READ.readCount() : 0; },
   readDrafts(){ return [...READ_DRAFTS]; },
   layoutSig(){ const m = layoutFor(content, arr); let s = 0, n = 0; for (const [k, v] of m){ if (n++ > 40) break; s += Math.round(v.x) * 7 + Math.round(v.y); } return s; },
+  probeEnv(){ // frame-level verifier (tools/site_v4_render_probes.mjs): live views of the drawing state and one wrapper on drawItem; changes nothing by itself
+    return {ITEMS, TILES, TS, DPR, cv, ctx, TH, tileMaxS, gridQuery, focusOn, releaseFocus, setDirty, clearTiles, draw,
+      get cam(){ return cam; }, get focus(){ return focus; }, get tilePending(){ return tilePending; }, get tileGen(){ return tileGen; }, get settled(){ return settled; }, get motion(){ return MOTION; }, get side(){ return side; },
+      dropSnapshot(){ snap = null; snapGen = -1; prevTiles = false; prevView = null; },
+      traceDrawItem(fn){ const o = drawItem; drawItem = function(){ fn.apply(null, arguments); return o.apply(this, arguments); }; return () => { drawItem = o; }; }};
+  },
   mem(){ return {sprites:SP.size, sprPx, tiles:TILES.size, worker:!!(WK && wkReady), pend:PEND.size, dead:DEAD.size}; },
   ui(on){ on ? showUI() : hideUI(true); }, open(k){ openBookFrom(BY[k]); }, bookPieceId(){ const g = bookPiece(); return g === null || g === undefined ? null : PIECES[g].id; }, close(){ closeBook(); }, get xfer(){ return xfer; }, drawNow(){ draw(performance.now()); },
   focusOn(k){ const it = BY[k]; if (it) focusOn(it); },

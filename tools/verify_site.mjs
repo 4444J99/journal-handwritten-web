@@ -19,7 +19,8 @@
 //   4. per cell records console errors/warnings, exceptions, Log errors, failed requests,
 //      HTTP >= 400, a screenshot (scratch only), and runs an interaction smoke that maps
 //      onto the "Merged piece v4 changes" list in docs/plan.md (the zoom-cap and upright-close probes and the
-//      stack-reading verdict are in site_v4_probes.mjs);
+//      stack-reading verdict are in site_v4_probes.mjs; the Unfold-dimming, canvas-tile and theme-frame probes are in
+//      site_v4_render_probes.mjs);
 //   5. prints a JSON report and a Markdown summary.
 //
 // Exit status is non-zero on: any console error, uncaught exception, Log error, failed
@@ -41,6 +42,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CDP, withBrowser, writeThenExit } from "./cdp_client.mjs";
 import { zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright, judgeStackReading } from "./site_v4_probes.mjs";
+import { unfoldDimProbe, judgeUnfoldDim, canvasTilesProbe, judgeCanvasTiles, TILE_MIN_INK_PX, TILE_MIN_COVER, themeFrameArm, themeFrameRead, judgeThemeFrame } from "./site_v4_render_probes.mjs";
 import silentBrowser from './silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -386,9 +388,22 @@ async function runCell(cdp, baseUrl, cell) {
 
   // v4 items that need visual or internal inspection this run does not perform
   const no = (k, why) => setCheck(cell, k, "NOT-EXERCISED", why);
-  no("unfold-own-lines", "needs a pixel/opacity read of line dimming in Unfold mode; no such measurement is implemented");
-  no("canvas-tiles", "needs a comparison of composed vs uncomposed tiles per frame; not implemented");
-  no("canvas-theme-frame", "needs frame-by-frame capture across a theme switch; only the end state of the switch is checked");
+  // Unfold dimming, canvas tiles and the theme-switch frame: read from the page's real drawing (site_v4_render_probes.mjs)
+  if (hooks) {
+    const settleHome = async () => { if (await ev(`window.__jc.focusKey()`)) { await key("Escape", "Escape", 27); await sleep(1200); } };
+    await settleHome();
+    { const [status, observed] = judgeUnfoldDim(await ev(`(${unfoldDimProbe})()`)); setCheck(cell, "unfold-own-lines", status, observed); }
+    { const [status, observed] = judgeCanvasTiles(await ev(`(${canvasTilesProbe})(${TILE_MIN_INK_PX}, ${TILE_MIN_COVER})`)); setCheck(cell, "canvas-tiles", status, observed); }
+    {
+      await settleHome(); await ev(`window.__jc.ui(true)`); await sleep(500);
+      const armErr = await ev(`(${themeFrameArm})()`);
+      const tapped = await tapCenter("#b-theme");
+      const r = armErr || !tapped ? { error: armErr || "#b-theme not reachable" } : await ev(`(${themeFrameRead})()`);
+      const [status, observed] = judgeThemeFrame(r);
+      setCheck(cell, "canvas-theme-frame", status, observed);
+      if (!r.error) { await sleep(600); await ev(`window.__jc.ui(true)`); await sleep(400); await tapCenter("#b-theme"); await sleep(1500); } // back to the scheme the cell started in
+    }
+  } else for (const k of ["unfold-own-lines", "canvas-tiles", "canvas-theme-frame"]) no(k, "test hooks absent; the page's drawing cannot be read");
   // version stack: a long poem opens at reading size on its first lines; wheel, arrows and drag scroll it, clamped;
   // a vertical drag on a tall poem scrolls instead of peeling (judged in site_v4_probes.mjs)
   if (hooks) {
