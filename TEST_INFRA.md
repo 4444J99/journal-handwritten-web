@@ -128,6 +128,13 @@ Not run on the runner, and why:
 - WebKit-only node tests skip because only Chromium is installed.
 - `studio-cf-py` tests that need a local D1 runtime or wrangler skip with their reason; the
   `studio-cf-py` job does not install wrangler (the `studio-cf-node` job does).
+- Failing on the runner as of #503, not yet fixed (these two jobs are red on pull requests until someone decides):
+  - `speed-budget`: "the reader and the public site stay within the speed budget" is over on `page-study`
+    (reader bytes to readable 485 KB against a 466 KB limit; public bytes to readable 293 KB against 288 KB;
+    public bytes total 332 KB against 312 KB). The same test passes on the author's machine, so the byte counts
+    differ between the two builds; the cause is not yet traced. The budget file is the author's and was not changed.
+  - `node-tests`: "the v4 site verifier passes on site/ at desktop and phone sizes, light and dark" fails on the runner
+    (436 pass, 1 fail); the error text is not in the job log and was not traced.
 - `tests/e2e_witness/` needs the external TNDC and JHW targets and runs in its own `--self-check` mode.
 
 The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
