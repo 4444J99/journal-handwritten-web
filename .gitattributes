@@ -2,3 +2,17 @@
 *.png binary
 *.woff2 binary
 *.otf binary
+
+# Merge choices (JHW #519). Every generated file keeps git's default text merge, and none uses
+# `merge=union`: a union driver keeps both versions of a line that each side edited, so it is only
+# right for files that are append-only, and none of these is. A conflict in them is cleared by
+# `python3 tools/sync_generated.py`, which regenerates them (see TEST_INFRA.md, "After a merge or rebase").
+# manifest/: one checksum line per file. Never union: keeping both sides would leave two digests for a
+#   path, and the shard of a file that changed on both sides must be recomputed, not chosen.
+# docs/tools.md, docs/asks.md, CHANGELOG.md: rebuilt whole from tools/, the ledger snapshot and the
+#   history of main; a union would duplicate rows that the generator then has to remove.
+# docs/chats/README.md: a table of one row per record. The script unions its rows (both sides kept,
+#   duplicates dropped, sorted), but git's union would also double an edited convention bullet.
+manifest/** linguist-generated=true
+docs/tools.md linguist-generated=true
+docs/asks.md linguist-generated=true
