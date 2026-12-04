@@ -136,6 +136,31 @@ class ReviewFindings(unittest.TestCase):
         self.assertIn("docs-paths", names)
 
 
+class SecondReviewFindings(unittest.TestCase):
+    def test_chained_commands_do_not_share_flags(self):
+        text = ("`python3 tools/check.py && python3 tools/ci_local.py --python /usr/bin/python3`\n"
+                "python3 tools/check.py --write ; python3 tools/ci_local.py --python x | cat\n")
+        flags = {}
+        for runner, tool, fl in docs_paths.documented_commands(text):
+            flags.setdefault((runner, tool), set()).update(fl)
+        self.assertNotIn("--python", flags[("python3", "tools/check.py")])
+        self.assertIn("--python", flags[("python3", "tools/ci_local.py")])
+        self.assertIn("--write", flags[("python3", "tools/check.py")])
+
+    def test_removed_root_is_still_recognised(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            def g(*a):
+                subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=d, check=True,
+                               capture_output=True)
+            g("init", "-q")
+            (Path(d) / "schemas").mkdir()
+            (Path(d) / "schemas" / "x.json").write_text("{}")
+            g("add", "."); g("commit", "-q", "-m", "x")
+            g("rm", "-q", "schemas/x.json")
+            self.assertIn("schemas", docs_paths.repo_roots(Path(d)))
+
+
 class DocumentedAbsent(unittest.TestCase):
     """The allowlist: every key is still named by a scanned doc and really
     absent from git, so the list cannot hide a file that came back."""

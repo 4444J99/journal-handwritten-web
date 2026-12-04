@@ -149,15 +149,16 @@ def is_placeholder(name: str) -> bool:
 
 
 def repo_roots(root: Path) -> set[str]:
-    """Top-level tracked directory names, plus the historical absent roots."""
-    r = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
+    """Top-level directory names in the index and in HEAD (so a root whose last
+    file was just deleted or renamed is still recognised, and its stale
+    references are still flagged), plus the historical absent roots."""
     roots = set()
-    if r.returncode == 0:
-        for p in r.stdout.split(b"\0"):
-            if not p:
-                continue
-            head = p.decode("utf-8", "replace").split("/", 1)[0]
-            roots.add(head)
+    for cmd in (["ls-files", "-z"], ["ls-tree", "-r", "-z", "--name-only", "HEAD"]):
+        r = subprocess.run(["git", *cmd], cwd=root, capture_output=True)
+        if r.returncode == 0:
+            for p in r.stdout.split(b"\0"):
+                if p:
+                    roots.add(p.decode("utf-8", "replace").split("/", 1)[0])
     roots.update(HISTORICAL_ROOTS)
     return roots
 
@@ -253,11 +254,16 @@ def documented_commands(text: str) -> list[tuple[str, str, set[str]]]:
         for tok in tail.split():
             if "`" in tok:  # a new code span starts: the command's flags end here
                 break
+            if tok in ("&&", "||", ";", "|", "&"):
+                break  # a shell separator ends this command; later flags belong to the next one
+            last = tok.endswith(";")  # `--flag;` is the command's last token
             tok = tok.strip("[]()<>,;:'\"`").rstrip(".,;:)]}")
             if tok.startswith("--") and "=" in tok:
                 tok = tok.split("=", 1)[0]  # --option=value: the flag is the part before "="
             if tok.startswith("-") and len(tok) > 1 and any(ch.isalnum() for ch in tok):
                 flags.add(tok)
+            if last:
+                break
         parts = m.group(0).split()
         out.append((parts[0], parts[1], flags))
     return out
