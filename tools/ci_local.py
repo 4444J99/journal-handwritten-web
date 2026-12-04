@@ -132,7 +132,11 @@ def failed_tests(out, limit=30):
                 break
             e = re.match(r"\s*error: (.*)", nxt)
             if e:
-                reason = e.group(1).strip()[:300]
+                reason = e.group(1).strip()
+                if reason in ("|-", "|", ">-", ">"):  # YAML block scalar: the message starts on the next line
+                    body = lines[lines.index(nxt, i) + 1:i + 40]
+                    reason = next((b.strip() for b in body if b.strip()), "")
+                reason = reason[:300]
                 break
         names.append((m.group(1), reason))
     return [f"failed: {n}" + (f" -- {r}" if r else "") for n, r in names[:limit]]

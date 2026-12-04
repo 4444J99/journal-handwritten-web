@@ -290,3 +290,13 @@ Not changed, and why:
   decision, not a speed one; `pools.json` in particular holds the private
   sorting. So the budget holds their count where it is: a new failed request
   fails the gate.
+
+### Runner baseline (JHW #551)
+
+The `suites` workflow runs on `ubuntu-24.04` with Playwright 1.57's Chromium 143. On that runner (runs 47332716101
+and 47350178954, 2026-12-04) the `page-study` scenario loads the same scan variant as `page-scan`, so it moves more
+bytes than the 2026-12-01 local figures: reader 485 KB to readable, public 293-300 KB to readable and 332 KB in
+total. Times were inside the budget (reader constellation 10.5 s, public scenarios under 2.5 s). The three byte
+limits for `page-study` in `tools/speed-budget.json` were set to those measurements x1.05, rounded up to the next 32 KB.
+When `node-tests` fails in CI, the workflow now prints the output of `tests/test_verify_site_v4.mjs`, and
+`tools/ci_local.py` shows the first line of a multi-line TAP error, so the cause is in the log.
