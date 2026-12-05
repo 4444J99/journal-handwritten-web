@@ -14,7 +14,9 @@ git fetch --prune origin
 ```
 
 The default report uses GitHub's REST API through authenticated `gh api` calls and supplements it
-with local ancestry information:
+with local ancestry information only when the local and API tip SHAs match. A pull request counts
+only when its head is the named branch in this repository and it merged into the selected main
+branch in this repository:
 
 ```sh
 python3 tools/branches.py
@@ -42,6 +44,7 @@ for an ancestry-only result.
 ## Delete only after review
 
 Read the report and confirm every branch with collaborators. The final section prints one command
-per candidate, for example `git push origin --delete BRANCH`. The tool does not execute those
+per candidate, for example `git push origin --delete refs/heads/BRANCH`. Fully qualifying the ref
+keeps a same-named tag from making the command ambiguous. The tool does not execute those
 commands. Copy only commands the operator has approved, run them separately, and then fetch again
 to confirm the result.

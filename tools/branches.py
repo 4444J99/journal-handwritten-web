@@ -90,9 +90,17 @@ def collect(remote: str, main: str, local_only: bool, now: dt.datetime | None = 
         name = branch["name"]
         if name == main:
             continue
-        ancestor = name in local and is_ancestor(remote, name, main)
+        # In API mode the remote may have advanced since the last fetch.  Never use ancestry
+        # from a stale remote-tracking ref as evidence that the API's current tip is merged.
+        ancestor = (name in local and (local_only or local[name]["sha"] == branch["sha"])
+                    and is_ancestor(remote, name, main))
         pulls = [] if local_only else api(f"repos/{repo}/commits/{branch['sha']}/pulls?per_page=100")
-        merged = [p for p in pulls if p.get("merged_at")]
+        merged = [p for p in pulls
+                  if p.get("merged_at")
+                  and (p.get("head") or {}).get("ref") == name
+                  and ((p.get("head") or {}).get("repo") or {}).get("full_name") == repo
+                  and (p.get("base") or {}).get("ref") == main
+                  and ((p.get("base") or {}).get("repo") or {}).get("full_name") == repo]
         pr = max(merged, key=lambda p: p["merged_at"]) if merged else None
         if not ancestor and not pr:
             continue
@@ -105,7 +113,8 @@ def collect(remote: str, main: str, local_only: bool, now: dt.datetime | None = 
             "pr": pr.get("number") if pr else None,
             "age_days": age_days(when, now),
             "reason": "merged_pull_request" if pr else "tip_ancestor_of_main",
-            "delete_command": f"git push {shlex.quote(remote)} --delete {shlex.quote(name)}",
+            "delete_command": (f"git push {shlex.quote(remote)} --delete "
+                               f"{shlex.quote(f'refs/heads/{name}')}"),
         })
     return sorted(report, key=lambda row: (-row["age_days"], row["branch"]))
 

@@ -9,6 +9,9 @@ main, for an operator to review and remove outside the worker proxy.
   merged pull requests and tips that are ancestors of main, reports pull-request number and age,
   supports JSON output, and prints but never executes deletion commands.
 - `tests/test_branches.py`: fake Git history, fake REST response, and JSON-output coverage.
+- Review fixes: API ancestry is accepted only for matching local/API tips; merged pull requests
+  must match the branch, repository and selected base; deletion commands name `refs/heads/`
+  explicitly. Regression tests cover stale refs, unrelated pull requests and same-named tags.
 - `docs/merged-branches.md`: operator runbook, including refresh, offline and JSON procedures and a
   separate human-review step before any deletion.
 - Regenerated `docs/tools.md` with the new tool.
