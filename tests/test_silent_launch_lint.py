@@ -1,5 +1,6 @@
 """The silent-launch lint sees every bare launch style this repository uses, and the repository has none."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,6 +12,19 @@ import silent_launch_lint as lint  # noqa: E402
 class SilentLaunchLintTests(unittest.TestCase):
     def test_repository_has_no_bare_browser_launch(self):
         self.assertEqual(lint.scan(ROOT), [])
+
+    def test_scan_prunes_skipped_folders_and_still_finds_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for skipped in (".venv/lib/site-packages/pkg", "node_modules/x", "a/__pycache__"):
+                (root / skipped).mkdir(parents=True)
+                (root / skipped / "m.js").write_text("const b = await chromium.launch();\n")
+            (root / "tools").mkdir()
+            (root / "tools" / "run.js").write_text("ok();\nconst b = await chromium.launch();\n")
+            (root / "notes.txt").write_text("chromium.launch()\n")
+            self.assertEqual(lint.scan(root), ["tools/run.js:2"])
+            listed = [p.relative_to(root).as_posix() for p in lint._files(root)]
+            self.assertEqual(listed, ["notes.txt", "tools/run.js"])
 
     def test_sees_playwright_launches_however_the_engine_is_named(self):
         for line in ("browser = await chromium.launch({headless:true});",
