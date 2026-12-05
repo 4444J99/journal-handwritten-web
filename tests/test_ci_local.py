@@ -184,6 +184,41 @@ class SpeedBudgetSuite(unittest.TestCase):
         self.assertTrue((TOOLS / "speed-budget.json").exists())
 
 
+class WebkitSuite(unittest.TestCase):
+    """Issue #555: the WebKit pass is an optional suite: planned, but run only with --only webkit."""
+
+    def _root(self, base):
+        root = Path(base)
+        (root / "tools").mkdir()
+        (root / "tools" / "check.py").write_text("print('OK')\n")
+        (root / "tests").mkdir()
+        (root / "tests" / "other.test.mjs").write_text("")
+        (root / "tests" / ci_local.WEBKIT_TESTS).write_text("")
+        return root
+
+    def test_webkit_is_its_own_suite_not_inside_node_tests(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = self._root(base)
+            plan = {name: cmd for name, cmd, _ in ci_local.plan(root, sys.executable)}
+            self.assertIn("webkit", ci_local.SUITES)
+            self.assertEqual(plan["webkit"][-1], str(root / "tests" / ci_local.WEBKIT_TESTS))
+            self.assertNotIn(str(root / "tests" / ci_local.WEBKIT_TESTS), plan["node-tests"])
+
+    def test_webkit_is_optional(self):
+        self.assertEqual(ci_local.OPTIONAL_SUITES, ("webkit",))
+        with tempfile.TemporaryDirectory() as base:
+            planned = ci_local.plan(self._root(base), sys.executable)
+        names = lambda only, skip=(): [n for n, _, _ in ci_local.select_suites(planned, only, skip)]
+        self.assertNotIn("webkit", names([]), "not run by default")
+        self.assertIn("check", names([]))
+        self.assertEqual(names(["webkit"]), ["webkit"], "run when named")
+        self.assertEqual(names(["webkit"], ["webkit"]), [], "--skip still wins")
+
+    def test_the_repository_has_the_webkit_files(self):
+        self.assertTrue((TOOLS.parent / "tests" / ci_local.WEBKIT_TESTS).exists())
+        self.assertTrue((TOOLS / "verify_webkit.mjs").exists())
+
+
 class SkippedCoverageIsVisible(unittest.TestCase):
     def test_successful_suites_report_skips_in_console_and_receipt(self):
         with tempfile.TemporaryDirectory() as base:
