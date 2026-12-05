@@ -142,8 +142,8 @@ class PhoneViewportsSuite(unittest.TestCase):
             names = [name for name, _, _ in ci_local.plan(root, sys.executable)]
             self.assertEqual(names.index("phone-viewports"), names.index("node-tests") + 1)
 
-    def test_node_tests_are_serial_on_the_runner(self):
-        """Issue #551: browser verifiers must not compete for the runner's CPUs."""
+    def test_node_tests_limit_process_load_on_the_runner(self):
+        """Issue #551: serialization limits load but is not a verifier fix."""
         with tempfile.TemporaryDirectory() as base:
             root = Path(base)
             (root / "tools").mkdir()

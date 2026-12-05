@@ -301,8 +301,8 @@ limits for `page-study` in `tools/speed-budget.json` were set to those measureme
 When `node-tests` fails in CI, the workflow now prints the output of `tests/test_verify_site_v4.mjs`, and
 `tools/ci_local.py` shows the first line of a multi-line TAP error, so the cause is in the log.
 
-The same hosted runner has four CPU cores. `node --test` otherwise starts the browser-bearing test files in
-parallel, making several Chromium processes compete while the v4 verifier samples animation frames. The verifier
-then intermittently missed a frame even though its state checks passed. The `node-tests` suite therefore uses
-`--test-concurrency=1`: its files run serially on the runner, while the verifier's rendering assertions and timing
-remain unchanged. The browser-specific `phone-viewports` and `speed-budget` jobs were already separate suites.
+Serial execution was tested in suites job 145788818246, but did not resolve `node-tests`: 437 tests passed and the
+desktop-light v4 verifier still reported `interaction check(s) failed: stack-reading`. That is an interaction-check
+failure, not evidence of a missed animation frame, so runner CPU contention is not recorded as its cause. The
+browser-specific `phone-viewports` and `speed-budget` jobs remain separate suites; the latter passed its runner test
+in that workflow, although the job was red because the changelog check was stale.
