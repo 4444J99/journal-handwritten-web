@@ -23,6 +23,8 @@
 
 ### Reader
 
+- 2026-12-04 WebKit pass of the reader on phone viewports, optional suite (#555) (#565)
+- 2026-12-04 verify_site: capture frames for Unfold dimming, canvas tiles and the theme-switch frame (#554) (#564)
 - 2026-12-03 Add scheduled live site check workflow (#505)
 - 2026-12-01 Reader and Studio: mask an erasure's dropped lines on the scan (#416) (#444)
 - 2026-12-01 Reader judgements check: unreadable base record fails; check.py prints the base (#421 follow-up) (#442)
@@ -64,6 +66,8 @@
 
 ### Facsimile
 
+- 2026-12-05 Daily facsimile run 2026-12-05: session record; silent-launch lint prunes .venv (#568)
+- 2026-12-04 Posting record integrity: posted.json validated before and after every daily run (#557) (#566)
 - 2026-12-04 Daily facsimile run record, 2026-12-04; fix a docs path that failed check.py on main (#546)
 - 2026-12-03 suites: playwright package for browser jobs; ci_local names failing tests (follow-up to #516) (#526)
 - 2026-12-03 Release day: --record writes the day's chat record and README row (#501) (#507)
@@ -133,6 +137,7 @@
 
 ### Docs
 
+- 2026-12-04 changelog: regenerate, add --lag, make a stale changelog fail ci_local (#552) (#562)
 - 2026-12-04 [workforce] Docs-paths check (#522): docs stay true to the repository (#535)
 - 2026-12-03 tools: generated index docs/tools.md, checked for staleness (#500) (#512)
 - 2026-12-03 Record the 2026-12-03 daily facsimile run (#495)
@@ -158,6 +163,7 @@
 
 ### Tests and gate
 
+- 2026-12-04 tests: match pinned action major tags instead of literal versions (#553) (#563)
 - 2026-12-04 suites: speed-budget runner baseline, CI diagnostics for the v4 verifier (#551) (#561)
 - 2026-12-04 live check: let Chromium's sandbox start on ubuntu-24.04 (#559) (#560)
 - 2026-12-04 Bump the test-and-tool-dependencies group with 10 updates (#549)
