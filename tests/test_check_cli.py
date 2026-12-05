@@ -47,6 +47,7 @@ EXPECTED_CHECK_NAMES = (
     "pronunciation",
     "committee",
     "tools-index",
+    "plan-sync",
     "docs-paths",
     "profile",
 )

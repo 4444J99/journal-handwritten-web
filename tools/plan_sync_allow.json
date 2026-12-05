@@ -1,0 +1,13 @@
+{
+  "docs_only": [
+    {
+      "section": "## T07 media-production kit (2026-11-05/06)",
+      "reason": "The repository plan retains the detailed media-production work record; the Project plan omits this implementation-only section."
+    },
+    {
+      "section": "## T08 source-region contract and private pilot (2026-11-05)",
+      "reason": "The repository plan retains the detailed private-pilot work record; the Project plan omits this implementation-only section."
+    }
+  ],
+  "claude_only": []
+}
