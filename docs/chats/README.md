@@ -272,3 +272,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 | 2026-12-04 | [Changelog check inside the gate](2026-12-04-changelog-gate.md) | Issue #552: `CHANGELOG.md` regenerated; `changelog --check --lag N`; a stale changelog now fails `ci_local`. |
 | 2026-12-04 | [Tests that survive Dependabot](2026-12-04-test-action-pins.md) | Issue #553: action-version assertions in tests/ match any pinned major tag; a fixture test proves it. |
 | 2026-12-05 | [WebKit pass of the reader](2026-12-05-webkit-pass.md) | Issue #555: `tools/verify_webkit.mjs` and an optional `webkit` suite run the phone checks in Playwright WebKit; 12 of 12 clean, no difference from Chromium; not a replacement for the author's iPhone. |
+| 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
