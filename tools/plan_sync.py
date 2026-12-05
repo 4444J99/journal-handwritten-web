@@ -12,31 +12,50 @@ import argparse
 import json
 import re
 import sys
-from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PLANS = {"docs_only": "docs/plan.md", "claude_only": "claude/plan.md"}
 ALLOW = "tools/plan_sync_allow.json"
-HEADING = re.compile(r"^(#{2,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
+HEADING = re.compile(r"^ {0,3}(#{2,6})[ \t]+(.+?)[ \t]*$")
+CLOSING_HASHES = re.compile(r"[ \t]+#+$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
 def sections(path: Path) -> list[str]:
-    """Return stable section identifiers, retaining the Markdown heading level."""
+    """Return stable section identifiers, retaining the Markdown heading level.
+
+    Headings inside fenced code blocks are ignored. A closing run of hashes is removed
+    only when whitespace separates it from the text (so `## C#` keeps its hash).
+    """
     found = []
+    fence = None
     for line in path.read_text(encoding="utf-8").splitlines():
+        marker = FENCE.match(line)
+        if fence:
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) \
+                    and not line.strip().strip(fence[0]):
+                fence = None
+            continue
+        if marker:
+            fence = marker.group(1)
+            continue
         match = HEADING.match(line)
         if match:
-            found.append(f"{'#' * len(match.group(1))} {match.group(2).rstrip()}")
+            text = match.group(2)
+            text = "" if set(text) == {"#"} else CLOSING_HASHES.sub("", text)
+            found.append(f"{'#' * len(match.group(1))} {text.rstrip()}".rstrip())
     return found
 
 
 def drift(root: Path) -> dict[str, list[str]]:
-    docs = Counter(sections(root / PLANS["docs_only"]))
-    claude = Counter(sections(root / PLANS["claude_only"]))
+    # Presence, not occurrence counts: a heading repeated in one plan is not drift
+    # when the other plan has it at least once.
+    docs = sections(root / PLANS["docs_only"])
+    claude = sections(root / PLANS["claude_only"])
     return {
-        "docs_only": list((docs - claude).elements()),
-        "claude_only": list((claude - docs).elements()),
+        "docs_only": sorted(set(docs) - set(claude), key=docs.index),
+        "claude_only": sorted(set(claude) - set(docs), key=claude.index),
     }
 
 
@@ -74,12 +93,12 @@ def evaluate(root: Path) -> tuple[dict[str, list[str]], dict[str, dict[str, str]
     differences = drift(root)
     allowed, problems = read_allowlist(root)
     for side, entries in differences.items():
-        counts = Counter(entries)
-        for section, count in counts.items():
-            if count > 1:
-                problems.append(f"duplicate one-sided section cannot be allow-listed: {side}: {section}")
+        for section in entries:
             if section not in allowed[side]:
                 problems.append(f"unlisted {side} section: {section}")
+        for section in allowed[side]:
+            if section not in entries:
+                problems.append(f"stale allow-list entry (no longer one-sided): {side}: {section}")
     return differences, allowed, problems
 
 

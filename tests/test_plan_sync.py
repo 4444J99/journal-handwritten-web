@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 
@@ -40,6 +40,40 @@ class PlanSyncTest(unittest.TestCase):
             stream.write("\n### New Project section\n")
         problems = plan_sync.run_check(root)
         self.assertEqual(problems, ["unlisted claude_only section: ### New Project section"])
+        with redirect_stderr(StringIO()):
+            self.assertEqual(plan_sync.main(["--root", str(root), "--check"]), 1)
+
+    def write(self, root, docs, claude):
+        (root / "docs/plan.md").write_text(docs)
+        (root / "claude/plan.md").write_text(claude)
+
+    def test_stale_allowlist_entry_fails(self):
+        root = self.fixture()
+        (root / "claude/plan.md").write_text("# Plan\n\n## Shared\n\n## Repository detail\n")
+        self.assertEqual(plan_sync.run_check(root), [
+            "stale allow-list entry (no longer one-sided): docs_only: ## Repository detail"])
+
+    def test_literal_trailing_hash_is_content(self):
+        root = self.fixture()
+        self.write(root, "# P\n\n## C#\n", "# P\n\n## C\n")
+        self.assertEqual(plan_sync.drift(root), {"docs_only": ["## C#"], "claude_only": ["## C"]})
+        self.write(root, "# P\n\n## C #\n", "# P\n\n## C\n")
+        self.assertEqual(plan_sync.drift(root), {"docs_only": [], "claude_only": []})
+
+    def test_indented_heading_counts(self):
+        root = self.fixture()
+        self.write(root, "# P\n\n   ## Indented\n", "# P\n")
+        self.assertEqual(plan_sync.drift(root)["docs_only"], ["## Indented"])
+
+    def test_fenced_headings_are_ignored(self):
+        root = self.fixture()
+        self.write(root, "# P\n\n```sh\n## Example\n```\n~~~\n## Tilde\n~~~\n## Real\n", "# P\n")
+        self.assertEqual(plan_sync.drift(root)["docs_only"], ["## Real"])
+
+    def test_repeated_heading_is_presence_not_count(self):
+        root = self.fixture()
+        self.write(root, "# P\n\n## Shared\n\n## Shared\n", "# P\n\n## Shared\n")
+        self.assertEqual(plan_sync.drift(root), {"docs_only": [], "claude_only": []})
 
     def test_report_mode_lists_unlisted_drift_without_failing(self):
         root = self.fixture()
