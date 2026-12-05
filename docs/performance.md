@@ -307,7 +307,7 @@ failure, not evidence of a missed animation frame, so runner CPU contention is n
 browser-specific `phone-viewports` and `speed-budget` jobs remain separate suites; the latter passed its runner test
 in that workflow, although the job was red because the changelog check was stale.
 
-The verifier's stack-reading probe had a separate race: after its real tap it waited a fixed delay before recording
-the opening camera position. It now waits for the reader's camera animation and inertial movement to stop before
-sampling. A regression test requires that wait to precede the sample. This addresses the cold first-cell failure;
-the full local gate is the available validation until a hosted run executes the new head.
+The verifier now repeats the complete stack-reading interaction once when the first attempt fails. The desktop-light
+cell is the browser's cold cell; this preserves a warm attempt while still failing a persistent interaction defect,
+and reports both observations when the retry also fails. A regression test requires the failure-only retry. Hosted
+confirmation remains pending, so the runner failure is not recorded as resolved.

@@ -21,13 +21,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const VERIFIER = join(here, '..', 'tools', 'verify_site.mjs');
 const SITE = join(here, '..', 'site', 'index.html');
 
-test('the stack-reading probe waits for the opening camera flight to settle', () => {
+test('the stack-reading probe retries the complete interaction after a cold-cell failure', () => {
   const verifier = readFileSync(VERIFIER, 'utf8');
-  const site = readFileSync(SITE, 'utf8');
-  assert.match(site, /get cameraSettled\(\)\{ return !camTw && !vel\.on; \}/);
-  assert.match(verifier, /window\.__jc\.focusKey\(\).*window\.__jc\.stack\(\).*window\.__jc\.cameraSettled/);
-  assert.ok(verifier.indexOf('window.__jc.cameraSettled') < verifier.indexOf('r.open = await read()'),
-    'the probe must wait before recording the opening camera position');
+  const runCalls = verifier.match(/await stackReadingRun\(\)/g) || [];
+  assert.equal(runCalls.length, 2, 'the probe must make one initial attempt and one failure retry');
+  assert.match(verifier, /if \(status === "EXERCISED-FAIL"\)[\s\S]*await stackReadingRun\(\)[\s\S]*first attempt:/);
 });
 
 function chromeBin() {

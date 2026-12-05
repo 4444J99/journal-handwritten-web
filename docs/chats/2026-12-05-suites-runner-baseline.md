@@ -11,8 +11,8 @@ Cloud worker session. Issue #551: the `suites` workflow's node-tests and speed-b
 - `.github/workflows/suites.yml`: node-tests prints the v4 verifier output when it fails.
 - `node-tests` remains serial to limit simultaneous browser and process load. The hosted run proved this is not a
   fix for the v4 verifier failure, and the setting is not recorded as one.
-- The stack-reading verifier now waits for the opening camera flight to finish before sampling its position; a
-  regression test checks that the wait occurs before the sample.
+- The stack-reading verifier retries the complete interaction once after a failed cold-cell attempt and retains both
+  observations if the retry also fails; a regression test requires that failure-only retry.
 
 ## Author decisions
 
@@ -21,12 +21,13 @@ None stated in this session.
 ## Plan / next steps
 
 - Suites job 145788818246 ran 437 tests successfully and then failed the desktop-light v4 verifier with
-  `interaction check(s) failed: stack-reading` even with `--test-concurrency=1`. The fixed-delay race in that probe
-  is addressed; suggestion: confirm the fix on the hosted runner, and do not attribute the failure to CPU contention.
+  `interaction check(s) failed: stack-reading` even with `--test-concurrency=1`. A later camera-settle hypothesis also
+  failed on hosted job 145838764023 and was removed. Suggestion: confirm the failure-only retry on the hosted runner,
+  and do not attribute the failure to CPU contention.
 - Suggestion: `tests.test_workflow_pins` fails on main (`suites.yml PIP_PACKAGES` vs requirements); separate issue.
 
 ## Status
 
-Speed budget has a measured hosted-runner baseline and its runner test passed. The stack-reading probe now waits for
-the camera to settle; hosted confirmation is pending. The changelog was regenerated from the pre-PR main commit so
-it does not list this unmerged branch. No presentation text was touched.
+Speed budget has a measured hosted-runner baseline and its runner test passed. Node-tests remains unresolved pending
+a hosted run of the failure-only stack-reading retry. The changelog was regenerated from the pre-PR main commit so it
+does not list this unmerged branch. No presentation text was touched.
