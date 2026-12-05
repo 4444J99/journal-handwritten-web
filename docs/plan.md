@@ -260,7 +260,7 @@ Database shape: `release/{pieceKey}` = {pool, order, num, prep{}, exposures[], s
 - Review in the studio (start with the 58 complete pieces) and the Decisions tab.
 - Release tab → Sort: pick Series / Reserve / Archive; choose a first-post date.
 - Name candidates (then handle/domain availability checks).
-- Fill in and photograph the font sheet; then build a test font with `python3 tools/fillin_font.py ingest` (docs/font-fillin.md).
+- Fill in and photograph the font sheet; then build a test font with `python3 tools/fillin_font.py ingest` (font-fillin.md).
 - Decide whether the site goes public (Pages sites are public even from a private repo; putting all poems online conflicts with the Reserve).
 - Check why Actions won't start runners on the private repo (billing/minutes setting).
 - Confirm where the local build folders live (or connect that folder) so the rebuild scripts can run.

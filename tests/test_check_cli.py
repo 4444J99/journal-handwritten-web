@@ -43,6 +43,7 @@ EXPECTED_CHECK_NAMES = (
     "posting-log",
     "cadence",
     "reader-judgements",
+    "docs-links",
     "prosody",
     "pronunciation",
     "committee",

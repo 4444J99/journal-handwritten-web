@@ -140,6 +140,20 @@ DOCUMENTED_ABSENT = {
     "release/PIECE.json": "copyright deposit path template (PIECE.json stands for the piece's file)",
     # Author template, filled in by the author, never committed
     "release/profile/profile.json": "author's profile template; filled in by the author, never committed",
+    # Git-ignored release output folders and files, documented by name but
+    # produced by build tools and never committed (git check-ignore only
+    # returns a subset when probed with hundreds of paths, so they are listed
+    # here explicitly rather than relying on the ignored-set probe).
+    "playground/dist": "git-ignored build output folder written by playground/build.py",
+    "release/avatar": "git-ignored output folder for the avatar handoff tool",
+    "release/caption-options": "git-ignored output folder for caption opening options",
+    "release/copyright/out": "git-ignored output folder for copyright deposit PDFs",
+    "release/deposits": "git-ignored output folder for deposit bundles",
+    "release/posts": "git-ignored output folder for facsimile packages",
+    "release/posts/dashboard.html": "git-ignored posting-log dashboard HTML",
+    "release/press/press-packet.json": "git-ignored press packet filled in by the author",
+    "release/review/flagged-pages-pack": "git-ignored flagged-pages review pack output folder",
+    "release/review/flagged-pages.html": "git-ignored flagged-pages review sheet HTML",
 }
 
 

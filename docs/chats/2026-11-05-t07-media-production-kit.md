@@ -32,7 +32,7 @@ package, covering issues #38, #39, #45, #47, #48, #66, #67 and #68.
 None new. T06 identity used as supplied (D13 unresolved); no avatar
 regeneration. Original Live Photo/video clips still missing.
 
-## Plan / open
+## Plan / next steps
 
 - Physical iPhone Photos-widget test remains (no device/simulator available).
 - Original clips for the 9:16 layers required for a finished sample.

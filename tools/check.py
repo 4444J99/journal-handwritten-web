@@ -759,6 +759,19 @@ def run_pronunciation(root: Path) -> int:
     return len(pron_problems)
 
 
+def run_docs_links(root: Path) -> int:
+    # relative links and anchors in the docs, and the chat records' names, rows and sections (#499).
+    docs_problems = []
+    if (root / "tools" / "docs_links.py").is_file():
+        _ensure_tools_path(root)
+        import docs_links
+        docs_problems = docs_links.run_check(root)
+    for p in docs_problems:
+        print(f"DOCS    {p}  (python3 tools/docs_links.py)")
+    print(f"docs links: {len(docs_problems)} problem(s)")
+    return len(docs_problems)
+
+
 def run_committee(root: Path) -> int:
     # the thesis committee (#203): eleven seats, their prompts, and any dossier's operator profile.
     committee_problems = []
@@ -872,6 +885,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("posting-log", run_posting_log, ("release/facsimile/posted.json", "release/posts/", "source/canonical.json", "tools/posting_log.py", "tools/release_list.py")),
     CheckSpec("cadence", run_cadence, ("release/facsimile/cadence.json", "tools/facsimile_batch.py")),
     CheckSpec("reader-judgements", run_reader_judgements, ("release/facsimile/reader-judgements.json", "schemas/reader-judgements.schema.json", "source/canonical.json", "tools/reader_judgements.py", "tools/card_fields.py")),
+    CheckSpec("docs-links", run_docs_links, ("README.md", "CLAUDE.md", "docs/", "tools/docs_links.py", "tools/docs_links_allow.txt")),
     CheckSpec("prosody", run_prosody, ("source/canonical.json", "source/prosody/", "tools/prosody.py")),
     CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
