@@ -388,7 +388,9 @@ class CheckInputsSoundnessTest(unittest.TestCase):
                 resolved = self_path.resolve()
                 if resolved.is_relative_to(ROOT) and resolved.is_file():
                     rel = resolved.relative_to(ROOT).as_posix()
-                    if not rel.startswith((".git/", "tools/__pycache__/")):
+                    # .venv is the environment tools/bootstrap_env.py creates; installed
+                    # packages (cmudict's dictionary, for one) are not repository inputs.
+                    if not rel.startswith((".git/", ".venv/", "tools/__pycache__/")):
                         opened_by_check.setdefault(current_check[0], set()).add(rel)
             except OSError:
                 pass
