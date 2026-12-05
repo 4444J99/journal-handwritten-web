@@ -129,7 +129,10 @@ class Records:
         cards = _json(self.root / "site" / "data" / "cards.json", {"pages": {}})
         self.packaged = set(cards.get("pages") or {})
         # read through the release list (#293): the current posting day, corrected; withdrawn pages apart
-        listed = _json(fac / "posted.json", {"posted": {}})
+        try:
+            listed = release_list.read(fac / "posted.json") if (fac / "posted.json").is_file() else {"posted": {}}
+        except (OSError, ValueError) as e:
+            raise MapError(f"posted.json cannot be read: {e}") from e
         self.posted = release_list.current(listed)
         self.withdrawn = release_list.withdrawn(listed)
         release = _json(self.root / "release" / "public.json", {"pieces": []})

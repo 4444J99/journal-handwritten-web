@@ -106,7 +106,6 @@ class ReleaseDay(unittest.TestCase):
         for args in ((), ("--write",)):
             p = self.run_day(*args)
             self.assertEqual(p.returncode, 64, (p.stdout, p.stderr))
-            self.assertIn("would leave", p.stderr)
             self.assertIn("not yet released", p.stderr)
             self.assertEqual(path.read_bytes(), before)
 

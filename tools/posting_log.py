@@ -148,10 +148,10 @@ def load_posted(root: Path = ROOT) -> dict:
     p = Path(root) / POSTED_REL
     if not p.exists():
         return {"posted": {}, "packages": {}}
-    return release_list.parse(p.read_text(encoding="utf-8"))
+    return release_list.read(p)
 
 
-TOP_KEYS = ("_doc", "posted", "packages", "changes")
+TOP_KEYS = release_list.TOP_KEYS
 
 
 def file_problems(path: Path, order=None, today: str | None = None) -> list[str]:
@@ -165,31 +165,45 @@ def file_problems(path: Path, order=None, today: str | None = None) -> list[str]
     if not path.is_file():
         return []
     try:
-        doc = release_list.parse(path.read_text(encoding="utf-8"))
-    except (ValueError, OSError) as e:  # UnicodeDecodeError is a ValueError
+        doc = release_list.read(path)
+    except (ValueError, OSError) as e:
         return [str(e)]
+    return record_problems(doc, order) + extra_problems(doc) + future_problems(doc, today)
+
+
+def extra_problems(doc: dict, today: str | None = None) -> list[str]:
+    """What record_problems does not say: an unknown top-level key and a change written twice."""
     out = [f"{POSTED_REL}: unknown top-level key {k!r} (allowed: {', '.join(TOP_KEYS)})"
            for k in sorted(doc) if k not in TOP_KEYS]
     if "_doc" in doc and not isinstance(doc["_doc"], str):
         out.append(f"{POSTED_REL}: '_doc' is not text")
-    out += record_problems(doc, order)
-    today = today or release_list.today_ny()
-    posted = doc.get("posted") if isinstance(doc.get("posted"), dict) else {}
-    changes = doc.get("changes") if isinstance(doc.get("changes"), list) else []
-    days = [(f"{page} posted", day) for page, day in posted.items()]
-    for n, ch in enumerate(changes, 1):
-        if isinstance(ch, dict):
-            days += [(f"change {n} ({ch.get('op')} {ch.get('page')}) {k}", ch.get(k)) for k in ("date", "was", "recorded")
-                     if k in ch]
-    out += [f"record: {what} {day}, after today ({today}): a piece that is not yet released"
-            for what, day in days if release_list.iso_day(day) and day > today]
     seen = set()
-    for n, ch in enumerate(changes, 1):
+    for n, ch in enumerate(doc.get("changes") if isinstance(doc.get("changes"), list) else [], 1):
         key = json.dumps(ch, sort_keys=True, default=str)
         if isinstance(ch, dict) and key in seen:
             out.append(f"change {n} ({ch.get('op')} {ch.get('page')}): the same change is written twice")
         seen.add(key)
     return out
+
+
+def future_problems(doc: dict, today: str | None = None) -> list[str]:
+    """A day after `today` anywhere in the record (caption days included): a piece not yet released."""
+    today = today or release_list.today_ny()
+    posted = doc.get("posted") if isinstance(doc.get("posted"), dict) else {}
+    changes = doc.get("changes") if isinstance(doc.get("changes"), list) else []
+    fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
+    # effective days only: a posting corrected by `redate` is judged by its corrected day
+    pages, _ = release_list.replay(doc)
+    days = [(f"{page} {e['kind']}", e["date"]) for page, t in pages.items() for e in t["events"]]
+    for page, fp in fps.items():
+        cap = fp.get("caption") if isinstance(fp, dict) else None
+        if isinstance(cap, dict):
+            days.append((f"{page} caption", cap.get("date")))
+    for n, ch in enumerate(changes, 1):
+        if isinstance(ch, dict) and "recorded" in ch:
+            days.append((f"change {n} ({ch.get('op')} {ch.get('page')}) recorded", ch["recorded"]))
+    return [f"record: {what} {day}, after today ({today}): a piece that is not yet released"
+            for what, day in days if release_list.iso_day(day) and day > today]
 
 
 def record_problems(doc: dict, order=None) -> list[str]:
@@ -228,7 +242,7 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
     if per_day not in PACES:
         raise ValueError("--per-day is 1, 2 or 3 (the author's pace; 3 is one set of three)")
     doc = load_posted(root)
-    findings = record_problems(doc, order)
+    findings = record_problems(doc, order) + extra_problems(doc)
     posted = release_list.first_posted(doc) if isinstance(doc.get("posted"), dict) else {}
     fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     out_root = Path(out_root)

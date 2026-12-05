@@ -5,6 +5,7 @@
   "description": "The only record of what has been posted publicly. Only ever added to. Beyond this schema the validator (tools/posting_log.py file_problems) refuses: a duplicate key anywhere in the file, a page not in the notebook order, a day after today, changes out of sequence, a withdrawn page withdrawn again, and the same change written twice.",
   "type": "object",
   "additionalProperties": false,
+  "required": ["posted"],
   "properties": {
     "_doc": {"type": "string"},
     "posted": {
@@ -18,6 +19,7 @@
       "additionalProperties": {
         "type": "object",
         "minProperties": 1,
+        "dependentRequired": {"dir": ["manifest"], "manifest": ["dir"]},
         "properties": {
           "dir": {"type": "string"},
           "manifest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

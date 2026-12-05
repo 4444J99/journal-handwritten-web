@@ -99,6 +99,11 @@ class PostedRecord(unittest.TestCase):
         self.write({**GOOD, "changes": [w]})
         self.has("after today")
 
+    def test_a_future_day_corrected_by_redate_passes(self):
+        c = {"op": "date-corrected", "page": "diary2", "was": "2999-01-01", "date": "2026-12-01", "recorded": "2026-12-02"}
+        self.write({"posted": {"diary1": "2026-11-30", "diary2": "2999-01-01"}, "changes": [c]})
+        self.assertEqual(self.problems(), [])
+
     def test_bad_date(self):
         self.write({"posted": {"diary1": "2026-02-31"}})
         self.has("no date written YYYY-MM-DD")
@@ -131,10 +136,37 @@ class PostedRecord(unittest.TestCase):
             fp.record_posted(self.root, self.root / "posts", page="diary2", date="2026-12-01", order=ORDER)
         self.assertEqual(self.path.read_text(encoding="utf-8"), "{nope")
 
-    def test_record_posted_refuses_unreleased_day(self):
+    def test_caption_day_after_today(self):
+        fp_ = {"caption": {"sha256": "a" * 64, "date": "2026-12-20", "fields": {"k": "v"}}}
+        self.write({**GOOD, "packages": {"diary1": fp_}})
+        self.has("diary1 caption 2026-12-20, after today")
+
+    def test_nonstandard_constants_and_bad_bytes(self):
+        self.write('{"posted": {"diary1": NaN}}')
+        self.has("NaN is not standard JSON")
+        self.path.write_bytes(b'{"posted": {"diary1": "\xff"}}')
+        self.has("not valid UTF-8")
+        for loader in (lambda: release_list.load(self.root), lambda: fp.posted_pages(self.root)):
+            with self.assertRaisesRegex(ValueError, "not valid UTF-8"):
+                loader()
+
+    def test_check_itself_reports_whole_file_findings(self):
+        self.write({**GOOD, "extra": 1})
+        with self.assertRaisesRegex(ValueError, "unknown top-level key 'extra'"):
+            posting_log.check(self.root, self.root / "posts", 2, ORDER)
+        with self.assertRaisesRegex(ValueError, "unknown top-level key 'extra'"):
+            fp.record_posted(self.root, self.root / "posts", page="diary3", date="2026-12-02", order=ORDER)
+        self.assertNotIn("diary3", self.path.read_text())
+
+    def test_a_marker_dated_after_today_is_not_swept(self):
         self.write(GOOD)
+        d = self.root / "posts" / "2026-12-30" / "vf-0003"
+        d.mkdir(parents=True)
+        (d / "manifest.json").write_text(json.dumps({"page": "diary3", "tool": "facsimile-post/1"}))
+        (d / "POSTED").write_text("2999-01-01\n")
         with self.assertRaisesRegex(ValueError, "not yet released"):
-            fp.record_posted(self.root, self.root / "posts", page="diary3", date="2999-01-01", order=ORDER)
+            fp.record_posted(self.root, self.root / "posts", order=ORDER)
+        self.assertNotIn("diary3", json.loads(self.path.read_text())["posted"])
 
     def test_schema_names_the_same_top_level_keys(self):
         schema = json.loads((ROOT / "docs" / "schemas" / "posted-v1.schema.json").read_text(encoding="utf-8"))

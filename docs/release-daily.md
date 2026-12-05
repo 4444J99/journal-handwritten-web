@@ -198,9 +198,8 @@ again on what the sweep would leave; on any finding it prints each one to stderr
 `posting-log` check. Refused: text that is not JSON, a duplicate key (a page entered twice), an
 unknown top-level key, a page not in the notebook order, a day that is not a real date or is after
 today (a piece not yet released), changes out of sequence, the same change written twice, and a
-malformed fingerprint. `facsimile_post.py posted --page P --date D` refuses a day after today, and
-every reader of the file refuses a corrupt or duplicate-key file instead of reading part of it.
-A refused run changes nothing: fix the file (`git diff release/facsimile/posted.json`) and run again.
+malformed fingerprint. Every reader of the file refuses a corrupt or duplicate-key file instead of reading part of it.
+A day after today (the real New York date, whatever `--today` says, so a rehearsal with a past `--today` still refuses a piece not yet released) is refused by the daily run, the check and the `POSTED` sweep (a marker dated after today is not recorded). A refused run changes nothing: fix the file (`git diff release/facsimile/posted.json`) and run again.
 
 ## Recording a post
 

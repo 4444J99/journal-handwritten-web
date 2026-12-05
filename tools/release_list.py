@@ -51,6 +51,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 POSTED_REL = Path("release") / "facsimile" / "posted.json"
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+TOP_KEYS = ("_doc", "posted", "packages", "changes")
 OPS = ("withdrawn", "reposted", "date-corrected")
 FIELDS = {
     "withdrawn": {"op", "page", "date", "reason", "recorded"},
@@ -90,21 +91,36 @@ def _no_duplicate_keys(pairs):
 def parse(text: str) -> dict:
     """The record read strictly: ValueError with a plain message for text that is not JSON, for a
     duplicate key anywhere in it, and for a top level that is not an object."""
+    def _constant(name):
+        raise ValueError(f"{POSTED_REL}: {name} is not standard JSON")
     try:
-        doc = json.loads(text, object_pairs_hook=_no_duplicate_keys)
+        doc = json.loads(text, object_pairs_hook=_no_duplicate_keys, parse_constant=_constant)
     except json.JSONDecodeError as e:
         raise ValueError(f"{POSTED_REL}: not valid JSON (line {e.lineno}, column {e.colno}: {e.msg}); "
                          "nothing was changed: restore the file from git before running again") from None
     if not isinstance(doc, dict):
         raise ValueError(f"{POSTED_REL} is not a JSON object")
+    unknown = sorted(k for k in doc if k not in TOP_KEYS)
+    if unknown:
+        raise ValueError(f"{POSTED_REL}: unknown top-level key {unknown[0]!r} (allowed: {', '.join(TOP_KEYS)})")
     return doc
+
+
+def read(path: Path) -> dict:
+    """parse() of a file; bytes that are not UTF-8 are refused with the same plain ValueError."""
+    try:
+        text = Path(path).read_bytes().decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{POSTED_REL}: not valid UTF-8 text ({e.reason} at byte {e.start}); "
+                         "nothing was changed: restore the file from git before running again") from None
+    return parse(text)
 
 
 def load(root: Path = ROOT) -> dict:
     p = Path(root) / POSTED_REL
     if not p.is_file():
         return {"posted": {}}
-    return parse(p.read_text(encoding="utf-8"))
+    return read(p)
 
 
 def _first_day(value):

@@ -543,7 +543,7 @@ def main(argv=None) -> int:
         say(f"release day {today}  pace {a.per_day}  posts {out_root}  "
             + ("WRITE" if a.write else "dry run: nothing is written (add --write)"))
 
-        bad = posting_log.file_problems(posted_path, order, today)
+        bad = posting_log.file_problems(posted_path, order)
         if bad:
             print(f"refused: {POSTED_REL} is not sound; nothing was run or written:", file=sys.stderr)
             for b in bad:
@@ -557,13 +557,15 @@ def main(argv=None) -> int:
             print(f"refused: {e}", file=sys.stderr)
             return 64
         after = (posted_path if a.write else scratch / "sweep" / POSTED_REL)
-        bad = posting_log.file_problems(after, order, today)
+        bad = posting_log.file_problems(after, order)
         if bad:
             if a.write:  # put the record back as it was
                 if posted_before is None:
                     posted_path.unlink(missing_ok=True)
                 else:
-                    posted_path.write_bytes(posted_before)
+                    keep = posted_path.with_name(posted_path.name + ".restore")
+                    keep.write_bytes(posted_before)
+                    os.replace(keep, posted_path)
             print(f"refused: the sweep would leave {POSTED_REL} unsound; it was not kept:", file=sys.stderr)
             for b in bad:
                 print(f"  {b}", file=sys.stderr)

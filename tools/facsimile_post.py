@@ -1325,7 +1325,7 @@ def posted_pages(root: Path = ROOT) -> dict:
     p = root / "release" / "facsimile" / POSTED_FILE.name
     if not p.exists():
         return {}
-    doc = release_list.parse(p.read_text(encoding="utf-8"))
+    doc = release_list.read(p)
     if not doc.get("posted"):
         return {}
     return release_list.recorded(doc)
@@ -1511,7 +1511,7 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     caption was recorded by this call are appended to `captioned`.
     """
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
-    doc = release_list.parse(path.read_text(encoding="utf-8")) if path.exists() else {"posted": {}}
+    doc = release_list.read(path) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
     existing_fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     found, dirs, captions = {}, {}, {}
@@ -1522,8 +1522,6 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
             raise ValueError(f"{page} is not a page in the notebook order")
         if _iso_day(date) is None:
             raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
-        if date > release_list.today_ny():
-            raise ValueError(f"{date} is after today: {page} is not yet released")
         found[page] = date
         if caption_file is not None:
             captions[page] = caption_record(Path(caption_file).read_bytes(), date)
@@ -1545,6 +1543,9 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
                 when = text
             else:
                 when = dt.datetime.fromtimestamp(marker.stat().st_mtime, ZoneInfo("America/New_York")).date().isoformat()
+            if when > release_list.today_ny():
+                raise ValueError(f"{d}/POSTED is dated {when}, after today: {pid} is not yet released; "
+                                 "nothing was recorded")
             found.setdefault(pid, when)
             dirs.setdefault(pid, d)
             if (d / "caption.txt").is_file() and pid not in captions:
