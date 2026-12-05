@@ -10,6 +10,7 @@ tool spawns itself (``--headless``) takes its arguments through ``silentChromeAr
 from __future__ import annotations
 
 import ast
+import os
 import re
 import sys
 from pathlib import Path
@@ -161,11 +162,23 @@ def bare_launches(source: str, python: bool = False) -> list[int]:
     return sorted(found)
 
 
+def _files(root: Path) -> list[Path]:
+    """Every file under root, sorted, without descending into SKIP_DIRS.
+
+    Pruning while walking matters: a bootstrapped .venv or node_modules holds tens of
+    thousands of files, and listing them all before filtering made the scan time out."""
+    found = []
+    for directory, subdirs, files in os.walk(root):
+        subdirs[:] = [d for d in subdirs if d not in SKIP_DIRS]
+        found.extend(Path(directory) / name for name in files)
+    return sorted(p for p in found if p.is_file())
+
+
 def scan(root: Path = ROOT) -> list[str]:
     bare = []
-    for path in sorted(root.rglob("*")):
+    for path in _files(root):
         relative = path.relative_to(root)
-        if set(relative.parts) & SKIP_DIRS or not path.is_file() or path.suffix not in SUFFIXES:
+        if path.suffix not in SUFFIXES:
             continue
         if relative.as_posix() in EXEMPT:
             continue
