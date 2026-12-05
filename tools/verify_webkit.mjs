@@ -52,8 +52,8 @@ const skip = reason => finish({ engine: ENGINE, skipped: reason, ok: null, cells
 let playwright;
 try { playwright = createRequire(import.meta.url)('playwright'); }
 catch { await skip('the playwright package is not installed (npm install --no-save playwright)'); }
+if (!['webkit', 'chromium'].includes(ENGINE)) { process.stderr.write(`unknown engine ${ENGINE} (webkit or chromium)\n`); process.exit(2); }
 const type = playwright[ENGINE];
-if (!type) await skip(`unknown engine ${ENGINE}`);
 let exe = null;
 try { exe = type.executablePath(); } catch {}
 if (!exe || !fs.existsSync(exe)) await skip(`${ENGINE} is not installed here (npx playwright install ${ENGINE})`);
@@ -74,6 +74,7 @@ const AUDIT = `(() => {
       const q = a.getBoundingClientRect();
       r = { left: Math.max(r.left, q.left), top: Math.max(r.top, q.top), right: Math.min(r.right, q.right), bottom: Math.min(r.bottom, q.bottom) };
     }
+    r = { left: Math.max(r.left, 0), top: Math.max(r.top, 0), right: Math.min(r.right, innerWidth), bottom: Math.min(r.bottom, innerHeight) };
     if (r.right - r.left < 1 || r.bottom - r.top < 1) continue;
     out.count++;
     let tw = b.width, th = b.height;
@@ -87,7 +88,7 @@ const AUDIT = `(() => {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const file = path.normalize(path.join(SITE, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
-  if (!file.startsWith(SITE)) { res.writeHead(403); res.end(); return; }
+  if (file !== SITE && !file.startsWith(SITE + path.sep)) { res.writeHead(403); res.end(); return; }
   try { const body = await fsp.readFile(file); res.setHeader('content-type', MIME[path.extname(file)] || 'application/octet-stream'); res.end(body); }
   catch { res.writeHead(404); res.end(); }
 });
@@ -112,10 +113,11 @@ for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
   page.on('requestfailed', r => cell.failed.push(r.url().replace(base, '/') + ' ' + (r.failure()?.errorText || '')));
   page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) cell.failed.push(r.url().replace(base, '/') + ' HTTP ' + r.status()); });
   const settle = () => page.waitForTimeout(250);
-  const audit = async state => {
+  const audit = async (state, min = 1) => {
     const a = await page.evaluate(AUDIT);
     cell.checks[state] = { count: a.count, scrollWidth: a.scrollWidth, W: a.W, pageScale: a.pageScale, small: a.small };
     if (a.scrollWidth > a.W || a.bodyScrollWidth > a.W) cell.reasons.push(`sideways scroll in ${state} (${a.scrollWidth} > ${a.W})`);
+    if (a.count < min) cell.reasons.push(`only ${a.count} controls found in ${state}, at least ${min} expected`);
     if (a.pageScale !== 1) cell.reasons.push(`page scale ${a.pageScale} in ${state}`);
     if (a.small.length) cell.reasons.push(`controls under 44 px in ${state}: ${a.small.join(', ')}`);
   };
@@ -125,7 +127,7 @@ for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
     await settle();
     cell.checks.scheme = await page.evaluate(`matchMedia('(prefers-color-scheme: ${scheme})').matches`);
     if (!cell.checks.scheme) cell.reasons.push('prefers-color-scheme did not follow the context');
-    await audit('journal page');
+    await audit('journal page', 1);
     // The launcher: one tap opens the menu, the close control and Esc shut it.
     const state = () => page.evaluate(`(() => { const ov = document.querySelector('#ov'), b = document.querySelector('#b-menu');
       const vis = e => !!e && !e.hidden && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
@@ -134,7 +136,7 @@ for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
     cell.checks.menuOpensTap = await state();
     if (!cell.checks.menuOpensTap) cell.reasons.push('the launcher did not open the menu by tap');
     else {
-      await audit('menu');
+      await audit('menu', 4);
       await page.tap('#menu-close'); await settle();
       cell.checks.menuClosesTap = !(await state());
       if (!cell.checks.menuClosesTap) cell.reasons.push('the menu did not close by tap on Close');
@@ -152,9 +154,9 @@ for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
       await page.evaluate('window.__jc.openFacsimile("scan")');
       await page.waitForSelector('#fx-panel-scan img', { timeout: 15000 });
       await settle();
-      await audit('facsimile');
+      await audit('facsimile', 2);
       cell.checks.pageScaleAfterFacsimile = await page.evaluate('visualViewport ? visualViewport.scale : 1');
-    } else cell.checks.facsimile = 'not exercised (no facsimile module)';
+    } else { cell.checks.facsimile = 'not exercised'; cell.reasons.push('the facsimile module did not load, so its controls were not audited'); }
   } catch (e) {
     cell.reasons.push('did not complete: ' + String(e.message || e).split('\n')[0].slice(0, 200));
   }

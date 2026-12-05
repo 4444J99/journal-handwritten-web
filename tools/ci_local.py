@@ -240,6 +240,11 @@ def plan(root, python=None):
     return out
 
 
+def select_suites(planned, only, skip):
+    """The planned suites to run: those named by --only, else every one except the optional ones; never a skipped one."""
+    return [s for s in planned if (s[0] in only if only else s[0] not in OPTIONAL_SUITES) and s[0] not in skip]
+
+
 def git(root, *args):
     p = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
     return p.returncode, p.stdout.strip(), p.stderr.strip()
@@ -327,7 +332,7 @@ def main():
         env["VERSFORMS_FONT_PYTHON"] = font_py
         notes.append(f"VERSFORMS_FONT_PYTHON unset and the default font venv is absent here; using {font_py} (has fontTools and brotli)")
 
-    selected = [s for s in plan(root, python) if (s[0] in a.only if a.only else s[0] not in OPTIONAL_SUITES) and s[0] not in a.skip]
+    selected = select_suites(plan(root, python), a.only, a.skip)
     results = []
     for name, cmd, counter in selected:
         code, out, secs = run(cmd, str(root), a.timeout, env)

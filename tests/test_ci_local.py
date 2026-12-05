@@ -206,6 +206,13 @@ class WebkitSuite(unittest.TestCase):
 
     def test_webkit_is_optional(self):
         self.assertEqual(ci_local.OPTIONAL_SUITES, ("webkit",))
+        with tempfile.TemporaryDirectory() as base:
+            planned = ci_local.plan(self._root(base), sys.executable)
+        names = lambda only, skip=(): [n for n, _, _ in ci_local.select_suites(planned, only, skip)]
+        self.assertNotIn("webkit", names([]), "not run by default")
+        self.assertIn("check", names([]))
+        self.assertEqual(names(["webkit"]), ["webkit"], "run when named")
+        self.assertEqual(names(["webkit"], ["webkit"]), [], "--skip still wins")
 
     def test_the_repository_has_the_webkit_files(self):
         self.assertTrue((TOOLS.parent / "tests" / ci_local.WEBKIT_TESTS).exists())
