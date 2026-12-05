@@ -448,6 +448,12 @@ async function runCell(cdp, baseUrl, cell) {
     if (!q) return r;
     await tap(q.cx, q.cy); await sleep(1500);
     const read = () => ev(`(()=>{const j=window.__jc;return{focus:j.focusKey(),state:j.state,stack:j.stack(),bounds:j.stackBounds(),cam:{x:j.cam.x,y:j.cam.y,s:j.cam.s},ui:document.body.classList.contains("ui")}})()`);
+    // Do not sample the opening camera flight. A fixed delay raced on the hosted runner: the first (cold-cache)
+    // desktop cell could read a valid stack while its camera was still moving, then judge that transient position.
+    for (let i = 0; i < 100; i++) {
+      if (await ev(`window.__jc.focusKey()===${JSON.stringify(k)}&&window.__jc.stack()&&window.__jc.cameraSettled`)) break;
+      await sleep(50);
+    }
     r.open = await read();
     if (!r.open.stack || !r.open.bounds || !r.open.bounds.tall) { await key("Escape", "Escape", 27); await sleep(800); return r; }
     let ui = false;

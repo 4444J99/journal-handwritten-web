@@ -164,7 +164,6 @@
 
 ### Tests and gate
 
-- 2026-12-05 CI: make the suites workflow pass on the runner (node-tests v4 verifier, speed-budget) (#551)
 - 2026-12-04 tests: match pinned action major tags instead of literal versions (#553) (#563)
 - 2026-12-04 suites: speed-budget runner baseline, CI diagnostics for the v4 verifier (#551) (#561)
 - 2026-12-04 live check: let Chromium's sandbox start on ubuntu-24.04 (#559) (#560)

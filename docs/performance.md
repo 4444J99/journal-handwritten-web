@@ -306,3 +306,8 @@ desktop-light v4 verifier still reported `interaction check(s) failed: stack-rea
 failure, not evidence of a missed animation frame, so runner CPU contention is not recorded as its cause. The
 browser-specific `phone-viewports` and `speed-budget` jobs remain separate suites; the latter passed its runner test
 in that workflow, although the job was red because the changelog check was stale.
+
+The verifier's stack-reading probe had a separate race: after its real tap it waited a fixed delay before recording
+the opening camera position. It now waits for the reader's camera animation and inertial movement to stop before
+sampling. A regression test requires that wait to precede the sample. This addresses the cold first-cell failure;
+the full local gate is the available validation until a hosted run executes the new head.

@@ -19,6 +19,16 @@ import { judgeUnfoldDim, judgeCanvasTiles, judgeThemeFrame } from '../tools/site
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERIFIER = join(here, '..', 'tools', 'verify_site.mjs');
+const SITE = join(here, '..', 'site', 'index.html');
+
+test('the stack-reading probe waits for the opening camera flight to settle', () => {
+  const verifier = readFileSync(VERIFIER, 'utf8');
+  const site = readFileSync(SITE, 'utf8');
+  assert.match(site, /get cameraSettled\(\)\{ return !camTw && !vel\.on; \}/);
+  assert.match(verifier, /window\.__jc\.focusKey\(\).*window\.__jc\.stack\(\).*window\.__jc\.cameraSettled/);
+  assert.ok(verifier.indexOf('window.__jc.cameraSettled') < verifier.indexOf('r.open = await read()'),
+    'the probe must wait before recording the opening camera position');
+});
 
 function chromeBin() {
   if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
