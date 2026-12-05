@@ -97,7 +97,9 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const data = JSON.parse(fs.readFileSync(path.join(SITE, 'data', 'j.json'), 'utf8'));
 const cards = JSON.parse(fs.readFileSync(path.join(SITE, 'data', 'cards.json'), 'utf8'));
 const journalPage = data.pages[0].id;
-const facsPage = (Array.isArray(cards) ? cards : Object.values(cards.pages || cards)).map(c => c.id || c.page).find(Boolean) || journalPage;
+// The widest scan in the facsimile index (as the phone-viewports suite picks it); the page id is the key of cards.pages.
+const scanWidth = k => cards.pages[k]?.scan?.width || 0;
+const facsPage = Object.keys(cards.pages).sort((x, y) => scanWidth(y) - scanWidth(x) || (x < y ? -1 : 1))[0];
 
 const browser = await silentLaunch(type, ENGINE === 'chromium' ? { args: ['--no-sandbox'] } : {});
 const cells = [];
@@ -119,7 +121,7 @@ for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
   };
   try {
     await page.goto(base + '#read-' + journalPage);
-    await page.waitForFunction('window.__jc && window.__jc.book && document.readyState === "complete"', null, { timeout: 30000 });
+    await page.waitForFunction(pid => window.__jc && window.__jc.booted && document.querySelector(`#book [data-pid="${pid}"]`), journalPage, { timeout: 30000 });
     await settle();
     cell.checks.scheme = await page.evaluate(`matchMedia('(prefers-color-scheme: ${scheme})').matches`);
     if (!cell.checks.scheme) cell.reasons.push('prefers-color-scheme did not follow the context');
@@ -143,8 +145,8 @@ for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
     }
     // The facsimile view: its tabs are controls too.
     await page.goto(base + '#read-' + facsPage);
-    await page.waitForFunction('window.__jc && window.__jc.facsReady && window.__jc.facsReady()', null, { timeout: 15000 }).catch(() => {});
-    const hasFacs = await page.evaluate('!!(window.__jc && window.__jc.facsReady && window.__jc.facsReady())');
+    await page.waitForFunction(pid => window.__jc && window.__jc.booted && document.querySelector(`#book [data-pid="${pid}"]`), facsPage, { timeout: 30000 });
+    const hasFacs = await page.evaluate('window.__jc.facsReady()');
     if (hasFacs) {
       await page.evaluate('window.__jc.ui(true)'); await settle();
       await page.evaluate('window.__jc.openFacsimile("scan")');
