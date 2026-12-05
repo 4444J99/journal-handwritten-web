@@ -300,3 +300,9 @@ total. Times were inside the budget (reader constellation 10.5 s, public scenari
 limits for `page-study` in `tools/speed-budget.json` were set to those measurements x1.05, rounded up to the next 32 KB.
 When `node-tests` fails in CI, the workflow now prints the output of `tests/test_verify_site_v4.mjs`, and
 `tools/ci_local.py` shows the first line of a multi-line TAP error, so the cause is in the log.
+
+The same hosted runner has four CPU cores. `node --test` otherwise starts the browser-bearing test files in
+parallel, making several Chromium processes compete while the v4 verifier samples animation frames. The verifier
+then intermittently missed a frame even though its state checks passed. The `node-tests` suite therefore uses
+`--test-concurrency=1`: its files run serially on the runner, while the verifier's rendering assertions and timing
+remain unchanged. The browser-specific `phone-viewports` and `speed-budget` jobs were already separate suites.

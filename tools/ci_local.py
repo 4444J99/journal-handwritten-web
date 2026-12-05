@@ -18,7 +18,8 @@ Suites (each runs only if its files exist):
                     exports, local paths, unreleased or flagged poem text, personal names; issue #299)
     site-addresses  python3 tools/check_site_addresses.py (links and stable addresses of the built site, issue #286)
     py-tests        python3 -m unittest discover -s tests -p "test_*.py"
-    node-tests      node --test tests/*.mjs   (except the phone-viewports and speed-budget files)
+    node-tests      node --test --test-concurrency=1 tests/*.mjs
+                    (except the phone-viewports and speed-budget files; serial so browser verifiers do not contend)
     phone-viewports node --test tests/reader-phone-viewports.test.mjs: the reader in headless Chrome as a touch phone at
                     360, 390 and 430 px wide, portrait and landscape, with notch and home-bar safe areas
                     (no sideways scroll, 44 px tap targets, scan zoom capped at true size, thumb reach; #315)
@@ -223,7 +224,10 @@ def plan(root, python=None):
         out.append(("py-tests", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
     node_files = sorted(f for f in glob.glob(str(root / "tests" / "*.mjs")) if Path(f).name not in (PHONE_TESTS, SPEED_TESTS, WEBKIT_TESTS))
     if node_files:
-        out.append(("node-tests", ["node", "--test", "--test-reporter=tap", *node_files], "node"))
+        # Several files launch Chromium. GitHub's four-core runner used to run all of them at once; the
+        # resulting CPU contention made the v4 verifier's frame-level observations intermittent. Keep this
+        # suite deterministic instead of weakening the verifier's timing and rendering assertions.
+        out.append(("node-tests", ["node", "--test", "--test-reporter=tap", "--test-concurrency=1", *node_files], "node"))
     if (root / "tests" / PHONE_TESTS).exists():
         out.append(("phone-viewports", ["node", "--test", "--test-reporter=tap", str(root / "tests" / PHONE_TESTS)], "node"))
     if (root / "tests" / SPEED_TESTS).exists():

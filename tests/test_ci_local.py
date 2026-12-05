@@ -142,6 +142,18 @@ class PhoneViewportsSuite(unittest.TestCase):
             names = [name for name, _, _ in ci_local.plan(root, sys.executable)]
             self.assertEqual(names.index("phone-viewports"), names.index("node-tests") + 1)
 
+    def test_node_tests_are_serial_on_the_runner(self):
+        """Issue #551: browser verifiers must not compete for the runner's CPUs."""
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            (root / "tests").mkdir()
+            (root / "tests" / "browser-a.test.mjs").write_text("")
+            (root / "tests" / "browser-b.test.mjs").write_text("")
+            plan = {name: cmd for name, cmd, _ in ci_local.plan(root, sys.executable)}
+            self.assertIn("--test-concurrency=1", plan["node-tests"])
+
     def test_no_phone_suite_without_the_file(self):
         with tempfile.TemporaryDirectory() as base:
             root = Path(base)

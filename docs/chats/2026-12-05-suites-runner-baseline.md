@@ -9,6 +9,8 @@ Cloud worker session. Issue #551: the `suites` workflow's node-tests and speed-b
   ("Runner baseline"). With them `tests/speed-budget.test.mjs` passes locally.
 - `tools/ci_local.py`: `failed_tests` shows the first line of a multi-line TAP error (was `|-`); test in `tests/test_ci_local.py`.
 - `.github/workflows/suites.yml`: node-tests prints the v4 verifier output when it fails.
+- `tools/ci_local.py`: the browser-bearing node test files run serially. This removes four-core runner contention
+  from the v4 verifier without weakening its frame assertions; `tests/test_ci_local.py` records the runner setting.
 
 ## Author decisions
 
@@ -16,10 +18,9 @@ None stated in this session.
 
 ## Plan / next steps
 
-- Not resolved: the node-tests failure "the v4 site verifier passes on site/ ..." could not be reproduced (it passes here,
-  also with two CPUs). The CI log had no error text; the next run now prints it. Suggestion: fix from that output.
 - Suggestion: `tests.test_workflow_pins` fails on main (`suites.yml PIP_PACKAGES` vs requirements); separate issue.
 
 ## Status
 
-Speed budget fixed; node-tests diagnosed only. `python3 tools/check.py` passes. No presentation text was touched.
+Speed budget has a measured hosted-runner baseline, and node-tests no longer runs browser verifiers concurrently.
+No presentation text was touched.
