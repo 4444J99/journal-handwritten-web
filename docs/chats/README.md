@@ -19,6 +19,7 @@ Conventions
 | Date | Chat | Status |
 |---|---|---|
 | 2026-12-05 | [Daily facsimile run](2026-12-05-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
+| 2026-12-05 | [Edition dry-run refresh and option sheets](2026-12-05-options-refresh.md) | Afternoon lane run: Edition dry-run of p003 to p017 on the 12-05 export (author holds only, no tooling fault); `vf-0001` reel/audio sheet re-rendered with `media-options/3`; reel and audio pairings rendered; none chosen. |
 | 2026-12-04 | [Daily facsimile run](2026-12-04-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-04 | [Scheduled external-link check](2026-12-04-external-links.md) | Issue #523: polite cached checks of documentation HTTPS sources, a serialized weekly workflow that maintains one labelled failure issue, and loopback-only coverage. |
 | 2026-12-04 | [release_day --json](2026-12-04-release-day-json.md) | Issue #521: `tools/release_day.py --json PATH` writes the run's summary as JSON (recorded, slated, held, failing, runway, git add list, exit code); schema, tests and operator page. |
