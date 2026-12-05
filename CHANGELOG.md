@@ -192,6 +192,7 @@
 
 ### Other
 
+- 2026-12-05 Sync plan documentation files (#569)
 - 2026-12-04 Bump the workflow-actions group with 9 updates (#548)
 - 2026-12-04 Add Dependabot for workflows and tools (#532)
 - 2026-12-04 Implement external link checker tool (#534)

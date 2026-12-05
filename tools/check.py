@@ -785,6 +785,24 @@ def run_tools_index(root: Path) -> int:
     return len(tools_problems)
 
 
+def run_plan_sync(root: Path) -> int:
+    # Project-plan section drift (#556): every one-sided section needs a recorded reason.
+    # Minimal manifest fixtures copy check.py alone and carry no plan files; skip only
+    # there. Where either plan exists, a missing checker is itself a problem.
+    problems = []
+    has_plans = (root / "docs" / "plan.md").is_file() or (root / "claude" / "plan.md").is_file()
+    if (root / "tools" / "plan_sync.py").is_file():
+        _ensure_tools_path(root)
+        import plan_sync
+        problems = plan_sync.run_check(root)
+    elif has_plans:
+        problems = ["tools/plan_sync.py is missing"]
+    for problem in problems:
+        print(f"PLAN-SYNC {problem}")
+    print(f"plan sync: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_docs_paths(root: Path) -> int:
     # docs-paths (#522): only runs when docs_paths.py is in the checkout
     # (minimal fixtures and scratch copies don't carry it).
@@ -876,6 +894,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
+    CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
     CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),
     CheckSpec(
         "profile",
