@@ -176,3 +176,25 @@ jobs:
       - name: Print the measurements when the budget fails
         if: failure()
         run: node --test tests/speed-budget.test.mjs 2>&1 | head -150
+
+  webkit:
+    # Optional: a WebKit stand-in for Safari (issue #555). It reports on the pull request but does not stand for an iPhone.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - name: Install WebKit
+        run: npx --yes playwright@1.57.0 install --with-deps webkit
+      - name: Install the playwright package the browser tests import
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - run: python3 tools/ci_local.py --only webkit

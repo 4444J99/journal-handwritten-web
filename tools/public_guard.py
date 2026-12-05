@@ -242,7 +242,12 @@ class Corpus:
         except (OSError, ValueError) as e:
             raise Stop(f"cannot read source/canonical.json or studio/data/review.json: {e}")
         rel = _read_json(root / "release" / "public.json", {"pieces": []})
-        posted = _read_json(root / "release" / "facsimile" / "posted.json", {"posted": {}})
+        try:
+            import release_list
+            _pj = root / "release" / "facsimile" / "posted.json"
+            posted = release_list.read(_pj) if _pj.is_file() else {"posted": {}}
+        except (OSError, ValueError) as e:
+            raise Stop(f"release/facsimile/posted.json cannot be read: {e}")
         if not isinstance(rel, dict) or not isinstance(posted, dict):
             raise Stop("release/public.json or release/facsimile/posted.json is not an object")
         released = set(rel.get("pieces") or [])
