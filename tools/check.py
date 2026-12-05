@@ -544,7 +544,9 @@ def verify_posting_log(root: Path) -> list[str]:
     import posting_log
     order = json.loads((root / "source" / "canonical.json").read_text(encoding="utf-8"))["order"]["pages"]
     try:
-        return posting_log.check(root, root / "release" / "posts", 2, order)
+        found = posting_log.check(root, root / "release" / "posts", 2, order)
+        # a day after today anywhere in the record: a piece not yet released
+        return found + posting_log.future_problems(posting_log.load_posted(root))
     except ValueError as e:
         return [str(e)]
 

@@ -63,6 +63,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import prosody  # noqa: E402
+import release_list  # noqa: E402
 import source_foundation as sf  # noqa: E402
 
 LOG_DIR = Path("source") / "corrections"
@@ -436,7 +437,7 @@ def _read(path: Path) -> str | None:
 
 def _posted(root: Path) -> dict:
     p = Path(root) / POSTED
-    return dict(json.loads(p.read_text(encoding="utf-8")).get("posted") or {}) if p.is_file() else {}
+    return dict(release_list.read(p).get("posted") or {}) if p.is_file() else {}
 
 
 def package_folders(posts: Path):

@@ -189,6 +189,18 @@ A package already built can be re-checked without rebuilding: `python3 tools/pub
 `manifest.json`, the card with its schema, and requires four `PASS` lines in `gate.txt` and every limit `PASS` in `limits.txt`
 (exit 2 on findings). `_superseded/` is skipped.
 
+## The posting record is checked
+
+`release/facsimile/posted.json` is the only record of what has been posted publicly (issue #557;
+schema `docs/schemas/posted-v1.schema.json`). `tools/release_day.py` validates it before step 1 and
+again on what the sweep would leave; on any finding it prints each one to stderr, exits 64 and (with
+`--write`) puts the file back as it was. `python3 tools/check.py` runs the same validation in the
+`posting-log` check. Refused: text that is not JSON, a duplicate key (a page entered twice), an
+unknown top-level key, a page not in the notebook order, a day that is not a real date or is after
+today (a piece not yet released), changes out of sequence, the same change written twice, and a
+malformed fingerprint. Every reader of the file refuses a corrupt or duplicate-key file instead of reading part of it.
+A day after today (the real New York date, whatever `--today` says, so a rehearsal with a past `--today` still refuses a piece not yet released) is refused by the daily run, the check and the `POSTED` sweep (a marker dated after today is not recorded). A refused run changes nothing: fix the file (`git diff release/facsimile/posted.json`) and run again.
+
 ## Recording a post
 
 A page counts as posted when `release/facsimile/posted.json` names it, or when its package folder
