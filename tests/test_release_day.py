@@ -21,6 +21,8 @@ DB = ROOT / "exports" / "studio-db-delta-2026-11-14"
 # what the copy needs: the tools and every record they read; the large unrelated trees are left out
 SKIP = {".git", ".venv", "node_modules", "audio_build", "playground", "production", "posts", "__pycache__"}
 DAY = "2026-12-01"
+import datetime as _dt
+FUTURE = (_dt.date.today() + _dt.timedelta(days=400)).isoformat()   # always after the real day
 PAGE = "diary2"      # the page after diary1 (posted 2026-11-30) in notebook order
 
 
@@ -83,7 +85,7 @@ class ReleaseDay(unittest.TestCase):
         for bad, why in (("{nope", "not valid JSON"),
                          ('{"posted": {"diary1": "2026-11-30", "diary1": "2026-11-30"}}', "appears twice"),
                          ('{"posted": {"diary1": "2026-11-30", "diary9999": "2026-12-01"}}', "not a page in the notebook order"),
-                         ('{"posted": {"diary1": "2026-11-30", "diary2": "2026-12-09"}}', "not yet released")):
+                         ('{"posted": {"diary1": "2026-11-30", "diary2": "%s"}}' % FUTURE, "not yet released")):
             path.write_text(bad)
             for args in ((), ("--write",)):
                 before = self.watched()
@@ -100,7 +102,7 @@ class ReleaseDay(unittest.TestCase):
 
     def test_a_sweep_that_would_leave_the_record_unsound_is_not_kept(self):
         d = self.marked_package()
-        (d / "POSTED").write_text("2026-12-30\n")   # a marker dated after the run's day: an unreleased piece
+        (d / "POSTED").write_text(FUTURE + "\n")   # a marker dated after the run's day: an unreleased piece
         path = self.repo / "release" / "facsimile" / "posted.json"
         before = path.read_bytes()
         for args in ((), ("--write",)):

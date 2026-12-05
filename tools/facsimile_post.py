@@ -1543,7 +1543,7 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
                 when = text
             else:
                 when = dt.datetime.fromtimestamp(marker.stat().st_mtime, ZoneInfo("America/New_York")).date().isoformat()
-            if when > release_list.today_ny():
+            if pid not in posted and when > release_list.today_ny():
                 raise ValueError(f"{d}/POSTED is dated {when}, after today: {pid} is not yet released; "
                                  "nothing was recorded")
             found.setdefault(pid, when)

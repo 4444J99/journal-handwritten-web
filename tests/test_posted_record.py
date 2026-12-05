@@ -168,6 +168,16 @@ class PostedRecord(unittest.TestCase):
             fp.record_posted(self.root, self.root / "posts", order=ORDER)
         self.assertNotIn("diary3", json.loads(self.path.read_text())["posted"])
 
+    def test_a_marker_for_a_page_already_recorded_is_not_refused(self):
+        """A future marker date left from before a `redate` must not block every later sweep."""
+        self.write(GOOD)
+        d = self.root / "posts" / "2026-12-01" / "vf-0002"
+        d.mkdir(parents=True)
+        (d / "manifest.json").write_text(json.dumps({"page": "diary2", "tool": "facsimile-post/1"}))
+        (d / "POSTED").write_text("2999-01-01\n")
+        self.assertEqual(fp.record_posted(self.root, self.root / "posts", order=ORDER), {})
+        self.assertEqual(json.loads(self.path.read_text())["posted"]["diary2"], "2026-12-01")
+
     def test_schema_names_the_same_top_level_keys(self):
         schema = json.loads((ROOT / "docs" / "schemas" / "posted-v1.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(tuple(schema["properties"]), posting_log.TOP_KEYS)
