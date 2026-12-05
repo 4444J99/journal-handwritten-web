@@ -148,10 +148,48 @@ def load_posted(root: Path = ROOT) -> dict:
     p = Path(root) / POSTED_REL
     if not p.exists():
         return {"posted": {}, "packages": {}}
-    doc = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(doc, dict):
-        raise ValueError(f"{POSTED_REL} is not a JSON object")
-    return doc
+    return release_list.parse(p.read_text(encoding="utf-8"))
+
+
+TOP_KEYS = ("_doc", "posted", "packages", "changes")
+
+
+def file_problems(path: Path, order=None, today: str | None = None) -> list[str]:
+    """Everything wrong with posted.json as a file, in plain words; [] for a sound one.
+
+    The only record of what was posted publicly (docs/schemas/posted-v1.schema.json). Refused: text
+    that is not JSON, a duplicate key, an unknown top-level key, a page not in the notebook order,
+    a day that is not a real date, a change out of sequence, an entry or change that repeats one
+    above it, a bad fingerprint, and a day after `today` (a piece not yet released)."""
+    path = Path(path)
+    if not path.is_file():
+        return []
+    try:
+        doc = release_list.parse(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as e:  # UnicodeDecodeError is a ValueError
+        return [str(e)]
+    out = [f"{POSTED_REL}: unknown top-level key {k!r} (allowed: {', '.join(TOP_KEYS)})"
+           for k in sorted(doc) if k not in TOP_KEYS]
+    if "_doc" in doc and not isinstance(doc["_doc"], str):
+        out.append(f"{POSTED_REL}: '_doc' is not text")
+    out += record_problems(doc, order)
+    today = today or release_list.today_ny()
+    posted = doc.get("posted") if isinstance(doc.get("posted"), dict) else {}
+    changes = doc.get("changes") if isinstance(doc.get("changes"), list) else []
+    days = [(f"{page} posted", day) for page, day in posted.items()]
+    for n, ch in enumerate(changes, 1):
+        if isinstance(ch, dict):
+            days += [(f"change {n} ({ch.get('op')} {ch.get('page')}) {k}", ch.get(k)) for k in ("date", "was", "recorded")
+                     if k in ch]
+    out += [f"record: {what} {day}, after today ({today}): a piece that is not yet released"
+            for what, day in days if release_list.iso_day(day) and day > today]
+    seen = set()
+    for n, ch in enumerate(changes, 1):
+        key = json.dumps(ch, sort_keys=True, default=str)
+        if isinstance(ch, dict) and key in seen:
+            out.append(f"change {n} ({ch.get('op')} {ch.get('page')}): the same change is written twice")
+        seen.add(key)
+    return out
 
 
 def record_problems(doc: dict, order=None) -> list[str]:

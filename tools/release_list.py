@@ -77,14 +77,34 @@ def today_ny() -> str:
     return dt.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
 
 
+def _no_duplicate_keys(pairs):
+    seen = set()
+    for key, _ in pairs:
+        if key in seen:
+            raise ValueError(f"{POSTED_REL}: the key {key!r} appears twice in one object (a duplicate entry; "
+                             "JSON would silently keep only the last)")
+        seen.add(key)
+    return dict(pairs)
+
+
+def parse(text: str) -> dict:
+    """The record read strictly: ValueError with a plain message for text that is not JSON, for a
+    duplicate key anywhere in it, and for a top level that is not an object."""
+    try:
+        doc = json.loads(text, object_pairs_hook=_no_duplicate_keys)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{POSTED_REL}: not valid JSON (line {e.lineno}, column {e.colno}: {e.msg}); "
+                         "nothing was changed: restore the file from git before running again") from None
+    if not isinstance(doc, dict):
+        raise ValueError(f"{POSTED_REL} is not a JSON object")
+    return doc
+
+
 def load(root: Path = ROOT) -> dict:
     p = Path(root) / POSTED_REL
     if not p.is_file():
         return {"posted": {}}
-    doc = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(doc, dict):
-        raise ValueError(f"{POSTED_REL} is not a JSON object")
-    return doc
+    return parse(p.read_text(encoding="utf-8"))
 
 
 def _first_day(value):

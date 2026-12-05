@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/4444J99/journal-handwritten-web/blob/main/docs/schemas/posted-v1.schema.json",
+  "title": "Facsimile posting record (release/facsimile/posted.json), v1",
+  "description": "The only record of what has been posted publicly. Only ever added to. Beyond this schema the validator (tools/posting_log.py file_problems) refuses: a duplicate key anywhere in the file, a page not in the notebook order, a day after today, changes out of sequence, a withdrawn page withdrawn again, and the same change written twice.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "_doc": {"type": "string"},
+    "posted": {
+      "description": "Page id to the day of its first posting.",
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/day"}
+    },
+    "packages": {
+      "description": "Per posted page: the package folder and manifest sha256, and the as-posted caption.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "dir": {"type": "string"},
+          "manifest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "caption": {
+            "type": "object",
+            "required": ["sha256", "date", "fields"],
+            "properties": {
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "date": {"$ref": "#/$defs/day"},
+              "fields": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "changes": {
+      "description": "Dated operations in the order they were recorded.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {"type": "object", "additionalProperties": false, "required": ["op", "page", "date", "reason", "recorded"],
+           "properties": {"op": {"const": "withdrawn"}, "page": {"type": "string"}, "date": {"$ref": "#/$defs/day"},
+                          "reason": {"type": ["string", "null"], "minLength": 1}, "recorded": {"$ref": "#/$defs/day"}}},
+          {"type": "object", "additionalProperties": false, "required": ["op", "page", "date", "recorded"],
+           "properties": {"op": {"const": "reposted"}, "page": {"type": "string"}, "date": {"$ref": "#/$defs/day"},
+                          "recorded": {"$ref": "#/$defs/day"}}},
+          {"type": "object", "additionalProperties": false, "required": ["op", "page", "was", "date", "recorded"],
+           "properties": {"op": {"const": "date-corrected"}, "page": {"type": "string"}, "was": {"$ref": "#/$defs/day"},
+                          "date": {"$ref": "#/$defs/day"}, "recorded": {"$ref": "#/$defs/day"}}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "day": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
+  }
+}

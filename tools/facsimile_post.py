@@ -1325,8 +1325,8 @@ def posted_pages(root: Path = ROOT) -> dict:
     p = root / "release" / "facsimile" / POSTED_FILE.name
     if not p.exists():
         return {}
-    doc = json.loads(p.read_text())
-    if not isinstance(doc, dict) or not doc.get("posted"):
+    doc = release_list.parse(p.read_text(encoding="utf-8"))
+    if not doc.get("posted"):
         return {}
     return release_list.recorded(doc)
 
@@ -1511,7 +1511,7 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     caption was recorded by this call are appended to `captioned`.
     """
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
-    doc = json.loads(path.read_text()) if path.exists() else {"posted": {}}
+    doc = release_list.parse(path.read_text(encoding="utf-8")) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
     existing_fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     found, dirs, captions = {}, {}, {}
@@ -1522,6 +1522,8 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
             raise ValueError(f"{page} is not a page in the notebook order")
         if _iso_day(date) is None:
             raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
+        if date > release_list.today_ny():
+            raise ValueError(f"{date} is after today: {page} is not yet released")
         found[page] = date
         if caption_file is not None:
             captions[page] = caption_record(Path(caption_file).read_bytes(), date)

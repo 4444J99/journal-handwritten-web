@@ -544,9 +544,11 @@ def verify_posting_log(root: Path) -> list[str]:
     import posting_log
     order = json.loads((root / "source" / "canonical.json").read_text(encoding="utf-8"))["order"]["pages"]
     try:
-        return posting_log.check(root, root / "release" / "posts", 2, order)
+        found = posting_log.check(root, root / "release" / "posts", 2, order)
     except ValueError as e:
         return [str(e)]
+    # the file itself: duplicate keys, unknown keys, days after today, repeated changes
+    return found + [f for f in posting_log.file_problems(root / posting_log.POSTED_REL, order) if f not in found]
 
 
 def verify_cadence(root: Path) -> list[str]:
