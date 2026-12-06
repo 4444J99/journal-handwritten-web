@@ -1,6 +1,5 @@
 """tools/audience_release.py: a weekly record is eligible only when bound to the exact cleared output."""
 import contextlib
-import copy
 import io
 import json
 import sys

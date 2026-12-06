@@ -9,7 +9,6 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import hashlib
-import json
 from pathlib import Path, PurePosixPath
 import re
 from urllib.parse import urlsplit

@@ -1,8 +1,6 @@
 """Cross-feature clearance binds exact output; source edits invalidate approval."""
 import copy
-import json
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
