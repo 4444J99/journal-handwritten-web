@@ -66,6 +66,7 @@
 
 ### Facsimile
 
+- 2026-12-06 Add scheduled workflow for posting runway alerts (#633)
 - 2026-12-06 Add press readiness validation tool (#604)
 - 2026-12-05 Add preflight checks for daily facsimile run (#600)
 - 2026-12-05 Daily facsimile run 2026-12-05: session record; silent-launch lint prunes .venv (#568)
@@ -139,6 +140,8 @@
 
 ### Docs
 
+- 2026-12-06 README: correct hosting and wired-repository claims against docs/ecosystem.md; add consistency test (#625) (#637)
+- 2026-12-06 docs(chats): daily facsimile run 2026-12-06 (release_day --record) (#627)
 - 2026-12-06 docs(chats): record workforce landing of PR #601 (issue #607) (#613)
 - 2026-12-05 Changelog freshness: judge branches at their branch point, regenerate on main (#586) (#596)
 - 2026-12-05 Session record 2026-12-05: Edition dry-run refresh, vf-0001 option sheets and pairings re-rendered (#572)
@@ -168,6 +171,8 @@
 
 ### Tests and gate
 
+- 2026-12-06 Review gate as a commit status: cross-vendor-review (#622) (#630)
+- 2026-12-06 review_gate: code fences, title markers, Codex summary fixture (#603) (#616)
 - 2026-12-06 Implement review gate tool (#597)
 - 2026-12-05 Add accessibility audit suite (#598)
 - 2026-12-05 ci: shards include nested test packages (tests/e2e_witness); fix test_check_manifest (#585) (#595)
@@ -205,6 +210,12 @@
 
 ### Other
 
+- 2026-12-06 tools/ingest_captures.py: capture metadata records bound to page ids (#624) (#635)
+- 2026-12-06 Remove temporary browser profiles with retries through one shared helper (#619) (#632)
+- 2026-12-06 suites: run on main and daily, report a red main as one issue (#621) (#629)
+- 2026-12-06 phone-viewports: wait for a settled menu control count (#620) (#628)
+- 2026-12-06 pr_blockers: accept CodeRabbit approval on codex/ branches (#614) (#618)
+- 2026-12-06 release_day --preflight: per-day slots and end-to-end fixture (#602) (#615)
 - 2026-12-06 Implement PR blockers updates (#610)
 - 2026-12-06 Add open pull request blockers report (#601)
 - 2026-12-05 Add branch deletion report tool (#574)

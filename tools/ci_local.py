@@ -248,6 +248,13 @@ def module_weights(root, modules):
         measured = json.loads((root / "tools" / WEIGHTS_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         measured = {}
+    return module_weights_from(measured, modules)
+
+
+def module_weights_from(measured, modules):
+    """module_weights for an already loaded weights mapping."""
+    if not isinstance(measured, dict):
+        measured = {}
     known = sorted(float(v) for v in measured.values() if isinstance(v, (int, float)))
     fallback = known[len(known) // 2] if known else 1.0
     return {m: float(measured[m]) if isinstance(measured.get(m), (int, float)) else fallback for m in modules}

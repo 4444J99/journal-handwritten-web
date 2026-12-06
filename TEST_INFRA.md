@@ -150,6 +150,18 @@ Not run on the runner, and why:
 The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
 other than the three above appears as exactly one job.
 
+## Shard weights
+
+`py-tests` runs as six shards (`python3 tools/ci_local.py --only py-tests --shard K/6`), split by
+`tools/py-test-weights.json`: seconds per test module, heaviest first onto the lightest shard. A module the file
+does not list is given the median weight, which silently unbalances a shard. `python3 tools/py_test_weights.py --check`
+fails when a `tests/test_*.py` module has no weight, when a weight names a file that is gone, or when the heaviest
+shard is more than 25% above the lightest (not when that shard is one test file, which cannot be split); it prints the per-shard totals. `tests/test_py_test_weights.py` runs it on
+the repository (so the gate catches an unweighted new file) and on synthetic trees. After adding or removing test
+files, run `python3 tools/py_test_weights.py --measure`: it times every module one after another (the whole
+suite's serial time, about a quarter of an hour or more) and rewrites the file. For one new file, adding a
+rounded measured second count by hand is enough if `--check` passes.
+
 ## Keeping CI current
 
 Dependabot checks GitHub Actions, the general Python requirements and the Studio build
