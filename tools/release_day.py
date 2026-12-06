@@ -54,8 +54,9 @@ finished exits 64 with the run done (with --write, its files are written).
 
 Exit codes: 0 every step passed; 2 a step failed or the run had no Studio export (so nothing
 was slated); 64 usage. --preflight (#590) is a read-only run before step 1. It checks the clean
-checkout, posted.json and POSTED markers, the next page's gate and platform limits, the posting
-runway, and the next output folder; it prints one line for every unmet condition.
+checkout, posted.json and POSTED markers, the gate and platform limits of the first page, the posting
+runway, and the output folder of every one of today's --per-day slots (and that enough pages are ready
+to fill them, #602); it prints one line for every unmet condition.
 """
 from __future__ import annotations
 
@@ -312,16 +313,17 @@ def preflight(today: str, per_day: int, db: Path, out_root: Path, order, vf) -> 
                 for page in missing:
                     problems.append(f"posted.json current: {vf(page)} {page} has an unrecorded POSTED marker")
 
-        # The next page is the one the real queue would slate: the first that classify calls ready.
-        next_page, first_block = None, None
+        # Today's slots are the first per_day pages the real queue would slate: those classify calls ready.
+        slots, first_block = [], None
         for page in order:
+            if len(slots) >= per_day:
+                break
             state, blocked = queue_runway.classify(inp, page, today, out_root, posted, scratch / "next-page")
             if state == "ready":
-                next_page = page
-                break
-            if state == "blocked" and first_block is None:
+                slots.append(page)
+            elif state == "blocked" and first_block is None:
                 first_block = (page, blocked)
-        if next_page is None:
+        if not slots:
             if first_block is None:
                 problems.append("next page: no unposted page remains")
             else:
@@ -336,9 +338,12 @@ def preflight(today: str, per_day: int, db: Path, out_root: Path, order, vf) -> 
                 if not ok:
                     problems.append(f"caption limits: {vf(page)} {page}: caption: {detail}")
         else:
-            target = out_root / today / vf(next_page)
-            if target.exists():
-                problems.append(f"output location: {target} already exists")
+            if len(slots) < per_day:
+                problems.append(f"slots: only {len(slots)} ready page(s) for today's {per_day} slots")
+            for page in slots:
+                target = out_root / today / vf(page)
+                if target.exists():
+                    problems.append(f"output location: {target} already exists")
 
         try:
             runway = queue_runway.runway(inp, out_root, today, per_day,

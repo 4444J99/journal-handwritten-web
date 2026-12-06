@@ -2,14 +2,14 @@
 
 `python3 tools/pr_blockers.py --repo OWNER/REPO` reads open pull requests through GitHub's REST
 API and emits Markdown. For each pull request it reports draft and WIP state, GitHub's merge state,
-failed and pending check names, the cross-vendor review gate, and the age in whole UTC days of the
+failed and pending check names, the cross-vendor review gate, CodeRabbit's approval status as a separate line, and the age in whole UTC days of the
 head commit. It does not merge, close, label, review, or otherwise change a pull request.
 
 The review gate reads the state markers reviewers post as issue comments (same rules as the merge
 gate, fetched with `per_page=100&page=N`). A `codex/` branch needs a clear `claude-review-state:v1`
 for its head commit from the repository owner or `claude[bot]`; any other branch needs a completed,
 clear `codex-review-state:v1` for its head from `chatgpt-codex-connector[bot]`. The newest state per
-vendor wins, quoted lines and other accounts never count, and CodeRabbit's review is not evaluated.
+vendor wins by comment creation time (id breaks ties), quoted lines and other accounts never count, and CodeRabbit is reported on its own line from its latest review of the head, outside the gate.
 
 The daily and manually dispatchable `pr-blockers.yml` workflow writes the report as one bot comment
 on the existing open issue whose title is exactly **Open pull request blockers**. It edits that

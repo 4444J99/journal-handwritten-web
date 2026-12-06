@@ -93,7 +93,8 @@ def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
             else:
                 review, done = payload, True
             if review.get("commit_sha") == head_sha:
-                states.append({"created_at": comment.get("created_at"), "updated_at": comment.get("updated_at"),
+                # Ordered by creation time: a later edit of an older comment must not outrank a newer verdict.
+                states.append({"created_at": comment.get("created_at"),
                                "clear": done and review.get("has_unresolved_findings") is False})
     latest = _latest(states)
     return bool(latest and latest["clear"])
