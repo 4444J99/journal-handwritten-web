@@ -12,6 +12,53 @@
 //   no-label    form field (input/select/textarea) with no label, aria-label or aria-labelledby
 // Focus visibility is checked separately (focusVisibleAudit), because it needs real key presses.
 
+// Numeric WCAG 2.2 checks for the reader's opened menu (JHW #588). This deliberately returns both
+// measurements and failures: the browser suite can enforce the thresholds while its verification
+// receipt records the actual values per element. It is also used against a seeded bad fixture.
+export function readerMenuAudit() {
+  const root = document.querySelector('#ov') || document.querySelector('[data-reader-menu]');
+  if (!root) return {measurements: [], failures: [{kind: 'menu', el: 'menu', value: 'not found'}]};
+  const rgba = s => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const blend = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const lum = c => { const f = x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const bg = el => { let out = [255, 255, 255, 1]; const layers = []; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3]) { layers.push(c); if (c[3] === 1) break; } } for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out); return out; };
+  const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
+  const name = el => el.id ? '#' + el.id : el.getAttribute('aria-label') ? `[aria-label="${el.getAttribute('aria-label')}"]` : el.localName + (el.classList.length ? '.' + [...el.classList].join('.') : '');
+  const round = n => Math.round(n * 100) / 100;
+  const measurements = [], failures = [], textSeen = new Set();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement;
+    if (!n.nodeValue.trim() || !visible(el) || textSeen.has(el)) continue;
+    textSeen.add(el);
+    const cs = getComputedStyle(el), fg = rgba(cs.color), back = bg(el); if (!fg) continue;
+    const value = round(ratio(blend(fg, back), back));
+    const px = parseFloat(cs.fontSize), need = px >= 24 || (Number(cs.fontWeight) >= 700 && px >= 18.66) ? 3 : 4.5;
+    measurements.push({kind: 'text-contrast', el: name(el), value, need});
+    if (value + .005 < need) failures.push({kind: 'text-contrast', el: name(el), value, need});
+  }
+  const controls = [...root.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(visible);
+  for (const el of controls) {
+    const r = el.getBoundingClientRect(), target = round(Math.min(r.width, r.height));
+    measurements.push({kind: 'target', el: name(el), value: target, need: 24});
+    if (target < 24) failures.push({kind: 'target', el: name(el), value: target, need: 24});
+    el.focus();
+    const cs = getComputedStyle(el), width = parseFloat(cs.outlineWidth) || 0, color = rgba(cs.outlineColor), value = color ? round(ratio(color, bg(el))) : 0;
+    measurements.push({kind: 'focus-ring', el: name(el), value, need: 3, width: round(width)});
+    if (cs.outlineStyle === 'none' || width < 1 || value < 3) failures.push({kind: 'focus-ring', el: name(el), value, need: 3, width: round(width)});
+  }
+  const order = controls.map(name);
+  measurements.push({kind: 'focus-order', el: 'menu', value: order});
+  if (new Set(order).size !== order.length) failures.push({kind: 'focus-order', el: 'menu', value: order});
+  const secs = v => Math.max(0, ...v.split(',').map(x => x.trim().endsWith('ms') ? parseFloat(x) / 1000 : parseFloat(x) || 0));
+  for (const el of [root, ...root.querySelectorAll('*')].filter(visible)) {
+    const cs = getComputedStyle(el), value = Math.max(cs.animationName === 'none' ? 0 : secs(cs.animationDuration), cs.transitionProperty === 'none' ? 0 : secs(cs.transitionDuration));
+    if (value > .1) failures.push({kind: 'reduced-motion', el: name(el), value: round(value), need: .1});
+  }
+  return {measurements, failures};
+}
+
 export function pageAudit(opts = {}) {
   const out = [];
   const where = el => {

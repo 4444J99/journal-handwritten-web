@@ -53,5 +53,15 @@ controls, dialog focus handling, phone-width layout, the alt-text templates from
 
     node --test tests/a11y.test.mjs
 
+The reader's opened-menu thresholds have a separate, optional numeric suite at the exact issue #588
+viewports (1280×900 and 390×844), in light and dark appearance:
+
+    python3 tools/ci_local.py --only reader-a11y
+
+It prints contrast, focus-ring contrast and target dimensions for each visible menu element. A seeded
+fixture in the same test must fail text contrast, focus-ring contrast, 24 px targeting and reduced
+motion, which proves that a green reader result is not a no-op. The committed measurement receipt is
+[`docs/verification/reader-a11y-2026-12-06.md`](verification/reader-a11y-2026-12-06.md).
+
 It skips, with the reason, when no Chrome binary is found (`CHROME_BIN`, Playwright's headless shell, or
 the macOS Chrome path).
