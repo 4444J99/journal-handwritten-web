@@ -39,7 +39,11 @@ PY_ROOTS = ("tools", "tests")
 JS_ROOTS = ("tools", "tests", "site", "studio", "studio-cf")
 JS_SUFFIXES = {".mjs", ".js", ".cjs"}
 MODULE_NAMES = {"__file__", "__name__", "__doc__", "__package__", "__spec__", "__loader__", "__builtins__",
-                "__path__", "__cached__", "__annotations__", "__qualname__", "__module__", "__class__", "__debug__"}
+                "__path__", "__cached__", "__annotations__", "__qualname__", "__module__", "__class__", "__debug__",
+                # names the interpreter itself introduces (symtable shows some of them as referenced globals,
+                # e.g. __conditional_annotations__ for a module-level annotated assignment on Python 3.14)
+                "__conditional_annotations__", "__classdict__", "__classdictcell__", "__classcell__",
+                "__type_params__", "__static_attributes__", "__firstlineno__"}
 BUILTINS = set(dir(builtins)) | MODULE_NAMES
 RULES = ("syntax", "unused-import", "undefined-name", "duplicate-def", "bare-except", "js-syntax", "stale-allow")
 
@@ -234,7 +238,7 @@ def _undefined_names(tree: ast.AST, source: str, rel: str) -> list[Finding]:
     def visit(table: symtable.SymbolTable) -> None:
         for sym in table.get_symbols():
             name = sym.get_name()
-            if not sym.is_referenced() or name in bound or name in BUILTINS:
+            if not sym.is_referenced() or name in bound or name in BUILTINS or name.startswith("."):
                 continue
             if table.get_type() == "module" or sym.is_global():
                 missing.add(name)

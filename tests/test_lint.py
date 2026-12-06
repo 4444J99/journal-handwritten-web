@@ -43,6 +43,13 @@ class PythonRuleTests(unittest.TestCase):
                   "try:\n    pass\nexcept OSError as err:\n    print(err)\nwith open('x') as fh:\n    fh.read()\n")
         self.assertEqual(rules(source), [])
 
+    def test_interpreter_generated_names_are_not_undefined(self):
+        # Python 3.14 symtable lists __conditional_annotations__ as a referenced global for annotated assignments.
+        self.assertEqual(rules("x: int = 1\nclass C:\n    y: str = 'a'\n"), [])
+        for name in ("__conditional_annotations__", "__classdict__", "__classcell__", "__type_params__"):
+            self.assertIn(name, lint.BUILTINS)
+        self.assertEqual(rules("print(__conditional_annotations__)\n"), [])
+
     def test_star_import_disables_undefined_name_only(self):
         self.assertEqual(rules("from m import *\nprint(anything)\n"), [])
 
