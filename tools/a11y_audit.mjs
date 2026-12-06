@@ -14,16 +14,28 @@
 
 // Numeric WCAG 2.2 checks for the reader's opened menu (JHW #588). This deliberately returns both
 // measurements and failures: the browser suite can enforce the thresholds while its verification
-// receipt records the actual values per element. It is also used against a seeded bad fixture.
+// receipt records the actual values per element. It is also used against seeded fixtures.
+// Both `readerMenuAudit` and `readerMenuFocusSnapshot` are serialised with Function.prototype.toString
+// and evaluated in the page, so neither may close over module-level helpers.
 export function readerMenuAudit() {
   const root = document.querySelector('#ov') || document.querySelector('[data-reader-menu]');
-  if (!root) return {measurements: [], failures: [{kind: 'menu', el: 'menu', value: 'not found'}]};
+  if (!root) return {measurements: [], failures: [{kind: 'menu', el: 'menu', value: 'not found'}], expectedControls: []};
   const rgba = s => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
   const blend = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const lum = c => { const f = x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-  const bg = el => { let out = [255, 255, 255, 1]; const layers = []; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3]) { layers.push(c); if (c[3] === 1) break; } } for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out); return out; };
-  const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
+  const bg = el => { let out = [255, 255, 255, 1]; const layers = []; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3]) { layers.push(c); if (c[3] >= 1) break; } } for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out); return out; };
+  const visible = el => {
+    if (!el || !el.isConnected) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse' || Number(s.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const isInactive = el => Boolean(el.disabled || (el.matches && el.matches(':disabled')) || el.getAttribute('aria-disabled') === 'true' || el.closest('[inert],[aria-hidden="true"],[hidden]'));
   const name = el => el.id ? '#' + el.id : el.getAttribute('aria-label') ? `[aria-label="${el.getAttribute('aria-label')}"]` : el.localName + (el.classList.length ? '.' + [...el.classList].join('.') : '');
   const round = n => Math.round(n * 100) / 100;
   const measurements = [], failures = [], textSeen = new Set();
@@ -32,31 +44,170 @@ export function readerMenuAudit() {
     const el = n.parentElement;
     if (!n.nodeValue.trim() || !visible(el) || textSeen.has(el)) continue;
     textSeen.add(el);
+    if (el.closest('[aria-hidden="true"],[inert]') || ['script', 'style', 'noscript', 'option'].includes(el.localName)) continue;
+    if (el.closest('button:disabled,input:disabled,select:disabled,textarea:disabled,[aria-disabled="true"]')) continue;
     const cs = getComputedStyle(el), fg = rgba(cs.color), back = bg(el); if (!fg) continue;
-    const value = round(ratio(blend(fg, back), back));
+    let op = 1;
+    for (let e = el; e; e = e.parentElement) { const a = Number(getComputedStyle(e).opacity); if (!isNaN(a)) op *= a; }
+    const value = round(ratio(blend([fg[0], fg[1], fg[2], fg[3] * op], back), back));
     const px = parseFloat(cs.fontSize), need = px >= 24 || (Number(cs.fontWeight) >= 700 && px >= 18.66) ? 3 : 4.5;
     measurements.push({kind: 'text-contrast', el: name(el), value, need});
     if (value + .005 < need) failures.push({kind: 'text-contrast', el: name(el), value, need});
   }
-  const controls = [...root.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(visible);
+  const controls = [...root.querySelectorAll('a[href],button,input:not([type="hidden"]),select,textarea,[tabindex]:not([tabindex="-1"])')]
+    .filter(el => visible(el) && !isInactive(el));
+  window.__readerA11ySeq = window.__readerA11ySeq || 0;
+  const baseMap = new WeakMap();
+  const prevActive = document.activeElement;
+  if (prevActive && root.contains(prevActive) && typeof prevActive.blur === 'function') prevActive.blur();
+  for (const el of controls) {
+    if (!el.__readerA11yId) el.__readerA11yId = ++window.__readerA11ySeq;
+    for (const n of [el, el.parentElement]) if (n && root.contains(n) && !baseMap.has(n)) baseMap.set(n, getComputedStyle(n).boxShadow);
+  }
+  window.__readerA11yShadowBase = baseMap;
+  if (prevActive && prevActive !== document.body && root.contains(prevActive) && typeof prevActive.focus === 'function') {
+    prevActive.focus({preventScroll: true});
+  }
+  const prevTop = root.scrollTop, prevLeft = root.scrollLeft;
+  root.scrollTop = 0; root.scrollLeft = 0;
+  const rootRect = root.getBoundingClientRect();
+  const expectedControls = [];
   for (const el of controls) {
     const r = el.getBoundingClientRect(), target = round(Math.min(r.width, r.height));
     measurements.push({kind: 'target', el: name(el), value: target, need: 24});
     if (target < 24) failures.push({kind: 'target', el: name(el), value: target, need: 24});
-    el.focus();
-    const cs = getComputedStyle(el), width = parseFloat(cs.outlineWidth) || 0, color = rgba(cs.outlineColor), value = color ? round(ratio(color, bg(el))) : 0;
-    measurements.push({kind: 'focus-ring', el: name(el), value, need: 3, width: round(width)});
-    if (cs.outlineStyle === 'none' || width < 1 || value < 3) failures.push({kind: 'focus-ring', el: name(el), value, need: 3, width: round(width)});
+    expectedControls.push({
+      id: el.__readerA11yId,
+      el: name(el),
+      cy: Math.round((((r.top + r.bottom) / 2) - rootRect.top) * 10) / 10,
+      left: Math.round((r.left - rootRect.left) * 10) / 10
+    });
   }
-  const order = controls.map(name);
-  measurements.push({kind: 'focus-order', el: 'menu', value: order});
-  if (new Set(order).size !== order.length) failures.push({kind: 'focus-order', el: 'menu', value: order});
+  root.scrollTop = prevTop; root.scrollLeft = prevLeft;
   const secs = v => Math.max(0, ...v.split(',').map(x => x.trim().endsWith('ms') ? parseFloat(x) / 1000 : parseFloat(x) || 0));
   for (const el of [root, ...root.querySelectorAll('*')].filter(visible)) {
     const cs = getComputedStyle(el), value = Math.max(cs.animationName === 'none' ? 0 : secs(cs.animationDuration), cs.transitionProperty === 'none' ? 0 : secs(cs.transitionDuration));
     if (value > .1) failures.push({kind: 'reduced-motion', el: name(el), value: round(value), need: .1});
   }
-  return {measurements, failures};
+  return {measurements, failures, expectedControls};
+}
+
+// Snapshot the currently keyboard-focused control inside the reader menu and measure its focus
+// indicator (CSS outline against the true inner/outer surface, or added box-shadow / :focus-within).
+export function readerMenuFocusSnapshot() {
+  const root = document.querySelector('#ov') || document.querySelector('[data-reader-menu]');
+  const el = document.activeElement;
+  if (!el || el === document.body || el === document.documentElement || !root || !root.contains(el)) {
+    return {inMenu: false, el: el ? el.localName + (el.id ? '#' + el.id : '') : 'none'};
+  }
+  window.__readerA11ySeq = window.__readerA11ySeq || 0;
+  if (!el.__readerA11yId) el.__readerA11yId = ++window.__readerA11ySeq;
+  const rgba = s => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const blend = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const lum = c => { const f = x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const bg = node => { let out = [255, 255, 255, 1]; const layers = []; for (let e = node; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3]) { layers.push(c); if (c[3] >= 1) break; } } for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out); return out; };
+  const visible = node => {
+    if (!node || !node.isConnected) return false;
+    const r = node.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    for (let e = node; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse' || Number(s.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const name = node => node.id ? '#' + node.id : node.getAttribute('aria-label') ? `[aria-label="${node.getAttribute('aria-label')}"]` : node.localName + (node.classList.length ? '.' + [...node.classList].join('.') : '');
+  const round = n => Math.round(n * 100) / 100;
+  const splitShadows = str => {
+    if (!str || str === 'none') return [];
+    const parts = []; let depth = 0, start = 0;
+    for (let i = 0; i < str.length; i++) {
+      if (str[i] === '(') depth++;
+      else if (str[i] === ')' && depth > 0) depth--;
+      else if (str[i] === ',' && depth === 0) { const s = str.slice(start, i).trim(); if (s) parts.push(s); start = i + 1; }
+    }
+    const last = str.slice(start).trim(); if (last) parts.push(last);
+    return parts;
+  };
+  const candidates = [];
+  const cs = getComputedStyle(el);
+  const outlineWidth = parseFloat(cs.outlineWidth) || 0;
+  const outlineOffset = parseFloat(cs.outlineOffset) || 0;
+  const outlineColor = rgba(cs.outlineColor);
+  if (cs.outlineStyle !== 'none' && outlineWidth >= 1 && outlineColor && outlineColor[3] > 0) {
+    let surfaces;
+    if (outlineOffset <= -outlineWidth) surfaces = [bg(el)];
+    else if (outlineOffset >= 0) surfaces = [bg(el.parentElement || el)];
+    else surfaces = [bg(el), bg(el.parentElement || el)];
+    const val = Math.min(...surfaces.map(s => ratio(blend(outlineColor, s), s)));
+    candidates.push({indicator: 'outline', width: round(outlineWidth), value: round(val)});
+  }
+  const baseMap = window.__readerA11yShadowBase;
+  for (const node of [el, el.parentElement]) {
+    if (!node || !root.contains(node)) continue;
+    const base = new Set(splitShadows(baseMap && baseMap.get(node) ? baseMap.get(node) : 'none'));
+    for (const clause of splitShadows(getComputedStyle(node).boxShadow)) {
+      if (base.has(clause)) continue;
+      const color = rgba(clause);
+      if (!color || color[3] <= 0) continue;
+      const isInset = /\binset\b/i.test(clause);
+      const rest = clause.replace(/rgba?\([^)]*\)/g, '').replace(/\binset\b/gi, '');
+      const nums = (rest.match(/-?[\d.]+(?:px)?/g) || []).map(parseFloat);
+      const thickness = Math.max(Math.abs(nums[0] || 0), Math.abs(nums[1] || 0), nums[3] || 0);
+      if (thickness < 1) continue;
+      const surface = isInset ? bg(node) : bg(node.parentElement || node);
+      const val = ratio(blend(color, surface), surface);
+      candidates.push({indicator: node === el ? 'box-shadow' : 'focus-within-box-shadow', width: round(thickness), value: round(val)});
+    }
+  }
+  let best = {indicator: 'none', width: 0, value: 0};
+  for (const c of candidates) if (c.value > best.value) best = c;
+  return {inMenu: true, id: el.__readerA11yId, el: name(el), visible: visible(el), value: best.value, width: best.width, indicator: best.indicator};
+}
+
+// Verify keyboard Tab traversal reached every enabled control in DOM and visual layout order.
+export function checkFocusOrder(expectedControls, visitedStops, {expectWrap = false, wrapped = false, escaped = false} = {}) {
+  const failures = [];
+  const names = visitedStops.map(x => x.el);
+  const push = (reason, detail) => failures.push({kind: 'focus-order', el: 'menu', reason, ...(detail ? {detail} : {}), value: names});
+  if (expectWrap && escaped) push('focus escaped menu');
+  if (visitedStops.length === 0) {
+    push('no focus stops reached');
+    return {measurement: {kind: 'focus-order', el: 'menu', value: names, count: 0, wrapped}, failures};
+  }
+  const expectedById = new Map(expectedControls.map(c => [c.id, c]));
+  const visitedIds = visitedStops.map(x => x.id);
+  const visitedSet = new Set(visitedIds);
+  const missing = expectedControls.filter(c => !visitedSet.has(c.id)).map(c => c.el);
+  if (missing.length) push('unreached controls', missing);
+  const unexpected = visitedStops.filter(x => !expectedById.has(x.id)).map(x => x.el);
+  if (unexpected.length) push('unexpected control focused', unexpected);
+  if (!missing.length && !unexpected.length && visitedIds.length === expectedControls.length) {
+    const startIdx = expectedControls.findIndex(c => c.id === visitedIds[0]);
+    const rotatedExpected = [...expectedControls.slice(startIdx), ...expectedControls.slice(0, startIdx)];
+    const domMatches = rotatedExpected.every((c, i) => c.id === visitedIds[i]);
+    if (!domMatches) push('tab order differs from DOM order');
+    const visitedCoords = visitedIds.map(id => expectedById.get(id));
+    let visualSeq = visitedCoords;
+    if (expectWrap) {
+      let minIdx = 0;
+      for (let i = 1; i < visitedCoords.length; i++) {
+        const a = visitedCoords[i], b = visitedCoords[minIdx];
+        if (a.cy < b.cy - 4 || (Math.abs(a.cy - b.cy) <= 4 && a.left < b.left)) minIdx = i;
+      }
+      visualSeq = [...visitedCoords.slice(minIdx), ...visitedCoords.slice(0, minIdx)];
+    }
+    for (let i = 1; i < visualSeq.length; i++) {
+      const prev = visualSeq[i - 1], next = visualSeq[i];
+      if (next.cy < prev.cy - 4 || (Math.abs(next.cy - prev.cy) <= 4 && next.left < prev.left - 4)) {
+        push('tab order disagrees with visual layout', `${prev.el} (${prev.cy},${prev.left}) -> ${next.el} (${next.cy},${next.left})`);
+        break;
+      }
+    }
+  }
+  if (expectWrap && !wrapped) push('menu did not wrap focus');
+  return {measurement: {kind: 'focus-order', el: 'menu', value: names, count: visitedStops.length, wrapped}, failures};
 }
 
 export function pageAudit(opts = {}) {
