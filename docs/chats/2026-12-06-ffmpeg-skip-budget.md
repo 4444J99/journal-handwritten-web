@@ -9,10 +9,12 @@
 
 ## Author decisions
 
-- The issue requires ffmpeg-backed tests to run in CI and requires growth in unexplained skips to fail.
+- None stated in this session.
 
 ## Plan / next steps
 
+- Requirement from workforce issue #647 (not an author decision): ffmpeg-backed tests run in CI and growth in unexplained skips fails.
+- The budget is 54, the count of chargeable skips in the six CI shards of the first head (mostly tests that need `scipy` or `pronouncing`, which CI does not install). Installing them would lower it; that is a suggestion, not done here.
 - No plan change. Review the reasons printed by the budget job whenever a platform dependency changes.
 
 ## Status

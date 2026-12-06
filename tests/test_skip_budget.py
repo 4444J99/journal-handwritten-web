@@ -48,6 +48,33 @@ class SkipBudgetFixtures(unittest.TestCase):
         text = 'test_a (fixture.Case.test_a) ... skipped "tool isn\'t installed"\n'
         self.assertEqual(skip_budget.parse_output(text), [("test_a (fixture.Case.test_a)", "tool isn't installed")])
 
+    def test_cli_accepts_several_files_after_one_input_like_the_workflow(self):
+        import subprocess
+        import sys
+        root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            config = tmp / "budget.json"
+            config.write_text(json.dumps({"budget": 2, "allowed_reasons": []}), encoding="utf-8")
+            files = []
+            for i in range(3):
+                f = tmp / f"shard{i}.txt"
+                f.write_text(f"test_{i} (fixture.Case.test_{i}) ... skipped 'absent {i}'\n", encoding="utf-8")
+                files.append(str(f))
+            run = subprocess.run([sys.executable, str(root / "tools" / "skip_budget.py"), "--budget", str(config),
+                                  "--input", *files], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run.stderr)
+            self.assertIn("3 chargeable, 3 total, budget 2", run.stdout)
+            config.write_text(json.dumps({"budget": 3, "allowed_reasons": []}), encoding="utf-8")
+            run = subprocess.run([sys.executable, str(root / "tools" / "skip_budget.py"), "--budget", str(config),
+                                  "--input", *files], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+    def test_committed_budget_has_no_blanket_dependency_exemption(self):
+        budget, allowed = skip_budget.load_budget(skip_budget.DEFAULT_BUDGET)
+        self.assertGreater(budget, 0)
+        self.assertNotIn("Pillow/numpy/scipy required", allowed)
+
 
 if __name__ == "__main__":
     unittest.main()

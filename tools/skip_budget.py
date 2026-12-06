@@ -86,7 +86,7 @@ def assess(skips, budget, allowed):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--input", action="append", default=[], metavar="FILE", help="saved unittest -v output; repeat or use shell globs")
+    parser.add_argument("--input", action="extend", nargs="+", default=[], metavar="FILE", help="saved unittest -v output; several files (a shell glob) or repeat the option")
     parser.add_argument("--budget", default=str(DEFAULT_BUDGET), help="budget JSON (default: tools/skip-budget.json)")
     parser.add_argument("--root", default=str(ROOT), help="repository root for discovery")
     args = parser.parse_args(argv)

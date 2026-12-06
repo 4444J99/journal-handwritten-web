@@ -70,4 +70,8 @@ that number. Lower it deliberately after confirming the removed skips stay gone.
 temporary new skip, either raise `budget` deliberately, or add its exact stable reason to
 `allowed_reasons`; listed reasons are still printed but do not consume the ceiling. Every change to
 either field should explain why in review. Inspect saved output with
-`python3 tools/skip_budget.py --input PATH` (repeat `--input` to combine shards).
+`python3 tools/skip_budget.py --input PATH` (give several files, or repeat `--input`, to combine shards).
+
+The budget is 54: the chargeable skips counted in the six CI shards, mostly tests that need `scipy` or
+`pronouncing`, which CI does not install. Those two are deliberately not exempted, so that
+non-coverage stays counted; installing them would let the budget be lowered.

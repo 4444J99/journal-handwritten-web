@@ -1,8 +1,7 @@
 {
-  "budget": 1,
+  "budget": 54,
   "allowed_reasons": [
     "Chrome/Chromium not installed",
-    "Pillow/numpy/scipy required",
     "WebKit is not installed (run: npx playwright install webkit)",
     "wrangler not installed"
   ]
