@@ -20,6 +20,7 @@ function worker({online = true, network = {}, slowOpen = false} = {}) {
     open: async name => (slowOpen && await new Promise(r => setTimeout(r, 5)), {
       put: async (req, res) => { store(name).set(req.url, res); },
       add: async () => { throw new Error('no font'); },
+      addAll: async () => undefined,
     }),
     match: async req => { for (const s of stores.values()) if (s.has(req.url)) return s.get(req.url); return undefined; },
     keys: async () => [...stores.keys()],
@@ -49,7 +50,12 @@ function worker({online = true, network = {}, slowOpen = false} = {}) {
     await new Promise(r => setTimeout(r, 20));
     return body;
   };
-  return {respond, read, stores, fetched, setOnline: v => { online = v; }, network};
+  const activate = async () => {
+    let pending;
+    handlers.activate({waitUntil: promise => { pending = promise; }});
+    await pending;
+  };
+  return {respond, read, activate, stores, fetched, setOnline: v => { online = v; }, network};
 }
 
 test('an atlas is fetched from the network even when an older copy is cached', async () => {
@@ -78,6 +84,14 @@ test('page scans outside the atlases stay stale-while-revalidate', async () => {
 
 test('the cache version moved past the one that held atlases stale', () => {
   assert.doesNotMatch(SW, /CACHE_VERSION = 'jhw-v1'/);
+});
+
+test('activating a changed cache version removes the old cache', async () => {
+  const w = worker();
+  w.stores.set('jhw-old', new Map());
+  w.stores.set('jhw-v3', new Map());
+  await w.activate();
+  assert.deepEqual([...w.stores.keys()], ['jhw-v3']);
 });
 
 test('a response the page reads at once is still cached when the cache opens late', async () => {

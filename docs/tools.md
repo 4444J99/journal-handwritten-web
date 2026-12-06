@@ -142,6 +142,7 @@ The last column lists docs pages (not chat records) that mention the tool.
 | `verify-release-studio.mjs` | Offline check of the Studio release flow: runs the publish compiler against fixture data and asserts its gates. | — | — | [verification/t03-studio-acceptance.md](verification/t03-studio-acceptance.md) |
 | `verify_audio_pilot.mjs` | Real Chromium acceptance for the local T09 workbench. No npm packages, Node >=22. | — | — | [verification/t09-audio/README.md](verification/t09-audio/README.md) |
 | `verify_notes.mjs` | End-to-end acceptance on a disposable local D1 database, real API, adapter, | — | — | [verification/t05-2026-11-05/README.md](verification/t05-2026-11-05/README.md) |
+| `verify_offline_reader.mjs` | Verify the installed reader reloads from its real service worker while offline (#645). | — | #645 | — |
 | `verify_reader_integration.mjs` | Loopback-only, real-browser checks for source navigation and feature cleanup. | — | — | — |
 | `verify_reader_menu.mjs` | Loopback-only browser acceptance for discovery, real artwork, input and palettes. | — | — | [asks.md](asks.md), [superpowers/plans/2026-11-06-reader-menu.md](superpowers/plans/2026-11-06-reader-menu.md) |
 | `verify_reader_packages.mjs` | Actual generated T10/T08 packages through assembled private Studio, local D1, | — | — | [contracts/private-realization-preview.md](contracts/private-realization-preview.md) |
