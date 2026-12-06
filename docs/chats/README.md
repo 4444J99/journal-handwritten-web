@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Daily facsimile run](2026-12-06-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-06 | [Open pull request blockers](2026-12-06-pr-blockers.md) | Issue #591: deterministic paginated REST report of holds, checks, commit statuses, cross-vendor review state and head age; scheduled workflow edits one pinned-issue comment. |
 | 2026-12-06 | [Pull request review gate](2026-12-06-review-gate.md) | Issue #587: REST-only saved/fetched PR review data produces a fixture-tested merge or hold verdict. |
 | 2026-12-06 | [Daily release preflight](2026-12-06-release-day-preflight.md) | Issue #590: `release_day.py --preflight` checks every daily facsimile prerequisite without writing, with temporary-repository failure tests. |
