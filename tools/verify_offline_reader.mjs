@@ -15,14 +15,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const value = (name, fallback) => { const i = argv.indexOf(name); return i < 0 ? fallback : argv[i + 1]; };
 const SITE = path.resolve(value('--site', path.join(HERE, '..', 'site')));
-const sw = await fsp.readFile(path.join(SITE, 'sw.js'), 'utf8');
-const block = sw.match(/const PRECACHE = \[([\s\S]*?)\];/);
-const precache = block ? [...block[1].matchAll(/['"]([^'"]+)['"]/g)].map(m => '/' + m[1]) : [];
-if (!precache.includes('/index.html')) {
-  console.error('offline reader: sw.js PRECACHE must include index.html');
-  process.exit(1);
-}
-
 let playwright;
 try { playwright = createRequire(import.meta.url)('playwright'); }
 catch { console.log('SKIP offline reader: the playwright package is not installed'); process.exit(3); }
@@ -40,7 +32,6 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const firstPage = JSON.parse(await fsp.readFile(path.join(SITE, 'data/j.json'), 'utf8')).pages[0].id;
 const failures = [];
 let browser;
 try {
@@ -50,16 +41,22 @@ try {
     const page = await context.newPage();
     const offlineFailed = [];
     let offline = false;
-    page.on('requestfailed', request => { if (offline && precache.includes(new URL(request.url()).pathname)) offlineFailed.push(new URL(request.url()).pathname); });
+    // Every same-origin request the reload makes counts (except page scans under img/, which are cached only once viewed), not only the ones the worker claims to cache:
+    // a reader file missing from the precache list must show up here.
+    page.on('requestfailed', request => { const u = new URL(request.url()); if (offline && u.origin === base && u.pathname !== '/favicon.ico' && !(u.pathname.startsWith('/img/') && !u.pathname.startsWith('/img/a/'))) offlineFailed.push(u.pathname); });
     try {
-      await page.goto(base + '/index.html');
+      await page.goto(base + '/');
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
       await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
       offline = true;
       await context.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-      await page.waitForFunction(pid => document.body.classList.contains('ready') && !!document.querySelector(`#book [data-pid="${pid}"]`), firstPage, { timeout: 30000 });
-      if (offlineFailed.length) throw new Error(`cached requests failed offline: ${[...new Set(offlineFailed)].join(', ')}`);
+      await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
+      // The reader opens on the constellation canvas; open the journal itself and wait for its pages, which
+      // are built from data/j.json and the atlases, so a missing shell or data file shows up here.
+      await page.evaluate(() => document.getElementById('b-side-book').click());
+      await page.waitForFunction(() => document.querySelectorAll('#bstage [data-pid]').length > 0, null, { timeout: 30000 });
+      if (offlineFailed.length) throw new Error(`same-origin requests failed offline: ${[...new Set(offlineFailed)].join(', ')}`);
       console.log(`PASS offline reader ${viewport.name}`);
     } catch (error) { failures.push(`${viewport.name}: ${String(error.message || error).split('\n')[0]}`); }
     await context.close();

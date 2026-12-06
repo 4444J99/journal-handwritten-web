@@ -18,15 +18,33 @@ test('reader reloads offline at desktop and 390px phone sizes', t => {
   assert.match(result.stdout, /PASS offline reader phone-390/);
 });
 
-test('verifier rejects a worker that omits index.html from its precache', async () => {
+// Each mutation breaks the real worker; the verifier must fail in the browser, not in a text check.
+async function mutated(replace, t) {
   const dir = await mkdtemp(join(tmpdir(), 'offline-reader-mutation-'));
   try {
     const site = join(dir, 'site');
     await cp(join(ROOT, 'site'), site, { recursive: true });
     const file = join(site, 'sw.js');
-    await writeFile(file, (await readFile(file, 'utf8')).replace("  'index.html',\n", ''));
+    const source = await readFile(file, 'utf8');
+    const changed = replace(source);
+    assert.notEqual(changed, source, 'the mutation must change sw.js');
+    await writeFile(file, changed);
     const result = run(site);
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /PRECACHE must include index\.html/);
+    if (result.status === 3) return t.skip(result.stdout.trim());
+    return result;
   } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+test('the browser check fails when the worker leaves index.html out of the precache', async t => {
+  const result = await mutated(src => src.replace("  'index.html',\n", ''), t);
+  if (!result) return;
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /FAIL offline reader desktop/);
+});
+
+test('the browser check fails when a reader module is missing from the precache', async t => {
+  const result = await mutated(src => src.replace("  'piece-nav.mjs',\n", ''), t);
+  if (!result) return;
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /same-origin requests failed offline: .*piece-nav\.mjs/);
 });
