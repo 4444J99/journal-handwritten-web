@@ -68,6 +68,6 @@
       }
     },
     "dropped": { "enum": [[], ["gps"]], "description": "['gps'] when the input carried coordinates, which were discarded" },
-    "uncertainties": { "type": "array", "items": { "enum": ["date-fields-disagree", "no-capture-date", "no-device", "no-dimensions", "unbound-page"] } }
+    "uncertainties": { "type": "array", "items": { "enum": ["date-fields-disagree", "image-unreadable", "no-capture-date", "no-device", "no-dimensions", "unbound-page"] } }
   }
 }

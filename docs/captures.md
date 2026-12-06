@@ -24,15 +24,15 @@ python3 tools/ingest_captures.py validate
   modified, copied or stored.
 - Idempotent: a record identical to the one on disk is left alone. A record that differs is refused unless
   `--force`.
-- Identical file content under several names yields one record. The same content bound to two pages is an
-  error.
+- Identical file content under several names yields one record. Their metadata is merged whatever the
+  order (gaps filled); conflicting values, or the same content bound to two pages, are an error.
 
 ## What a record holds
 
 Fingerprint (`sha256` of the file bytes) and id (`capture:` plus its first 16 hex digits), byte count, page
 id, pixel dimensions, device make and model, an allow-listed set of EXIF fields, optional city, the date
 evidence, and a sorted list of uncertainties (`no-capture-date`, `no-device`, `no-dimensions`,
-`unbound-page`, `date-fields-disagree`). Missing EXIF is recorded as an uncertainty, not guessed.
+`unbound-page`, `date-fields-disagree`, `image-unreadable`). An image Pillow cannot decode (for example HEIC, which has no decoder here) is flagged `image-unreadable`; give such files through a JSON export instead. Missing EXIF is recorded as an uncertainty, not guessed.
 
 ## Dates and evidence
 

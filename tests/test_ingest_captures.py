@@ -108,7 +108,7 @@ class IngestTest(unittest.TestCase):
         bad.write_text(json.dumps(data))
         code, _, err = run("--export", str(bad), "--any-page", "--out", str(self.out))
         self.assertEqual(code, 2)
-        self.assertIn("two pages", err)
+        self.assertIn("conflicting page", err)
 
     def test_unknown_page_is_refused_unless_any_page(self):
         code, _, err = run("--export", str(FIXTURE), "--out", str(self.out))
@@ -166,3 +166,64 @@ class IngestTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewFixesTest(unittest.TestCase):
+    def entries(self, items):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        f = d / "e.json"
+        f.write_text(json.dumps({"captures": items}))
+        return I.entries_from_export(f)
+
+    SHA = "3" * 64
+
+    def test_duplicate_merge_is_order_independent(self):
+        full = {"file": "a", "page": "p", "sha256": self.SHA, "city": "Brooklyn", "width": 4, "height": 3,
+                "exif": {"Model": "M", "DateTimeOriginal": "2013:05:04 10:11:12"}}
+        bare = {"file": "b", "page": "p", "sha256": self.SHA, "exif": {}}
+        one = I.build_records(self.entries([full, bare]))[0]
+        two = I.build_records(self.entries([bare, full]))[0]
+        self.assertEqual(one, two)
+        rec = next(iter(one.values()))
+        self.assertEqual(rec["place"], {"city": "Brooklyn"})
+        self.assertEqual(rec["captured"]["value"], "2013-05-04T10:11:12")
+
+    def test_duplicate_conflicting_values_are_refused(self):
+        a = {"file": "a", "page": "p", "sha256": self.SHA, "city": "Brooklyn"}
+        b = {"file": "b", "page": "p", "sha256": self.SHA, "city": "Queens"}
+        with self.assertRaises(I.IngestError):
+            I.build_records(self.entries([a, b]))
+        a = {"file": "a", "page": "p", "sha256": self.SHA, "exif": {"Model": "X"}}
+        b = {"file": "b", "page": "p", "sha256": self.SHA, "exif": {"Model": "Y"}}
+        with self.assertRaises(I.IngestError):
+            I.build_records(self.entries([a, b]))
+
+    def test_undecodable_image_is_flagged_not_hidden(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "x.heic").write_bytes(b"\x00\x00\x00\x18ftypheic not decodable here")
+        recs, _ = I.build_records(I.entries_from_folder(d, {}))
+        rec = next(iter(recs.values()))
+        self.assertIn("image-unreadable", rec["uncertainties"])
+        self.assertEqual(I.validate_record(rec), [])
+
+    def test_impossible_calendar_dates_are_not_evidence(self):
+        self.assertIsNone(I.norm_date("2025:02:31 12:00:00"))
+        self.assertIsNone(I.norm_date("2023:04:31 12:00:00"))
+        self.assertEqual(I.norm_date("2024:02:29 12:00:00"), "2024-02-29T12:00:00")
+        item = {"file": "a", "page": "p", "sha256": self.SHA,
+                "exif": {"DateTimeOriginal": "2025:02:31 12:00:00", "DateTime": "2025:02:28 12:00:00"}}
+        rec = next(iter(I.build_records(self.entries([item]))[0].values()))
+        self.assertEqual(rec["captured"]["value"], "2025-02-28T12:00:00")
+
+    def test_validator_requires_string_device_values(self):
+        rec = next(iter(I.build_records(I.entries_from_export(FIXTURE))[0].values()))
+        bad = dict(rec, device={"Model": {"latitude": 40.67, "longitude": -73.94}})
+        self.assertTrue(I.validate_record(bad))
+
+    def test_null_exif_in_export_is_ingested_as_missing(self):
+        item = {"file": "a", "page": "p", "sha256": self.SHA, "exif": None}
+        rec = next(iter(I.build_records(self.entries([item]))[0].values()))
+        self.assertIn("no-capture-date", rec["uncertainties"])
+        self.assertEqual(rec["dropped"], [])

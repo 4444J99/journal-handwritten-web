@@ -32,6 +32,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -75,9 +76,9 @@ def norm_date(value):
         text = "%s-%s-%sT%s:%s:%s" % m.groups()
     if not ISO_DATE_RE.match(text) or text.startswith("0000"):
         return None
-    mo, dd, hh = int(text[5:7]), int(text[8:10]), int(text[11:13])
-    mi, ss = int(text[14:16]), int(text[17:19])
-    if not (1 <= mo <= 12 and 1 <= dd <= 31 and hh < 24 and mi < 60 and ss < 60):
+    try:
+        datetime.strptime(text, "%Y-%m-%dT%H:%M:%S")  # full calendar check (month length, leap years)
+    except ValueError:
         return None
     return text
 
@@ -110,11 +111,13 @@ def filter_exif(raw):
 
 
 def had_gps(raw_meta):
-    return any(key in raw_meta for key in GPS_KEYS) or any(
-        key in raw_meta.get("exif", {}) for key in GPS_KEYS)
+    exif = raw_meta.get("exif")
+    return any(key in raw_meta for key in GPS_KEYS) or (
+        isinstance(exif, dict) and any(key in exif for key in GPS_KEYS))
 
 
-def make_record(fingerprint, size, page_id, width, height, exif, city=None, gps_seen=False):
+def make_record(fingerprint, size, page_id, width, height, exif, city=None, gps_seen=False,
+                readable=True):
     exif = filter_exif(exif)
     evidence = []
     for field in DATE_FIELDS:
@@ -135,6 +138,8 @@ def make_record(fingerprint, size, page_id, width, height, exif, city=None, gps_
         uncertainties.append("no-device")
     if width is None or height is None:
         uncertainties.append("no-dimensions")
+    if not readable:
+        uncertainties.append("image-unreadable")
     if page_id is None:
         uncertainties.append("unbound-page")
     record = {
@@ -194,8 +199,9 @@ def validate_record(rec):
                 and e["field"] in DATE_FIELDS and norm_date(e["value"]) == e["value"]):
             p.append("evidence entries need field, ISO value, source")
             break
-    if rec["device"] is not None and not (isinstance(rec["device"], dict) and rec["device"]
-                                          and set(rec["device"]) <= {"Make", "Model"}):
+    if rec["device"] is not None and not (
+            isinstance(rec["device"], dict) and rec["device"] and set(rec["device"]) <= {"Make", "Model"}
+            and all(isinstance(v, str) and v for v in rec["device"].values())):
         p.append("device holds Make and Model only")
     pl = rec["place"]
     if pl is not None and not (isinstance(pl, dict) and set(pl) == {"city"}
@@ -226,10 +232,11 @@ def read_image(path):
     except ImportError as exc:  # pragma: no cover
         raise IngestError("Pillow is required to read images") from exc
     data = path.read_bytes()
-    exif, width, height, gps = {}, None, None, False
+    exif, width, height, gps, readable = {}, None, None, False, False
     try:
         with Image.open(path) as img:
             width, height = img.size
+            readable = True
             raw = img.getexif()
             gps = 0x8825 in raw
             exif = {EXIF_TAGS[t]: v for t, v in raw.items() if t in EXIF_TAGS}
@@ -238,9 +245,9 @@ def read_image(path):
                 exif.update({EXIF_TAGS[t]: v for t, v in sub.items() if t in EXIF_TAGS})
             except (KeyError, ValueError, AttributeError):
                 pass
-    except Exception:  # unreadable or non-image bytes: keep the fingerprint, record the gap
+    except Exception:  # undecodable bytes (HEIC without a plugin, non-images): flagged, not hidden
         pass
-    return hashlib.sha256(data).hexdigest(), len(data), width, height, exif, gps
+    return hashlib.sha256(data).hexdigest(), len(data), width, height, exif, gps, readable
 
 
 def load_pages_map(path):
@@ -258,10 +265,11 @@ def entries_from_folder(folder, pages_map):
         raise IngestError("not a folder: %s" % folder)
     out = []
     for path in sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES):
-        fp, size, w, h, exif, gps = read_image(path)
+        fp, size, w, h, exif, gps, readable = read_image(path)
         page = pages_map.get(path.name, path.stem)
         out.append({"label": path.name, "fingerprint": fp, "bytes": size, "page": page,
-                    "width": w, "height": h, "exif": exif, "city": None, "gps": gps})
+                    "width": w, "height": h, "exif": exif, "city": None, "gps": gps,
+                    "readable": readable})
     return out
 
 
@@ -285,29 +293,49 @@ def entries_from_export(path):
                     "width": item.get("width"), "height": item.get("height"),
                     "exif": item.get("exif") if isinstance(item.get("exif"), dict) else {},
                     "city": city.strip() if isinstance(city, str) and city.strip() else None,
-                    "gps": had_gps(item)})
+                    "gps": had_gps(item), "readable": True})
+    return out
+
+
+def merge_entries(label, a, b):
+    """Merge two entries for the same file content: fill gaps, reject conflicting values."""
+    out = dict(a)
+    for key in ("page", "width", "height", "city", "bytes"):
+        if out.get(key) in (None, 0):
+            out[key] = b.get(key)
+        elif b.get(key) not in (None, 0, out[key]):
+            raise IngestError("%s: conflicting %s for the same file content (%r, %r)"
+                              % (label, key, out[key], b[key]))
+    exif = dict(a["exif"])
+    for key, value in b["exif"].items():
+        if key not in exif:
+            exif[key] = value
+        elif clean_scalar(exif[key]) != clean_scalar(value) and clean_scalar(value) is not None:
+            raise IngestError("%s: conflicting EXIF %s for the same file content" % (label, key))
+    out["exif"] = exif
+    out["gps"] = a["gps"] or b["gps"]
+    out["readable"] = a["readable"] or b["readable"]
     return out
 
 
 def build_records(entries, pages=None):
-    """Distinct records by fingerprint. Duplicate files collapse; conflicting pages are an error."""
-    records, notes = {}, []
+    """Distinct records by fingerprint. Duplicate files merge (order-independent); conflicts are errors."""
+    merged, notes = {}, []
     for e in entries:
         page = e["page"]
         if pages and page is not None and page not in pages:
             raise IngestError("%s: unknown page id %r" % (e["label"], page))
-        rec = make_record(e["fingerprint"], e["bytes"], page, e["width"], e["height"],
-                          e["exif"], e["city"], e["gps"])
-        prev = records.get(rec["id"])
-        if prev is None:
-            records[rec["id"]] = rec
-            continue
-        if prev["pageId"] != rec["pageId"]:
-            raise IngestError("%s: same file content bound to two pages (%s, %s)"
-                              % (e["label"], prev["pageId"], rec["pageId"]))
-        notes.append("%s duplicates %s" % (e["label"], rec["id"]))
-        if rec["dropped"]:
-            prev["dropped"] = ["gps"]
+        key = e["fingerprint"]
+        if key in merged:
+            notes.append("%s duplicates capture:%s" % (e["label"], key[:16]))
+            merged[key] = merge_entries(e["label"], merged[key], e)
+        else:
+            merged[key] = e
+    records = {}
+    for key, e in merged.items():
+        rec = make_record(key, e["bytes"], e["page"], e["width"], e["height"], e["exif"], e["city"],
+                          e["gps"], e["readable"])
+        records[rec["id"]] = rec
     return records, notes
 
 
