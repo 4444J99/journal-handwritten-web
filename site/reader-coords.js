@@ -153,8 +153,10 @@ export function versionLines(version, pages) {
 // tools tokenize: a journal version over transcribed pages, no derived
 // (composite/supplement) lines, and no accepted reading that differs from the
 // stored line. Anything else gets no coordinates rather than wrong ones.
+// The public build carries no acceptedReadings; it marks such a version
+// noCoords instead (tools/build_public.py), and the answer is the same.
 export function addressable(version, pages, acceptedReadings = {}) {
-  if (!version || version.s !== 'j' || Array.isArray(version.lines) || !(version.P || []).length) return false;
+  if (!version || version.noCoords || version.s !== 'j' || Array.isArray(version.lines) || !(version.P || []).length) return false;
   const lines = versionLines(version, pages);
   if (!lines || !lines.length) return false;
   for (const [pageId] of version.P) if (pages[pageId]?.derivedRender || pages[pageId]?.xv) return false;
@@ -519,6 +521,8 @@ export function openCoordinates(opts) {
     }
   }
   notesBtn.textContent = `Notes (${notes.length})`;
+  // No notes source (the public build ships no notes): no Notes button.
+  notesBtn.hidden = !opts.notes;
   const notedWords = new Set(notes.flatMap(n => n.words));
   const notedLines = new Set(notes.filter(n => n.line && !n.words.length).map(n => n.line.id));
 
