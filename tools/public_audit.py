@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit what a reader sees: the public site and the facsimile post packages.
 
-    python3 tools/public_audit.py --db EXPORT --site BUILT_DIR [--posts POSTS_ROOT] [--out REPORT]
+    python3 tools/public_audit.py --db EXPORT --site BUILT_DIR [--posts POSTS_ROOT] [--out REPORT] [--json FILE]
     python3 tools/public_audit.py --db EXPORT --url https://versforms.pages.dev --workdir DIR \\
         [--posts POSTS_ROOT] [--out REPORT]
 
@@ -42,6 +42,9 @@ Facsimile packages (--posts, every vf-NNNN folder below it except _superseded):
   * gate.txt has four PASS lines;
   * limits.txt has a PASS line for every platform limit (facsimile_gate.LIMIT_NAMES), and the
     limits re-checked from the files now (facsimile_post.package_limits) still pass.
+
+--json FILE also writes the result as JSON (url, exit, counts, findings; ids and counts only, never
+poem text), which tools/public_audit_issue.py reads for the scheduled audit.
 
 Exit codes: 0 no findings; 2 findings (listed in the report); 3 the inputs cannot be read;
 64 usage error.
@@ -402,6 +405,24 @@ def render(site, packages, source_label, db_label):
     return "\n".join(lines) + "\n", findings
 
 
+def result_json(site, packages, label, code):
+    """The machine-readable result: counts, finding messages and package names; no poem text."""
+    return {
+        "tool": "public_audit",
+        "exit": code,
+        "url": label,
+        "findings": (list(site["findings"]) if site is not None else [])
+        + [f"{Path(d).parent.name}/{Path(d).name}: {f}" for d, fs in (packages or []) for f in fs],
+        "counts": dict(site["counts"]) if site is not None else {},
+        "packages": len(packages) if packages is not None else 0,
+    }
+
+
+def write_json(path, doc):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
         self.print_usage(sys.stderr)
@@ -417,6 +438,7 @@ def parse_args(argv):
     ap.add_argument("--db", help="Studio export (the author's reviews); required for --site or --url")
     ap.add_argument("--posts", help="facsimile posts root (vf-NNNN folders below it)")
     ap.add_argument("--out", help="write the report here as well as printing it")
+    ap.add_argument("--json", help="write the result as JSON (no poem text) to this file")
     ap.add_argument("--source", default=str(ROOT), help=argparse.SUPPRESS)
     ap.add_argument("--no-strings", action="store_true", help="skip the reader-visible string list")
     a = ap.parse_args(argv)
@@ -450,13 +472,19 @@ def main(argv=None):
             packages = [(d, audit_package(d)) for d in package_dirs(a.posts)]
     except (Stop, post_poem.Stop, OSError, ValueError) as e:
         print(f"STOP  {e}", file=sys.stderr)
+        if a.json:
+            write_json(a.json, {"tool": "public_audit", "exit": EXIT_STOP, "url": a.url or a.site or "",
+                                "error": str(e), "findings": [], "counts": {}, "packages": 0})
         return EXIT_STOP
     text, n = render(site, packages, label, db_label)
     sys.stdout.write(text)
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(text, encoding="utf-8")
-    return EXIT_FINDINGS if n else EXIT_OK
+    code = EXIT_FINDINGS if n else EXIT_OK
+    if a.json:
+        write_json(a.json, result_json(site, packages, label, code))
+    return code
 
 
 if __name__ == "__main__":
