@@ -16,6 +16,11 @@ red (release-gate, webkit, phone-viewports, speed-budget, studio-cf) though they
    main (and by hand). When `--check --lag 5` fails on main, it runs `--write` on a branch
    `changelog/regenerate` and opens a pull request (never a push to main). When at most 5 subjects are
    missing it does nothing, so merging its own pull request does not start another one.
+   If GitHub refuses to open the pull request (HTTP 403: the repository setting *Allow GitHub Actions to
+   create and approve pull requests* is off, issue #640) the workflow pushes the branch, writes a warning and
+   a job summary, and ends green; someone then opens the pull request from `changelog/regenerate` by hand,
+   or the owner turns the setting on. Until then main's own changelog check fails once more than 5 subjects
+   are missing.
 
 ## Tests
 

@@ -45,6 +45,16 @@ jobs:
           git commit -m "Regenerate CHANGELOG.md"
           git push --force origin "$branch"
           if [ "$existing" = "0" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Regenerate CHANGELOG.md" -f head="$branch" -f base=main \
-              -f body="Opened by .github/workflows/changelog.yml: CHANGELOG.md was behind the merged subjects on main (issue #586). Only CHANGELOG.md changes (python3 tools/changelog.py --write)."
+            if ! out=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Regenerate CHANGELOG.md" -f head="$branch" -f base=main \
+              -f body="Opened by .github/workflows/changelog.yml: CHANGELOG.md was behind the merged subjects on main (issue #586). Only CHANGELOG.md changes (python3 tools/changelog.py --write)." 2>&1); then
+              # GitHub refuses (HTTP 403) while the repository setting "Allow GitHub Actions to create and
+              # approve pull requests" is off (issue #640). The branch is pushed; say so and stop cleanly
+              # instead of failing every push to main a second time.
+              echo "::warning::Could not open the pull request for $branch: $out"
+              {
+                echo "### CHANGELOG.md is behind on main"
+                echo "The regenerated file is on branch \`$branch\`, but this workflow may not open the pull request."
+                echo "Open it by hand, or turn on Settings > Actions > General > Allow GitHub Actions to create and approve pull requests."
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
