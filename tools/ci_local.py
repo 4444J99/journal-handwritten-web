@@ -20,7 +20,7 @@ Suites (each runs only if its files exist):
     py-tests        python3 -m unittest discover -s tests -p "test_*.py"
                     (--shard K/N runs the K-th of N slices of the test modules, balanced by tools/py-test-weights.json;
                     CI runs six, so each job ends well inside the 900 s suite limit; issue #585)
-    node-tests      node --test --test-concurrency=1 tests/*.mjs
+    node-tests      node --test --test-concurrency=1 tests/*.mjs (including the Chromium offline-reader reload at desktop and 390 px; #645)
                     (except the phone-viewports and speed-budget files; serial to limit browser/process load)
     phone-viewports node --test tests/reader-phone-viewports.test.mjs: the reader in headless Chrome as a touch phone at
                     360, 390 and 430 px wide, portrait and landscape, with notch and home-bar safe areas

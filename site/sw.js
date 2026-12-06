@@ -12,22 +12,61 @@
 //   is network-first. A stale atlas under fresh coordinates would show the
 //   wrong handwriting, so atlases are network-first too, with the cached copy
 //   only as the offline fallback. (Review finding on JHW #328.)
-// - Everything else (index.html, site/data/j.json, studio data): network-first
-//   and never cached by this worker, so a stale app shell or stale readings
-//   can never be served from the offline cache.
+// - The shell (index.html, data/j.json) is installed as one atomic set; the reader's modules, data files
+//   and atlases are installed best-effort. Every other same-origin file is network-first, and every
+//   successful response is stored again, so the offline copy is the last one the network served and
+//   never an older shell paired with newer atlases. The address '/' falls back to the stored index.html.
 // - Only same-origin GET requests are handled. Cross-origin and non-GET
 //   requests pass through untouched.
 // The worker is best-effort: registration is guarded in site/index.html, and
 // the reader works exactly as before when registration is refused.
-// v2: drops the atlases v1 cached stale-while-revalidate.
-const CACHE_VERSION = 'jhw-v2';
+// v3: adds the complete reader shell so a controlled reload works offline.
+const CACHE_VERSION = 'jhw-v3';
 const FONT_URL = 'fonts/handwriting.woff2';
+// Installed as the atomic core: without these two the reader cannot start offline, so a worker that
+// cannot fetch them must not install.
+const PRECACHE = [
+  'index.html',
+  'data/j.json',
+];
+// Best-effort: each is fetched on its own, and one the build does not produce (the public build writes
+// only the first atlas pair and only some data files) is skipped instead of rejecting the install.
+const PRECACHE_OPTIONAL = [
+  'cite-layer.mjs',
+  'data/cards.json',
+  'data/cite.json',
+  'data/dates.json',
+  'data/notes.json',
+  'data/pools.json',
+  'data/redirects.json',
+  'data/scans.json',
+  'data/search.json',
+  'data/translations.json',
+  'data/witnesses.json',
+  'dates-layer.mjs',
+  'img/a/k0.jpg',
+  'img/a/k1.jpg',
+  'img/a/t0.jpg',
+  'img/a/t1.jpg',
+  'notes-layer.mjs',
+  'piece-nav.mjs',
+  'read-progress.mjs',
+  'reader-coords.js',
+  'reader-facsimile.mjs',
+  'reader-features.js',
+  'reader-packages.js',
+  'search-layer.mjs',
+  'translations-layer.mjs',
+  'witnesses-layer.mjs',
+  FONT_URL,
+];
+const SHELL_URL = 'index.html';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    // The public build embeds the font in index.html, so the file may be absent there;
-    // a missing font must not stop the worker installing (JHW #40).
-    caches.open(CACHE_VERSION).then((cache) => cache.add(FONT_URL).catch(() => undefined)).then(() => self.skipWaiting()),
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE)
+      .then(() => Promise.all(PRECACHE_OPTIONAL.map((file) => cache.add(file).catch(() => undefined)))))
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -93,5 +132,18 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  // Everything else: network-first, never cached here.
+  // Shell, modules and data are network-first. Each good response replaces the stored copy, so offline the
+  // reader gets the newest shell and data it has seen (coordinates and atlases stay in step).
+  event.respondWith(
+    fetch(request).then((res) => {
+      if (res.ok) store(request, res);
+      return res;
+    }).catch(() => caches.match(request).then((hit) => hit
+      || (request.mode === 'navigate' || url.pathname.endsWith('/') ? caches.match(shellRequest()) : undefined))
+      .then((hit) => hit || Response.error())),
+  );
 });
+
+function shellRequest() {
+  return new Request(new URL(SHELL_URL, self.registration.scope).href);
+}
