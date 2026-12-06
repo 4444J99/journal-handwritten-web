@@ -89,7 +89,7 @@ DOCUMENTED_ABSENT = {
     "pitchmarks.py": "voice-bank spec code part; kept with the voice-bank spec",
     # Session scratchpad and cross-repo scripts
     "pfp2.py": "session scratchpad script; not retained in this repository",
-    "renderings.py": "lives in the hand-script repository, not this one",
+    "renderings.py": "lives in an external script repository, not this one",
     # Validation tooling that was planned but never built; its rules now live
     # in tools/validate_coord.py and run through tools/check.py
     "check_parts.py": "planned validation tool; never built, rules now in tools/validate_coord.py",

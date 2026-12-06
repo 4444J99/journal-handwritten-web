@@ -114,6 +114,7 @@ The last column lists docs pages (not chat records) that mention the tool.
 | `studio_files.py` | Print the file map for republishing the review studio as a Claude artifact. | `python3 tools/studio_files.py > /tmp/studio_files.json` | — | — |
 | `switch_probe.js` | Arrangement-switch probe for the reader (issue #13). | — | #13 | [asks.md](asks.md), [switch-stutter.md](switch-stutter.md) |
 | `sync_generated.py` | Regenerate every generated file after a merge or rebase (issue #519). | `python3 tools/sync_generated.py # after 'git merge origin/main' or 'git rebase'` | #519 | — |
+| `sync_workflow_requirements.py` | Keep the suites workflow's required Python packages synchronized (#584). | `python3 tools/sync_workflow_requirements.py # check for drift` | #584 | — |
 | `t08_pilot_manifest.py` | Write the pilot file inventory (paths, sizes, sha256) for T08. | `python3 tools/t08_pilot_manifest.py [--out PATH]` | — | [pilots/t08-p001/README.md](pilots/t08-p001/README.md) |
 | `t08_reproduce_alive.mjs` | Reproduce the owner lane's segmentation/atlas behaviour, read-only. | `node tools/t08_reproduce_alive.mjs \` | — | [pilots/t08-p001/README.md](pilots/t08-p001/README.md), [pilots/t08-p001/evidence/owner-lane.md](pilots/t08-p001/evidence/owner-lane.md) |
 | `tag_set.py` | The tag set for a piece, from its metadata only (journal-handwritten-web #287, following #207). | `python3 tools/tag_set.py piece p001 # one piece's tags` | #287 | [facsimile.md](facsimile.md) |

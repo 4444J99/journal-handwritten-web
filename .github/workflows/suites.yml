@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PIP_PACKAGES: "Pillow>=11 fonttools>=4.50 brotli>=1.1 Markdown>=3.5 PyYAML>=6.0 numpy>=1.26 rapidfuzz>=3.0 cryptography>=41"
+  PIP_PACKAGES: "Pillow>=11 fonttools>=4.69.1 brotli>=1.1 Markdown>=3.11.4 PyYAML>=6.0.4 numpy>=2.5.5 rapidfuzz>=3.14.6 cryptography>=50.0.2"
 
 jobs:
   py-tests:
