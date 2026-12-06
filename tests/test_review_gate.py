@@ -140,6 +140,12 @@ class ReviewGateTests(unittest.TestCase):
         new["body"] = "\t```python\n\tprint(1)\n\n" + new["body"]
         self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
 
+    def test_unclosed_fence_hides_nothing(self):
+        old = state(at="2026-12-01T00:00:00Z")
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["body"] = "- Example:\n\n  ```python\n  print(1)\n\n" + new["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
     def test_real_multiline_codex_summary_edited_in_place(self):
         body = (ROOT / "tests" / "fixtures" / "review_gate_codex_summary.md").read_text(encoding="utf-8")
         c = {"body": body.replace("HEADSHA", HEAD), "user": {"login": BOT},

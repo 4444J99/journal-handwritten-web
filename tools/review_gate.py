@@ -38,19 +38,24 @@ CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
 
 
 def _outside_fences(body: str) -> str:
-    """The body without fenced code blocks, so a quoted marker inside a fence never counts."""
-    kept, fence = [], None
+    """The body without closed fenced code blocks, so a quoted marker inside a fence never counts.
+
+    A fence that never closes hides nothing: Markdown can end it at a container boundary (a list
+    ending), so its lines stay visible and a real verdict after it cannot disappear."""
+    kept, held, fence = [], [], None
     for line in body.splitlines():
         m = FENCE_RE.match(line)
         if fence is None:
             # A backtick fence's info string cannot contain a backtick: ```code``` is inline code.
             if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
-                fence = m.group(1)
-                continue
-            kept.append(line)
-        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
-            fence = None
-    return "\n".join(kept)
+                fence, held = m.group(1), [line]
+            else:
+                kept.append(line)
+        else:
+            held.append(line)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+                fence, held = None, []
+    return "\n".join(kept + held)
 
 
 def _pr(data: dict[str, Any]) -> dict[str, Any]:
