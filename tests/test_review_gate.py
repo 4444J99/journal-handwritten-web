@@ -20,10 +20,21 @@ def fixture(*, branch="feature/review", comments=None, labels=None, title="Revie
     }
 
 
-def state(vendor="codex", sha=HEAD, unresolved=False):
-    body = {"code_review": {"status": "completed", "commit_sha": sha,
-                            "has_unresolved_findings": unresolved}}
-    return {"body": f"{vendor}-review-state:v1 {json.dumps(body)}"}
+BOT = "chatgpt-codex-connector[bot]"
+OWNER = "4444J99"
+
+
+def state(vendor="codex", sha=HEAD, unresolved=False, user=None, at="2026-12-06T00:00:00Z", status="completed"):
+    """A review-state comment in the format the reviewers really post."""
+    if vendor == "codex":
+        payload = {"code_review": {"commit_sha": sha, "has_any_findings": unresolved,
+                                   "has_unresolved_findings": unresolved, "status": status}}
+        body = f"<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 {json.dumps(payload)} -->\n\n<details>x</details>"
+    else:
+        payload = {"commit_sha": sha, "has_unresolved_findings": unresolved}
+        body = f"**Claude review**\n\nNo problems.\n\n<!-- claude-review-state:v1 {json.dumps(payload)} -->\n\n---"
+    user = user or (BOT if vendor == "codex" else OWNER)
+    return {"body": body, "user": {"login": user}, "created_at": at}
 
 
 class ReviewGateTests(unittest.TestCase):
@@ -62,8 +73,55 @@ class ReviewGateTests(unittest.TestCase):
         self.assertEqual(review_gate.decide(fixture(comments=[state()], labels=[{"name": "WIP"}]))[0], "HOLD")
 
     def test_quoted_state_does_not_count(self):
-        quoted = state()["body"]
-        self.assertEqual(review_gate.decide(fixture(comments=[{"body": f"> {quoted}"}]))[0], "HOLD")
+        quoted = state()["body"].replace("\n", "\n> ")
+        self.assertEqual(review_gate.decide(fixture(comments=[{"body": f"> {quoted}", "user": {"login": BOT}}]))[0], "HOLD")
+
+    def test_real_format_claude_state_without_code_review_wrapper(self):
+        self.assertIn("claude-review-state", state("claude")["body"])
+        self.assertEqual(review_gate.decide(fixture(branch="codex/change", comments=[state("claude")]))[0], "MERGE")
+
+    def test_later_unresolved_state_for_same_head_overrides_earlier_clear(self):
+        comments = [state(at="2026-12-06T01:00:00Z"), state(unresolved=True, at="2026-12-06T02:00:00Z")]
+        self.assertEqual(review_gate.decide(fixture(comments=comments))[0], "HOLD")
+        comments = [state(unresolved=True, at="2026-12-06T01:00:00Z"), state(at="2026-12-06T02:00:00Z")]
+        self.assertEqual(review_gate.decide(fixture(comments=comments))[0], "MERGE")
+
+    def test_latest_coderabbit_review_of_head_decides(self):
+        base = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD}
+        reviews = [dict(base, state="APPROVED", submitted_at="2026-12-06T01:00:00Z"),
+                   dict(base, state="CHANGES_REQUESTED", submitted_at="2026-12-06T02:00:00Z")]
+        self.assertEqual(review_gate.decide(fixture(branch="codex/c", reviews=reviews))[0], "HOLD")
+
+    def test_incomplete_codex_status_holds(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state(status="running")]))[0], "HOLD")
+
+    def test_state_from_the_wrong_author_does_not_count(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state(user="someone")]))[0], "HOLD")
+        self.assertEqual(review_gate.decide(fixture(branch="codex/c", comments=[state("claude", user=BOT)]))[0], "HOLD")
+        self.assertEqual(review_gate.decide(fixture(comments=[state(user=OWNER)]))[0], "HOLD")
+
+    def test_title_word_is_not_a_marker_but_prefix_is(self):
+        ok = fixture(comments=[state()], title="Add diagnostic page")
+        self.assertEqual(review_gate.decide(ok)[0], "MERGE")
+        for title in ("WIP: review gate", "[diagnostic] probe", "Gate (do-not-merge)"):
+            self.assertEqual(review_gate.decide(fixture(comments=[state()], title=title))[0], "HOLD", title)
+
+    def test_fetch_reads_every_page(self):
+        calls = []
+
+        def fake(endpoint):
+            calls.append(endpoint)
+            if "/pulls/5" in endpoint and "page" not in endpoint:
+                return {"head": {"sha": HEAD, "ref": "x"}}
+            return [{}] * (100 if endpoint.endswith("page=1") else 3)
+        original = review_gate._gh
+        review_gate._gh = fake
+        try:
+            got = review_gate.fetch(5)
+        finally:
+            review_gate._gh = original
+        self.assertEqual(len(got["issue_comments"]), 103)
+        self.assertEqual(len(got["reviews"]), 103)
 
     def test_cli_prints_verdict_and_reason(self):
         with tempfile.TemporaryDirectory() as td:

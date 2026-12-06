@@ -19,8 +19,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
-STATE_RE = re.compile(r"\A[ \t]*(codex|claude)-review-state:v1[ \t]+(\{[^\r\n]*\})[ \t]*\Z")
+# The marker sits on a line of its own, bare or inside an HTML comment, anywhere in a longer body.
+# A quoted line (starting with ">") never matches.
+STATE_RE = re.compile(
+    r"^[ \t]*(?:<!--[ \t]*)?(codex|claude)-review-state:v1[ \t]+(\{[^\r\n]*?\})[ \t]*(?:-->)?[ \t]*$",
+    re.MULTILINE)
 BLOCKING = {"do-not-merge", "diagnostic", "wip"}
+# Who may post a review state: Codex's bot; Claude's reviewer runs under the owner's account.
+AUTHORS = {"codex": {"chatgpt-codex-connector[bot]", "chatgpt-codex-connector"},
+           "claude": {"4444j99", "claude[bot]"}}
+# A title marks the pull request only as a prefix (WIP: ..., [diagnostic] ...) or in brackets.
+TITLE_MARK_RE = re.compile(r"^\s*[\[(]?(do-not-merge|diagnostic|wip)\b|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
 CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
 
 
@@ -42,39 +51,61 @@ def _labels(pr: dict[str, Any]) -> set[str]:
     return out
 
 
-def _state_comments(data: dict[str, Any], vendor: str, head_sha: str) -> list[dict[str, Any]]:
-    valid = []
+def _login(item: dict[str, Any]) -> str:
+    user = item.get("user") or {}
+    return str(user.get("login") if isinstance(user, dict) else user).lower()
+
+
+def _stamp(item: dict[str, Any]) -> str:
+    return str(item.get("updated_at") or item.get("created_at") or item.get("submitted_at") or "")
+
+
+def _latest(items: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The newest item by timestamp; list order breaks ties (and orders items without one)."""
+    best = None
+    for item in items:
+        if best is None or _stamp(item) >= _stamp(best):
+            best = item
+    return best
+
+
+def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
+    """True when the newest state this vendor posted for the head is complete and clear."""
+    states = []
     comments = data.get("issue_comments", data.get("comments", [])) or []
     for comment in comments:
-        match = STATE_RE.fullmatch(str(comment.get("body") or ""))
-        if not match or match.group(1) != vendor:
+        if _login(comment) not in AUTHORS[vendor]:
             continue
-        try:
-            payload = json.loads(match.group(2))
-        except (json.JSONDecodeError, TypeError):
-            continue
-        review = payload.get("code_review") if isinstance(payload, dict) else None
-        if not isinstance(review, dict):
-            continue
-        if (review.get("status") == "completed"
-                and review.get("commit_sha") == head_sha
-                and review.get("has_unresolved_findings") is False):
-            valid.append(comment)
-    return valid
+        for match in STATE_RE.finditer(str(comment.get("body") or "")):
+            if match.group(1) != vendor:
+                continue
+            try:
+                payload = json.loads(match.group(2))
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            if vendor == "codex":
+                review = payload.get("code_review")
+                if not isinstance(review, dict):
+                    continue
+                done = review.get("status") == "completed"
+            else:
+                review, done = payload, True
+            if review.get("commit_sha") == head_sha:
+                states.append({"created_at": comment.get("created_at"), "updated_at": comment.get("updated_at"),
+                               "clear": done and review.get("has_unresolved_findings") is False})
+    latest = _latest(states)
+    return bool(latest and latest["clear"])
 
 
 def _coderabbit_clear(data: dict[str, Any], head_sha: str) -> bool:
-    for review in data.get("reviews", []) or []:
-        user = review.get("user") or {}
-        login = str(user.get("login") if isinstance(user, dict) else user).lower()
-        if login not in CODERABBIT or review.get("commit_id") != head_sha:
-            continue
-        state = str(review.get("state") or "").upper()
-        # A REST review has no finding collection.  APPROVED is CodeRabbit's
-        # unambiguous no-actionable-findings result; COMMENTED is not enough.
-        if state == "APPROVED":
-            return True
-    return False
+    mine = [r for r in data.get("reviews", []) or []
+            if _login(r) in CODERABBIT and r.get("commit_id") == head_sha]
+    latest = _latest(mine)
+    # A REST review has no finding collection.  APPROVED is CodeRabbit's
+    # unambiguous no-actionable-findings result; COMMENTED is not enough.
+    return bool(latest and str(latest.get("state") or "").upper() == "APPROVED")
 
 
 def decide(data: dict[str, Any]) -> tuple[str, str]:
@@ -87,19 +118,19 @@ def decide(data: dict[str, Any]) -> tuple[str, str]:
         return "HOLD", "pull request is a draft"
     title = str(pr.get("title") or "").strip()
     labels = _labels(pr)
-    title_words = set(re.findall(r"[a-z]+(?:-[a-z]+)*", title.lower()))
-    blocked = sorted(BLOCKING & (labels | title_words))
+    marked = TITLE_MARK_RE.search(title)
+    blocked = sorted((BLOCKING & labels) | ({(marked.group(1) or marked.group(2)).lower()} if marked else set()))
     if blocked:
         return "HOLD", f"pull request is marked {blocked[0]}"
 
     if branch.startswith("codex/"):
-        if _state_comments(data, "claude", head_sha):
+        if _state_clear(data, "claude", head_sha):
             return "MERGE", "Claude review is complete for the head with no unresolved findings"
         if _coderabbit_clear(data, head_sha):
             return "MERGE", "CodeRabbit approved the head with no actionable findings"
         return "HOLD", "codex/ branch lacks a clear Claude or CodeRabbit review of the head"
 
-    if _state_comments(data, "codex", head_sha):
+    if _state_clear(data, "codex", head_sha):
         return "MERGE", "Codex review is complete for the head with no unresolved findings"
     return "HOLD", "no complete Codex review of the head with no unresolved findings"
 
@@ -112,11 +143,23 @@ def _gh(endpoint: str) -> Any:
     return json.loads(proc.stdout)
 
 
+def _gh_pages(endpoint: str) -> list[Any]:
+    """Every page of a list endpoint: per_page=100&page=N until a page comes back short."""
+    out: list[Any] = []
+    page = 1
+    while True:
+        chunk = _gh(f"{endpoint}?per_page=100&page={page}")
+        out.extend(chunk)
+        if len(chunk) < 100:
+            return out
+        page += 1
+
+
 def fetch(number: int) -> dict[str, Any]:
     """Fetch a PR and its review inputs using GitHub REST endpoints only."""
     pr = _gh(f"repos/{{owner}}/{{repo}}/pulls/{number}")
-    comments = _gh(f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100")
-    reviews = _gh(f"repos/{{owner}}/{{repo}}/pulls/{number}/reviews?per_page=100")
+    comments = _gh_pages(f"repos/{{owner}}/{{repo}}/issues/{number}/comments")
+    reviews = _gh_pages(f"repos/{{owner}}/{{repo}}/pulls/{number}/reviews")
     return {"pull_request": pr, "issue_comments": comments, "reviews": reviews}
 
 
