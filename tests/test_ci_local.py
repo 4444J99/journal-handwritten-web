@@ -217,7 +217,7 @@ class WebkitSuite(unittest.TestCase):
             self.assertNotIn(str(root / "tests" / ci_local.WEBKIT_TESTS), plan["node-tests"])
 
     def test_webkit_is_optional(self):
-        self.assertEqual(ci_local.OPTIONAL_SUITES, ("webkit",))
+        self.assertEqual(ci_local.OPTIONAL_SUITES, ("reader-a11y", "webkit"))
         with tempfile.TemporaryDirectory() as base:
             planned = ci_local.plan(self._root(base), sys.executable)
         names = lambda only, skip=(): [n for n, _, _ in ci_local.select_suites(planned, only, skip)]
@@ -229,6 +229,26 @@ class WebkitSuite(unittest.TestCase):
     def test_the_repository_has_the_webkit_files(self):
         self.assertTrue((TOOLS.parent / "tests" / ci_local.WEBKIT_TESTS).exists())
         self.assertTrue((TOOLS / "verify_webkit.mjs").exists())
+
+
+class ReaderA11ySuite(unittest.TestCase):
+    """Issue #588: the numeric reader audit is isolated and optional."""
+
+    def test_reader_a11y_is_its_own_optional_suite(self):
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / "tools").mkdir()
+            (root / "tools" / "check.py").write_text("print('OK')\n")
+            (root / "tests").mkdir()
+            audit = root / "tests" / ci_local.READER_A11Y_TESTS
+            audit.write_text("")
+            (root / "tests" / "other.mjs").write_text("")
+            planned = ci_local.plan(root, sys.executable)
+        commands = {name: cmd for name, cmd, _ in planned}
+        self.assertEqual(commands["reader-a11y"][-1], str(audit))
+        self.assertNotIn(str(audit), commands["node-tests"])
+        self.assertNotIn("reader-a11y", [n for n, _, _ in ci_local.select_suites(planned, [], [])])
+        self.assertEqual([n for n, _, _ in ci_local.select_suites(planned, ["reader-a11y"], [])], ["reader-a11y"])
 
 
 class SkippedCoverageIsVisible(unittest.TestCase):
