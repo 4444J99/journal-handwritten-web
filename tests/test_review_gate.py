@@ -179,5 +179,92 @@ class ReviewGateTests(unittest.TestCase):
         self.assertRegex(got.stdout, r"^MERGE: .+\n$")
 
 
+class StatusTests(unittest.TestCase):
+    def test_success_when_the_head_review_is_clear(self):
+        got = review_gate.status(fixture(comments=[state()]))
+        self.assertEqual((got["state"], got["context"], got["sha"]), ("success", "cross-vendor-review", HEAD))
+
+    def test_pending_while_no_review_exists(self):
+        self.assertEqual(review_gate.status(fixture())["state"], "pending")
+
+    def test_pending_while_codex_is_still_reviewing(self):
+        self.assertEqual(review_gate.status(fixture(comments=[state(status="in_progress")]))["state"], "pending")
+
+    def test_failure_when_findings_are_unresolved(self):
+        got = review_gate.status(fixture(comments=[state(unresolved=True)]))
+        self.assertEqual(got["state"], "failure")
+        self.assertIn("unresolved findings", got["description"])
+
+    def test_stale_head_commit_is_pending_not_success(self):
+        self.assertEqual(review_gate.status(fixture(comments=[state(sha="b" * 40)]))["state"], "pending")
+
+    def test_a_stale_failed_review_does_not_fail_a_new_head(self):
+        self.assertEqual(review_gate.status(fixture(comments=[state(sha="b" * 40, unresolved=True)]))["state"], "pending")
+
+    def test_codex_branch_with_coderabbit_approval_is_success(self):
+        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED", "submitted_at": "2026-12-06T00:00:00Z"}
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", reviews=[review]))["state"], "success")
+
+    def test_codex_branch_ignores_a_codex_review(self):
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", comments=[state()]))["state"], "pending")
+
+    def test_codex_branch_with_claude_findings_fails(self):
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", comments=[state("claude", unresolved=True)]))["state"], "failure")
+
+    def test_codex_branch_with_coderabbit_changes_requested_fails(self):
+        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "CHANGES_REQUESTED", "submitted_at": "2026-12-06T00:00:00Z"}
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", reviews=[review]))["state"], "failure")
+
+    def test_draft_is_pending_and_marked_is_failure(self):
+        self.assertEqual(review_gate.status(fixture(draft=True, comments=[state()]))["state"], "pending")
+        self.assertEqual(review_gate.status(fixture(labels=[{"name": "do-not-merge"}], comments=[state()]))["state"], "failure")
+
+    def test_missing_head_is_failure(self):
+        self.assertEqual(review_gate.status({"pull_request": {}})["state"], "failure")
+
+    def test_description_fits_the_status_limit(self):
+        self.assertLessEqual(len(review_gate.status(fixture())["description"]), 140)
+
+    def test_cli_status_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "pr.json"
+            path.write_text(json.dumps(fixture(comments=[state(unresolved=True)])), encoding="utf-8")
+            got = subprocess.run([sys.executable, str(ROOT / "tools/review_gate.py"), str(path), "--status-json"],
+                                 text=True, capture_output=True)
+        self.assertEqual(got.returncode, 0)
+        out = json.loads(got.stdout)
+        self.assertEqual((out["state"], out["context"], out["sha"]), ("failure", "cross-vendor-review", HEAD))
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        import yaml
+        self.wf = yaml.safe_load((ROOT / ".github" / "workflows" / "review-gate.yml").read_text(encoding="utf-8"))
+        self.on = self.wf.get("on", self.wf.get(True))
+
+    def test_triggers(self):
+        self.assertEqual(set(self.on), {"pull_request_target", "issue_comment", "schedule", "workflow_dispatch"})
+        self.assertTrue({"opened", "synchronize", "reopened", "ready_for_review", "labeled", "unlabeled", "edited"}
+                        <= set(self.on["pull_request_target"]["types"]))
+        self.assertNotIn("pull_request", self.on)
+        self.assertNotIn("pull_request_review", self.on)
+
+    def test_permissions_are_contents_and_pull_requests_read_statuses_write(self):
+        self.assertEqual(self.wf["permissions"], {"contents": "read", "pull-requests": "read", "statuses": "write"})
+        self.assertNotIn("permissions", self.wf["jobs"]["status"])
+
+    def test_runs_the_default_branch_tool_and_names_the_context(self):
+        text = (ROOT / ".github" / "workflows" / "review-gate.yml").read_text(encoding="utf-8")
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
+        self.assertIn("--status-json", text)
+        self.assertIn("context=cross-vendor-review", text)
+        self.assertEqual(self.wf["concurrency"], {"group": "review-gate", "cancel-in-progress": False})
+        self.assertIn("--paginate", text)
+        self.assertIn('echo "unchanged for $sha"', text)
+        self.assertNotRegex(text, r"(?i)merge_method|/merge|pulls/\S+/reviews\s+-X POST|event=APPROVE")
+        for use in __import__("re").findall(r"(?m)^\s*-?\s*uses:\s*(\S+)", text):
+            self.assertRegex(use, r"@(v\d+|[0-9a-f]{40})$")
+
+
 if __name__ == "__main__":
     unittest.main()

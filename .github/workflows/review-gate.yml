@@ -1,0 +1,57 @@
+name: cross-vendor review gate
+
+# Every trigger here runs the workflow file and the tool from the default branch, never from the pull
+# request: pull_request_target and issue_comment load the base branch's workflow, and schedule and
+# workflow_dispatch only run on the default branch. A pull request cannot edit the gate that judges it,
+# and the token can write statuses for fork pull requests too. No pull request code is checked out.
+# Reviews (a CodeRabbit approval) arrive without a base-context event of their own, so a schedule
+# re-judges every open pull request.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled, edited]
+  issue_comment:
+    types: [created, edited]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+# Reads the pull request and its reviews, and sets one commit status. It never approves or merges.
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  # One queue for every trigger: a sweep and a pull request event never publish for the same head at once.
+  group: review-gate
+  cancel-in-progress: false
+
+jobs:
+  status:
+    # An issue_comment on a plain issue has no pull request to judge.
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Set the cross-vendor-review status on each head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          if [ -n "$PR_NUMBER" ]; then numbers="$PR_NUMBER"
+          else numbers=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --paginate --jq '.[].number'); fi
+          for n in $numbers; do
+            python3 tools/review_gate.py --fetch "$n" --status-json > review-status.json
+            cat review-status.json
+            sha=$(python3 -c 'import json; print(json.load(open("review-status.json"))["sha"])')
+            state=$(python3 -c 'import json; print(json.load(open("review-status.json"))["state"])')
+            description=$(python3 -c 'import json; print(json.load(open("review-status.json"))["description"])')
+            # GitHub keeps at most 1000 statuses per sha and context: post only when the verdict changed.
+            current=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/statuses?per_page=100" \
+              --jq '[.[] | select(.context == "cross-vendor-review")][0] | "\(.state)|\(.description)"')
+            if [ "$current" = "$state|$description" ]; then echo "unchanged for $sha"; continue; fi
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
+              -f state="$state" -f context=cross-vendor-review -f description="$description"
+          done
