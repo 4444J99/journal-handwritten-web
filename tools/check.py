@@ -929,8 +929,8 @@ def input_matches(path: str, pattern: str) -> bool:
 def select_changed_checks(changed_paths, checks=CHECKS, root: Path | None = None) -> list[CheckSpec]:
     """Checks whose declared inputs intersect `changed_paths` (all checks on GLOBAL_INPUTS).
 
-    With `root`, docs-paths is also selected when a changed path is one the docs
-    reference (a documented file deleted or renamed without editing the docs)."""
+    With `root`, docs-paths and docs-links are also selected when a changed path is one the docs
+    reference (a documented or linked file deleted or renamed without editing the docs)."""
     normalized = [_normalize_rel(p) for p in changed_paths if _normalize_rel(p)]
     if any(input_matches(p, pat) for p in normalized for pat in GLOBAL_INPUTS):
         return list(checks)
@@ -945,6 +945,12 @@ def select_changed_checks(changed_paths, checks=CHECKS, root: Path | None = None
             import docs_paths
             if docs_paths.touches_documented_path(root, normalized):
                 selected = [c for c in checks if c in selected or c is dp]
+        dl = next((c for c in checks if c.name == "docs-links"), None)
+        if dl is not None and dl not in selected and (root / "tools" / "docs_links.py").is_file():
+            _ensure_tools_path(root)
+            import docs_links
+            if docs_links.touches_linked_path(root, normalized):
+                selected = [c for c in checks if c in selected or c is dl]
     return selected
 
 
