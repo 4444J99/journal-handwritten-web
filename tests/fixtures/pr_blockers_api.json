@@ -125,7 +125,7 @@
    "user": {
     "login": "chatgpt-codex-connector[bot]"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"old\", \"has_unresolved_findings\": \"false\", \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"old\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T10:00:00Z",
    "updated_at": "2026-12-05T10:00:00Z"
   },
@@ -134,7 +134,7 @@
    "user": {
     "login": "acme"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"bbb\", \"has_unresolved_findings\": \"false\", \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"bbb\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T10:00:00Z",
    "updated_at": "2026-12-05T10:00:00Z"
   }
@@ -145,7 +145,7 @@
    "user": {
     "login": "chatgpt-codex-connector[bot]"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": \"false\", \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T00:00:00Z",
    "updated_at": "2026-12-05T00:00:00Z"
   },
@@ -154,7 +154,7 @@
    "user": {
     "login": "chatgpt-codex-connector[bot]"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": \"true\", \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": true, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T01:00:00Z",
    "updated_at": "2026-12-05T01:00:00Z"
   }
@@ -165,7 +165,11 @@
   "html_url": "https://example.test/pull/11",
   "draft": false,
   "mergeable_state": "clean",
-  "labels": [],
+  "labels": [
+   {
+    "name": "diagnostic"
+   }
+  ],
   "user": {
    "login": "claude-worker"
   },
@@ -183,5 +187,28 @@
  },
  "repos/acme/example/commits/ccc/check-runs?per_page=100": {
   "check_runs": []
+ },
+ "repos/acme/example/commits/aaa/status?per_page=100": {
+  "statuses": [
+   {
+    "context": "local-ci",
+    "state": "failure"
+   }
+  ]
+ },
+ "repos/acme/example/commits/bbb/status?per_page=100": {
+  "statuses": [
+   {
+    "context": "local-ci",
+    "state": "pending"
+   },
+   {
+    "context": "deploy",
+    "state": "success"
+   }
+  ]
+ },
+ "repos/acme/example/commits/ccc/status?per_page=100": {
+  "statuses": []
  }
 }

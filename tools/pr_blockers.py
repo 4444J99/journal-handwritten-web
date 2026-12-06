@@ -119,13 +119,20 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
         checks = client.get(f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs", [])
         comments = client.pages(f"repos/{repo}/issues/{number}/comments")
         commit = client.get(f"repos/{repo}/commits/{sha}")
+        statuses = client.get(f"repos/{repo}/commits/{sha}/status?per_page=100").get("statuses", [])
+        latest_status: dict[str, str] = {}
+        for st in sorted(statuses, key=lambda x: (x.get("updated_at") or "", x.get("id", 0))):
+            latest_status[st["context"]] = st["state"]
         failing = sorted({c["name"] for c in checks if c.get("status") == "completed"
-                          and c.get("conclusion") not in {"success", "neutral", "skipped"}})
-        pending = sorted({c["name"] for c in checks if c.get("status") != "completed"})
+                          and c.get("conclusion") not in {"success", "neutral", "skipped"}}
+                         | {k for k, v in latest_status.items() if v in {"failure", "error"}})
+        pending = sorted({c["name"] for c in checks if c.get("status") != "completed"}
+                         | {k for k, v in latest_status.items() if v == "pending"})
         gate, gate_detail = review_gate(pr, comments, repo.split('/')[0])
         labels = [x["name"] for x in pr.get("labels", [])]
         wip = bool(re.search(r"(?:^|\W)wip(?:\W|$)", pr["title"], re.I) or
-                   any(x.lower() in {"wip", "do-not-merge", "do not merge"} for x in labels))
+                   any(x.lower() in {"wip", "do-not-merge", "do not merge", "diagnostic"} for x in labels) or
+                   bool(re.search(r"(?:^|\W)(?:diagnostic|do-not-merge)(?:\W|$)", pr["title"], re.I)))
         stamp = commit["commit"].get("committer", {}).get("date") or commit["commit"]["author"]["date"]
         rows.append({"number": number, "title": pr["title"], "url": pr["html_url"],
                      "draft": bool(pr.get("draft")), "wip": wip,

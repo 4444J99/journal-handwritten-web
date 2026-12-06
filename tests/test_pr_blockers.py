@@ -29,6 +29,9 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertIn("Draft/WIP: draft, WIP", report)
         self.assertIn("Pending checks: `build`", report)
         self.assertIn("Head commit age: 5 day(s)", report)
+        self.assertIn("Failing checks: `lint`, `local-ci`", report)  # commit status counted
+        self.assertIn("Pending checks: `build`, `local-ci`", report)
+        self.assertIn("### [#11 — Third](https://example.test/pull/11)\n- Draft/WIP: WIP", report)  # diagnostic label
 
     def test_cli_reproduces_fixture(self):
         result = subprocess.run([sys.executable, "tools/pr_blockers.py", "--repo", "acme/example",
@@ -46,6 +49,13 @@ class PullRequestBlockers(unittest.TestCase):
     def test_newest_owner_state_for_head_wins_and_other_accounts_and_quotes_are_ignored(self):
         # clear (owner), then later "unresolved" from a look-alike account and a quoted line: still clear
         self.assertEqual(self.gate(3), (True, "Claude review state on the current head is clear"))
+
+    def test_clear_completed_codex_state_is_satisfied(self):
+        first = self.fixture["repos/acme/example/issues/11/comments?per_page=100&page=1"][:1]
+        self.assertEqual(self.gate(11, first), (True, "Codex review state on the current head is clear"))
+        bad = json.loads(json.dumps(first))
+        bad[0]["body"] = bad[0]["body"].replace("false", '"false"')
+        self.assertFalse(self.gate(11, bad)[0])  # only a real boolean clears
 
     def test_later_unresolved_state_from_codex_bot_overrides_clear(self):
         self.assertEqual(self.gate(11), (False, "Codex review of the current head has unresolved findings"))
