@@ -41,6 +41,36 @@ class Links(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def _readme_ok(self, body):
+        write(self.root, "README.md", "# Top\n\n" + body)
+        return check(self.root)
+
+    def test_reference_definition_title_is_not_scanned_for_links(self):
+        self.assertEqual(self._readme_ok('[g]\n\n[g]: docs/guide.md "Example: [label](missing.md)"\n'), [])
+
+    def test_shadowed_reference_definition_is_ignored(self):
+        self.assertEqual(self._readme_ok("[g]\n\n[g]: docs/guide.md\n[G]: missing.md\n"), [])
+
+    def test_inline_comment_in_heading_is_removed_from_anchor(self):
+        self.assertEqual(self._readme_ok("# Set<!-- note -->up\n\n[go](#setup)\n"), [])
+
+    def test_fence_opened_on_list_marker_line_is_code(self):
+        self.assertEqual(self._readme_ok("- ~~~markdown\n  [example](missing.md)\n  ~~~\n"), [])
+
+    def test_escaped_bracket_in_link_label_is_still_a_link(self):
+        problems = self._readme_ok("[a\\]b](missing.md)\n")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("missing.md", problems[0])
+
+    def test_link_syntax_in_image_description_is_not_a_link(self):
+        self.assertEqual(self._readme_ok("![See [guide](missing.md)](docs/guide.md)\n"), [])
+
+    def test_chat_index_table_needs_matching_column_counts(self):
+        tree(self.root)
+        write(self.root, "docs/chats/README.md",
+              "# Chat log\n\n| Date | Chat | Status |\n|---|---|\n| 2026-01-02 | [x](2026-01-02-alpha.md) |\n")
+        self.assertTrue(any("no row" in p for p in check(self.root)))
+
     def test_clean_tree_passes(self):
         self.assertEqual(check(self.root), [])
 

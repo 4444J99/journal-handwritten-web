@@ -50,11 +50,11 @@ LIST_MARKER = re.compile(r"^( {0,3})([-+*]|\d{1,9}[.)])([ \t]+|$)")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
-INLINE_LINK = re.compile(r"(?:(?<!(?<!\\)\\)!)?(?<!(?<!\\)\\)\[((?:(?!\n[ \t]*\n)[^\[\]]|\[[^\]]*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\((?:[^()\s]|\((?:[^()\s]|\([^()\s]*\))*\))*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
+INLINE_LINK = re.compile(r"(?:(?<!(?<!\\)\\)!)?(?<!(?<!\\)\\)\[((?:(?!\n[ \t]*\n)(?:\\[\s\S]|[^\[\]\\])|\[(?:\\[\s\S]|[^\]\\])*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\((?:[^()\s]|\((?:[^()\s]|\([^()\s]*\))*\))*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
 REF_FULL = re.compile(r"!?\[((?:[^\[\]\\]|\\.)*)\]\[((?:[^\]\\]|\\.)+)\]")
 REF_COLLAPSED = re.compile(r"!?\[((?:[^\[\]\\]|\\.)+)\]\[\]")
 REF_SHORTCUT = re.compile(r"(?<!\])!?\[((?:[^\[\]\\]|\\.)+)\](?![\[(])")
-REF_DEF = re.compile(r"^ {0,3}\[(?!\^)((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|[^\s<]\S*)", re.M)
+REF_DEF = re.compile(r'''^ {0,3}\[(?!\^)((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|[^\s<]\S*)(?:(?:[ \t]+|[ \t]*\n[ \t]*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))[ \t]*(?=\n|$))?''', re.M)
 TABLE_DELIM = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 LIST_ITEM = re.compile(r"^\s{0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -107,7 +107,7 @@ def _strip_quotes(line: str, max_depth: int | None = None) -> tuple[int, str]:
     return depth, rest
 
 
-def mask(text: str, inline: bool = False) -> str:
+def mask(text: str, inline: bool = False, comment_fill: str | None = None) -> str:
     """The text with what is not rendered Markdown blanked out, newlines kept so line numbers hold.
 
     Blanked: fenced code blocks (also inside block quotes and list items; a fence closes only on the
@@ -150,9 +150,25 @@ def mask(text: str, inline: bool = False) -> str:
                 prev_blank = True
                 base_indent = 0
             m = FENCE_REST.match(rest)
+            marker_open = None
+            if not m and rest.strip():
+                probe0 = rest[base_indent:] if (base_indent > 0 and rest[:base_indent] == " " * base_indent) else rest
+                lm0 = LIST_MARKER.match(probe0)
+                if lm0 and lm0.group(3):
+                    mend = len(lm0.group(1)) + len(lm0.group(2))
+                    scols = _indent_cols(lm0.group(3), mend) - mend
+                    if scols < 5:
+                        fm = FENCE_REST.match(probe0[lm0.end():])
+                        if fm:
+                            m = fm
+                            marker_open = (base_indent if probe0 is not rest else 0) + mend + scols
             if m:
-                open_cols = _indent_cols(m.group(1))
-                open_base = list_indent if (list_indent is not None and open_cols >= list_indent) else 0
+                if marker_open is not None:
+                    open_cols, open_base = 0, marker_open
+                    list_indent = marker_open
+                else:
+                    open_cols = _indent_cols(m.group(1))
+                    open_base = list_indent if (list_indent is not None and open_cols >= list_indent) else 0
                 if (open_cols - open_base) < 4 and not (m.group(2)[0] == "`" and "`" in m.group(3)):
                     char, length = m.group(2)[0], len(m.group(2))
                     j = eol
@@ -209,7 +225,12 @@ def mask(text: str, inline: bool = False) -> str:
         elif text.startswith("<!--", i):
             close = text.find("-->", i + 4)
             end = n if close < 0 else close + 3
-            blank(buf, i, end)
+            if comment_fill is None:
+                blank(buf, i, end)
+            else:
+                for k in range(i, end):
+                    if buf[k] != "\n":
+                        buf[k] = comment_fill
             i = end
         else:
             i += 1
@@ -330,7 +351,7 @@ QUOTE = re.compile(r"^\s{0,3}(?:>[ \t]?)+")
 
 def headings_of(text: str):
     """Heading texts in document order: ATX headings and Setext (underlined) headings, also in block quotes."""
-    lines = [(n, QUOTE.sub("", line)) for n, line in body_lines(text)]
+    lines = [(n, QUOTE.sub("", line)) for n, line in enumerate(mask(text, comment_fill="").split("\n"), 1)]
     for i, (_, line) in enumerate(lines):
         m = HEADING.match(line)
         if m:
@@ -391,7 +412,8 @@ def inline_links(text: str, base: int = 1):
     """(line, target) of inline links and images, including images nested in a link's text."""
     for m in INLINE_LINK.finditer(text):
         yield base + text.count("\n", 0, m.start(2)), unwrap(m.group(2))
-        yield from inline_links(m.group(1), base + text.count("\n", 0, m.start(1)))
+        if not m.group(0).startswith("!"):  # an image's description is plain text, never a link
+            yield from inline_links(m.group(1), base + text.count("\n", 0, m.start(1)))
 
 
 def extract_links(text: str):
@@ -401,9 +423,14 @@ def extract_links(text: str):
     """
     kept = dict(enumerate(mask(text, inline=True).split("\n"), 1))
     joined = indented_code_free(kept, max(kept, default=0))
+    buf, seen = list(joined), set()
     for m in REF_DEF.finditer(joined):
-        yield joined.count("\n", 0, m.start(2)) + 1, unwrap(m.group(2))
-    yield from inline_links(joined)
+        label = " ".join(m.group(1).lower().split())
+        if label not in seen:  # a later definition of the same label is ignored by Markdown
+            seen.add(label)
+            yield joined.count("\n", 0, m.start(2)) + 1, unwrap(m.group(2))
+        blank(buf, m.start(), m.end())
+    yield from inline_links("".join(buf))
 
 
 def reference_defs(text: str) -> dict:
@@ -503,6 +530,13 @@ def record_files(root: Path):
     return sorted(p for p in d.iterdir() if p.is_file() and p.name not in NOT_RECORDS)
 
 
+def _cell_count(line: str) -> int:
+    s = line.strip()
+    s = s[1:] if s.startswith("|") else s
+    s = s[:-1] if s.endswith("|") and not s.endswith("\\|") else s
+    return len(re.split(r"(?<!\\)\|", s))
+
+
 def table_row_lines(lines):
     """Lines (number, text) that belong to a Markdown table: a header, its delimiter row and the rows
     below it up to the next blank line. The leading pipe is optional."""
@@ -510,7 +544,8 @@ def table_row_lines(lines):
     while i < len(lines):
         n, line = lines[i]
         if (i and "|" in lines[i - 1][1] and "|" in line + lines[i - 1][1] and TABLE_DELIM.match(line)
-                and "-" in line and lines[i - 1][0] == n - 1):
+                and "-" in line and lines[i - 1][0] == n - 1
+                and _cell_count(lines[i - 1][1]) == _cell_count(line)):
             rows.append(lines[i - 1])
             rows.append(lines[i])
             j = i + 1
