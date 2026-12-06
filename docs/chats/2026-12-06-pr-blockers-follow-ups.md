@@ -2,10 +2,10 @@
 
 ## Produced
 
-- Issue #609: complete pagination for open pull requests, check runs, reviews, and the workflow's pinned-issue lookup.
-- A separate CodeRabbit status line for every pull request.
+- Issue #609, applied as a delta on main after #601 merged: a separate CodeRabbit status line for every pull request (from its latest review of the head).
 - Review-state precedence by comment creation time and id, unaffected by later edits.
-- Regression tests for pagination, CodeRabbit reporting, creation-time ordering, and workflow pagination.
+- Pagination of pull request reviews; main already pages open pulls, check runs and statuses.
+- Regression tests for CodeRabbit reporting and creation-time ordering.
 
 ## Author decisions
 
@@ -17,4 +17,4 @@ None.
 
 ## Status
 
-Complete; targeted tests and `tools/check.py` pass. The full local gate reached its 900-second Python-suite timeout, and browser-dependent Node tests could not run in this environment.
+Complete; `tests.test_pr_blockers` and `tools/check.py` pass. The browser-dependent Node tests were not run in this environment.

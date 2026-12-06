@@ -188,7 +188,7 @@
  "repos/acme/example/commits/ccc/check-runs?per_page=100&page=1": {
   "check_runs": []
  },
- "repos/acme/example/commits/aaa/status?per_page=100": {
+ "repos/acme/example/commits/aaa/status?per_page=100&page=1": {
   "statuses": [
    {
     "context": "local-ci",
@@ -196,7 +196,7 @@
    }
   ]
  },
- "repos/acme/example/commits/bbb/status?per_page=100": {
+ "repos/acme/example/commits/bbb/status?per_page=100&page=1": {
   "statuses": [
    {
     "context": "local-ci",
@@ -208,7 +208,7 @@
    }
   ]
  },
- "repos/acme/example/commits/ccc/status?per_page=100": {
+ "repos/acme/example/commits/ccc/status?per_page=100&page=1": {
   "statuses": []
  },
  "repos/acme/example/pulls/9/reviews?per_page=100&page=1": [

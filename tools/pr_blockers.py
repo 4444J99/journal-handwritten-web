@@ -45,14 +45,25 @@ class Client:
         with urllib.request.urlopen(req, timeout=30) as response:
             return json.load(response)
 
-    def pages(self, path: str, collection_key: str | None = None) -> list:
-        """Read every page of a list endpoint (including wrapped GitHub collections)."""
+    def pages(self, path: str) -> list:
+        """All pages of a list endpoint, with per_page=100&page=N until a short page."""
         out: list = []
         page = 1
         while True:
             separator = "&" if "?" in path else "?"
-            response = self.get(f"{path}{separator}per_page=100&page={page}")
-            chunk = response[collection_key] if collection_key else response
+            chunk = self.get(f"{path}{separator}per_page=100&page={page}")
+            out += chunk
+            if len(chunk) < 100:
+                return out
+            page += 1
+
+    def object_pages(self, path: str, key: str) -> list:
+        """All pages of a collection nested under ``key`` in an object response."""
+        out: list = []
+        page = 1
+        while True:
+            separator = "&" if "?" in path else "?"
+            chunk = self.get(f"{path}{separator}per_page=100&page={page}").get(key, [])
             out += chunk
             if len(chunk) < 100:
                 return out
@@ -106,16 +117,21 @@ def review_gate(pr: dict, comments: list[dict], owner: str = "") -> tuple[bool, 
         return False, "Codex review of the current head is not completed"
     unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
         else payload.get("has_unresolved_findings")
-    if unresolved is not False:
+    # Both vendors have emitted JSON booleans and the strings "true"/"false".
+    # Normalize only those explicit values; absent and unfamiliar values remain blocking.
+    if unresolved is False or unresolved == "false":
+        return True, f"{name} review state on the current head is clear"
+    if unresolved is not True and unresolved != "true":
+        return False, f"{name} review of the current head has unknown findings state"
+    else:
         return False, f"{name} review of the current head has unresolved findings"
-    return True, f"{name} review state on the current head is clear"
 
 
 CODERABBIT_ACCOUNTS = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
 
 
 def coderabbit_status(reviews: list[dict], head: str) -> tuple[str, str]:
-    """Describe CodeRabbit's latest REST review for this head without changing the review gate."""
+    """Describe CodeRabbit's latest REST review of this head; separate from the review gate."""
     matching = [r for r in reviews if (r.get("user") or {}).get("login", "").lower() in CODERABBIT_ACCOUNTS
                 and r.get("commit_id") == head]
     if not matching:
@@ -134,11 +150,11 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
         number = summary["number"]
         pr = client.get(f"repos/{repo}/pulls/{number}")
         sha = pr["head"]["sha"]
-        checks = client.pages(f"repos/{repo}/commits/{sha}/check-runs", "check_runs")
+        checks = client.object_pages(f"repos/{repo}/commits/{sha}/check-runs", "check_runs")
         comments = client.pages(f"repos/{repo}/issues/{number}/comments")
         reviews = client.pages(f"repos/{repo}/pulls/{number}/reviews")
         commit = client.get(f"repos/{repo}/commits/{sha}")
-        statuses = client.get(f"repos/{repo}/commits/{sha}/status?per_page=100").get("statuses", [])
+        statuses = client.object_pages(f"repos/{repo}/commits/{sha}/status", "statuses")
         latest_status: dict[str, str] = {}
         for st in sorted(statuses, key=lambda x: (x.get("updated_at") or "", x.get("id", 0))):
             latest_status[st["context"]] = st["state"]
