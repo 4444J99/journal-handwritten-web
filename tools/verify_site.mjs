@@ -455,6 +455,11 @@ async function runCell(cdp, baseUrl, cell) {
     const home = async () => { await ev(`(()=>{const j=window.__jc;j.cam.y=${r.open.cam.y};j.drawNow()})()`); await sleep(150); };
     const cx = vp.width / 2, cy = vp.height / 2;
     const wheel = dy => S("Input.dispatchMouseEvent", { type: "mouseWheel", x: cx, y: cy, deltaX: 0, deltaY: dy });
+    // CI evidence (#583): on a slow runner the first wheel notch right after the opening flight moved the poem 0 px while later
+    // wheels and keys worked. Wait until the camera holds still for three samples before the first notch.
+    { let still = 0, last = null;
+      for (let i = 0; i < 100 && still < 3; i++) { const v = await read(); const c = v.cam.x + "," + v.cam.y + "," + v.cam.s; still = c === last ? still + 1 : 0; last = c; await sleep(100); } }
+    await home();
     await wheel(120); await sleep(300); r.wheelY = await y(); await home();
     await key("ArrowDown", "ArrowDown", 40); await sleep(700); r.arrowY = await y(); await home();
     // an upward drag of a third of the screen, from below the middle
