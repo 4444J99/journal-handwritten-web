@@ -190,13 +190,14 @@ def validate_record(rec):
     if not (isinstance(c, dict) and set(c) == CAPTURED_KEYS):
         p.append("captured must have exactly value, precision, source")
     elif c["precision"] == "time":
-        if norm_date(c["value"]) != c["value"]:
+        if not (isinstance(c["value"], str) and norm_date(c["value"]) == c["value"]):
             p.append("captured.value must be ISO wall-clock time")
     elif c["precision"] != "unknown" or c["value"] is not None:
         p.append("captured precision is time, or unknown with a null value")
     for e in rec["evidence"] if isinstance(rec["evidence"], list) else [None]:
         if not (isinstance(e, dict) and set(e) == {"field", "value", "source"}
-                and e["field"] in DATE_FIELDS and norm_date(e["value"]) == e["value"]):
+                and e["field"] in DATE_FIELDS and isinstance(e["value"], str)
+                and norm_date(e["value"]) == e["value"]):
             p.append("evidence entries need field, ISO value, source")
             break
     if rec["device"] is not None and not (
@@ -208,7 +209,9 @@ def validate_record(rec):
                                and isinstance(pl["city"], str) and pl["city"]):
         p.append("place holds a city name only (no coordinates)")
     if not (isinstance(rec["exif"], dict) and set(rec["exif"]) <= set(EXIF_NAMES)
-            and not {"Make", "Model"} & set(rec["exif"])):
+            and not {"Make", "Model"} & set(rec["exif"])
+            and all(isinstance(v, (str, int, float)) and not isinstance(v, bool)
+                    for v in rec["exif"].values())):
         p.append("exif holds allow-listed fields only")
     if rec["dropped"] not in ([], ["gps"]):
         p.append("dropped is [] or ['gps']")

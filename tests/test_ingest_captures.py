@@ -227,3 +227,14 @@ class ReviewFixesTest(unittest.TestCase):
         rec = next(iter(I.build_records(self.entries([item]))[0].values()))
         self.assertIn("no-capture-date", rec["uncertainties"])
         self.assertEqual(rec["dropped"], [])
+
+    def test_validator_rejects_null_dates_and_nested_exif(self):
+        rec = next(iter(I.build_records(I.entries_from_export(FIXTURE))[0].values()))
+        bad = dict(rec, captured={"value": None, "precision": "time", "source": "exif:DateTimeOriginal"})
+        self.assertTrue(I.validate_record(bad))
+        bad = dict(rec, evidence=[{"field": "DateTime", "value": None, "source": "exif:DateTime"}])
+        self.assertTrue(I.validate_record(bad))
+        bad = dict(rec, exif={"Software": {"latitude": 40.67, "longitude": -73.94}})
+        self.assertTrue(I.validate_record(bad))
+        bad = dict(rec, exif={"Software": [1, 2]})
+        self.assertTrue(I.validate_record(bad))
