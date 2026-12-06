@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One command for the operator's daily facsimile run (journal-handwritten-web #415).
 
-    python3 tools/release_day.py [--today D] [--per-day N] [--db EXPORT] [--out-root POSTS] [--write] [--record] [--json PATH]
+    python3 tools/release_day.py [--today D] [--per-day N] [--db EXPORT] [--out-root POSTS] [--preflight] [--write] [--record] [--json PATH]
 
 Runs the steps of docs/release-daily.md in their order, so that none is skipped or run out of turn:
 
@@ -53,7 +53,9 @@ error (exit 64 before the run starts) writes no JSON; a file that cannot be writ
 finished exits 64 with the run done (with --write, its files are written).
 
 Exit codes: 0 every step passed; 2 a step failed or the run had no Studio export (so nothing
-was slated); 64 usage.
+was slated); 64 usage. --preflight (#590) is a read-only run before step 1. It checks the clean
+checkout, posted.json and POSTED markers, the next page's gate and platform limits, the posting
+runway, and the next output folder; it prints one line for every unmet condition.
 """
 from __future__ import annotations
 
@@ -283,6 +285,65 @@ def step_batches(out_root: Path, db: Path | None = None) -> dict:
     return out
 
 
+def preflight(today: str, per_day: int, db: Path, out_root: Path, order, vf) -> int:
+    """Check every prerequisite for a daily run, without changing the checkout or POSTS."""
+    problems = []
+    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT,
+                            capture_output=True, text=True)
+    if status.returncode != 0:
+        problems.append("clean checkout: git status could not inspect this checkout")
+    elif status.stdout:
+        problems.append("clean checkout: tracked or untracked changes are present")
+
+    posted_path = ROOT / POSTED_REL
+    bad = posting_log.file_problems(posted_path, order, today)
+    problems.extend(f"posted.json integrity: {message}" for message in bad)
+    inp = fp.Inputs(ROOT, db)
+    posted = fp.posted_pages(ROOT) if not bad else {}
+    with tempfile.TemporaryDirectory(prefix="release-preflight-") as tmp:
+        scratch = Path(tmp)
+        if not bad:
+            view = shadow(ROOT, scratch / "posted", {POSTED_REL: posted_path})
+            try:
+                missing = fp.record_posted(view, out_root, order=order)
+            except (ValueError, OSError) as e:
+                problems.append(f"posted.json current: POSTED markers could not be checked ({e})")
+            else:
+                for page in missing:
+                    problems.append(f"posted.json current: {vf(page)} {page} has an unrecorded POSTED marker")
+
+        next_page = next((page for page in order if page not in posted), None)
+        if next_page is None:
+            problems.append("next page: no unposted page remains")
+        else:
+            state, blocked = queue_runway.classify(inp, next_page, today, out_root, posted,
+                                                    scratch / "next-page")
+            if state != "ready":
+                reason = blocked["reason"] if blocked else state
+                problems.append(f"next page gate: {vf(next_page)} {next_page}: {reason}")
+                if blocked and "caption:" in reason:
+                    problems.append(f"caption limits: {vf(next_page)} {next_page}: caption is outside the platform limit")
+            target = out_root / today / vf(next_page)
+            if target.exists():
+                problems.append(f"output location: {target} already exists")
+
+        try:
+            runway = queue_runway.runway(inp, out_root, today, per_day,
+                                         queue_runway.DEFAULT_WARN_DAYS, scratch / "runway")
+        except (fp.Refused, ValueError, OSError) as e:
+            problems.append(f"posting runway: could not be checked ({e})")
+        else:
+            if runway["low"]:
+                problems.append("posting runway: " + queue_runway.line(runway))
+
+    if problems:
+        for problem in problems:
+            print("preflight: " + problem)
+        return 2
+    print("preflight OK")
+    return 0
+
+
 # ------------------------------------------------------------------ the session record (#501)
 
 CHATS_REL = "docs/chats"
@@ -506,6 +567,7 @@ def main(argv=None) -> int:
     ap.add_argument("--per-day", type=int, default=2, help="the author's pace: 1, 2 or 3 (a set of three)")
     ap.add_argument("--db", type=Path, help="Studio export (studio-cf/export_db.py); the lighter gate needs it")
     ap.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts", help="package folders (POSTS)")
+    ap.add_argument("--preflight", action="store_true", help="check all prerequisites, write nothing, then exit")
     ap.add_argument("--write", action="store_true", help="perform the steps that write files (default: dry run)")
     ap.add_argument("--record", action="store_true",
                     help=f"also write the day's session record {CHATS_REL}/D-release-day-run.md and its README row")
@@ -528,12 +590,20 @@ def main(argv=None) -> int:
     if a.json is not None and str(a.json) != "-" and not a.json.resolve().parent.is_dir():
         print(f"--json {a.json}: its folder does not exist", file=sys.stderr)
         return 64
+    if a.preflight and (a.write or a.record or a.json is not None):
+        print("--preflight cannot be combined with --write, --record or --json", file=sys.stderr)
+        return 64
     global _OUT
     _OUT = sys.stderr if a.json is not None and str(a.json) == "-" else None
     out_root = a.out_root.resolve()
     db = a.db.resolve() if a.db is not None else None
     inp = fp.Inputs(ROOT, None)
     order, vf = inp.order, inp.vf
+    if a.preflight:
+        if db is None:
+            print("--preflight requires --db: the facsimile gate and runway need a Studio export", file=sys.stderr)
+            return 64
+        return preflight(today, a.per_day, db, out_root, order, vf)
     would = "" if a.write else "would "
 
     with tempfile.TemporaryDirectory(prefix="release-day-") as tmp:
