@@ -40,8 +40,28 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
+      - name: Install ffmpeg for media tests
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python3 -m pip install $PIP_PACKAGES
-      - run: python3 tools/ci_local.py --only py-tests --shard ${{ matrix.shard }}/6
+      - run: python3 tools/ci_local.py --only py-tests --shard ${{ matrix.shard }}/6 --suite-output test-output
+      - name: Save unittest output for the global skip budget
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: py-tests-${{ matrix.shard }}
+          path: test-output/py-tests.txt
+
+  skip-budget:
+    needs: py-tests
+    if: always() && needs.py-tests.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: py-tests-*
+          path: test-output
+      - run: python3 tools/skip_budget.py --input test-output/*/*.txt
 
   node-tests:
     runs-on: ubuntu-24.04
@@ -240,7 +260,7 @@ jobs:
     # Opens or updates one issue when a run on main is red, and closes it when main is green.
     name: report-main
     if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    needs: [py-tests, node-tests, studio-cf-py, studio-cf-node, release-gate, phone-viewports, speed-budget, webkit, reader-a11y]
+    needs: [py-tests, skip-budget, node-tests, studio-cf-py, studio-cf-node, release-gate, phone-viewports, speed-budget, webkit, reader-a11y]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

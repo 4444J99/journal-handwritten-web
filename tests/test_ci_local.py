@@ -282,6 +282,25 @@ class SkippedCoverageIsVisible(unittest.TestCase):
             reasons = [r["skip_reasons"] for r in json.loads(receipt.read_text())["suites"]]
             self.assertEqual(reasons, [{"fixture dependency is absent": 1}, {"the tool is not installed here": 1}])
 
+    def test_unsharded_py_tests_enforce_the_skip_budget(self):
+        for budget, code in ((0, 1), (1, 0)):
+            with self.subTest(budget=budget), tempfile.TemporaryDirectory() as base:
+                repo = make_repo(base, "print('OK')\n")
+                tests = repo / "tests"
+                tests.mkdir()
+                (tests / "test_fixture.py").write_text(
+                    "import unittest\nclass Fixture(unittest.TestCase):\n"
+                    " @unittest.skip('fixture dependency is absent')\n"
+                    " def test_skip(self): pass\n")
+                (repo / "tools").mkdir(exist_ok=True)
+                (repo / "tools" / "skip-budget.json").write_text(
+                    json.dumps({"budget": budget, "allowed_reasons": []}), encoding="utf-8")
+                p = subprocess.run([sys.executable, str(TOOLS / "ci_local.py"), "--root", str(repo),
+                                    "--only", "py-tests"], capture_output=True, text=True)
+                self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+                if code:
+                    self.assertIn("skip-budget: 1 chargeable, 1 total, budget 0", p.stdout)
+
 
 class FontInterpreterFallback(unittest.TestCase):
     """With VERSFORMS_FONT_PYTHON unset and the default font venv absent, the suites get the gate's own
