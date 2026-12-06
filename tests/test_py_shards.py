@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -33,6 +34,36 @@ class Sharding(unittest.TestCase):
             self.assertEqual(cmd[1], "-c")
             seen += cmd[4:]
         self.assertEqual(sorted(seen), mods)
+
+    def test_nested_packages_are_included(self):
+        # tests/e2e_witness is a package; `unittest discover` descends into it, so a shard must too (Codex P1 on #594)
+        self.assertIn("e2e_witness.test_e2e_witness", ci_local.py_modules(ROOT))
+
+    def test_py_modules_follows_discover_on_a_scratch_tree(self):
+        with tempfile.TemporaryDirectory() as t:
+            tests = Path(t) / "tests"
+            for rel in ("test_a.py", "pkg/__init__.py", "pkg/test_b.py", "pkg/deep/__init__.py", "pkg/deep/test_c.py",
+                        "loose/test_d.py", "pkg/helper.py", "pkg/deep/__init__.pyc"):
+                (tests / rel).parent.mkdir(parents=True, exist_ok=True)
+                (tests / rel).write_text("")
+            self.assertEqual(ci_local.py_modules(Path(t)), ["pkg.deep.test_c", "pkg.test_b", "test_a"])
+
+    def test_shards_load_the_same_tests_as_discover(self):
+        def ids(suite):
+            for t in suite:
+                yield from ids(t) if isinstance(t, unittest.TestSuite) else [t.id()]
+        tests_dir = str(ROOT / "tests")
+        sys.path.insert(0, tests_dir)
+        try:
+            found = set(ids(unittest.TestLoader().discover(tests_dir, pattern="test_*.py", top_level_dir=tests_dir)))
+            mods = ci_local.py_modules(ROOT)
+            got = []
+            for shard in ci_local.shard_modules(mods, ci_local.module_weights(ROOT, mods), N):
+                got += list(ids(unittest.TestLoader().loadTestsFromNames(shard)))
+        finally:
+            sys.path.remove(tests_dir)
+        self.assertEqual(len(got), len(set(got)))
+        self.assertEqual(set(got), found)
 
     def test_split_is_deterministic_and_balanced(self):
         mods = ci_local.py_modules(ROOT)

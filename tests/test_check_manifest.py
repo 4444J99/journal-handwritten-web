@@ -143,7 +143,11 @@ class CheckManifestTest(unittest.TestCase):
                     self.assertIn("CONFLICT " + rel + ":2", r.stdout)
                     self.assertEqual(self.run_check("--write").returncode, 1)
             p.write_text("# Record\n| Date | Work |\n|---|---|\n")
-        self.assertEqual(self.run_check().returncode, 0)
+        # With docs/plan.md and claude/plan.md present, check.py also runs the plan-sync check beside it.
+        shutil.copy2(REAL_CHECK.parent / "plan_sync.py", self.root / "tools" / "plan_sync.py")
+        (self.root / "tools" / "plan_sync_allow.json").write_text(json.dumps({"docs_only": [], "claude_only": []}))
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

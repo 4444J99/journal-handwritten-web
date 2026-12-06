@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Changelog freshness](2026-12-06-changelog-freshness.md) | Issue #586: `changelog.py --check --merge-base` judges a branch at its branch point, so a merge to main no longer turns it red; a post-merge workflow opens a regenerate pull request; fixture-history tests. |
 | 2026-12-06 | [Workflow requirement synchronization](2026-12-06-workflow-requirements-sync.md) | Issue #584: workflow Python package floors derive from `requirements.txt`; drift reports one repair command; the ecosystem check no longer mistakes absent-script metadata for an operational repository seam. |
 | 2026-12-06 | [Shard py-tests](2026-12-06-shard-py-tests.md) | Issue #585: `ci_local.py --shard K/N` and a six-way `py-tests` matrix, balanced by measured module times; a test proves the shards cover tests/ exactly once. |
 | 2026-12-05 | [Merged remote branch report](2026-12-05-merged-branch-report.md) | Issue #558: `tools/branches.py` reports merged remote branches through GitHub REST or local Git, includes PR number and age, emits JSON and operator commands, and deletes nothing. |
