@@ -4,6 +4,10 @@ name: suites
 # anything that cannot run on the runner are documented in TEST_INFRA.md.
 on:
   pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * *"
   workflow_dispatch:
 
 permissions:
@@ -11,7 +15,8 @@ permissions:
 
 concurrency:
   group: suites-${{ github.ref }}
-  cancel-in-progress: true
+  # superseded pull-request runs are cancelled; runs on main always finish so a red main is reported
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PIP_PACKAGES: "Pillow>=11 fonttools>=4.69.1 brotli>=1.1 Markdown>=3.11.4 PyYAML>=6.0.4 numpy>=2.5.5 rapidfuzz>=3.14.6 cryptography>=50.0.2"
@@ -230,3 +235,36 @@ jobs:
       - name: Install the playwright package the browser tests import
         run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only reader-a11y
+
+  report-main:
+    # Opens or updates one issue when a run on main is red, and closes it when main is green.
+    name: report-main
+    if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: [py-tests, node-tests, studio-cf-py, studio-cf-node, release-gate, phone-viewports, speed-budget, webkit, reader-a11y]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NEEDS_JSON: ${{ toJSON(needs) }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open, update or close the red-main issue
+        run: |
+          title="Main is red: suites"
+          failed="$(jq -r 'to_entries[] | select(.value.result == "failure") | .key' <<<"$NEEDS_JSON")"
+          number="$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f per_page=100 --paginate \
+            --jq "[.[] | select(.pull_request | not) | select(.title == \"$title\")][0].number // empty" | head -n 1)"
+          if [ -n "$failed" ]; then
+            body="$(printf 'Failed jobs on main (%s, commit %s):\n\n%s\n\nRun: %s\n' "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$(sed 's/^/- /' <<<"$failed")" "$RUN_URL")"
+            if [ -n "$number" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f body="$body" >/dev/null
+            else
+              gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" >/dev/null
+            fi
+          elif [ -n "$number" ] && ! jq -e 'to_entries[] | select(.value.result == "cancelled")' <<<"$NEEDS_JSON" >/dev/null; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="Main is green again: $RUN_URL" >/dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f state=closed >/dev/null
+          fi

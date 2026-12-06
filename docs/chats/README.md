@@ -285,6 +285,7 @@ Conventions
 | 2026-12-06 | [Pull request blocker report follow-ups](2026-12-06-pr-blockers-follow-ups.md) | Issue #609: CodeRabbit has its own status line, review pages are read in full, and edited comments keep creation-order precedence. |
 | 2026-12-06 | [Review gate hardening](2026-12-06-review-gate-hardening.md) | Issue #603: markers inside code fences are ignored, title markers need punctuation, and a real Codex summary fixture is tested. |
 | 2026-12-06 | [Pull request blocker report: CodeRabbit approval on codex/ branches](2026-12-06-pr-blockers-codex-coderabbit.md) | Issue #614: `pr_blockers.py` accepts a latest `APPROVED` CodeRabbit review of the head on `codex/` branches, matching `review_gate.py`, with updated docs and fixture tests. |
+| 2026-12-06 | [Suites on main](2026-12-06-workforce-suites-on-main.md) | Issue #621: suites run on push to main and daily; `report-main` job opens, edits or closes one `Main is red: suites` issue. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
