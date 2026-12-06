@@ -23,6 +23,7 @@
 
 ### Reader
 
+- 2026-12-06 Public build ships the Coordinates dialog; versions whose published text differs from the stored line are marked noCoords (#216) (#664)
 - 2026-12-04 WebKit pass of the reader on phone viewports, optional suite (#555) (#565)
 - 2026-12-04 verify_site: capture frames for Unfold dimming, canvas tiles and the theme-switch frame (#554) (#564)
 - 2026-12-03 Add scheduled live site check workflow (#505)
@@ -66,6 +67,8 @@
 
 ### Facsimile
 
+- 2026-12-06 Run media tests and implement skip budget (#660)
+- 2026-12-06 Add posting gap alert feature (#654)
 - 2026-12-06 Add scheduled workflow for posting runway alerts (#633)
 - 2026-12-06 Add press readiness validation tool (#604)
 - 2026-12-05 Add preflight checks for daily facsimile run (#600)
@@ -140,6 +143,8 @@
 
 ### Docs
 
+- 2026-12-06 Add tool for resolving chat record conflicts (#657)
+- 2026-12-06 Regenerate CHANGELOG.md: main red on changelog --check (#652) (#661)
 - 2026-12-06 changelog workflow: a refused pull request leaves a warning and the branch, not a red run (#640) (#648)
 - 2026-12-06 README: correct hosting and wired-repository claims against docs/ecosystem.md; add consistency test (#625) (#637)
 - 2026-12-06 docs(chats): daily facsimile run 2026-12-06 (release_day --record) (#627)
@@ -172,6 +177,8 @@
 
 ### Tests and gate
 
+- 2026-12-06 py-test weights: add test_docs_links (#671)
+- 2026-12-06 check.py: docs link checker and chat-record completeness check (#499) (#510)
 - 2026-12-06 Add the new test modules to the py-tests weights (main red after #650, #651) (#653)
 - 2026-12-06 Weight budget: size_budget.py, baseline and gate check (#651)
 - 2026-12-06 Static lint in the gate: tools/lint.py (#641) (#649)
