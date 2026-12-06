@@ -15,7 +15,7 @@
 //
 // The coordinate grammar below is the one site/reader-coords.js parses
 // (#piece/<piece>/<version>/<address>, docs/integration/reader-coordinates.md).
-// It is repeated here because a public build does not ship reader-coords.js;
+// It is repeated here so Cite works without loading reader-coords.js;
 // tests/cite-layer.test.mjs holds the two to the same answers.
 //
 // Docs: docs/cite.md.

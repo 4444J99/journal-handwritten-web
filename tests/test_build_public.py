@@ -312,6 +312,98 @@ class PoolGateTests(unittest.TestCase):
         self.assertFalse(out.exists())
 
 
+_PARITY_JS = r"""
+import fs from 'node:fs';
+const [mod, priv, pub] = process.argv.slice(2);
+const C = await import(mod);
+const load = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+const answer = (d, accepted) => {
+  const pages = Object.fromEntries(d.pages.map(p => [p.id, p]));
+  const out = {};
+  for (const pc of d.pieces) for (const v of pc.V) out[v.id] = C.addressable(v, pages, accepted);
+  return out;
+};
+const a = load(priv), b = load(pub);
+console.log(JSON.stringify({private: answer(a, a.acceptedReadings || {}), public: answer(b, b.acceptedReadings)}));
+"""
+
+
+class CoordinatesTests(unittest.TestCase):
+    """The public build ships the Coordinates module (#216) and marks a version noCoords when a
+    published line differs from its stored line, so the public reader addresses exactly the
+    versions the private reader does, without publishing the stored text or acceptedReadings."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bp-coords-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.root = self.tmp / "private"
+        self.out = self.tmp / "out"
+        make_private(self.root, extra_public=("p006",))
+        shutil.copy2(TESTS.parent / "site" / "reader-coords.js", self.root / "site" / "reader-coords.js")
+        jf = self.root / "site" / "data" / "j.json"
+        j = json.loads(jf.read_text())
+        # p006 V0 (diary53 block 0): one accepted reading that differs from its stored line.
+        # p006 V1 (diary54 block 0): an accepted reading identical to its stored line.
+        j["acceptedReadings"] = {"diary53-0-1": "SENTINEL-accepted reading", "diary54-0-0": "SENTINEL-p006 v1 b0 l0"}
+        jf.write_text(json.dumps(j))
+        self.private = j
+
+    def build(self, **kw):
+        return build_public.build(self.out, ["p006"], site=self.root / "site", select={"p006": [0, 1]},
+                                  rename_fonts=False, pool_db=None, **kw)
+
+    def published(self):
+        return json.loads((self.out / "data" / "j.json").read_text())
+
+    def test_the_module_ships_and_notes_do_not(self):
+        self.build()
+        self.assertEqual((self.out / "reader-coords.js").read_bytes(),
+                         (self.root / "site" / "reader-coords.js").read_bytes())
+        self.assertFalse((self.out / "notes-layer.mjs").exists())
+        self.assertFalse((self.out / "data" / "notes.json").exists())
+
+    def test_a_differing_accepted_reading_marks_the_version_and_publishes_no_stored_text(self):
+        self.build()
+        pub = self.published()
+        flags = {v["id"]: v.get("noCoords") for pc in pub["pieces"] for v in pc["V"]}
+        self.assertEqual(flags, {"p006-0": True, "p006-1": None})
+        self.assertNotIn("acceptedReadings", pub)
+        text = (self.out / "data" / "j.json").read_text()
+        self.assertNotIn("SENTINEL-p006 v0 b0 l1", text)  # the stored line behind the accepted reading
+        self.assertIn("SENTINEL-accepted reading", text)
+
+    def test_an_explicit_correction_marks_the_version_too(self):
+        j = self.private
+        j["acceptedReadings"] = {}
+        (self.root / "site" / "data" / "j.json").write_text(json.dumps(j))
+        self.build(corrections={("diary54", 0, 2): "SENTINEL-corrected"})
+        flags = {v["id"]: v.get("noCoords") for pc in self.published()["pieces"] for v in pc["V"]}
+        self.assertEqual(flags, {"p006-0": None, "p006-1": True})
+
+    def test_same_input_same_bytes(self):
+        self.build()
+        first = (self.out / "data" / "j.json").read_bytes()
+        self.build()
+        self.assertEqual((self.out / "data" / "j.json").read_bytes(), first)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not on PATH")
+    def test_public_and_private_readers_address_the_same_versions(self):
+        self.build()
+        script = self.tmp / "parity.mjs"
+        script.write_text(_PARITY_JS)
+        # the repository copy: the shipped file is byte-identical (test above), and a .js file
+        # outside the repository has no package.json marking it an ES module
+        r = subprocess.run(["node", str(script), (TESTS.parent / "site" / "reader-coords.js").as_uri(),
+                            str(self.root / "site" / "data" / "j.json"), str(self.out / "data" / "j.json")],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        public = got["public"]
+        private = {k: v for k, v in got["private"].items() if k in public}
+        self.assertEqual(public, private)
+        self.assertEqual(public, {"p006-0": False, "p006-1": True})
+
+
 class DeferEmbeddedFontFaceTests(unittest.TestCase):
     """build_public.defer_embedded_font_faces (#391)."""
     FACE = '@font-face{font-family:"ajp-scribbles";src:url(data:font/woff2;base64,AAAA) format("woff2");font-display:swap}'

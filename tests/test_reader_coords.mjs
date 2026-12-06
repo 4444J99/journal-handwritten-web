@@ -168,4 +168,7 @@ test('addressable: derived lines and differing accepted readings get no coordina
   assert.equal(C.addressable({s: 'j', P: [['d', [0]]], lines: [{lineId: 'q', text: 'z'}]}, pg, {}), false);
   assert.equal(C.addressable({s: 'j', P: [['missing', [0]]]}, pg, {}), false);
   assert.equal(C.addressable({s: 's', pg: 'a'}, pg, {}), false);
+  // the public build's mark for a version whose published text differs from the stored line
+  assert.equal(C.addressable({s: 'j', P: [['a', [0]]], noCoords: true}, pg, undefined), false);
+  assert.equal(C.addressable({s: 'j', P: [['a', [0]]]}, pg, undefined), true);
 });
