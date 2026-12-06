@@ -93,6 +93,15 @@ class PressReadiness(unittest.TestCase):
         self.assertIn("required-key-missing:public_url", result["reasons"])
         self.assertEqual(len(result["problems"]), len(result["reasons"]))
 
+    def test_lower_case_prose_is_not_a_placeholder(self):
+        p = complete()
+        p["author_copy"]["bio"]["text"] = "Escribo sobre todo de noche; placeholder, tbd y todo son palabras."
+        p["targets"][0]["outlet"] = "Todo Noticias"
+        result = self.ev(p)
+        self.assertFalse([r for r in result["reasons"] if r.startswith("placeholder:")])
+        p["targets"][0]["beat"] = "TODO"
+        self.assertIn("placeholder:packet.targets[0].beat", self.ev(p)["reasons"])
+
     def test_template_is_incomplete_and_fills_nothing(self):
         t = pr.template()
         r = self.ev(t)

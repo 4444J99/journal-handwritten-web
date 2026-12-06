@@ -275,7 +275,6 @@ Conventions
 | 2026-12-05 | [Stack-reading settle reporting](2026-12-05-stack-reading-settle.md) | Issue #579: the verifier's stack-reading probe behaviorally tests its settle polling and reports camera-flight timeouts in the failed verdict. |
 | 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
-
 | 2026-12-05 | [Press packet validation](2026-12-05-press-packet-validation.md) | Issue #589: validates empty, partial and complete press packets field by field, reports actionable text or JSON problems, and never supplies author wording. |
 
 ## Repository state (checked 2026-11-05)

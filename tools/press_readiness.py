@@ -52,7 +52,7 @@ COPY_LIMITS = {
     "press_note": 1200,
     "quote_or_interview_limits": 600,
 }
-PLACEHOLDER = re.compile(r"(?:\[AUTHOR_[A-Z_]+\]|\b(?:TODO|TBD|PLACEHOLDER)\b)", re.I)
+PLACEHOLDER = re.compile(r"(?:\[AUTHOR_[A-Z_]+\]|\b(?:TODO|TBD|PLACEHOLDER)\b)")
 
 
 def template() -> dict:
