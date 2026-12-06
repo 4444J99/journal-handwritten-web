@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import chat_record as cr  # noqa: E402
+import check  # noqa: E402
 
 README = """# Chat log
 
@@ -40,6 +41,7 @@ class ChatRecord(unittest.TestCase):
         readme = (self.chats / "README.md").read_text()
         self.assertLess(readme.index("2026-12-03-scaffold-tool.md"), readme.index("2026-12-01-base.md"))
         self.assertTrue(readme.endswith("After the table.\n"))
+        self.assertEqual(check.record_conflicts(self.root), [])
 
     def test_new_refuses_bad_inputs_and_existing_record(self):
         for slug, date in (("Bad_Slug", "2026-12-03"), ("okay", "2026-02-30")):
@@ -53,7 +55,7 @@ class ChatRecord(unittest.TestCase):
         return subprocess.run(["git", *args], cwd=self.root, text=True, capture_output=True, check=check)
 
     def test_resolve_real_two_branch_conflict_and_restores_stranded_row(self):
-        self.git("init", "-q")
+        self.git("init", "-q", "--initial-branch=master")
         self.git("config", "user.email", "fixture" + "@" + "example.invalid")
         self.git("config", "user.name", "Fixture")
         (self.chats / "2026-12-01-base.md").write_text("base\n")
@@ -80,6 +82,12 @@ class ChatRecord(unittest.TestCase):
             self.assertEqual(result.count(name), 1)
         self.assertNotIn("<<<<<<<", result)
         self.assertLess(result.index("2026-11-30-stranded.md"), result.index("After the table."))
+        positions = [result.index(name) for name in (
+            "2026-12-03-second.md", "2026-12-03-first.md",
+            "2026-12-01-base.md", "2026-11-30-stranded.md",
+        )]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(check.record_conflicts(self.root), [])
 
     def test_resolve_deduplicates_by_record_filename(self):
         conflict = README.replace(

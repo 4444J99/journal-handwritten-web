@@ -157,9 +157,14 @@ def resolved(text: str) -> str:
     for row in all_rows:
         unique.setdefault(record_name(row), row)
 
+    # The table is newest-first. Sorting only by date is deliberately stable so
+    # rows from the same day retain their order from the unaffected table and
+    # then from the conflict sides.
+    ordered = sorted(unique.values(), key=lambda row: ROW.fullmatch(row).group(1), reverse=True)
+
     clean = [line for i, line in enumerate(lines) if i not in occupied and not ROW.fullmatch(line)]
     clean_sep = table_separator(clean)
-    clean[clean_sep + 1:clean_sep + 1] = list(unique.values())
+    clean[clean_sep + 1:clean_sep + 1] = ordered
     return "\n".join(clean) + ("\n" if text.endswith("\n") else "")
 
 
