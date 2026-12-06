@@ -35,7 +35,8 @@ class Preflight(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_preflight(self, *, file_problems=(), missing=None, state="ready", blocked=None, low=False):
+    def run_preflight(self, *, file_problems=(), missing=None, state="ready", blocked=None, low=False,
+                      classify=None, build=None, order=("p1", "p2")):
         runway = {"low": low, "ready": 10, "days": {"1": 10, "2": 5, "3": 4},
                   "per_day": 2, "first_block": None}
         stdout = io.StringIO()
@@ -44,11 +45,12 @@ class Preflight(unittest.TestCase):
              mock.patch.object(rd.fp, "posted_pages", return_value={"p1": "2026-12-01"}), \
              mock.patch.object(rd.fp, "record_posted", return_value=missing or {}), \
              mock.patch.object(rd.posting_log, "file_problems", return_value=list(file_problems)), \
-             mock.patch.object(rd.queue_runway, "classify", return_value=(state, blocked)), \
+             mock.patch.object(rd.queue_runway, "classify", side_effect=classify or (lambda *a, **k: (state, blocked))), \
+             mock.patch.object(rd.fp, "build", side_effect=build or (lambda *a, **k: {"limits": {"caption": (True, "ok")}})), \
              mock.patch.object(rd.queue_runway, "runway", return_value=runway), \
              contextlib.redirect_stdout(stdout):
             code = rd.preflight("2026-12-02", 2, self.repo / "db", self.out,
-                                ["p1", "p2"], lambda page: "vf-" + page)
+                                list(order), lambda page: "vf-" + page)
         return code, stdout.getvalue()
 
     def test_clean_fixture_passes_and_writes_nothing(self):
@@ -72,10 +74,44 @@ class Preflight(unittest.TestCase):
         target = self.out / "2026-12-02" / "vf-p2"
         target.mkdir(parents=True)
         blocked = {"kind": "limits", "reason": "platform limits failed: caption: 2201 characters"}
-        code, text = self.run_preflight(state="blocked", blocked=blocked, low=True)
+        code, text = self.run_preflight(
+            state="blocked", blocked=blocked, low=True, order=("p2",),
+            build=lambda *a, **k: {"limits": {"caption": (False, "2201 characters")}})
         self.assertEqual(code, 2)
-        for condition in ("next page gate:", "caption limits:", "output location:", "posting runway:"):
+        for condition in ("next page gate:", "caption limits:", "posting runway:"):
             self.assertIn("preflight: " + condition, text)
+
+    def test_existing_output_folder_is_reported(self):
+        (self.out / "2026-12-02" / "vf-p2").mkdir(parents=True)
+        code, text = self.run_preflight(order=("p2",))
+        self.assertEqual(code, 2)
+        self.assertIn("preflight: output location:", text)
+
+    def test_next_page_skips_held_pages_like_the_queue(self):
+        def classify(inp, page, *a, **k):
+            return {"p1": ("posted", None), "p2": ("blocked", {"reason": "held: copied passage"})}.get(page, ("ready", None))
+        code, text = self.run_preflight(classify=classify, order=("p1", "p2", "p3"))
+        self.assertEqual((code, text), (0, "preflight OK\n"))
+
+    def test_unposted_marker_page_is_not_a_gate_failure(self):
+        def classify(inp, page, *a, **k):
+            return ("posted", None) if page == "p2" else ("ready", None)
+        code, text = self.run_preflight(classify=classify, order=("p2", "p3"))
+        self.assertEqual(code, 0)
+
+    def test_caption_over_limit_is_reported_even_when_the_gate_also_fails(self):
+        blocked = {"reason": "lighter gate failed: exposure: x"}
+        code, text = self.run_preflight(
+            state="blocked", blocked=blocked,
+            build=lambda *a, **k: {"limits": {"caption": (False, "2201 characters")}})
+        self.assertEqual(code, 2)
+        self.assertIn("preflight: next page gate:", text)
+        self.assertIn("preflight: caption limits: vf-p1 p1: caption: 2201 characters", text)
+
+    def test_cli_requires_db_and_refuses_write(self):
+        for argv in (["--preflight"], ["--preflight", "--write", "--db", "x"]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(rd.main(argv), 64)
 
 
 if __name__ == "__main__":

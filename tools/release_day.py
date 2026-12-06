@@ -312,17 +312,30 @@ def preflight(today: str, per_day: int, db: Path, out_root: Path, order, vf) -> 
                 for page in missing:
                     problems.append(f"posted.json current: {vf(page)} {page} has an unrecorded POSTED marker")
 
-        next_page = next((page for page in order if page not in posted), None)
+        # The next page is the one the real queue would slate: the first that classify calls ready.
+        next_page, first_block = None, None
+        for page in order:
+            state, blocked = queue_runway.classify(inp, page, today, out_root, posted, scratch / "next-page")
+            if state == "ready":
+                next_page = page
+                break
+            if state == "blocked" and first_block is None:
+                first_block = (page, blocked)
         if next_page is None:
-            problems.append("next page: no unposted page remains")
+            if first_block is None:
+                problems.append("next page: no unposted page remains")
+            else:
+                page, blocked = first_block
+                problems.append(f"next page gate: {vf(page)} {page}: no page is ready; first block: {blocked['reason']}")
+                # The caption limit is checked on its own, as classify stops at the first failing check.
+                try:
+                    res = fp.build(inp, page, today, scratch / "caption")
+                    ok, detail = res["limits"]["caption"]
+                except (fp.Refused, ValueError, OSError, KeyError):
+                    ok, detail = True, ""
+                if not ok:
+                    problems.append(f"caption limits: {vf(page)} {page}: caption: {detail}")
         else:
-            state, blocked = queue_runway.classify(inp, next_page, today, out_root, posted,
-                                                    scratch / "next-page")
-            if state != "ready":
-                reason = blocked["reason"] if blocked else state
-                problems.append(f"next page gate: {vf(next_page)} {next_page}: {reason}")
-                if blocked and "caption:" in reason:
-                    problems.append(f"caption limits: {vf(next_page)} {next_page}: caption is outside the platform limit")
             target = out_root / today / vf(next_page)
             if target.exists():
                 problems.append(f"output location: {target} already exists")
