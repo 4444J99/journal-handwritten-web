@@ -1,7 +1,5 @@
 """T09 regression receipts: synthetic technical fixtures only, never author voice."""
 import copy
-import hashlib
-import json
 from pathlib import Path
 import shutil
 import tempfile

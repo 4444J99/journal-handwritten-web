@@ -17,7 +17,7 @@ from typing import Any
 
 from PIL import Image
 
-from .fixtures import CorpusIndex, clean_transcript_line
+from .fixtures import CorpusIndex
 
 DEFAULT_INTAKE_DIR = Path("/Volumes/Archive4T/Media/intake/versforms-witnesses")
 

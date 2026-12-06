@@ -1,0 +1,2 @@
+# Exceptions to tools/lint.py, one per line: path | rule | subject | reason
+# The reason is required. An entry that matches nothing is reported as stale-allow.

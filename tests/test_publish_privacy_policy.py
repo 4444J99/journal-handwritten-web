@@ -1,5 +1,5 @@
 """Author's 2026-11-06 policy is checked on the actual Python upload tree."""
-import base64,json,re,sys,tempfile,unittest
+import base64, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import build_public,post_poem

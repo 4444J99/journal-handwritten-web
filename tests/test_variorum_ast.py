@@ -14,8 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-import variorum_ast  # noqa: E402
-from variorum_ast import Enricher, build_line_ast, build_piece_ast, load_canonical_piece  # noqa: E402
+from variorum_ast import Enricher, build_piece_ast, load_canonical_piece  # noqa: E402
 
 NO_ENRICH = Enricher(enabled=False)
 

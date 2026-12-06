@@ -15,7 +15,6 @@ values (and, for interleaving, confirmed note ``created_at`` values).
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
