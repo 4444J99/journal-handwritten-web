@@ -308,3 +308,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
 
+| 2026-12-06 | [Speed-budget profile removal](2026-12-06-speed-budget-profile-removal.md) | Issue #619: shared `removeDirRobust` helper with retries for the browser profile and temp build folders; cleanup failures are logged, not thrown. |

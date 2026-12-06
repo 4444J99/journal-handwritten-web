@@ -38,7 +38,7 @@ import os from "node:os";
 import zlib from "node:zlib";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { CDP, withBrowser } from "./cdp_client.mjs";
+import { CDP, withBrowser, removeDirRobust } from "./cdp_client.mjs";
 import silentBrowser from "./silent_browser.cjs"; const { silentChromeArgs } = silentBrowser;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -291,7 +291,7 @@ export async function measureSite({ site, pageId, scenarioNames = [], runs = 1, 
     } }, async cdp => {
       for (let i = 0; i < runs; i++) for (const sc of list) { const r = await runScenario(cdp, base, sc); out.push(r); log(`${sc.name} run ${i + 1}: ${r.readableMs} ms, ${kb(r.bytesTotal)}`); }
     });
-  } finally { server.close(); await fsp.rm(profileDir, { recursive: true, force: true }); }
+  } finally { server.close(); await removeDirRobust(profileDir, { log }); }
   return { page: pageId, summary: summarize(out), runs: out };
 }
 
