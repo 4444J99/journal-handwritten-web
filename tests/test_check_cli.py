@@ -82,7 +82,7 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 def _build_minimal_fixture(root: Path, *, with_git: bool = False) -> None:
     (root / "tools").mkdir(parents=True, exist_ok=True)
-    for name in ("check.py", "silent_launch_lint.py"):
+    for name in ("check.py", "silent_launch_lint.py", "lint.py"):
         shutil.copy2(TOOLS / name, root / "tools" / name)
     (root / "site" / "data").mkdir(parents=True, exist_ok=True)
     (root / "studio" / "data").mkdir(parents=True, exist_ok=True)
