@@ -1,0 +1,130 @@
+{
+  "cap_bytes": 1048576,
+  "headroom_pct": 5,
+  "totals": {
+    "site": 78389838,
+    "studio": 3456459,
+    "site/img": 76859324,
+    "tracked": 189597948
+  },
+  "large": {
+    "audio_build/options/diary1/option-1/vf-0001_option-1_030bpm.wav": {
+      "bytes": 9084644,
+      "reason": "Audio option render kept for the author to choose between; not served by the site."
+    },
+    "audio_build/options/diary1/option-1/vf-0001_option-1_060bpm.wav": {
+      "bytes": 4586444,
+      "reason": "Audio option render kept for the author to choose between; not served by the site."
+    },
+    "audio_build/options/diary1/option-2/vf-0001_option-2_060bpm.wav": {
+      "bytes": 4773868,
+      "reason": "Audio option render kept for the author to choose between; not served by the site."
+    },
+    "audio_build/options/diary1/option-3/vf-0001_option-3_060bpm.wav": {
+      "bytes": 3969044,
+      "reason": "Audio option render kept for the author to choose between; not served by the site."
+    },
+    "audio_build/options/diary1/option-4/vf-0001_option-4_060bpm.wav": {
+      "bytes": 4773868,
+      "reason": "Audio option render kept for the author to choose between; not served by the site."
+    },
+    "audio_build/options/diary1/option-5/vf-0001_option-5_060bpm.wav": {
+      "bytes": 4586444,
+      "reason": "Audio option render kept for the author to choose between; not served by the site."
+    },
+    "audio_build/options/diary62a/option-5/vf-0121_option-5_060bpm.wav": {
+      "bytes": 3792644,
+      "reason": "Audio option render kept for the author to choose between; not served by the site."
+    },
+    "production/reference/mockups/d28bc96d.html": {
+      "bytes": 1129170,
+      "reason": "A design mockup page kept as a production reference; not served by the site."
+    },
+    "source/canonical.json": {
+      "bytes": 2415887,
+      "reason": "The canonical corpus record, one JSON document; the source of record for the site build."
+    }
+  },
+  "largest": [
+    {
+      "path": "audio_build/options/diary1/option-1/vf-0001_option-1_030bpm.wav",
+      "bytes": 9084644
+    },
+    {
+      "path": "audio_build/options/diary1/option-2/vf-0001_option-2_060bpm.wav",
+      "bytes": 4773868
+    },
+    {
+      "path": "audio_build/options/diary1/option-4/vf-0001_option-4_060bpm.wav",
+      "bytes": 4773868
+    },
+    {
+      "path": "audio_build/options/diary1/option-1/vf-0001_option-1_060bpm.wav",
+      "bytes": 4586444
+    },
+    {
+      "path": "audio_build/options/diary1/option-5/vf-0001_option-5_060bpm.wav",
+      "bytes": 4586444
+    },
+    {
+      "path": "audio_build/options/diary1/option-3/vf-0001_option-3_060bpm.wav",
+      "bytes": 3969044
+    },
+    {
+      "path": "audio_build/options/diary62a/option-5/vf-0121_option-5_060bpm.wav",
+      "bytes": 3792644
+    },
+    {
+      "path": "source/canonical.json",
+      "bytes": 2415887
+    },
+    {
+      "path": "production/reference/mockups/d28bc96d.html",
+      "bytes": 1129170
+    },
+    {
+      "path": "site/img/a/t0.jpg",
+      "bytes": 1033271
+    },
+    {
+      "path": "production/exports/p001/story/layers/01-page-recorded-ink.png",
+      "bytes": 1002922
+    },
+    {
+      "path": "site/img/a/t1.jpg",
+      "bytes": 966674
+    },
+    {
+      "path": "tools/fonts/EBGaramond-Variable.ttf",
+      "bytes": 851176
+    },
+    {
+      "path": "playground/snapshots/minotaur-depths/img/a/k0.jpg",
+      "bytes": 816940
+    },
+    {
+      "path": "site/img/a/k0.jpg",
+      "bytes": 816940
+    },
+    {
+      "path": "production/exports/p004/widget/p004-widget-kit-private.zip",
+      "bytes": 802060
+    },
+    {
+      "path": "playground/snapshots/minotaur-depths/img/a/k1.jpg",
+      "bytes": 764159
+    },
+    {
+      "path": "site/img/a/k1.jpg",
+      "bytes": 764159
+    },
+    {
+      "path": "production/reference/mockups/e0a809ea.html",
+      "bytes": 763153
+    },
+    {
+      "path": "docs/pilots/t08-p001/fixtures/synthetic-combinations.source-regions.json",
+      "bytes": 750336
+    }
+  ]
+}
