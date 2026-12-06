@@ -315,3 +315,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 | 2026-12-06 | [py-test-weights tool](2026-12-06-py-test-weights.md) | Issue #626: `tools/py_test_weights.py` (`--measure`, `--check`), test with synthetic trees, weights refreshed. |
 | 2026-12-06 | [Main red: changelog workflow](2026-12-06-main-red-changelog-workflow.md) | Issue #640: red suites on main traced to `changelog --check` and a 403 on the workflow's pull request; workflow now degrades to a warning; owner setting named. |
 | 2026-12-06 | [Static lint in the gate](2026-12-06-lint-gate.md) | Issue #641: `tools/lint.py` (unused imports, undefined names, duplicate defs, bare except, `node --check`), allow file, registered in `check.py`. |
+| 2026-12-06 | [Scheduled public audit](2026-12-06-public-audit-schedule.md) | Issue #642: daily `public-audit.yml`, `public_audit.py --json`, `public_audit_issue.py` keeps one `Public audit findings` issue, tests, doc. |

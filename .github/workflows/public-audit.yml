@@ -1,0 +1,111 @@
+name: public audit
+# Daily run of tools/public_audit.py against the live site; one issue, "Public audit findings", is kept current
+# by tools/public_audit_issue.py. What it does and how to run it by hand: docs/public-audit-schedule.md.
+on:
+  schedule:
+    - cron: "43 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://versforms.pages.dev' }}
+
+jobs:
+  public-audit:
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: public-audit
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check that the Cloudflare secrets are present
+        id: secrets
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::notice::Public audit skipped: repository secret(s) missing:$missing. See docs/public-audit-schedule.md."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.present == 'true'
+      - uses: actions/setup-python@v7
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          node-version: "22"
+      - name: Export the review database (kept on the runner, never uploaded)
+        id: export
+        if: steps.secrets.outputs.present == 'true'
+        shell: bash
+        run: |
+          set +e
+          (cd studio-cf && npx --yes wrangler@4 d1 execute studio-documents-prod --remote --json \
+            --command "SELECT collection, id, data FROM vf_docs ORDER BY collection, id" > "$RUNNER_TEMP/d1-dump.json") \
+            && python3 studio-cf/export_db.py --from-json "$RUNNER_TEMP/d1-dump.json" --out "$RUNNER_TEMP/export" \
+              --date "$(TZ=America/New_York date +%F)"
+          echo "ok=$([ $? -eq 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Audit the live site
+        id: audit
+        if: steps.secrets.outputs.present == 'true'
+        shell: bash
+        run: |
+          set +e
+          rm -f report.json audit.txt
+          if [ "${{ steps.export.outputs.ok }}" != "true" ]; then
+            # the export failed: the checker could not run; the helper reports that, not a site finding
+            echo "status=3" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          run_audit() {
+            rm -f report.json
+            python3 tools/public_audit.py --db "$RUNNER_TEMP/export" --url "$PUBLIC_SITE_URL" \
+              --workdir "$RUNNER_TEMP/live" --out audit.txt --json report.json
+          }
+          run_audit
+          status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "The site or the inputs could not be read; retrying once in 10 minutes."
+            sleep 600
+            run_audit
+            status=$?
+          fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Upload the audit report
+        if: ${{ always() && steps.secrets.outputs.present == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: public-audit-report
+          path: |
+            report.json
+            audit.txt
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Open, update or close the issue
+        if: ${{ !cancelled() && steps.secrets.outputs.present == 'true' }}
+        shell: bash
+        env:
+          AUDIT_STATUS: ${{ steps.audit.outputs.status }}
+        run: |
+          python3 tools/public_audit_issue.py --report report.json --status "${AUDIT_STATUS:-3}" \
+            --repo "$GITHUB_REPOSITORY" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Return the audit result
+        if: ${{ always() && steps.secrets.outputs.present == 'true' }}
+        shell: bash
+        env:
+          AUDIT_STATUS: ${{ steps.audit.outputs.status }}
+        run: exit "${AUDIT_STATUS:-3}"
