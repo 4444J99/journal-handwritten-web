@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Chat record: py-test-weight-docs-links](2026-12-06-py-test-weight-docs-links.md) | Work in progress. |
 | 2026-12-06 | [Posting gap alert](2026-12-06-posting-gap-alert.md) | Issue #644: a read-only scheduled check maintains one `Posting gap` issue when the newest recorded facsimile post exceeds the committed three-day threshold. |
 | 2026-12-06 | [Review gate as a commit status](2026-12-06-review-gate-status.md) | Issue #622: `review_gate.py --status-json` and `review-gate.yml` set a `cross-vendor-review` commit status (success, pending, failure) on each pull request head. |
 | 2026-12-06 | [Phone viewports: settled menu count](2026-12-06-phone-viewports-menu-wait.md) | Issue #620: the 390 portrait menu check waits for a settled control count (`tools/settled_count.mjs`) and names the controls found when short. |
