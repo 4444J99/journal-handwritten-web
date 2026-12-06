@@ -1,0 +1,87 @@
+{
+  "schema": "versforms.press-packet.v1",
+  "is_template": false,
+  "author_copy": {
+    "project_description": {
+      "text": "TEST AUTHOR TEXT",
+      "author_source": "test:fixture",
+      "decided_at": "2026-12-01",
+      "ai_drafted": false,
+      "max_chars": 1200
+    },
+    "bio": {
+      "text": "TEST AUTHOR TEXT",
+      "author_source": "test:fixture",
+      "decided_at": "2026-12-01",
+      "ai_drafted": false,
+      "max_chars": 600
+    },
+    "contact_route": {
+      "text": "TEST AUTHOR TEXT",
+      "author_source": "test:fixture",
+      "decided_at": "2026-12-01",
+      "ai_drafted": false,
+      "max_chars": 300
+    },
+    "press_note": {
+      "text": null,
+      "author_source": null,
+      "decided_at": null,
+      "ai_drafted": null,
+      "max_chars": 1200
+    },
+    "quote_or_interview_limits": {
+      "text": null,
+      "author_source": null,
+      "decided_at": null,
+      "ai_drafted": null,
+      "max_chars": 600
+    }
+  },
+  "public_url": "https://example.org/",
+  "release_receipts": [
+    "test/receipt.json"
+  ],
+  "assets": [
+    {
+      "path": "a.png",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "approval": "test:approval",
+      "credit": "Anthony James Padavano",
+      "alt_text_author": "test alt",
+      "permitted_uses": [
+        "press"
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "outlet": "Test Outlet",
+      "beat": "test beat",
+      "coverage_evidence": [
+        {
+          "url": "https://example.org/a",
+          "checked": "2026-12-01"
+        }
+      ],
+      "route": {
+        "url": "https://example.org/pitch",
+        "checked": "2026-12-01"
+      },
+      "fee_status": "none",
+      "coverage_form": "test form",
+      "author_priority": "normal",
+      "requirements": {
+        "assets": [
+          {
+            "asset": "a.png",
+            "use": "press"
+          }
+        ],
+        "copy": [
+          "project_description"
+        ]
+      }
+    }
+  ]
+}

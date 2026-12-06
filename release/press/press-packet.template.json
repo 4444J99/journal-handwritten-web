@@ -5,27 +5,37 @@
     "project_description": {
       "text": null,
       "author_source": null,
-      "decided_at": null
+      "decided_at": null,
+      "ai_drafted": null,
+      "max_chars": 1200
     },
     "bio": {
       "text": null,
       "author_source": null,
-      "decided_at": null
+      "decided_at": null,
+      "ai_drafted": null,
+      "max_chars": 600
     },
     "contact_route": {
       "text": null,
       "author_source": null,
-      "decided_at": null
+      "decided_at": null,
+      "ai_drafted": null,
+      "max_chars": 300
     },
     "press_note": {
       "text": null,
       "author_source": null,
-      "decided_at": null
+      "decided_at": null,
+      "ai_drafted": null,
+      "max_chars": 1200
     },
     "quote_or_interview_limits": {
       "text": null,
       "author_source": null,
-      "decided_at": null
+      "decided_at": null,
+      "ai_drafted": null,
+      "max_chars": 600
     }
   },
   "public_url": null,
