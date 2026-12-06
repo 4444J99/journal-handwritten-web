@@ -5,6 +5,8 @@ import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +17,8 @@ SHA = "a" * 64
 
 
 def slot():
-    return {"text": "TEST AUTHOR TEXT", "author_source": "test:fixture", "decided_at": "2026-12-01"}
+    return {"text": "TEST AUTHOR TEXT", "author_source": "test:fixture", "decided_at": "2026-12-01",
+            "ai_drafted": False, "max_chars": 0}
 
 
 def target(**over):
@@ -33,6 +36,7 @@ def complete():
     p["is_template"] = False
     for name in pr.REQUIRED_COPY:
         p["author_copy"][name] = slot()
+        p["author_copy"][name]["max_chars"] = pr.COPY_LIMITS[name]
     p["public_url"] = "https://example.org/"
     p["release_receipts"] = ["release/packets/test/receipt.json"]
     # keyword form: a quoted "credit" key with a value would be read as a personal-name credit by public_guard
@@ -59,7 +63,35 @@ class PressReadiness(unittest.TestCase):
         committed = json.loads((ROOT / "release/press/press-packet.template.json").read_text())
         self.assertEqual(committed, pr.template())
         for s in committed["author_copy"].values():
-            self.assertEqual(set(s.values()), {None})
+            self.assertIsNone(s["text"])
+            self.assertIsNone(s["author_source"])
+            self.assertIsNone(s["decided_at"])
+            self.assertIsNone(s["ai_drafted"])
+            self.assertIsInstance(s["max_chars"], int)
+
+    def test_empty_half_filled_and_complete_fixtures(self):
+        fixtures = ROOT / "tests/fixtures/press_readiness"
+        empty = json.loads((fixtures / "empty.json").read_text())
+        half = json.loads((fixtures / "half-filled.json").read_text())
+        full = json.loads((fixtures / "complete.json").read_text())
+        self.assertIn("unfilled-template", self.ev(empty)["reasons"])
+        half_result = self.ev(half)
+        self.assertEqual(half_result["author_copy"]["project_description"], "present")
+        self.assertEqual(half_result["author_copy"]["bio"], "missing")
+        self.assertTrue(self.ev(full)["complete_for_author_review"])
+
+    def test_limits_placeholders_required_keys_and_ai_flag(self):
+        p = complete()
+        p["author_copy"]["bio"]["text"] = "x" * (pr.COPY_LIMITS["bio"] + 1)
+        p["author_copy"]["contact_route"]["ai_drafted"] = True
+        p["targets"][0]["beat"] = "[AUTHOR_BEAT]"
+        del p["public_url"]
+        result = self.ev(p)
+        self.assertIn("author-copy-too-long:bio:601>600", result["reasons"])
+        self.assertIn("author-copy-ai-drafted-not-false:contact_route", result["reasons"])
+        self.assertIn("placeholder:packet.targets[0].beat", result["reasons"])
+        self.assertIn("required-key-missing:public_url", result["reasons"])
+        self.assertEqual(len(result["problems"]), len(result["reasons"]))
 
     def test_template_is_incomplete_and_fills_nothing(self):
         t = pr.template()
@@ -135,6 +167,7 @@ class PressReadiness(unittest.TestCase):
                 self.assertIn(reason, r["held_targets"][0]["held"], reason)
         p = complete()
         p["author_copy"]["press_note"] = slot()
+        p["author_copy"]["press_note"]["max_chars"] = pr.COPY_LIMITS["press_note"]
         p["targets"] = [target(requirements={"assets": [{"asset": "a.png", "use": "press"}], "copy": ["press_note"]})]
         self.assertEqual(self.ev(p)["eligible_targets"], [{"outlet": "Test Outlet"}])
 
@@ -218,6 +251,12 @@ class PressReadiness(unittest.TestCase):
             out = Path(d, "r.json")
             self.assertEqual(pr.main(["--packet", str(path), "--json", str(out)]), 3)
             self.assertFalse(json.loads(out.read_text())["may_contact"])
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(pr.main(["--packet", str(path), "--json"]), 3)
+            result = json.loads(stdout.getvalue())
+            self.assertEqual(result["schema"], pr.RESULT_SCHEMA)
+            self.assertIn("problems", result)
             self.assertEqual(pr.main(["--packet", str(Path(d, "missing.json"))]), 2)
 
     def test_packet_is_git_ignored(self):

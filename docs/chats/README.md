@@ -276,6 +276,8 @@ Conventions
 | 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
 
+| 2026-12-05 | [Press packet validation](2026-12-05-press-packet-validation.md) | Issue #589: validates empty, partial and complete press packets field by field, reports actionable text or JSON problems, and never supplies author wording. |
+
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
 - Tags `v2026.10.27` (`957584e`) and `v2026.11.05` (`2744d7a`) pushed to GitHub on 2026-11-05 by the local session (lightweight, unsigned).
