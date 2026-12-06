@@ -16,9 +16,33 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { judgeUnfoldDim, judgeCanvasTiles, judgeThemeFrame } from '../tools/site_v4_render_probes.mjs';
+import { waitForStackReadingSettle } from '../tools/site_v4_probes.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERIFIER = join(here, '..', 'tools', 'verify_site.mjs');
+
+test('the stack-reading probe waits for the opening camera flight to settle and reports a timeout', async () => {
+  let reads = 0;
+  const sleeps = [];
+  const settled = await waitForStackReadingSettle(
+    async () => ++reads === 3,
+    async ms => { sleeps.push(ms); },
+    { attempts: 5, intervalMs: 17 }
+  );
+  assert.deepEqual(settled, { settled: true, attempts: 3 });
+  assert.deepEqual(sleeps, [17, 17]);
+
+  reads = 0;
+  sleeps.length = 0;
+  const timedOut = await waitForStackReadingSettle(
+    async () => { reads++; return false; },
+    async ms => { sleeps.push(ms); },
+    { attempts: 4, intervalMs: 11 }
+  );
+  assert.deepEqual(timedOut, { settled: false, attempts: 4 });
+  assert.equal(reads, 4);
+  assert.deepEqual(sleeps, [11, 11, 11]);
+});
 
 function chromeBin() {
   if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
