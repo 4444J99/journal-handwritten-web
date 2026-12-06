@@ -80,6 +80,7 @@
  "test_post_poem": 8,
  "test_post_poem_isolation": 1,
  "test_posted_record": 1,
+ "test_posting_gap": 1,
  "test_posting_log": 5,
  "test_pr_blockers": 1,
  "test_press_readiness": 1,

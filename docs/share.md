@@ -35,7 +35,7 @@ no tag.
   the first page of the version the reader opens first (the piece's `top`). When that page has no
   card, it is the first page of any version that has one. The object card carries no transcription
   text.
-  - Look: treatment 9's card slide ([facsimile.md](facsimile.md#look-treatment-9)): the same panel
+  - Look: treatment 9's card slide ([facsimile.md](facsimile.md#treatment-9-option-tools-only)): the same panel
     (`facsimile_post.card_panel`).
   - Colours: the card-set background, the card set's shared colour as the offset shadow, and card
     1's sliver, all read from `release/facsimile/palette.json`.

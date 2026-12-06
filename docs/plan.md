@@ -7,7 +7,7 @@ Every open `chat` issue now has a record in `docs/chats/` (new: #198 to #204, #2
 Next steps the records imply (suggestions unless marked author-directed; none is a decision):
 - Facsimile lane (author-directed, #207): continue posting the notebook in notebook order from `diary1` on the lighter gate; record each post in `release/facsimile/posted.json`. Still the author's: the 32 flagged pages, posting pace, tags, cover slide, and the reel, tempo and MIDI choices listed in `docs/decisions.md` under "Left open".
 - Genesis sigla (#198, #200): `C` and `S` are standardized; put the author's answer on the original-era Notes (a third siglum `N` or a source-medium tag inside `C`/`S`, #199) into this file and into `docs/sigla.md` (the lanes and the genesis sigla side by side, #455) once he gives it.
-- Variorum build (#198, #200): the validator and coordinate rules are in place; the AST store note, the Loupe and Apparatus Drawer UI prototype and the ingestion of capture metadata are the open build items. A merge decision on the builder draft rests with the author.
+- Variorum build (#198, #200): the validator and coordinate rules are in place; the Loupe and notes drawer are in the reader (#229) and ship in the public build without notes (2026-12-06, see `docs/integration/reader-coordinates.md`); the AST store note and the ingestion of capture metadata are the open build items. A merge decision on the builder draft rests with the author.
 - Witness harvest (#199): author-gated; needs his choice of Photos album or date range and Notes folder before any harvest runs outside this repository.
 - Generative audio (#204, #207): a score compiler from the variorum data, and the audio options sheet in `docs/media-options.md`, wait on his tempo and track choices; the licence choices named in the #204 plan are his.
 - Translation and scripts (#201): the pilot language and script, pilot poem and first collaborator type are his to choose before the schema extension is built.
@@ -260,7 +260,7 @@ Database shape: `release/{pieceKey}` = {pool, order, num, prep{}, exposures[], s
 - Review in the studio (start with the 58 complete pieces) and the Decisions tab.
 - Release tab → Sort: pick Series / Reserve / Archive; choose a first-post date.
 - Name candidates (then handle/domain availability checks).
-- Fill in and photograph the font sheet; then build a test font with `python3 tools/fillin_font.py ingest` (docs/font-fillin.md).
+- Fill in and photograph the font sheet; then build a test font with `python3 tools/fillin_font.py ingest` (font-fillin.md).
 - Decide whether the site goes public (Pages sites are public even from a private repo; putting all poems online conflicts with the Reserve).
 - Check why Actions won't start runners on the private repo (billing/minutes setting).
 - Confirm where the local build folders live (or connect that folder) so the rebuild scripts can run.
