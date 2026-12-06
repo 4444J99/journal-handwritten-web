@@ -19,6 +19,7 @@ Conventions
 | Date | Chat | Status |
 |---|---|---|
 | 2026-12-06 | [Pull request review gate](2026-12-06-review-gate.md) | Issue #587: REST-only saved/fetched PR review data produces a fixture-tested merge or hold verdict. |
+| 2026-12-06 | [Daily release preflight](2026-12-06-release-day-preflight.md) | Issue #590: `release_day.py --preflight` checks every daily facsimile prerequisite without writing, with temporary-repository failure tests. |
 | 2026-12-06 | [Changelog freshness](2026-12-06-changelog-freshness.md) | Issue #586: `changelog.py --check --merge-base` judges a branch at its branch point, so a merge to main no longer turns it red; a post-merge workflow opens a regenerate pull request; fixture-history tests. |
 | 2026-12-06 | [Workflow requirement synchronization](2026-12-06-workflow-requirements-sync.md) | Issue #584: workflow Python package floors derive from `requirements.txt`; drift reports one repair command; the ecosystem check no longer mistakes absent-script metadata for an operational repository seam. |
 | 2026-12-06 | [Shard py-tests](2026-12-06-shard-py-tests.md) | Issue #585: `ci_local.py --shard K/N` and a six-way `py-tests` matrix, balanced by measured module times; a test proves the shards cover tests/ exactly once. |
@@ -262,6 +263,7 @@ Conventions
 | 2026-12-05 | [Stack-reading settle reporting](2026-12-05-stack-reading-settle.md) | Issue #579: the verifier's stack-reading probe behaviorally tests its settle polling and reports camera-flight timeouts in the failed verdict. |
 | 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
+| 2026-12-06 | [Reader contrast, focus and target verification](2026-12-06-reader-a11y.md) | Issue #588: numeric WCAG 2.2 AA opened-menu checks at desktop and phone sizes in both schemes, with a seeded failing fixture and optional local-CI suite. |
 | 2026-12-06 | [node-tests: show why stack-reading fails](2026-12-06-node-tests-observed.md) | Issue #583: the v4 verifier test prints each failed check's observed text in CI; diagnostic only, cause not yet found. |
 | 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
 | 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |

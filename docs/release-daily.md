@@ -15,6 +15,7 @@ posted; the post itself is made by the author. No step changes `release/public.j
 
 ```
 python3 studio-cf/export_db.py --from-json D1_DUMP.json --out EXPORT_DIR   # a current Studio export
+python3 tools/release_day.py --preflight --db EXPORT_DIR --out-root POSTS # step 0: all prerequisites, no writes
 python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS              # dry run: what would change
 python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write --record   # do it; then the printed git add
 ```
@@ -107,7 +108,9 @@ author's behalf; if the author said something during the run, the operator adds 
 What `tools/release_day.py` runs, for doing a single step by hand or reading what it does:
 
 ```
-# 0. A current Studio export (needed for a passing gate)
+# 0. Verify the clean checkout, posting record, next package, platform limits, runway and free output folder
+python3 tools/release_day.py --preflight --db EXPORT_DIR --out-root POSTS
+#    A current Studio export is needed for the facsimile gate
 python3 studio-cf/export_db.py --from-json D1_DUMP.json --out EXPORT_DIR
 
 # 1. Record what went up since the last run

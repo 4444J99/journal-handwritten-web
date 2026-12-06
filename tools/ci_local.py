@@ -28,6 +28,7 @@ Suites (each runs only if its files exist):
     speed-budget    node --test tests/speed-budget.test.mjs: the reader and a public build in headless Chrome on a throttled
                     phone profile against tools/speed-budget.json (first paint, time to readable, bytes, requests,
                     largest image, layout shift, failed requests; #391). docs/performance.md
+    reader-a11y     node --test tests/reader-a11y.test.mjs (optional): numeric reader menu contrast, focus, targets and motion (#588)
     webkit          node --test tests/webkit-reader.test.mjs (optional: only with --only webkit): the reader in Playwright WebKit as a
                     touch phone, six viewports, light and dark (tools/verify_webkit.mjs; a stand-in for Safari, not an iPhone; #555).
                     Skips with a reason when WebKit is not installed
@@ -69,14 +70,15 @@ import sys
 import time
 from pathlib import Path
 
-SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "speed-budget", "webkit", "studio-cf-py", "studio-cf-node", "release-gate"]
+SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "speed-budget", "reader-a11y", "webkit", "studio-cf-py", "studio-cf-node", "release-gate"]
 # The headless phone-viewport tests (issue #315) run as their own suite, so the receipt names them.
 PHONE_TESTS = "reader-phone-viewports.test.mjs"
 # The speed budget (issue #391) measures the reader and a public build on a throttled phone profile; its own suite.
 SPEED_TESTS = "speed-budget.test.mjs"
 # The WebKit pass (issue #555) is optional: it runs only when asked for with --only webkit.
 WEBKIT_TESTS = "webkit-reader.test.mjs"
-OPTIONAL_SUITES = ("webkit",)
+READER_A11Y_TESTS = "reader-a11y.test.mjs"
+OPTIONAL_SUITES = ("reader-a11y", "webkit")
 # import name -> pip name; keep in step with requirements.txt and tools/bootstrap_env.py.
 # The variorum NLP stack (spacy, morphseg, pronouncing, pyphen) is deliberately
 # NOT preflighted here: tools/variorum_ast.py degrades gracefully without it
@@ -287,13 +289,15 @@ def plan(root, python=None, shard=None):
             out.append(("py-tests", [python, "-c", SHARD_RUNNER, str(root / "tests"), *mine], "unittest"))
         else:
             out.append(("py-tests", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
-    node_files = sorted(f for f in glob.glob(str(root / "tests" / "*.mjs")) if Path(f).name not in (PHONE_TESTS, SPEED_TESTS, WEBKIT_TESTS))
+    node_files = sorted(f for f in glob.glob(str(root / "tests" / "*.mjs")) if Path(f).name not in (PHONE_TESTS, SPEED_TESTS, WEBKIT_TESTS, READER_A11Y_TESTS))
     if node_files:
         out.append(("node-tests", ["node", "--test", "--test-reporter=tap", "--test-concurrency=1", *node_files], "node"))
     if (root / "tests" / PHONE_TESTS).exists():
         out.append(("phone-viewports", ["node", "--test", "--test-reporter=tap", str(root / "tests" / PHONE_TESTS)], "node"))
     if (root / "tests" / SPEED_TESTS).exists():
         out.append(("speed-budget", ["node", "--test", "--test-reporter=tap", str(root / "tests" / SPEED_TESTS)], "node"))
+    if (root / "tests" / READER_A11Y_TESTS).exists():
+        out.append(("reader-a11y", ["node", "--test", "--test-reporter=tap", str(root / "tests" / READER_A11Y_TESTS)], "node"))
     if (root / "tests" / WEBKIT_TESTS).exists():
         out.append(("webkit", ["node", "--test", "--test-reporter=tap", str(root / "tests" / WEBKIT_TESTS)], "node"))
     if glob.glob(str(root / "studio-cf" / "tests" / "test_*.py")):
