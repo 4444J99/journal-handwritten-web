@@ -311,3 +311,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 
 | 2026-12-06 | [Speed-budget profile removal](2026-12-06-speed-budget-profile-removal.md) | Issue #619: shared `removeDirRobust` helper with retries for the browser profile and temp build folders; cleanup failures are logged, not thrown. |
 | 2026-12-06 | [Capture metadata ingestion](2026-12-06-ingest-captures.md) | Issue #624: `tools/ingest_captures.py`, capture record schema and doc; GPS dropped, city and device precision only. |
+| 2026-12-06 | [README and ecosystem drift](2026-12-06-readme-ecosystem-drift.md) | Issue #625: README hosting and wired-repository claims corrected to match `docs/ecosystem.md`; consistency test added. |
