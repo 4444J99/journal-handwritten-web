@@ -30,6 +30,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { measureSite, PROFILE } from "./perf_reader.mjs";
+import { removeDirRobust } from "./cdp_client.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, "..");
@@ -140,7 +141,7 @@ export async function buildPublic(out, pieces, { python } = {}) {
     if (p.status !== 0) throw new Error(`public build failed (${p.status}):\n${(p.stdout || "") + (p.stderr || "")}`);
     if (/WARNING: the embedded font was not renamed/.test(p.stdout || "")) throw new Error("public build could not rename the font; set VERSFORMS_FONT_PYTHON to a python with fontTools and brotli");
     return p.stdout;
-  } finally { await fsp.rm(dir, { recursive: true, force: true }); }
+  } finally { await removeDirRobust(dir); }
 }
 
 /** Measure every target of the budget. -> {target: summary}. */
@@ -159,7 +160,7 @@ export async function measureBudget(budget, { chrome, python, keepBuild, log = (
       log(`measuring ${target} (${site})`);
       const res = await measureSite({ site, pageId: t.page, chrome, log: m => log(`  ${m}`) });
       measured[target] = res.summary;
-    } finally { if (tmp && !keepBuild) await fsp.rm(tmp, { recursive: true, force: true }); }
+    } finally { if (tmp && !keepBuild) await removeDirRobust(tmp, { log }); }
   }
   return measured;
 }
