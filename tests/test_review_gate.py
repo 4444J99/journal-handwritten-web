@@ -113,6 +113,27 @@ class ReviewGateTests(unittest.TestCase):
         for title in ("WIP: review gate", "[diagnostic] probe", "Gate (do-not-merge)"):
             self.assertEqual(review_gate.decide(fixture(comments=[state()], title=title))[0], "HOLD", title)
 
+    def test_bare_leading_word_is_not_a_marker(self):
+        ok = fixture(comments=[state()], title="Diagnostic page for X")
+        self.assertEqual(review_gate.decide(ok)[0], "MERGE")
+        for title in ("WIP - review gate", "Diagnostic: probe"):
+            self.assertEqual(review_gate.decide(fixture(comments=[state()], title=title))[0], "HOLD", title)
+
+    def test_marker_inside_code_fence_does_not_count(self):
+        for fence in ("```", "~~~", "````"):
+            c = state()
+            c["body"] = f"Earlier state:\n{fence}\n{c['body']}\n{fence}\n"
+            self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "HOLD", fence)
+        c = state()
+        c["body"] = "```\ncode\n```\n" + c["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
+
+    def test_real_multiline_codex_summary_edited_in_place(self):
+        body = (ROOT / "tests" / "fixtures" / "review_gate_codex_summary.md").read_text(encoding="utf-8")
+        c = {"body": body.replace("HEADSHA", HEAD), "user": {"login": BOT},
+             "created_at": "2026-12-03T19:48:06Z", "updated_at": "2026-12-06T08:20:00Z"}
+        self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
+
     def test_fetch_reads_every_page(self):
         calls = []
 

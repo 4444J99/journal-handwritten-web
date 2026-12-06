@@ -26,11 +26,30 @@ STATE_RE = re.compile(
     re.MULTILINE)
 BLOCKING = {"do-not-merge", "diagnostic", "wip"}
 # Who may post a review state: Codex's bot; Claude's reviewer runs under the owner's account.
+# Known limit: Codex Cloud opens its PRs under that same account, so for a codex/ branch a
+# Claude marker is only as trustworthy as the account; a dedicated reviewer account would fix it.
 AUTHORS = {"codex": {"chatgpt-codex-connector[bot]", "chatgpt-codex-connector"},
            "claude": {"4444j99", "claude[bot]"}}
 # A title marks the pull request only as a prefix (WIP: ..., [diagnostic] ...) or in brackets.
-TITLE_MARK_RE = re.compile(r"^\s*[\[(]?(do-not-merge|diagnostic|wip)\b|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
+# A bare leading word ("Diagnostic page for X") is not a marker; it needs a colon or dash, or brackets.
+TITLE_MARK_RE = re.compile(r"^\s*(do-not-merge|diagnostic|wip)\s*[:\-–—]|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
+FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
+
+
+def _outside_fences(body: str) -> str:
+    """The body without fenced code blocks, so a quoted marker inside a fence never counts."""
+    kept, fence = [], None
+    for line in body.splitlines():
+        m = FENCE_RE.match(line)
+        if fence is None:
+            if m:
+                fence = m.group(1)
+                continue
+            kept.append(line)
+        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+            fence = None
+    return "\n".join(kept)
 
 
 def _pr(data: dict[str, Any]) -> dict[str, Any]:
@@ -76,7 +95,7 @@ def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
     for comment in comments:
         if _login(comment) not in AUTHORS[vendor]:
             continue
-        for match in STATE_RE.finditer(str(comment.get("body") or "")):
+        for match in STATE_RE.finditer(_outside_fences(str(comment.get("body") or ""))):
             if match.group(1) != vendor:
                 continue
             try:
