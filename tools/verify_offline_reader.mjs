@@ -55,6 +55,12 @@ try {
     // Every same-origin request the reload makes counts (except page scans under img/, which are cached only once viewed), not only the ones the worker claims to cache:
     // a reader file missing from the precache list must show up here.
     page.on('requestfailed', request => { const u = new URL(request.url()); if (offline && u.origin === base && u.pathname !== '/favicon.ico' && !(u.pathname.startsWith('/img/') && !u.pathname.startsWith('/img/a/'))) offlineFailed.push(u.pathname); });
+    // Some Chromium builds report a worker-synthesised network error only as a console message for a failed module import, not as requestfailed;
+    // count a same-origin script URL named in such a message so the verdict does not depend on the browser version.
+    page.on('console', message => {
+      if (!offline || !['warning', 'error'].includes(message.type())) return;
+      for (const raw of message.text().match(/https?:\/\/[^\s'")]+\.m?js\b/g) || []) { const u = new URL(raw); if (u.origin === base) offlineFailed.push(u.pathname); }
+    });
     try {
       await page.goto(base + PROBE_PATH);
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
