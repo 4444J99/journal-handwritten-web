@@ -282,6 +282,7 @@ Conventions
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
 | 2026-12-05 | [Press packet validation](2026-12-05-press-packet-validation.md) | Issue #589: validates empty, partial and complete press packets field by field, reports actionable text or JSON problems, and never supplies author wording. |
 | 2026-12-06 | [Pull request blocker report follow-ups](2026-12-06-pr-blockers-follow-ups.md) | Issue #609: CodeRabbit has its own status line, review pages are read in full, and edited comments keep creation-order precedence. |
+| 2026-12-06 | [Review gate hardening](2026-12-06-review-gate-hardening.md) | Issue #603: markers inside code fences are ignored, title markers need punctuation, and a real Codex summary fixture is tested. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
