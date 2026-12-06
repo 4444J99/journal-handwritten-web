@@ -23,8 +23,9 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertLess(report.index("#3 — Feature"), report.index("#9 — WIP: Other"))
         self.assertIn("Failing checks: `lint`", report)
         self.assertIn("Merge state: `dirty`", report)
-        self.assertIn("Review gate: satisfied — approved on current head by claude-reviewer", report)
-        self.assertIn("Review gate: blocked — no opposite-vendor approval on current head", report)
+        self.assertIn("Review gate: satisfied — Claude review state on the current head is clear", report)
+        self.assertIn("Review gate: blocked — no Codex review state for the current head", report)
+        self.assertIn("Review gate: blocked — Codex review of the current head has unresolved findings", report)
         self.assertIn("Draft/WIP: draft, WIP", report)
         self.assertIn("Pending checks: `build`", report)
         self.assertIn("Head commit age: 5 day(s)", report)
@@ -37,12 +38,30 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertEqual(result.stdout, pr_blockers.render(
             pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now), self.now))
 
-    def test_current_head_change_request_blocks_approval(self):
-        pr = self.fixture["repos/acme/example/pulls/3"]
-        reviews = self.fixture["repos/acme/example/pulls/3/reviews?per_page=100"] + [
-            {"id": 3, "state": "CHANGES_REQUESTED", "commit_id": "aaa",
-             "submitted_at": "2026-12-03T00:00:00Z", "user": {"login": "other"}}]
-        self.assertEqual(pr_blockers.review_gate(pr, reviews), (False, "changes requested by other"))
+    def gate(self, number, comments=None):
+        pr = self.fixture[f"repos/acme/example/pulls/{number}"]
+        key = f"repos/acme/example/issues/{number}/comments?per_page=100&page=1"
+        return pr_blockers.review_gate(pr, self.fixture[key] if comments is None else comments, "acme")
+
+    def test_newest_owner_state_for_head_wins_and_other_accounts_and_quotes_are_ignored(self):
+        # clear (owner), then later "unresolved" from a look-alike account and a quoted line: still clear
+        self.assertEqual(self.gate(3), (True, "Claude review state on the current head is clear"))
+
+    def test_later_unresolved_state_from_codex_bot_overrides_clear(self):
+        self.assertEqual(self.gate(11), (False, "Codex review of the current head has unresolved findings"))
+
+    def test_state_from_wrong_account_or_stale_head_does_not_count(self):
+        self.assertEqual(self.gate(9), (False, "no Codex review state for the current head"))
+
+    def test_comments_are_paged(self):
+        calls = []
+
+        class C(pr_blockers.Client):
+            def get(self, path):
+                calls.append(path)
+                return [{}] * 100 if path.endswith("page=1") else []
+        self.assertEqual(len(C().pages("repos/a/b/issues/1/comments")), 100)
+        self.assertEqual(len(calls), 2)
 
     def test_workflow_edits_one_marked_comment_and_never_creates_issue(self):
         text = (ROOT / ".github/workflows/pr-blockers.yml").read_text(encoding="utf-8")
@@ -51,6 +70,8 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertIn("issues.deleteComment", text)
         self.assertNotIn("issues.create(", text)
         self.assertIn("refusing to create one", text)
+        self.assertNotIn("throw new Error", text)
+        self.assertIn("core.warning", text)
 
 
 if __name__ == "__main__":

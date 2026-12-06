@@ -8,12 +8,11 @@
 
 ## Author decisions
 
-- The report covers draft/WIP flags, merge state, failing checks, review gate and head age.
-- It is maintained as one issue comment and does not create another issue on each run.
+None in this session.
 
 ## Plan / next steps
 
-- No further work is planned.
+- Suggestion: the operator creates and pins one issue titled "Open pull request blockers" before the first run; until then the workflow only warns.
 
 ## Status
 

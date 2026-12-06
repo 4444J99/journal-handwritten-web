@@ -35,7 +35,10 @@ jobs:
               ...context.repo, state: 'open', per_page: 100
             });
             const issue = issues.find(item => !item.pull_request && item.title === title);
-            if (!issue) throw new Error(`Pinned issue titled "${title}" was not found; refusing to create one`);
+            if (!issue) {
+              core.warning(`No open issue titled "${title}": create and pin it once; refusing to create one from the workflow`);
+              return;
+            }
             const comments = await github.paginate(github.rest.issues.listComments, {
               ...context.repo, issue_number: issue.number, per_page: 100
             });

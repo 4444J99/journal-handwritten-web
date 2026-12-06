@@ -5,9 +5,10 @@
 
 The live command uses only GitHub REST endpoints and prints deterministic Markdown. ``--fixture``
 reads a saved JSON object whose keys are REST paths, allowing the report to be reproduced offline.
-The review gate requires a non-author approval for the current head; branches beginning ``codex/``
-or ``claude/`` additionally require the opposite vendor's login. A current-head request for changes
-keeps the gate closed. Draft, WIP-labelled/titled, non-clean merge state and unsuccessful completed
+The review gate reads the state markers reviewers post as issue comments (the rules of the merge
+gate): a ``codex/`` branch needs a clear ``claude-review-state:v1`` for its head from the owner or
+``claude[bot]``; any other branch needs a completed, clear ``codex-review-state:v1`` for its head from
+``chatgpt-codex-connector[bot]``. The newest state per vendor wins. Draft, WIP-labelled/titled, non-clean merge state and unsuccessful completed
 check runs are reported independently.
 """
 from __future__ import annotations
@@ -44,31 +45,68 @@ class Client:
         with urllib.request.urlopen(req, timeout=30) as response:
             return json.load(response)
 
+    def pages(self, path: str) -> list:
+        """All pages of a list endpoint, with per_page=100&page=N until a short page."""
+        out: list = []
+        page = 1
+        while True:
+            chunk = self.get(f"{path}?per_page=100&page={page}")
+            out += chunk
+            if len(chunk) < 100:
+                return out
+            page += 1
 
-def opposite_vendor_ok(branch: str, login: str) -> bool:
-    login = login.lower()
+
+CODEX_BOT = "chatgpt-codex-connector[bot]"
+CLAUDE_ACCOUNTS = {"claude[bot]"}
+STATE_LINE = re.compile(r"^\s*(?:<!--\s*)?(codex|claude)-review-state:v1\s+(\{.*?\})\s*(?:-->)?\s*$")
+
+
+def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> list[dict]:
+    """State markers for ``head`` posted by ``accounts``; quoted lines never count."""
+    found = []
+    for comment in comments:
+        if (comment.get("user") or {}).get("login", "").lower() not in accounts:
+            continue
+        for line in (comment.get("body") or "").splitlines():
+            m = STATE_LINE.match(line)
+            if not m or m.group(1) != vendor:
+                continue
+            try:
+                payload = json.loads(m.group(2))
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict):
+                continue
+            sha = payload.get("commit_sha") or (payload.get("code_review") or {}).get("commit_sha")
+            if sha == head:
+                found.append({"at": comment.get("updated_at") or comment.get("created_at") or "",
+                              "id": comment.get("id", 0), "payload": payload})
+    return sorted(found, key=lambda x: (x["at"], x["id"]))
+
+
+def review_gate(pr: dict, comments: list[dict], owner: str = "") -> tuple[bool, str]:
+    """Same rules as the merge gate: the other vendor's newest state for the head must be clear.
+
+    Codex states count only from the Codex bot, Claude states only from the repository owner's
+    account or ``claude[bot]``. CodeRabbit's review of a ``codex/`` branch is not evaluated here.
+    """
+    head, branch = pr["head"]["sha"], pr["head"]["ref"]
     if branch.startswith("codex/"):
-        return "claude" in login
-    if branch.startswith("claude/"):
-        return "codex" in login
-    return True
-
-
-def review_gate(pr: dict, reviews: list[dict]) -> tuple[bool, str]:
-    head, author, branch = pr["head"]["sha"], pr["user"]["login"].lower(), pr["head"]["ref"]
-    current = [r for r in reviews if r.get("commit_id") == head and r.get("state") in {"APPROVED", "CHANGES_REQUESTED"}]
-    latest: dict[str, dict] = {}
-    for review in sorted(current, key=lambda r: (r.get("submitted_at", ""), r.get("id", 0))):
-        latest[review["user"]["login"].lower()] = review
-    changes = sorted(login for login, review in latest.items() if review["state"] == "CHANGES_REQUESTED")
-    approvals = sorted(login for login, review in latest.items()
-                       if review["state"] == "APPROVED" and login != author and opposite_vendor_ok(branch, login))
-    if changes:
-        return False, "changes requested by " + ", ".join(changes)
-    if not approvals:
-        vendor = "opposite-vendor " if branch.startswith(("codex/", "claude/")) else ""
-        return False, f"no {vendor}approval on current head"
-    return True, "approved on current head by " + ", ".join(approvals)
+        vendor, accounts, name = "claude", CLAUDE_ACCOUNTS | ({owner.lower()} if owner else set()), "Claude"
+    else:
+        vendor, accounts, name = "codex", {CODEX_BOT}, "Codex"
+    found = states(comments, vendor, accounts, head)
+    if not found:
+        return False, f"no {name} review state for the current head"
+    payload = found[-1]["payload"]
+    if vendor == "codex" and (payload.get("code_review") or {}).get("status") != "completed":
+        return False, "Codex review of the current head is not completed"
+    unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
+        else payload.get("has_unresolved_findings")
+    if unresolved is not False:
+        return False, f"{name} review of the current head has unresolved findings"
+    return True, f"{name} review state on the current head is clear"
 
 
 def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
@@ -79,12 +117,12 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
         pr = client.get(f"repos/{repo}/pulls/{number}")
         sha = pr["head"]["sha"]
         checks = client.get(f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs", [])
-        reviews = client.get(f"repos/{repo}/pulls/{number}/reviews?per_page=100")
+        comments = client.pages(f"repos/{repo}/issues/{number}/comments")
         commit = client.get(f"repos/{repo}/commits/{sha}")
         failing = sorted({c["name"] for c in checks if c.get("status") == "completed"
                           and c.get("conclusion") not in {"success", "neutral", "skipped"}})
         pending = sorted({c["name"] for c in checks if c.get("status") != "completed"})
-        gate, gate_detail = review_gate(pr, reviews)
+        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0])
         labels = [x["name"] for x in pr.get("labels", [])]
         wip = bool(re.search(r"(?:^|\W)wip(?:\W|$)", pr["title"], re.I) or
                    any(x.lower() in {"wip", "do-not-merge", "do not merge"} for x in labels))
