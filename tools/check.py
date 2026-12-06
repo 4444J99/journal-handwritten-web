@@ -641,10 +641,15 @@ def run_size_budget(root: Path) -> int:
     import size_budget  # repository weight against tools/size-budget.json (#643); caps in docs/performance.md
     try:
         sizes = size_budget.tracked_sizes(root)
-        base = size_budget.load_baseline(root)
     except size_budget.Stop as e:
         print(f"note: size budget skipped: {e}")  # not a git checkout: nothing to measure
         return 0
+    try:
+        base = size_budget.load_baseline(root)
+    except size_budget.Stop as e:
+        print(f"SIZE  {e}")  # a broken baseline must not disable the gate
+        print("size budget: 1 problem(s)")
+        return 1
     problems, notes = size_budget.check(sizes, base)
     for note in notes:
         print(f"note: {note}")
@@ -886,7 +891,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("crop-tier", run_crop_tier, ("images-crops.json", "site/img/p/", "site/img/crop/")),
     CheckSpec("size-tier", run_size_tier, ("images-sizes.json", "site/data/j.json", "site/img/p/", "site/img/p480/", "site/img/p800/")),
     CheckSpec("silent-launches", run_silent_launches, ("*.py", "*.js", "*.mjs", "*.cjs", "*.ts")),
-    CheckSpec("size-budget", run_size_budget, ("tools/size_budget.py", "tools/size-budget.json", "site/", "studio/", "source/", "audio_build/", "production/", "images/")),
+    CheckSpec("size-budget", run_size_budget, ("*",)),  # repository-wide: any tracked path counts toward the cap and totals
     CheckSpec("lint", run_lint, ("tools/", "tests/", "studio/", "studio-cf/", "site/*.js", "site/*.mjs", "site/*.cjs")),
     CheckSpec("variorum-coordinates", run_variorum_coordinates, ("source/canonical.json", "tools/variorum_ast.py", "tools/validate_coord.py")),
     CheckSpec("translations", run_translations, ("source/canonical.json", "site/data/j.json", "source/translations/", "site/data/translations.json", "tools/translations.py")),
