@@ -130,14 +130,23 @@ For a released version (one listed in a public build's `data/cite.json`), the ba
 button. It opens the reader's Cite dialog for the selected address, or for the version when nothing
 is selected (`opts.onCite`, [../cite.md](../cite.md)).
 
+## Public build
+
+`tools/build_public.py` copies `reader-coords.js` into a public build (2026-12-06). The public data
+folds the author's accepted readings and any explicit corrections into the lines and carries no
+`acceptedReadings`, so the module could not tell a corrected line from a stored one on its own.
+The build therefore marks every published version with a line whose published text differs from
+its stored line `"noCoords": true`, and `addressable()` refuses a version so marked. A public
+reader addresses exactly the versions the private reader addresses; only the flag is published,
+never the stored text. `tests/test_build_public.py` (`CoordinatesTests`) checks the flag, that
+no stored text leaks, and that the public and private answers agree.
+
+`notes.json` and `notes-layer.mjs` are not copied, so a public build passes no notes source and
+the dialog shows no Notes button. The change reaches the live site only with the next Edition
+post (`tools/post_poem.py`).
+
 ## Not done here
 
-- **Public build.** `tools/build_public.py` does not yet copy `reader-coords.js`. The public data
-  folds accepted readings into the lines and drops `acceptedReadings`, so the module could not
-  tell a corrected line from a stored one. It would show coordinates that differ from the tools'.
-  Until the public data carries that distinction, the module is absent from a public build. The
-  reader fails soft: the button stays hidden. This matches `notes-layer.mjs` and
-  `read-progress.mjs`, which the public build also leaves out today.
 - **No enrichment.** Morpheme and syllable chips need enrichment data that the reader does not
   have.
 - **No `r0`/`r1` diff view.** The variorum dialog already compares versions.

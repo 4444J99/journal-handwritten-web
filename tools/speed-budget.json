@@ -1,7 +1,7 @@
 {
   "format": "jhw-speed-budget",
   "version": 1,
-  "about": "Limits for tools/speed_budget.mjs (JHW #391), set from 3 runs per target on the slow-phone profile of tools/perf_reader.mjs on 2026-12-01 (main at 662a768, with the cite layer of #394): median times x1.5, median bytes and largest image x1.05, the most requests in any run +2, layout shift 0.01, failed requests (network failures and HTTP errors, not the browser's own favicon probe) at the most measured, no image above true size. Reports: docs/performance/2026-12-01-391-budget-*.json. See docs/performance.md. Amended 2026-12-04 (JHW #551): page-study limits for bytes raised to the hosted-runner baseline (ubuntu-24.04, Chromium 143): reader 485 KB to readable, public 293-300 KB to readable and 332 KB total, each x1.05 rounded up to the next 32 KB; the earlier figures came from a build that loaded a smaller scan variant on this page. See docs/performance.md.",
+  "about": "Limits for tools/speed_budget.mjs (JHW #391), set from 3 runs per target on the slow-phone profile of tools/perf_reader.mjs on 2026-12-01 (main at 662a768, with the cite layer of #394): median times x1.5, median bytes and largest image x1.05, the most requests in any run +2, layout shift 0.01, failed requests (network failures and HTTP errors, not the browser's own favicon probe) at the most measured, no image above true size. Reports: docs/performance/2026-12-01-391-budget-*.json. See docs/performance.md. Amended 2026-12-04 (JHW #551): page-study limits for bytes raised to the hosted-runner baseline (ubuntu-24.04, Chromium 143): reader 485 KB to readable, public 293-300 KB to readable and 332 KB total, each x1.05 rounded up to the next 32 KB; the earlier figures came from a build that loaded a smaller scan variant on this page. See docs/performance.md. Amended 2026-12-06 (JHW #216): the public build now ships reader-coords.js, loaded on the page views (one request, about 14 KB); public page-scan bytes to readable 330 KB and total 354 KB, page-words total 211 KB, each the median of 3 runs x1.05 rounded up to the next KB. Report: docs/performance/2026-12-06-216-public-coords.json.",
   "targets": {
     "reader": {
       "page": "diary1",
@@ -72,8 +72,8 @@
         "page-scan": {
           "firstPaintMs": 500,
           "readableMs": 3900,
-          "bytesToReadable": 318464,
-          "bytesTotal": 343040,
+          "bytesToReadable": 337920,
+          "bytesTotal": 362496,
           "requests": 18,
           "largestImageBytes": 146432,
           "cls": 0.01,
@@ -84,7 +84,7 @@
           "firstPaintMs": 500,
           "readableMs": 2600,
           "bytesToReadable": 162816,
-          "bytesTotal": 197632,
+          "bytesTotal": 216064,
           "requests": 17,
           "largestImageBytes": 25600,
           "cls": 0.01,

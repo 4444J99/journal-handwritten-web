@@ -24,6 +24,11 @@ Nothing else leaves this repository. For the released pieces the build copies:
     than its JPEG, named by the hash of its bytes (tools/scan_tier.py, #29). Built when Pillow
     has WebP support (--webp requires it, --no-webp skips it); the JPEGs stay as the fallback,
     and _headers marks img/w/* immutable.
+  - reader-coords.js, the Coordinates dialog (word, line and stanza addresses and the loupe,
+    #216). The public data carries no acceptedReadings, so a published version with any line
+    whose published text differs from the stored line (an accepted reading or a correction) is
+    marked "noCoords": true and gets no coordinates, the same answer the private reader gives.
+    notes.json and notes-layer.mjs are not copied, so the dialog has no Notes button there.
 On a released page, text blocks that belong to unreleased pieces (or to versions that are
 not published) are emptied, lose their piece link, and the uncertain-reading notes are
 dropped. The scan itself is a whole page: anything else written on that page is visible in
@@ -438,7 +443,7 @@ def page_image_subdirs(site, pid):
 
 
 READER_ASSETS = ("reader-features.js", "reader-packages.js", "translations-layer.mjs", "search-layer.mjs",
-                 "reader-facsimile.mjs", "piece-nav.mjs", "cite-layer.mjs")
+                 "reader-facsimile.mjs", "piece-nav.mjs", "cite-layer.mjs", "reader-coords.js")
 
 
 def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, rename_fonts=True, source_data=None, publication_source=None, publication_db=None, target="production", photo_assets=None, pool_db=None, accept_shared_scan=None, cut_up_pool_of=None, feed_base="https://versforms.pages.dev", webp="auto"):
@@ -642,6 +647,25 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         for li in range(len(p["B"][bi]["L"]))}
     if unknown_corrections:
         sys.exit(f"corrections for lines outside the published blocks: {sorted(unknown_corrections)[:5]}")
+
+    # Coordinates (#216): site/reader-coords.js addresses the stored lines, as the tools do, and
+    # refuses a version with an accepted reading that differs from its stored line. The public data
+    # folds readings and corrections into the lines and carries no acceptedReadings, so the build
+    # marks such a version here and the module refuses it the same way. Only a flag is published.
+    accepted_all = d.get("acceptedReadings", {})
+    differs = set()
+    for p in pages:
+        for bi in keep[p["id"]]:
+            block = p["B"][bi]
+            for li, stored in enumerate(block["L"]):
+                line_id = block.get("lineIds", [])[li] if "lineIds" in block else f"{p['id']}-{bi}-{li}"
+                accepted = accepted_all.get(line_id)
+                if (isinstance(accepted, str) and accepted != stored) or effective_lines.get(line_id, stored) != stored:
+                    differs.add(line_id)
+    for projected in out_pieces:
+        for v in projected["V"]:
+            if version_lines.get((projected["id"], v["id"]), set()) & differs:
+                v["noCoords"] = True
 
     # Generate current v2 bindings from preserved studio originals and the exact
     # output readings. Never copy a caller-supplied digest or a withheld version.

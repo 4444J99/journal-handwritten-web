@@ -207,6 +207,14 @@ Reports:
 and set the limits the same way. A limit raised to let a change through
 needs saying so in its pull request.
 
+Raised 2026-12-06 (#216): the public build ships `reader-coords.js`, which the
+page views load to decide whether to show the Coordinates button (one more
+request, about 14 KB compressed). Public `page-scan` bytes to readable and
+bytes total and `page-words` bytes total were set to the median of 3 runs
+× 1.05 from
+[`performance/2026-12-06-216-public-coords.json`](performance/2026-12-06-216-public-coords.json);
+the other limits were left as they were.
+
 ### Changes and measurements
 
 Median of 3 runs each, `diary1`, device scale 3. Reports:
