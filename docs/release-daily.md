@@ -296,6 +296,16 @@ loss of assessment without presenting a failed calculation as a low runway. A la
 closes it. Tests exercise LOW and missing-input command results through the public-safe body builder,
 as well as the OK formatter, in `tests/test_queue_runway_workflow.py`.
 
+The same workflow also runs `tools/posting_gap.py`. It reads only
+`release/facsimile/posted.json` and compares the newest recorded posting date with the current
+America/New_York date. The committed threshold is
+`release/facsimile/posting-gap-days.txt` (currently 3 whole days). A gap alerts only when it is
+greater than that number, so a post three days ago remains within a three-day threshold. With no
+recorded post, or after the threshold is exceeded, the workflow opens or updates the one issue
+named `Posting gap`; a newly recorded post that brings the gap within the threshold closes it.
+This is report-only: the workflow neither posts nor edits `posted.json`. Fixed-date offline
+coverage, including the recovery lifecycle, is in `tests/test_posting_gap.py`.
+
 ## Holding or skipping a page
 
 There is no hold list or skip flag in the tool. A page leaves the queue only by one of the

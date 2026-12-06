@@ -13,3 +13,7 @@ None in this session. The decisions are the orchestrator's, on the author's dele
 
 ## Status
 Data-only PR. No D1 write in this PR (the write follows as its own PR), no deploy.
+
+## Plan / next steps
+
+- The D1 write for these decisions follows as its own pull request (see Status).
