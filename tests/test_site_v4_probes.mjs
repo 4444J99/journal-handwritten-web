@@ -220,6 +220,21 @@ test('stack reading: fails when the controls show while scrolling', () => {
   assert.match(judgeStackReading(stackRun({ uiDuring: true }))[1], /controls were showing/);
 });
 
+test('stack reading: fails with the recorded camera settle timeout', () => {
+  const [status, observed] = judgeStackReading(stackRun({
+    settleTimeouts: ['opening arrangement (lines-poem, 100 samples)'],
+  }));
+  assert.equal(status, 'EXERCISED-FAIL');
+  assert.match(observed, /camera settle timed out: opening arrangement \(lines-poem, 100 samples\)/);
+});
+
+test('stack reading: a failure carries the wheel diagnostics, a pass does not', () => {
+  const diag = { seen: 0, target: 'CANVAS#cv.', body: '' };
+  const failed = judgeStackReading(stackRun({ uiDuring: true, wheelDiag: diag }));
+  assert.match(failed[1], /wheel diagnostics: \{"seen":0,"target":"CANVAS#cv\."/);
+  assert.doesNotMatch(judgeStackReading(stackRun({ wheelDiag: diag }))[1], /wheel diagnostics/);
+});
+
 test('stack reading: not exercised without a key, an opened stack, several versions or a tall poem', () => {
   assert.equal(judgeStackReading(null)[0], 'NOT-EXERCISED');
   assert.equal(judgeStackReading({ key: null })[0], 'NOT-EXERCISED');

@@ -14,12 +14,17 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PIP_PACKAGES: "Pillow>=11 fonttools>=4.50 brotli>=1.1 Markdown>=3.5 PyYAML>=6.0 numpy>=1.26 rapidfuzz>=3.0 cryptography>=41"
+  PIP_PACKAGES: "Pillow>=11 fonttools>=4.69.1 brotli>=1.1 Markdown>=3.11.4 PyYAML>=6.0.4 numpy>=2.5.5 rapidfuzz>=3.14.6 cryptography>=50.0.2"
 
 jobs:
   py-tests:
+    name: py-tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]  # keep in step with PY_SHARDS in tools/ci_local.py (tests/test_py_shards.py checks)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +36,7 @@ jobs:
         with:
           node-version: "22"
       - run: python3 -m pip install $PIP_PACKAGES
-      - run: python3 tools/ci_local.py --only py-tests
+      - run: python3 tools/ci_local.py --only py-tests --shard ${{ matrix.shard }}/6
 
   node-tests:
     runs-on: ubuntu-24.04

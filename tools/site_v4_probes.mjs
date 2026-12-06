@@ -167,6 +167,16 @@ export const STACK_END_PX = 1;
 // The smallest scroll, in screen pixels, that counts as the poem having moved.
 export const STACK_MOVE_PX = 8;
 
+// Wait for an arrangement flight before the stack probe samples the camera.  Kept outside the
+// browser driver so the timing contract can be tested without matching verify_site.mjs source.
+export async function waitForStackReadingSettle(readSettled, sleep, { attempts = 100, intervalMs = 50 } = {}) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (await readSettled()) return { settled: true, attempts: attempt };
+    if (attempt < attempts) await sleep(intervalMs);
+  }
+  return { settled: false, attempts };
+}
+
 export function judgeStackReading(r) {
   if (!r || !r.key) return ["NOT-EXERCISED", "no stack key found through the page's tallest() hook"];
   if (!r.open || !r.open.stack) return ["NOT-EXERCISED", `tapping ${r.key} did not open a version stack` + (r.open ? ` (focused: ${r.open.focus}; content-arrangement ${r.open.state}; controls ${r.open.ui ? "showing" : "hidden"})` : "")];
@@ -178,6 +188,7 @@ export function judgeStackReading(r) {
   // the scale at which the whole sheet would fit (frameStack() in site/index.html); reading size is larger
   const fit = Math.min(r.vw * 0.88 / (bounds.width + 60), r.vh * 0.8 / (bounds.height + 60));
   const fails = [];
+  if (r.settleTimeouts?.length) fails.push(`camera settle timed out: ${r.settleTimeouts.join(", ")}`);
   const atTop = Math.abs(cam.y - bounds.top) <= tol;
   if (!atTop) fails.push(`opened ${px(cam.y - bounds.top)}px from its first lines`);
   if (!(s > fit)) fails.push(`opened at scale ${s.toFixed(4)}, not above the whole-sheet fit ${fit.toFixed(4)}`);
@@ -190,6 +201,7 @@ export function judgeStackReading(r) {
   if (Math.abs(r.maxY - bounds.bottom) > tol) fails.push(`wheeling far down stopped ${px(r.maxY - bounds.bottom)}px from the poem's end`);
   if (Math.abs(r.minY - bounds.top) > tol) fails.push(`wheeling far up stopped ${px(r.minY - bounds.top)}px from the poem's first lines`);
   if (r.uiDuring) fails.push("the controls were showing while scrolling");
+  if (fails.length && r.wheelDiag) fails.push(`wheel diagnostics: ${JSON.stringify(r.wheelDiag)}`);
   const observed = `${head}, opened by a tap: sheet ${Math.round(bounds.width * s)}x${Math.round(bounds.height * s)}px at scale ${s.toFixed(4)} ` +
     `(whole-sheet fit would be ${fit.toFixed(4)}), ${atTop ? "on its first lines" : "not on its first lines"}. ` +
     `Scrolled down by one wheel notch ${px(r.wheelY - cam.y)}px, by the down arrow ${px(r.arrowY - cam.y)}px, by an upward drag ` +

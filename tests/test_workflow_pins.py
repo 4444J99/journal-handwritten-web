@@ -1,5 +1,6 @@
 """Workflow dependencies and runners cannot drift silently (#524)."""
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -7,18 +8,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
-
-
-def ci_requirements(text: str) -> list[str]:
-    """Return requirements used by CI; the documented optional block is excluded."""
-    required = []
-    for line in text.splitlines():
-        if "Optional at runtime" in line:
-            break
-        value = line.split("#", 1)[0].strip()
-        if value:
-            required.append(value)
-    return required
+sys.path.insert(0, str(ROOT / "tools"))
+from sync_workflow_requirements import ci_requirements, synchronized  # noqa: E402
 
 
 def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
@@ -103,7 +94,10 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
     actual = suites.get("env", {}).get("PIP_PACKAGES", "").split()
     expected = ci_requirements(requirements)
     if actual != expected:
-        errors.append(f"suites.yml PIP_PACKAGES differs from requirements.txt: {actual!r} != {expected!r}")
+        errors.append(
+            "suites.yml PIP_PACKAGES differs from requirements.txt: "
+            f"{actual!r} != {expected!r}; fix: python3 tools/sync_workflow_requirements.py --write"
+        )
     return errors
 
 
@@ -204,6 +198,13 @@ class WorkflowPins(unittest.TestCase):
     def test_fixture_rejects_pip_package_drift(self):
         errors = workflow_errors(self.fixture(packages="A>=1"), "A>=1\nB>=2\n")
         self.assertTrue(any("PIP_PACKAGES differs" in error for error in errors), errors)
+        self.assertTrue(any("python3 tools/sync_workflow_requirements.py --write" in error for error in errors), errors)
+
+    def test_workflow_requirement_synchronizer_fixes_drift(self):
+        workflow = self.fixture(packages="old>=1")["suites.yml"]
+        updated = synchronized(workflow, "A>=1\nB>=2\n")
+        self.assertIn('PIP_PACKAGES: "A>=1 B>=2"', updated)
+        self.assertEqual(workflow_errors({"suites.yml": updated}, "A>=1\nB>=2\n"), [])
 
     def test_optional_requirements_are_not_ci_relevant(self):
         text = "A>=1\n# Optional at runtime -- large dependency\nB>=2\n"
