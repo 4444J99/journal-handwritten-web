@@ -23,8 +23,19 @@ try { executable = playwright.chromium.executablePath(); } catch {}
 if (!executable || !fs.existsSync(executable)) { console.log('SKIP offline reader: Playwright Chromium is not installed'); process.exit(3); }
 
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const PROBE_PATH = '/__offline_service_worker_probe__.html';
+const PROBE = `<!doctype html><meta charset="utf-8"><title>Offline worker probe</title><script>
+navigator.serviceWorker.register('/sw.js');
+</script>`;
 const server = http.createServer(async (req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // Install from a page that cannot load reader assets. Otherwise clients.claim() can take control
+  // during the first online reader load and runtime-cache a module omitted from the precache.
+  if (pathname === PROBE_PATH) {
+    res.writeHead(200, { 'content-type': mime['.html'], 'cache-control': 'no-store' });
+    res.end(PROBE);
+    return;
+  }
   const file = path.resolve(SITE, '.' + (pathname === '/' ? '/index.html' : pathname));
   if (file !== SITE && !file.startsWith(SITE + path.sep)) { res.writeHead(403).end(); return; }
   try { const body = await fsp.readFile(file); res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'service-worker-allowed': '/' }); res.end(body); }
@@ -45,12 +56,11 @@ try {
     // a reader file missing from the precache list must show up here.
     page.on('requestfailed', request => { const u = new URL(request.url()); if (offline && u.origin === base && u.pathname !== '/favicon.ico' && !(u.pathname.startsWith('/img/') && !u.pathname.startsWith('/img/a/'))) offlineFailed.push(u.pathname); });
     try {
-      await page.goto(base + '/');
+      await page.goto(base + PROBE_PATH);
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
-      await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
       offline = true;
       await context.setOffline(true);
-      await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
       await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
       // The reader opens on the constellation canvas; open the journal itself and wait for its pages, which
       // are built from data/j.json and the atlases, so a missing shell or data file shows up here.

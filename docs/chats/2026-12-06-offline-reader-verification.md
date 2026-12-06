@@ -7,6 +7,7 @@
 - Cache-version activation coverage, install/refresh/root-fallback unit tests, and two browser mutation tests (no `index.html`, no reader module).
 - The web-app regression test now checks that the font remains in the best-effort precache and that every optional cache add catches a missing public-build asset.
 - Browser-job and check documentation wiring for issue #645.
+- The browser verifier installs the worker from an asset-free probe page before its offline root navigation, preventing the initial reader load from runtime-caching a module that the precache omitted.
 
 ## Author decisions
 
@@ -18,4 +19,4 @@
 
 ## Status
 
-- Review findings from rounds 1 and 2 on #655 fixed on the branch; targeted service-worker and web-app tests pass.
+- Review findings from rounds 1 through 4 on #655 fixed on the branch; the verifier's missing-module mutation now depends only on the install-time precache, without a `clients.claim()` race.
