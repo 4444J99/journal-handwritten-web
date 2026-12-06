@@ -51,6 +51,13 @@ class ReviewGateTests(unittest.TestCase):
     def test_stale_sha_holds(self):
         self.assertEqual(review_gate.decide(fixture(comments=[state(sha="b" * 40)]))[0], "HOLD")
 
+    def test_edited_older_state_does_not_outrank_newer_verdict(self):
+        old = state(unresolved=False, at="2026-12-01T00:00:00Z")
+        old["updated_at"] = "2026-12-06T00:00:00Z"
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["updated_at"] = "2026-12-02T00:00:00Z"
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
     def test_missing_state_holds(self):
         self.assertEqual(review_gate.decide(fixture())[0], "HOLD")
 
