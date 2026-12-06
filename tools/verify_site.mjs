@@ -41,7 +41,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CDP, withBrowser, writeThenExit } from "./cdp_client.mjs";
-import { zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright, judgeStackReading } from "./site_v4_probes.mjs";
+import { zoomCapProbe, judgeZoomCap, uprightProbe, judgeUpright, judgeStackReading, waitForStackReadingSettle } from "./site_v4_probes.mjs";
 import { unfoldDimProbe, judgeUnfoldDim, canvasTilesProbe, judgeCanvasTiles, TILE_MIN_INK_PX, TILE_MIN_COVER, themeFrameArm, themeFrameRead, judgeThemeFrame } from "./site_v4_render_probes.mjs";
 import silentBrowser from './silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
 
@@ -437,10 +437,15 @@ async function runCell(cdp, baseUrl, cell) {
     if (!k) return r;
     // stanza stacks are drawn (and tapped) in the Lines content, typeface stacks in Type; switch there and back afterwards
     const prior = await ev(`window.__jc.state`), want = (k[0] === "s" ? "lines" : "type") + "-" + prior.split("-")[1];
-    const settle = async st => { for (let i = 0; i < 100; i++) { if (await ev(`window.__jc.settled&&window.__jc.state===${JSON.stringify(st)}`)) return; await sleep(50); } };
-    if (prior !== want) { await ev(`window.__jc.setState(${JSON.stringify(want.split("-")[0])},${JSON.stringify(want.split("-")[1])})`); await settle(want); }
+    const settle = async (st, stage) => {
+      const result = await waitForStackReadingSettle(
+        () => ev(`window.__jc.settled&&window.__jc.state===${JSON.stringify(st)}`), sleep
+      );
+      if (!result.settled) (r.settleTimeouts ||= []).push(`${stage} (${st}, ${result.attempts} samples)`);
+    };
+    if (prior !== want) { await ev(`window.__jc.setState(${JSON.stringify(want.split("-")[0])},${JSON.stringify(want.split("-")[1])})`); await settle(want, "opening arrangement"); }
     try { return await stackReadingSteps(k, r); }
-    finally { if (prior !== want) { await ev(`window.__jc.setState(${JSON.stringify(prior.split("-")[0])},${JSON.stringify(prior.split("-")[1])})`); await settle(prior); } }
+    finally { if (prior !== want) { await ev(`window.__jc.setState(${JSON.stringify(prior.split("-")[0])},${JSON.stringify(prior.split("-")[1])})`); await settle(prior, "restoring arrangement"); } }
   }
   async function stackReadingSteps(k, r) {
     await ev(`window.__jc.centerOn(${JSON.stringify(k)})`); await ev(`window.__jc.zoom(4)`); await sleep(700);
