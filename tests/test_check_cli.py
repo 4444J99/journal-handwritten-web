@@ -356,6 +356,11 @@ class CheckChangedGitFixtureTest(unittest.TestCase):
         sel = chk.select_changed_checks(["studio/notes.html"], list(chk.CHECKS))
         self.assertIn("profile", [c.name for c in sel])
 
+    def test_changed_markdown_target_selects_docs_links(self):
+        chk = check_mod
+        sel = chk.select_changed_checks(["assets/guide.md"], list(chk.CHECKS))
+        self.assertIn("docs-links", [c.name for c in sel])
+
     def test_changed_combined_with_only_intersects(self):
         (self.root / "site" / "data" / "notes.json").write_text('{"edited": true}', encoding="utf-8")
         r = _run_check(self.root, "--changed", "--only", "references")

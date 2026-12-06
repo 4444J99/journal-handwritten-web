@@ -6,7 +6,7 @@ Date: 2026-12-03 (America/New_York). A scheduled cloud worker run for issue #499
 
 - `tools/docs_links.py`, run by `tools/check.py` as the "docs links" step: every relative Markdown link and anchor (inline, image and reference-definition forms) in README.md, CLAUDE.md and docs/**/*.md must resolve to an existing path and, for a Markdown target, to a heading (GitHub slugs, `-1` suffix for repeated headings). External URLs are not fetched; fenced code and inline code are skipped.
 - Chat-record check: each `docs/chats/*.md` except README, PROCESS and PROMPTS must be named `YYYY-MM-DD-slug.md` with a real date, have a row in `docs/chats/README.md` that links to it, and carry Produced, Author decisions, Plan / next steps and Status (a qualifier after the name is accepted). A README row linking to a missing record is reported.
-- `tools/docs_links_allow.txt`: the legitimate exceptions, one per line with a reason; a stale entry is itself reported. 30 older backfilled records without a Status section, and the notebook-export master index, are listed.
+- `tools/docs_links_allow.txt`: the legitimate exceptions, one per line with a reason; a stale entry is itself reported. 27 older backfilled records without a Status section, and the notebook-export master index, are listed.
 - Fixed on first run: `docs/plan.md` link to `font-fillin.md`, `docs/share.md` anchor to the treatment 9 heading, the "Plan / open" heading in the T07 record, and a Plan / next steps section in three D1 records.
 - `tests/test_docs_links.py`: broken-link and missing-row fixtures, anchors, code and external skips, record sections and names, allowlist, and that the repository passes.
 
