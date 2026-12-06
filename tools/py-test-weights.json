@@ -32,6 +32,7 @@
  "test_date_range": 1,
  "test_deposit": 1,
  "test_discourse": 1,
+ "test_docs_links": 1,
  "test_docs_paths": 8,
  "test_ecosystem_doc": 1,
  "test_edition_queue_report": 1,
@@ -65,7 +66,7 @@
  "test_manifest_shards": 3,
  "test_match_witnesses": 1,
  "test_media_kit": 4,
- "test_media_kit_story_clips": 37,
+ "test_media_kit_story_clips": 84,
  "test_media_options": 43,
  "test_notebook_map": 1,
  "test_notes_sidecar": 1,
@@ -156,5 +157,6 @@
  "test_web_app": 1,
  "test_witness_slide_options": 1,
  "test_witnesses": 1,
- "test_workflow_pins": 1
+ "test_workflow_pins": 1,
+ "test_skip_budget": 0.1
 }

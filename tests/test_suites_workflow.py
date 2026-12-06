@@ -13,6 +13,7 @@ import ci_local  # noqa: E402
 WORKFLOW = ROOT / ".github" / "workflows" / "suites.yml"
 # Suites the `check` workflow already covers (check.py) or that tools/check.py runs itself.
 NOT_IN_SUITES = {"check", "public-guard", "site-addresses"}
+AUXILIARY_JOBS = {"skip-budget"}
 
 
 class SuitesWorkflow(unittest.TestCase):
@@ -55,7 +56,7 @@ class SuitesWorkflow(unittest.TestCase):
 
     def test_each_ci_local_suite_has_its_own_job(self):
         wanted = [s for s in ci_local.SUITES if s not in NOT_IN_SUITES]
-        suite_jobs = {n: j for n, j in self.wf["jobs"].items() if n != "report-main"}
+        suite_jobs = {n: j for n, j in self.wf["jobs"].items() if n != "report-main" and n not in AUXILIARY_JOBS}
         self.assertEqual(sorted(wanted), sorted(suite_jobs))
         for name, job in suite_jobs.items():
             runs = self._job_runs(job)
@@ -73,7 +74,7 @@ class SuitesWorkflow(unittest.TestCase):
         self.assertNotIn("ci_local", text)
 
     def test_jobs_set_up_what_their_suite_needs(self):
-        jobs = {n: j for n, j in self.wf["jobs"].items() if n != "report-main"}
+        jobs = {n: j for n, j in self.wf["jobs"].items() if n != "report-main" and n not in AUXILIARY_JOBS}
         for name, job in jobs.items():
             uses = " ".join(s.get("uses", "") for s in job["steps"])
             self.assertIn("actions/setup-python@", uses, name)
@@ -93,6 +94,15 @@ class SuitesWorkflow(unittest.TestCase):
         pkgs = self.wf["env"]["PIP_PACKAGES"].lower()
         for pip_name in ci_local.REQUIRED_MODULES.values():
             self.assertIn(pip_name.lower(), pkgs)
+
+    def test_python_shards_install_media_tools_and_feed_one_global_skip_budget(self):
+        py_runs = self._job_runs(self.wf["jobs"]["py-tests"])
+        self.assertIn("apt-get install -y ffmpeg", py_runs)
+        self.assertIn("--suite-output test-output", py_runs)
+        self.assertIn("actions/upload-artifact@", " ".join(s.get("uses", "") for s in self.wf["jobs"]["py-tests"]["steps"]))
+        budget = self.wf["jobs"]["skip-budget"]
+        self.assertEqual(budget["needs"], "py-tests")
+        self.assertIn("tools/skip_budget.py --input test-output/*/*.txt", self._job_runs(budget))
 
 
 if __name__ == "__main__":

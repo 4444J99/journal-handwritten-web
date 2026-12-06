@@ -59,3 +59,21 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 `python3 tools/lint.py` (or `check.py --only lint`) uses only the standard library. For every `tools/**/*.py`, `tests/**/*.py` and `studio*/**/*.py` it reports `syntax`, `unused-import`, `undefined-name`, `duplicate-def` (top-level, `@overload` excepted) and `bare-except` (not when the handler re-raises). Imports in a `try` that catches `ImportError` and lines marked `# noqa` / `# noqa: F401` count as declared, and `__init__.py` is not checked for unused imports. Every `.mjs`/`.js`/`.cjs` under `tools/`, `tests/`, `site/`, `studio/`, `studio-cf/` goes through `node --check` (`js-syntax`); without `node` the run prints a note and skips them.
 
 Exceptions go in `tools/lint_allow.txt`, one per line, `path | rule | subject | reason` (`subject` is the name, or `*`); the reason is required, and an entry that no longer matches anything is reported as `stale-allow`.
+
+## Skipped-test budget (`tools/skip_budget.py`, JHW #647)
+
+`python3 tools/skip_budget.py` runs verbose Python unittest discovery, lists every skipped test and
+its reason, and compares the number of chargeable skips with `tools/skip-budget.json`. CI installs
+ffmpeg before the Python shards, so media coverage cannot disappear behind a missing-ffmpeg skip.
+The sharded jobs save their verbose output and the final `skip-budget` job checks all shards together.
+
+The committed `budget` is a ceiling. A run with fewer skips passes but never edits or silently lowers
+that number. Lower it deliberately after confirming the removed skips stay gone. To accommodate a
+temporary new skip, either raise `budget` deliberately, or add its exact stable reason to
+`allowed_reasons`; listed reasons are still printed but do not consume the ceiling. Every change to
+either field should explain why in review. Inspect saved output with
+`python3 tools/skip_budget.py --input PATH` (give several files, or repeat `--input`, to combine shards).
+
+The budget is 54: the chargeable skips counted in the six CI shards, mostly tests that need `scipy` or
+`pronouncing`, which CI does not install. Those two are deliberately not exempted, so that
+non-coverage stays counted; installing them would let the budget be lowered.

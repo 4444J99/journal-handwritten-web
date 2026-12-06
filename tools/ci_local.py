@@ -47,6 +47,8 @@ CHANGELOG.md current (docs/changelog-freshness.md).
 
 Skipped tests are listed after the receipt, grouped by the reason each test gave, so a pass with
 skips says what it did not cover and why (for example: wrangler or a browser is not installed).
+The complete py-tests run also enforces tools/skip-budget.json. Sharded CI saves each shard's raw
+output with --suite-output and checks the combined output after all shards finish (issue #647).
 
 The font step of the build tools runs under VERSFORMS_FONT_PYTHON (default: the author's font venv,
 see FONT_PYTHON_DEFAULT in tools/build_public.py). When that variable is unset and the default does
@@ -59,7 +61,9 @@ clean tree whose HEAD exists on the remote, because a status on a commit you did
 be a false claim.
 """
 import argparse
+import contextlib
 import glob
+import io
 import json
 import os
 import re
@@ -69,6 +73,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import skip_budget
 
 SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "speed-budget", "reader-a11y", "webkit", "studio-cf-py", "studio-cf-node", "release-gate"]
 # The headless phone-viewport tests (issue #315) run as their own suite, so the receipt names them.
@@ -357,6 +363,7 @@ def main():
     ap.add_argument("--no-preflight", action="store_true", help="do not refuse when required Python packages are missing")
     ap.add_argument("--tmpdir", help="directory for TMPDIR while tests run (keeps scratch off the system disk)")
     ap.add_argument("--json", dest="json_out", help="write the receipt as JSON to this path")
+    ap.add_argument("--suite-output", help="directory in which to save each suite's complete output")
     ap.add_argument("--status", action="store_true", help='post one commit status, context "local-ci", on HEAD')
     a = ap.parse_args()
 
@@ -418,9 +425,29 @@ def main():
             print(f"refused: {e}", file=sys.stderr)
             return 2
     selected = select_suites(plan(root, python, shard), a.only, a.skip)
+    output_dir = Path(a.suite_output).resolve() if a.suite_output else None
+    if output_dir:
+        output_dir.mkdir(parents=True, exist_ok=True)
     results = []
     for name, cmd, counter in selected:
         code, out, secs = run(cmd, str(root), a.timeout, env)
+        if output_dir:
+            (output_dir / f"{name}.txt").write_text(out, encoding="utf-8")
+        # A complete local run can enforce the global ceiling here. Sharded CI checks the saved
+        # outputs together after every shard, rather than incorrectly applying a global count to
+        # each slice independently.
+        if name == "py-tests" and not shard and (root / "tools" / "skip-budget.json").exists():
+            report = io.StringIO()
+            try:
+                budget, allowed = skip_budget.load_budget(root / "tools" / "skip-budget.json")
+                with contextlib.redirect_stdout(report):
+                    budget_ok = skip_budget.assess(skip_budget.parse_output(out), budget, allowed)
+            except ValueError as exc:
+                budget_ok = False
+                report.write(f"skip-budget: refused: {exc}\n")
+            out += "\n" + report.getvalue()
+            if not budget_ok:
+                code = code or 1
         detail = ""
         skipped = 0
         if counter == "unittest":

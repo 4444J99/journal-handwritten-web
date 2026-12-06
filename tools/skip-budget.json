@@ -1,0 +1,8 @@
+{
+  "budget": 54,
+  "allowed_reasons": [
+    "Chrome/Chromium not installed",
+    "WebKit is not installed (run: npx playwright install webkit)",
+    "wrangler not installed"
+  ]
+}

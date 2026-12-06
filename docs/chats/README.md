@@ -47,8 +47,10 @@ Conventions
 | 2026-12-06 | [Chat record: chat-record-review-fixes](2026-12-06-chat-record-review-fixes.md) | Complete. |
 | 2026-12-06 | [Chat-record scaffold and conflict resolver](2026-12-06-chat-record-conflict-tool.md) | Issue #646: scaffold creation, sorted README insertion, and lossless table-conflict resolution with real Git-conflict tests. |
 | 2026-12-06 | [Coordinates in the public build; main red on the changelog](2026-12-06-public-coordinates.md) | Issues #652, #216: PR #661 regenerated `CHANGELOG.md`; `build_public.py` ships `reader-coords.js` and marks versions whose published text differs from the stored line `noCoords`; no notes published. |
-| 2026-12-06 | [Offline reader verification](2026-12-06-offline-reader-verification.md) | Issue #645: offline reload, public-build-safe optional caching, root fallback, cache refresh and browser mutations are covered; the font regression assertion follows the optional precache. |
+| 2026-12-06 | [Chat record: py-test-weight-docs-links](2026-12-06-py-test-weight-docs-links.md) | Work in progress. |
 | 2026-12-06 | [Posting gap alert](2026-12-06-posting-gap-alert.md) | Issue #644: a read-only scheduled check maintains one `Posting gap` issue when the newest recorded facsimile post exceeds the committed three-day threshold. |
+| 2026-12-06 | [Offline reader verification](2026-12-06-offline-reader-verification.md) | Issue #645: offline reload, public-build-safe optional caching, root fallback, cache refresh and browser mutations are covered; the font regression assertion follows the optional precache. |
+| 2026-12-06 | [CI ffmpeg coverage and skipped-test budget](2026-12-06-ffmpeg-skip-budget.md) | Issue #647: Python shards install ffmpeg; one global budget lists all skips and fails when chargeable skips exceed the budget ceiling. |
 | 2026-12-05 | [Merged remote branch report](2026-12-05-merged-branch-report.md) | Issue #558: `tools/branches.py` reports merged remote branches through GitHub REST or local Git, includes PR number and age, emits JSON and operator commands, and deletes nothing. |
 | 2026-12-05 | [Daily facsimile run](2026-12-05-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-05 | [Edition dry-run refresh and option sheets](2026-12-05-options-refresh.md) | Afternoon lane run: Edition dry-run of p003 to p017 on the 12-05 export (author holds only, no tooling fault); `vf-0001` reel/audio sheet re-rendered with `media-options/3`; reel and audio pairings rendered; none chosen. |
@@ -310,4 +312,3 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
-
