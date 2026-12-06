@@ -518,7 +518,7 @@ function summarize(cell) {
   if (!cell.facts.ready) reasons.push(`body.ready not reached within ${cell.facts.readyTimeoutMs}ms`);
   const ce = cell.console.filter(c => c.type === "error"); if (ce.length) reasons.push(`${ce.length} console error(s)`);
   if (cell.exceptions.length) reasons.push(`${cell.exceptions.length} exception(s)`);
-  if (cell.logErrors.length) reasons.push(`${cell.logErrors.length} Log error(s)`);
+  if (cell.logErrors.length) reasons.push(`${cell.logErrors.length} Log error(s): ${[...new Set(cell.logErrors.map(x => `${x.source}: ${x.text} ${x.url || ""}`.trim().slice(0, 160)))].slice(0, 3).join(" | ")}`);
   if (cell.failedRequests.length) reasons.push(`${cell.failedRequests.length} failed request(s)`);
   if (cell.http.length) reasons.push(`${cell.http.length} HTTP >= 400`);
   const f = Object.entries(cell.checks).filter(([, v]) => v.status === "EXERCISED-FAIL").map(([k]) => k); if (f.length) reasons.push(`interaction check(s) failed: ${f.join(", ")}`);
