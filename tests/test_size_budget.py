@@ -139,6 +139,29 @@ class Repo(unittest.TestCase):
             self.assertEqual(run(d)[0], 2)
 
 
+class GateIntegration(Repo):
+    def setUp(self):
+        super().setUp()
+        (self.root / "tools" / "size_budget.py").write_text("")  # the gate only checks that the tool file is present
+
+    def test_broken_baseline_fails_the_gate(self):
+        import check
+        (self.root / sb.BASELINE).write_text("{not json")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(check.run_size_budget(self.root), 1)
+
+    def test_baseline_missing_field_fails_the_gate(self):
+        import check
+        (self.root / sb.BASELINE).write_text(json.dumps({"cap_bytes": 10}))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(check.run_size_budget(self.root), 1)
+
+    def test_any_changed_path_selects_the_size_budget(self):
+        import check
+        names = [c.name for c in check.select_changed_checks(["playground/snapshots/minotaur-depths/img/a/k0.jpg"])]
+        self.assertIn("size-budget", names)
+
+
 class RealTree(unittest.TestCase):
     def test_committed_baseline_matches_today_tree(self):
         sizes = sb.tracked_sizes(ROOT)
