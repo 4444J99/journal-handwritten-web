@@ -470,6 +470,15 @@ async function runCell(cdp, baseUrl, cell) {
     const home = async () => { await ev(`(()=>{const j=window.__jc;j.cam.y=${r.open.cam.y};j.drawNow()})()`); await sleep(150); };
     const cx = vp.width / 2, cy = vp.height / 2;
     const wheel = dy => S("Input.dispatchMouseEvent", { type: "mouseWheel", x: cx, y: cy, deltaX: 0, deltaY: dy });
+    // CI evidence (#583): on a slow runner the first wheel notch right after the opening flight moved the poem 0 px while later
+    // wheels and keys worked. Wait until the camera holds still for three samples before the first notch.
+    { let still = 0, last = null;
+      for (let i = 0; i < 100 && still < 3; i++) { const v = await read(); const c = v.cam.x + "," + v.cam.y + "," + v.cam.s; still = c === last ? still + 1 : 0; last = c; await sleep(100); } }
+    await home();
+    // CI evidence (#583, second run): no wheel event moved the poem at all (position after the far wheels equals the drag's), while
+    // keys and the drag work. Put the pointer over the canvas first, and count the wheel events the page really received.
+    await mouse("mouseMoved", cx, cy); await sleep(100);
+    await ev(`(()=>{window.__wheelSeen=0;if(!window.__wheelCounter){window.__wheelCounter=()=>{window.__wheelSeen++};document.addEventListener("wheel",window.__wheelCounter,{capture:true,passive:true})}})()`);
     await wheel(120); await sleep(300); r.wheelY = await y(); await home();
     await key("ArrowDown", "ArrowDown", 40); await sleep(700); r.arrowY = await y(); await home();
     // an upward drag of a third of the screen, from below the middle
@@ -490,6 +499,7 @@ async function runCell(cdp, baseUrl, cell) {
     for (let i = 0; i < 60; i++) await wheel(-400);
     await sleep(300); r.minY = await y();
     r.uiDuring = ui;
+    r.wheelDiag = await ev(`(()=>{const e=document.elementFromPoint(${cx},${cy});return{seen:window.__wheelSeen,target:e?e.tagName+"#"+e.id+"."+e.className:null,body:document.body.className}})()`);
     await key("Escape", "Escape", 27); await sleep(800);
     return r;
   }
@@ -508,7 +518,7 @@ function summarize(cell) {
   if (!cell.facts.ready) reasons.push(`body.ready not reached within ${cell.facts.readyTimeoutMs}ms`);
   const ce = cell.console.filter(c => c.type === "error"); if (ce.length) reasons.push(`${ce.length} console error(s)`);
   if (cell.exceptions.length) reasons.push(`${cell.exceptions.length} exception(s)`);
-  if (cell.logErrors.length) reasons.push(`${cell.logErrors.length} Log error(s)`);
+  if (cell.logErrors.length) reasons.push(`${cell.logErrors.length} Log error(s): ${[...new Set(cell.logErrors.map(x => `${x.source}: ${x.text} ${x.url || ""}`.trim().slice(0, 160)))].slice(0, 3).join(" | ")}`);
   if (cell.failedRequests.length) reasons.push(`${cell.failedRequests.length} failed request(s)`);
   if (cell.http.length) reasons.push(`${cell.http.length} HTTP >= 400`);
   const f = Object.entries(cell.checks).filter(([, v]) => v.status === "EXERCISED-FAIL").map(([k]) => k); if (f.length) reasons.push(`interaction check(s) failed: ${f.join(", ")}`);
@@ -518,7 +528,7 @@ function markdown(rep) {
   const L = [];
   L.push(`# site/ verification`, ``, `- date: ${rep.date}`, `- chrome: ${rep.chrome.product} (${rep.chrome.userAgent})`, `- site/index.html: ${rep.site.bytes} bytes, sha256 ${rep.site.sha256}`, `- node: ${rep.node}`, `- result: ${rep.ok ? "PASS" : "FAIL"}`, ``);
   L.push(`## Cells`, ``, `| cell | dark assertion | ready | console err/warn | exceptions | Log err | failed req | HTTP>=400 | reasons |`, `|---|---|---|---|---|---|---|---|---|`);
-  for (const c of rep.cells) L.push(`| ${c.id} | expected ${c.facts.darkAssertionExpected}, matched ${c.facts.dark}: ${c.facts.darkAssertionPass ? "ok" : "FAIL"} | ${c.facts.ready ? c.facts.readyMs + "ms" : "NO"} | ${c.console.filter(x => x.type === "error").length}/${c.console.filter(x => x.type === "warning").length} | ${c.exceptions.length} | ${c.logErrors.length} | ${c.failedRequests.length} | ${c.http.length} | ${c.reasons.join("; ") || "none"} |`);
+  for (const c of rep.cells) L.push(`| ${c.id} | expected ${c.facts.darkAssertionExpected}, matched ${c.facts.dark}: ${c.facts.darkAssertionPass ? "ok" : "FAIL"} | ${c.facts.ready ? c.facts.readyMs + "ms" : "NO"} | ${c.console.filter(x => x.type === "error").length}/${c.console.filter(x => x.type === "warning").length} | ${c.exceptions.length} | ${c.logErrors.length} | ${c.failedRequests.length} | ${c.http.length} | ${c.reasons.join("; ").replace(/\|/g, "\\|") || "none"} |`);
   L.push(``, `## Cell facts`, ``, `| cell | viewport | dpr | hover:fine | pointer:coarse | maxTouchPoints | data-theme at load | item key |`, `|---|---|---|---|---|---|---|---|`);
   for (const c of rep.cells) L.push(`| ${c.id} | ${c.facts.innerWidth}x${c.facts.innerHeight} | ${c.facts.dpr} | ${c.facts.hoverFine} | ${c.facts.coarse} | ${c.facts.touchPoints} | ${c.facts.dataTheme} | ${c.facts.itemKey} |`);
   L.push(``, `## v4 coverage`, ``, `| item | ` + rep.cells.map(c => c.id).join(" | ") + ` |`, `|---|` + rep.cells.map(() => "---").join("|") + `|`);
