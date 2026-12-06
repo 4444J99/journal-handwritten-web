@@ -19,6 +19,7 @@ Conventions
 | Date | Chat | Status |
 |---|---|---|
 | 2026-12-06 | [Workflow requirement synchronization](2026-12-06-workflow-requirements-sync.md) | Issue #584: workflow Python package floors derive from `requirements.txt`; drift reports one repair command; the ecosystem check no longer mistakes absent-script metadata for an operational repository seam. |
+| 2026-12-06 | [Shard py-tests](2026-12-06-shard-py-tests.md) | Issue #585: `ci_local.py --shard K/N` and a six-way `py-tests` matrix, balanced by measured module times; a test proves the shards cover tests/ exactly once. |
 | 2026-12-05 | [Merged remote branch report](2026-12-05-merged-branch-report.md) | Issue #558: `tools/branches.py` reports merged remote branches through GitHub REST or local Git, includes PR number and age, emits JSON and operator commands, and deletes nothing. |
 | 2026-12-05 | [Daily facsimile run](2026-12-05-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-05 | [Edition dry-run refresh and option sheets](2026-12-05-options-refresh.md) | Afternoon lane run: Edition dry-run of p003 to p017 on the 12-05 export (author holds only, no tooling fault); `vf-0001` reel/audio sheet re-rendered with `media-options/3`; reel and audio pairings rendered; none chosen. |

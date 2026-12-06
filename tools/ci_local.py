@@ -18,6 +18,8 @@ Suites (each runs only if its files exist):
                     exports, local paths, unreleased or flagged poem text, personal names; issue #299)
     site-addresses  python3 tools/check_site_addresses.py (links and stable addresses of the built site, issue #286)
     py-tests        python3 -m unittest discover -s tests -p "test_*.py"
+                    (--shard K/N runs the K-th of N slices of the test modules, balanced by tools/py-test-weights.json;
+                    CI runs six, so each job ends well inside the 900 s suite limit; issue #585)
     node-tests      node --test --test-concurrency=1 tests/*.mjs
                     (except the phone-viewports and speed-budget files; serial to limit browser/process load)
     phone-viewports node --test tests/reader-phone-viewports.test.mjs: the reader in headless Chrome as a touch phone at
@@ -212,8 +214,52 @@ def preflight(root, python):
     return [REQUIRED_MODULES[m] for m in p.stdout.split()]
 
 
-def plan(root, python=None):
-    """Return [(name, cmd, counter)] for the suites whose files exist under root."""
+PY_SHARDS = 6  # parallel `py-tests` jobs in .github/workflows/suites.yml (issue #585)
+WEIGHTS_FILE = "py-test-weights.json"  # tools/: seconds per tests/test_*.py module, from a measured run
+SHARD_RUNNER = ("import sys, unittest; sys.path.insert(0, sys.argv[1]); "
+                "unittest.main(module=None, argv=['unittest', '-v', *sys.argv[2:]])")
+
+
+def py_modules(root):
+    """Module names of every tests/test_*.py file, sorted."""
+    return sorted(Path(f).stem for f in glob.glob(str(root / "tests" / "test_*.py")))
+
+
+def module_weights(root, modules):
+    """{module: weight}. Measured seconds from tools/py-test-weights.json; a module it does not list
+    weighs the median measured weight (or 1), so a new test file lands in a shard without a re-measure."""
+    try:
+        measured = json.loads((root / "tools" / WEIGHTS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        measured = {}
+    known = sorted(float(v) for v in measured.values() if isinstance(v, (int, float)))
+    fallback = known[len(known) // 2] if known else 1.0
+    return {m: float(measured[m]) if isinstance(measured.get(m), (int, float)) else fallback for m in modules}
+
+
+def shard_modules(modules, weights, count):
+    """Split `modules` into `count` shards: heaviest first onto the lightest shard (ties: lowest index).
+    Deterministic, and every module lands in exactly one shard. Returns a list of sorted lists."""
+    shards = [[] for _ in range(count)]
+    loads = [0.0] * count
+    for m in sorted(modules, key=lambda m: (-weights.get(m, 1.0), m)):
+        i = min(range(count), key=lambda k: (loads[k], k))
+        shards[i].append(m)
+        loads[i] += weights.get(m, 1.0)
+    return [sorted(s) for s in shards]
+
+
+def parse_shard(text):
+    """'K/N' -> (K, N) with 1 <= K <= N <= 64; raises ValueError otherwise."""
+    m = re.fullmatch(r"(\d+)/(\d+)", text or "")
+    if not m or not 1 <= int(m.group(1)) <= int(m.group(2)) <= 64:
+        raise ValueError(f"bad shard {text!r}: write K/N with 1 <= K <= N <= 64, for example 2/{PY_SHARDS}")
+    return int(m.group(1)), int(m.group(2))
+
+
+def plan(root, python=None, shard=None):
+    """Return [(name, cmd, counter)] for the suites whose files exist under root.
+    `shard` = (K, N) limits py-tests to the K-th of N balanced slices of tests/test_*.py."""
     python = python or sys.executable
     out = [("check", [python, str(root / "tools" / "check.py")], None)]
     if (root / "tools" / "public_guard.py").exists():
@@ -221,7 +267,12 @@ def plan(root, python=None):
     if (root / "tools" / "check_site_addresses.py").exists():
         out.append(("site-addresses", [python, str(root / "tools" / "check_site_addresses.py")], None))
     if glob.glob(str(root / "tests" / "test_*.py")):
-        out.append(("py-tests", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
+        if shard:
+            mods = py_modules(root)
+            mine = shard_modules(mods, module_weights(root, mods), shard[1])[shard[0] - 1]
+            out.append(("py-tests", [python, "-c", SHARD_RUNNER, str(root / "tests"), *mine], "unittest"))
+        else:
+            out.append(("py-tests", [python, "-m", "unittest", "discover", "-v", "-s", str(root / "tests"), "-p", "test_*.py"], "unittest"))
     node_files = sorted(f for f in glob.glob(str(root / "tests" / "*.mjs")) if Path(f).name not in (PHONE_TESTS, SPEED_TESTS, WEBKIT_TESTS))
     if node_files:
         out.append(("node-tests", ["node", "--test", "--test-reporter=tap", "--test-concurrency=1", *node_files], "node"))
@@ -275,6 +326,7 @@ def main():
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent), help="checkout or worktree to test")
     ap.add_argument("--skip", action="append", default=[], choices=SUITES, help="suite to skip (repeatable)")
     ap.add_argument("--only", action="append", default=[], choices=SUITES, help="run only these suites (repeatable)")
+    ap.add_argument("--shard", metavar="K/N", help=f"run only the K-th of N balanced slices of py-tests (CI uses 1/{PY_SHARDS} .. {PY_SHARDS}/{PY_SHARDS}); the other suites are unaffected")
     ap.add_argument("--timeout", type=int, default=900, help="seconds per suite (default 900)")
     ap.add_argument("--python", help="interpreter for the Python suites (default <root>/.venv if present, else this one)")
     ap.add_argument("--no-preflight", action="store_true", help="do not refuse when required Python packages are missing")
@@ -333,7 +385,14 @@ def main():
         env["VERSFORMS_FONT_PYTHON"] = font_py
         notes.append(f"VERSFORMS_FONT_PYTHON unset and the default font venv is absent here; using {font_py} (has fontTools and brotli)")
 
-    selected = select_suites(plan(root, python), a.only, a.skip)
+    shard = None
+    if a.shard:
+        try:
+            shard = parse_shard(a.shard)
+        except ValueError as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 2
+    selected = select_suites(plan(root, python, shard), a.only, a.skip)
     results = []
     for name, cmd, counter in selected:
         code, out, secs = run(cmd, str(root), a.timeout, env)
