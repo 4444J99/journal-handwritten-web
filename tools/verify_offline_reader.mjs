@@ -66,6 +66,8 @@ try {
       // are built from data/j.json and the atlases, so a missing shell or data file shows up here.
       await page.evaluate(() => document.getElementById('b-side-book').click());
       await page.waitForFunction(() => document.querySelectorAll('#bstage [data-pid]').length > 0, null, { timeout: 30000 });
+      // Reader modules are imported asynchronously after 'ready'; let every request settle so a late failure is counted, not missed.
+      await page.waitForLoadState('networkidle', { timeout: 30000 });
       if (offlineFailed.length) throw new Error(`same-origin requests failed offline: ${[...new Set(offlineFailed)].join(', ')}`);
       console.log(`PASS offline reader ${viewport.name}`);
     } catch (error) { failures.push(`${viewport.name}: ${String(error.message || error).split('\n')[0]}`); }
