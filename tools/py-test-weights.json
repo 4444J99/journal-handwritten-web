@@ -58,6 +58,7 @@
  "test_key_sheet": 2,
  "test_lineage_doc": 1,
  "test_linguistic_packet": 1,
+ "test_lint": 9,
  "test_live_check_workflow": 1,
  "test_make_deposit": 1,
  "test_manifest_shards": 3,
