@@ -52,6 +52,15 @@ test('the stack-reading probe waits for the opening camera flight to settle and 
   assert.deepEqual(sleeps, [11, 11, 11]);
 });
 
+// Issue #583: a touch drag that begins while the browser is already scrolling gives a non-cancelable touchmove; calling
+// preventDefault on it makes Chrome log "Ignored attempt to cancel a touchmove event", which the verifier counts as a Log error.
+test('the canvas touchmove guard only cancels cancelable events', () => {
+  const site = readFileSync(join(here, '..', 'site', 'index.html'), 'utf8');
+  const line = site.split('\n').find(l => l.startsWith('document.addEventListener("touchmove"'));
+  assert.ok(line, 'touchmove guard not found');
+  assert.match(line, /e\.cancelable && \(e\.touches\.length > 1 \|\| e\.target === cv\)/);
+});
+
 function chromeBin() {
   if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
   if (existsSync('/opt/pw-browsers/chromium')) return '/opt/pw-browsers/chromium';

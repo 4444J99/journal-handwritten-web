@@ -7,6 +7,7 @@
 
 - Second CI run (head 5f146d4, still red): the position after the far wheels equals the drag's (615 px from the first lines), so no wheel event moved the poem at all; the earlier "first notch" reading was wrong and the still-camera wait did not help. The verifier now moves the pointer over the canvas before wheeling, counts the wheel events the page receives, and a failed verdict carries `wheel diagnostics` (events seen, element under the pointer, body classes).
 - Third CI run (head after the hover change): `stack-reading` passed on desktop-light, so the missing pointer position was the cause. `node-tests` then failed on a different cell: `mobile-light: 12 Log error(s)`. The verdict now names the first distinct Log errors (source, text, url), so the next run shows what they are.
+- Fourth CI run: the 12 Log errors on mobile-light were Chrome's "Ignored attempt to cancel a touchmove event with cancelable=false". `site/index.html` now calls `preventDefault` in its canvas touchmove guard only when `e.cancelable`; the behaviour is otherwise the same. Manifest shard regenerated. A source-shape test pins the guard.
 
 ## Author decisions
 None stated in this session.
