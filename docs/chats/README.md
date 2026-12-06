@@ -18,6 +18,8 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Chat record: py-test-weight-docs-links](2026-12-06-py-test-weight-docs-links.md) | Work in progress. |
+| 2026-12-06 | [Posting gap alert](2026-12-06-posting-gap-alert.md) | Issue #644: a read-only scheduled check maintains one `Posting gap` issue when the newest recorded facsimile post exceeds the committed three-day threshold. |
 | 2026-12-06 | [Review gate as a commit status](2026-12-06-review-gate-status.md) | Issue #622: `review_gate.py --status-json` and `review-gate.yml` set a `cross-vendor-review` commit status (success, pending, failure) on each pull request head. |
 | 2026-12-06 | [Phone viewports: settled menu count](2026-12-06-phone-viewports-menu-wait.md) | Issue #620: the 390 portrait menu check waits for a settled control count (`tools/settled_count.mjs`) and names the controls found when short. |
 | 2026-12-06 | [Daily facsimile run](2026-12-06-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
@@ -47,7 +49,7 @@ Conventions
 | 2026-12-06 | [Chat record: chat-record-review-fixes](2026-12-06-chat-record-review-fixes.md) | Complete. |
 | 2026-12-06 | [Chat-record scaffold and conflict resolver](2026-12-06-chat-record-conflict-tool.md) | Issue #646: scaffold creation, sorted README insertion, and lossless table-conflict resolution with real Git-conflict tests. |
 | 2026-12-06 | [Coordinates in the public build; main red on the changelog](2026-12-06-public-coordinates.md) | Issues #652, #216: PR #661 regenerated `CHANGELOG.md`; `build_public.py` ships `reader-coords.js` and marks versions whose published text differs from the stored line `noCoords`; no notes published. |
-| 2026-12-05 | [Yellow notebook and camera-roll intake](2026-12-05-yellow-notebook-intake.md) | 31 yellow-notebook pages mapped to the notebook C pages they rework (five new pieces); 2013 photographs matched as witnesses; a video dates `diary2` to 2013-05-27; lane backdrop options, none chosen. Structure only, no poem text. |
+| 2026-12-06 | [CI ffmpeg coverage and skipped-test budget](2026-12-06-ffmpeg-skip-budget.md) | Issue #647: Python shards install ffmpeg; one global budget lists all skips and fails when chargeable skips exceed the budget ceiling. |
 | 2026-12-05 | [Merged remote branch report](2026-12-05-merged-branch-report.md) | Issue #558: `tools/branches.py` reports merged remote branches through GitHub REST or local Git, includes PR number and age, emits JSON and operator commands, and deletes nothing. |
 | 2026-12-05 | [Daily facsimile run](2026-12-05-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-05 | [Edition dry-run refresh and option sheets](2026-12-05-options-refresh.md) | Afternoon lane run: Edition dry-run of p003 to p017 on the 12-05 export (author holds only, no tooling fault); `vf-0001` reel/audio sheet re-rendered with `media-options/3`; reel and audio pairings rendered; none chosen. |
@@ -57,6 +59,7 @@ Conventions
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
 | 2026-12-05 | [Suites runner baseline and diagnostics](2026-12-05-suites-runner-baseline.md) | Issue #551: `page-study` byte limits use the hosted-runner baseline; speed-budget passes, while the runner's `stack-reading` verifier failure remains unresolved. |
 | 2026-12-05 | [Press packet validation](2026-12-05-press-packet-validation.md) | Issue #589: validates empty, partial and complete press packets field by field, reports actionable text or JSON problems, and never supplies author wording. |
+| 2026-12-05 | [Yellow notebook and camera-roll intake](2026-12-05-yellow-notebook-intake.md) | 31 yellow-notebook pages mapped to the notebook C pages they rework (five new pieces); 2013 photographs matched as witnesses; a video dates `diary2` to 2013-05-27; lane backdrop options, none chosen. Structure only, no poem text. |
 | 2026-12-04 | [Daily facsimile run](2026-12-04-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-04 | [Scheduled external-link check](2026-12-04-external-links.md) | Issue #523: polite cached checks of documentation HTTPS sources, a serialized weekly workflow that maintains one labelled failure issue, and loopback-only coverage. |
 | 2026-12-04 | [release_day --json](2026-12-04-release-day-json.md) | Issue #521: `tools/release_day.py --json PATH` writes the run's summary as JSON (recorded, slated, held, failing, runway, git add list, exit code); schema, tests and operator page. |
@@ -77,6 +80,8 @@ Conventions
 | 2026-12-03 | [Scan size tiers in the publish validators](2026-12-03-scan-tier-validators.md) | Issue #491: #490's CodeRabbit findings were already fixed before merge; the last open Codex finding fixed: the static pre-render and the Worker `materialize` path accept `img/p480/` and `img/p800/`. |
 | 2026-12-03 | [Scheduled Studio export workflow](2026-12-03-studio-export-workflow.md) | Issue #497: `.github/workflows/studio-export.yml` (weekly D1 dump, export, backup, restore verification, private 7-day artifact; skips with a notice until the Cloudflare secrets exist), `docs/studio-export-schedule.md`, `tests/test_studio_export_workflow.py`. |
 | 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
+| 2026-12-03 | [Docs link checker and chat-record check](2026-12-03-docs-links-check.md) | Issue #499: `tools/docs_links.py` in `check.py`: relative links and anchors in README, CLAUDE.md and docs, plus each chat record's name, README row and four sections; exceptions in `tools/docs_links_allow.txt` with reasons; first-run breakages fixed. |
+| 2026-12-03 | [Fix the review findings on PR #510](2026-12-03-fix-pr-510-review.md) | Issue #511: docs link checker ignores indented code and HTML comments, checks images nested in links, disambiguates repeated slugs, reads tables without leading pipes and normalizes row destinations. |
 | 2026-12-02 | [PR #482: review rounds](2026-12-02-pr482-coderabbit-round.md) | Issues #471 and #486: CodeRabbit and Codex findings fixed with regression tests, including ask parsing/grouping, author-waiting negation, batch overlap, performance byte counts, independent strip-label checks, scan requirements and fallback, and Waiting focus. |
 | 2026-12-02 | [Codex review findings, part 5](2026-12-02-codex-review-findings-part-5.md) | Issue #471: audited the findings on merged PRs #374, #376, #380, #382, #383, #399, #404, #405, #406 and #418; retained later fixes and completed the remaining fixes with regression coverage. |
 | 2026-12-02 | [Copied-passage scan regions](2026-12-02-copied-passage-regions.md) | Issue #456: each source in the Studio quoted-page decision row has its existing scan-tier crop and `page-block-line` coordinate; missing geometry shows "no region"; quoted JSON carries the same line and box. No copied-passage line has geometry yet, so every row shows "no region" until line boxes exist. |
@@ -307,4 +312,3 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
-
