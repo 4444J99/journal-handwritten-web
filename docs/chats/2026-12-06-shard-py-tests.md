@@ -16,6 +16,12 @@ was red whatever the diff.
 - Measured per-module times on a 4-core machine (total about 570 s of module time, the largest module
   about 240 s); with six shards each carries roughly 100 to 240 s of that.
 
+- Follow-up after the merge of #594 (Codex P1): `py_modules` now follows `unittest discover`, so the
+  nested package `tests/e2e_witness` is in a shard; a test loads every shard by name and compares the
+  test ids with `unittest discover`.
+- `tests/test_check_manifest.py`: the merge-marker test failed on main (its scratch repository lacked
+  `tools/plan_sync.py`); the py-tests timeout had hidden it. Fixed.
+
 ## Author decisions
 
 None stated in this session.
