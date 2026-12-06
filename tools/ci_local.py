@@ -221,8 +221,19 @@ SHARD_RUNNER = ("import sys, unittest; sys.path.insert(0, sys.argv[1]); "
 
 
 def py_modules(root):
-    """Module names of every tests/test_*.py file, sorted."""
-    return sorted(Path(f).stem for f in glob.glob(str(root / "tests" / "test_*.py")))
+    """Dotted names (relative to tests/) of every test_*.py that `unittest discover -s tests` finds:
+    tests/test_x.py is `test_x`, and a file inside a package (a folder with __init__.py, at any depth,
+    such as tests/e2e_witness/) is `e2e_witness.test_e2e_witness`. Sorted."""
+    base = root / "tests"
+    found = []
+    for dirpath, dirs, files in os.walk(base):
+        here = Path(dirpath)
+        if here != base and not (here / "__init__.py").exists():
+            dirs[:] = []  # discover does not descend into a folder that is not a package
+            continue
+        rel = here.relative_to(base).parts
+        found += [".".join(rel + (Path(f).stem,)) for f in files if re.fullmatch(r"test_.*\.py", f)]
+    return sorted(found)
 
 
 def module_weights(root, modules):
@@ -266,7 +277,7 @@ def plan(root, python=None, shard=None):
         out.append(("public-guard", [python, str(root / "tools" / "public_guard.py"), "--root", str(root)], None))
     if (root / "tools" / "check_site_addresses.py").exists():
         out.append(("site-addresses", [python, str(root / "tools" / "check_site_addresses.py")], None))
-    if glob.glob(str(root / "tests" / "test_*.py")):
+    if py_modules(root):
         if shard:
             mods = py_modules(root)
             mine = shard_modules(mods, module_weights(root, mods), shard[1])[shard[0] - 1]
