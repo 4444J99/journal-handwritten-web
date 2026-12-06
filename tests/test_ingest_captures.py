@@ -164,10 +164,6 @@ class IngestTest(unittest.TestCase):
         self.assertFalse(schema["additionalProperties"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ReviewFixesTest(unittest.TestCase):
     def entries(self, items):
         d = Path(tempfile.mkdtemp())
@@ -255,3 +251,40 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertTrue(I.validate_record(dict(rec, uncertainties=["made-up"])))
         schema = json.loads((ROOT / "docs/schemas/capture-v1.schema.json").read_text())
         self.assertEqual(set(schema["properties"]["uncertainties"]["items"]["enum"]), set(I.UNCERTAINTIES))
+
+    def test_truncated_jpeg_is_flagged_unreadable(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        make_jpeg(d / "t.jpg", "red", size=(256, 256))
+        raw = (d / "t.jpg").read_bytes()
+        (d / "t.jpg").write_bytes(raw[:len(raw) // 2])
+        rec = next(iter(I.build_records(I.entries_from_folder(d, {}))[0].values()))
+        self.assertIn("image-unreadable", rec["uncertainties"])
+
+    def test_export_entry_without_page_uses_file_stem_and_null_means_unbound(self):
+        ents = self.entries([{"file": "diary1.jpg", "sha256": "4" * 64},
+                             {"file": "x.jpg", "page": None, "sha256": "5" * 64}])
+        self.assertEqual([e["page"] for e in ents], ["diary1", None])
+
+    def test_null_exif_values_fill_from_either_order(self):
+        a = {"file": "a", "page": "p", "sha256": self.SHA, "exif": {"Model": None}}
+        b = {"file": "b", "page": "p", "sha256": self.SHA, "exif": {"Model": "M"}}
+        one = I.build_records(self.entries([a, b]))[0]
+        two = I.build_records(self.entries([b, a]))[0]
+        self.assertEqual(one, two)
+        self.assertEqual(next(iter(one.values()))["device"], {"Model": "M"})
+
+    def test_empty_page_set_still_checks_and_empty_inventory_stops_the_run(self):
+        item = {"file": "a", "page": "nope", "sha256": self.SHA}
+        with self.assertRaises(I.IngestError):
+            I.build_records(self.entries([item]), set())
+        orig = I.known_pages
+        I.known_pages = lambda root=I.ROOT: set()
+        self.addCleanup(setattr, I, "known_pages", orig)
+        code, _, err = run("--export", str(FIXTURE), "--out", str(Path(tempfile.mkdtemp())))
+        self.assertEqual(code, 2)
+        self.assertIn("--any-page", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

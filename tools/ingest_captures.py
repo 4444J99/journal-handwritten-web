@@ -244,6 +244,7 @@ def read_image(path):
     exif, width, height, gps, readable = {}, None, None, False, False
     try:
         with Image.open(path) as img:
+            img.load()  # decode pixels: a truncated or corrupt stream raises here
             width, height = img.size
             readable = True
             raw = img.getexif()
@@ -282,6 +283,12 @@ def entries_from_folder(folder, pages_map):
     return out
 
 
+def export_stem(name):
+    """Default page id for an export entry without a 'page' key: the file stem. An explicit
+    "page": null requests an unbound record."""
+    return Path(name).stem if isinstance(name, str) and name.strip() else None
+
+
 def entries_from_export(path):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     items = data.get("captures") if isinstance(data, dict) else None
@@ -298,7 +305,8 @@ def entries_from_export(path):
             raise IngestError("capture %d: sha256 must be 64 hex digits" % i)
         city = item.get("city")
         out.append({"label": item.get("file") or "capture %d" % i, "fingerprint": sha,
-                    "bytes": item.get("bytes", 0), "page": item.get("page"),
+                    "bytes": item.get("bytes", 0),
+                    "page": item["page"] if "page" in item else export_stem(item.get("file")),
                     "width": item.get("width"), "height": item.get("height"),
                     "exif": item.get("exif") if isinstance(item.get("exif"), dict) else {},
                     "city": city.strip() if isinstance(city, str) and city.strip() else None,
@@ -315,11 +323,13 @@ def merge_entries(label, a, b):
         elif b.get(key) not in (None, 0, out[key]):
             raise IngestError("%s: conflicting %s for the same file content (%r, %r)"
                               % (label, key, out[key], b[key]))
-    exif = dict(a["exif"])
+    exif = {k: v for k, v in a["exif"].items() if clean_scalar(v) is not None}
     for key, value in b["exif"].items():
+        if clean_scalar(value) is None:
+            continue
         if key not in exif:
             exif[key] = value
-        elif clean_scalar(exif[key]) != clean_scalar(value) and clean_scalar(value) is not None:
+        elif clean_scalar(exif[key]) != clean_scalar(value):
             raise IngestError("%s: conflicting EXIF %s for the same file content" % (label, key))
     out["exif"] = exif
     out["gps"] = a["gps"] or b["gps"]
@@ -332,7 +342,7 @@ def build_records(entries, pages=None):
     merged, notes = {}, []
     for e in entries:
         page = e["page"]
-        if pages and page is not None and page not in pages:
+        if pages is not None and page is not None and page not in pages:
             raise IngestError("%s: unknown page id %r" % (e["label"], page))
         key = e["fingerprint"]
         if key in merged:
@@ -411,7 +421,10 @@ def main(argv=None):
             raise IngestError("give exactly one of --folder or --export")
         entries = (entries_from_folder(a.folder, load_pages_map(a.pages_map)) if a.folder
                    else entries_from_export(a.export))
-        records, notes = build_records(entries, None if a.any_page else known_pages())
+        pages = None if a.any_page else known_pages()
+        if pages is not None and not pages:
+            raise IngestError("no page ids in %s to check against; pass --any-page to skip the check" % INVENTORY)
+        records, notes = build_records(entries, pages)
         status = apply(records, Path(a.out), a.force) if a.write else plan(records, Path(a.out))
     except (IngestError, OSError, ValueError) as exc:
         print("ingest_captures: %s" % exc, file=sys.stderr)

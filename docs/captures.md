@@ -19,7 +19,7 @@ python3 tools/ingest_captures.py validate
   `{"captures": [{"file", "page", "sha256", "bytes", "width", "height", "exif": {...}, "city"}]}`.
   `tests/fixtures/captures/export.json` is a synthetic example.
 - The page id is the file stem unless `--pages-map` (file name to page id) or the export's `page` says
-  otherwise. Page ids are checked against `source/scan-inventory.json`; `--any-page` skips that check.
+  otherwise (an export entry without a `page` key uses its `file` stem; `"page": null` makes it unbound). Page ids are checked against `source/scan-inventory.json`; `--any-page` skips that check.
 - Dry run unless `--write`. Image bytes are read to fingerprint them and read their EXIF; they are never
   modified, copied or stored.
 - Idempotent: a record identical to the one on disk is left alone. A record that differs is refused unless
