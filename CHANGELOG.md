@@ -140,6 +140,7 @@
 
 ### Docs
 
+- 2026-12-06 changelog workflow: a refused pull request leaves a warning and the branch, not a red run (#640) (#648)
 - 2026-12-06 README: correct hosting and wired-repository claims against docs/ecosystem.md; add consistency test (#625) (#637)
 - 2026-12-06 docs(chats): daily facsimile run 2026-12-06 (release_day --record) (#627)
 - 2026-12-06 docs(chats): record workforce landing of PR #601 (issue #607) (#613)
@@ -171,6 +172,10 @@
 
 ### Tests and gate
 
+- 2026-12-06 Add the new test modules to the py-tests weights (main red after #650, #651) (#653)
+- 2026-12-06 Weight budget: size_budget.py, baseline and gate check (#651)
+- 2026-12-06 Static lint in the gate: tools/lint.py (#641) (#649)
+- 2026-12-06 py-test-weights: measure and check the py-tests shard weights (#626) (#639)
 - 2026-12-06 Review gate as a commit status: cross-vendor-review (#622) (#630)
 - 2026-12-06 review_gate: code fences, title markers, Codex summary fixture (#603) (#616)
 - 2026-12-06 Implement review gate tool (#597)
@@ -210,6 +215,7 @@
 
 ### Other
 
+- 2026-12-06 Scheduled public audit: daily workflow, --json output, one-issue helper (#642) (#650)
 - 2026-12-06 tools/ingest_captures.py: capture metadata records bound to page ids (#624) (#635)
 - 2026-12-06 Remove temporary browser profiles with retries through one shared helper (#619) (#632)
 - 2026-12-06 suites: run on main and daily, report a red main as one issue (#621) (#629)
