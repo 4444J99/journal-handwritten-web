@@ -29,7 +29,7 @@ tests, so output does not depend on the network or wall clock.
 `.github/workflows/review-gate.yml` runs `python3 tools/review_gate.py --fetch N --status-json` on
 `pull_request_target` events (opened, synchronize, reopened, ready for review, converted to draft,
 labeled, unlabeled, edited), on issue comments on pull requests, and every 15 minutes for all open pull
-requests (so a CodeRabbit approval is picked up), and sets a commit status named `cross-vendor-review` on the head commit,
+requests (so a CodeRabbit approval is picked up; all runs share one queue and a status is posted only when the verdict changed), and sets a commit status named `cross-vendor-review` on the head commit,
 so the owner's rule that agents check each other is visible on every pull request. Every trigger runs the workflow file and the tool from the default branch and checks out
 no pull request code, so a pull request cannot edit the gate that judges it, and fork pull requests get a status too. Its permissions are contents read, pull requests read
 and statuses write; it never approves or merges.

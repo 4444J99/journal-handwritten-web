@@ -22,8 +22,9 @@ permissions:
   statuses: write
 
 concurrency:
-  group: review-gate-${{ github.event.pull_request.number || github.event.issue.number || 'all' }}
-  cancel-in-progress: true
+  # One queue for every trigger: a sweep and a pull request event never publish for the same head at once.
+  group: review-gate
+  cancel-in-progress: false
 
 jobs:
   status:
@@ -40,13 +41,17 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
           if [ -n "$PR_NUMBER" ]; then numbers="$PR_NUMBER"
-          else numbers=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].number'); fi
+          else numbers=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --paginate --jq '.[].number'); fi
           for n in $numbers; do
             python3 tools/review_gate.py --fetch "$n" --status-json > review-status.json
             cat review-status.json
             sha=$(python3 -c 'import json; print(json.load(open("review-status.json"))["sha"])')
             state=$(python3 -c 'import json; print(json.load(open("review-status.json"))["state"])')
             description=$(python3 -c 'import json; print(json.load(open("review-status.json"))["description"])')
+            # GitHub keeps at most 1000 statuses per sha and context: post only when the verdict changed.
+            current=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/statuses?per_page=100" \
+              --jq '[.[] | select(.context == "cross-vendor-review")][0] | "\(.state)|\(.description)"')
+            if [ "$current" = "$state|$description" ]; then echo "unchanged for $sha"; continue; fi
             gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
               -f state="$state" -f context=cross-vendor-review -f description="$description"
           done

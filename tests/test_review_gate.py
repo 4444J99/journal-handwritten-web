@@ -258,6 +258,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
         self.assertIn("--status-json", text)
         self.assertIn("context=cross-vendor-review", text)
+        self.assertEqual(self.wf["concurrency"], {"group": "review-gate", "cancel-in-progress": False})
+        self.assertIn("--paginate", text)
+        self.assertIn('echo "unchanged for $sha"', text)
         self.assertNotRegex(text, r"(?i)merge_method|/merge|pulls/\S+/reviews\s+-X POST|event=APPROVE")
         for use in __import__("re").findall(r"(?m)^\s*-?\s*uses:\s*(\S+)", text):
             self.assertRegex(use, r"@(v\d+|[0-9a-f]{40})$")
