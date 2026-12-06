@@ -19,6 +19,7 @@
  "test_card_fields": 1,
  "test_card_uniformity": 20,
  "test_changelog": 2,
+ "test_chat_record": 1,
  "test_check_cli": 38,
  "test_check_manifest": 3,
  "test_check_site_addresses": 1,
