@@ -18,7 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-06 | [Offline reader verification](2026-12-06-offline-reader-verification.md) | Issue #645: Chromium proves the controlled reader reloads offline at desktop and 390 px; activation cleanup and missing-index mutation are covered. |
+| 2026-12-06 | [Offline reader verification](2026-12-06-offline-reader-verification.md) | Issue #645: offline reload, public-build-safe optional caching, root fallback, cache refresh and browser mutations are covered; the font regression assertion follows the optional precache. |
 | 2026-12-06 | [Review gate as a commit status](2026-12-06-review-gate-status.md) | Issue #622: `review_gate.py --status-json` and `review-gate.yml` set a `cross-vendor-review` commit status (success, pending, failure) on each pull request head. |
 | 2026-12-06 | [Phone viewports: settled menu count](2026-12-06-phone-viewports-menu-wait.md) | Issue #620: the 390 portrait menu check waits for a settled control count (`tools/settled_count.mjs`) and names the controls found when short. |
 | 2026-12-06 | [Daily facsimile run](2026-12-06-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
