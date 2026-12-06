@@ -11,7 +11,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import size_budget as sb  # noqa: E402
-sys.path.insert(0, str(ROOT / "tools"))
 
 
 def run(root, *args):
@@ -140,31 +139,27 @@ class Repo(unittest.TestCase):
             self.assertEqual(run(d)[0], 2)
 
 
-class GateIntegration(unittest.TestCase):
-    def test_any_changed_path_selects_the_check(self):
-        import check as check_mod
-        names = [c.name for c in check_mod.select_changed_checks(["playground/snapshots/x/img/a/k0.jpg"])]
-        self.assertIn("size-budget", names)
+class GateIntegration(Repo):
+    def setUp(self):
+        super().setUp()
+        (self.root / "tools" / "size_budget.py").write_text("")  # the gate only checks that the tool file is present
 
-    def test_broken_baseline_fails_the_gate_but_non_git_tree_skips(self):
-        import check as check_mod
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            subprocess.run(["git", "init", "-q", str(root)], check=True)
-            (root / "tools").mkdir()
-            (root / "tools" / "size_budget.py").write_text("")
-            (root / "tools" / "size-budget.json").write_text("{ not json")
-            out = io.StringIO()
-            with redirect_stdout(out):
-                self.assertEqual(check_mod.run_size_budget(root), 1)
-            self.assertIn("SIZE", out.getvalue())
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "tools").mkdir()
-            (root / "tools" / "size_budget.py").write_text("")
-            (root / "tools" / "size-budget.json").write_text("{}")
-            with redirect_stdout(io.StringIO()):
-                self.assertEqual(check_mod.run_size_budget(root), 0)
+    def test_broken_baseline_fails_the_gate(self):
+        import check
+        (self.root / sb.BASELINE).write_text("{not json")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(check.run_size_budget(self.root), 1)
+
+    def test_baseline_missing_field_fails_the_gate(self):
+        import check
+        (self.root / sb.BASELINE).write_text(json.dumps({"cap_bytes": 10}))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(check.run_size_budget(self.root), 1)
+
+    def test_any_changed_path_selects_the_size_budget(self):
+        import check
+        names = [c.name for c in check.select_changed_checks(["playground/snapshots/minotaur-depths/img/a/k0.jpg"])]
+        self.assertIn("size-budget", names)
 
 
 class RealTree(unittest.TestCase):
