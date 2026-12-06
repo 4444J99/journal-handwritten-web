@@ -18,7 +18,9 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-05 | [Merged remote branch report](2026-12-05-merged-branch-report.md) | Issue #558: `tools/branches.py` reports merged remote branches through GitHub REST or local Git, includes PR number and age, emits JSON and operator commands, and deletes nothing. |
 | 2026-12-05 | [Daily facsimile run](2026-12-05-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
+| 2026-12-05 | [Edition dry-run refresh and option sheets](2026-12-05-options-refresh.md) | Afternoon lane run: Edition dry-run of p003 to p017 on the 12-05 export (author holds only, no tooling fault); `vf-0001` reel/audio sheet re-rendered with `media-options/3`; reel and audio pairings rendered; none chosen. |
 | 2026-12-04 | [Daily facsimile run](2026-12-04-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-04 | [Scheduled external-link check](2026-12-04-external-links.md) | Issue #523: polite cached checks of documentation HTTPS sources, a serialized weekly workflow that maintains one labelled failure issue, and loopback-only coverage. |
 | 2026-12-04 | [release_day --json](2026-12-04-release-day-json.md) | Issue #521: `tools/release_day.py --json PATH` writes the run's summary as JSON (recorded, slated, held, failing, runway, git add list, exit code); schema, tests and operator page. |
@@ -274,6 +276,7 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 | 2026-12-04 | [Tests that survive Dependabot](2026-12-04-test-action-pins.md) | Issue #553: action-version assertions in tests/ match any pinned major tag; a fixture test proves it. |
 | 2026-12-05 | [WebKit pass of the reader](2026-12-05-webkit-pass.md) | Issue #555: `tools/verify_webkit.mjs` and an optional `webkit` suite run the phone checks in Playwright WebKit; 12 of 12 clean, no difference from Chromium; not a replacement for the author's iPhone. |
 | 2026-12-05 | [Posting record integrity](2026-12-05-posted-record-integrity.md) | Issue #557: `posted.json` is parsed strictly and validated before and after every daily run (corrupt file, duplicate key or change, out-of-order change, page not in the notebook order, day after today); schema in `docs/schemas/posted-v1.schema.json`. |
+| 2026-12-05 | [Stack-reading settle reporting](2026-12-05-stack-reading-settle.md) | Issue #579: the verifier's stack-reading probe behaviorally tests its settle polling and reports camera-flight timeouts in the failed verdict. |
 | 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
 | 2026-12-05 | [Yellow notebook and camera-roll intake](2026-12-05-yellow-notebook-intake.md) | 31 yellow-notebook pages mapped to the notebook C pages they rework (five new pieces); 2013 photographs matched as witnesses; a video dates `diary2` to 2013-05-27; lane backdrop options, none chosen. Structure only, no poem text. |

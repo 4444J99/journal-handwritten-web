@@ -137,6 +137,7 @@
 
 ### Docs
 
+- 2026-12-05 Session record 2026-12-05: Edition dry-run refresh, vf-0001 option sheets and pairings re-rendered (#572)
 - 2026-12-04 changelog: regenerate, add --lag, make a stale changelog fail ci_local (#552) (#562)
 - 2026-12-04 [workforce] Docs-paths check (#522): docs stay true to the repository (#535)
 - 2026-12-03 tools: generated index docs/tools.md, checked for staleness (#500) (#512)
@@ -163,6 +164,7 @@
 
 ### Tests and gate
 
+- 2026-12-05 Add tests for stack-reading probe and timeout (#582)
 - 2026-12-04 tests: match pinned action major tags instead of literal versions (#553) (#563)
 - 2026-12-04 suites: speed-budget runner baseline, CI diagnostics for the v4 verifier (#551) (#561)
 - 2026-12-04 live check: let Chromium's sandbox start on ubuntu-24.04 (#559) (#560)
@@ -192,6 +194,7 @@
 
 ### Other
 
+- 2026-12-05 Add branch deletion report tool (#574)
 - 2026-12-05 Sync plan documentation files (#569)
 - 2026-12-04 Bump the workflow-actions group with 9 updates (#548)
 - 2026-12-04 Add Dependabot for workflows and tools (#532)
