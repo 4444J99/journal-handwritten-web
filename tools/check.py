@@ -634,6 +634,9 @@ def run_size_tier(root: Path) -> int:
 
 
 def run_lint(root: Path) -> int:
+    if not (root / "tools" / "lint.py").is_file():
+        print("lint: tools/lint.py absent, skipped")  # a synthetic tree (a test fixture) without the tool
+        return 0
     _ensure_tools_path(root)
     import lint  # static lint of the repository's own Python and JavaScript (#641); exceptions in tools/lint_allow.txt
     lines, notes = lint.run(root)

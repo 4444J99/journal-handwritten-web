@@ -143,5 +143,15 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("lint", [ln.split()[0] for ln in out.splitlines() if ln.strip()])
 
 
+class GateSkipTests(RepoFixture):
+    def test_check_py_skips_lint_in_a_tree_without_the_tool(self):
+        import subprocess
+        (self.root / "tools").joinpath("check.py").write_text((ROOT / "tools" / "check.py").read_text(encoding="utf-8"), encoding="utf-8")
+        out = subprocess.run([sys.executable, str(self.root / "tools" / "check.py"), "--only", "lint"],
+                             capture_output=True, text=True, cwd=self.root)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("lint: tools/lint.py absent, skipped", out.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
