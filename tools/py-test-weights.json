@@ -32,6 +32,7 @@
  "test_date_range": 1,
  "test_deposit": 1,
  "test_discourse": 1,
+ "test_docs_links": 1,
  "test_docs_paths": 8,
  "test_ecosystem_doc": 1,
  "test_edition_queue_report": 1,
