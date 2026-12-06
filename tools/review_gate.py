@@ -33,7 +33,7 @@ AUTHORS = {"codex": {"chatgpt-codex-connector[bot]", "chatgpt-codex-connector"},
 # A title marks the pull request only as a prefix (WIP: ..., [diagnostic] ...) or in brackets.
 # A bare leading word ("Diagnostic page for X") is not a marker; it needs a colon or dash, or brackets.
 TITLE_MARK_RE = re.compile(r"^\s*(do-not-merge|diagnostic|wip)\s*[:\-–—]|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
-FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
 
 
