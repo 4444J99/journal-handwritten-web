@@ -28,6 +28,7 @@ None stated in this session.
 
 ## Status
 
-Speed budget has a measured hosted-runner baseline and its runner test passed. Node-tests remains unresolved pending
-a hosted run of the failure-only stack-reading retry. The changelog was regenerated from the pre-PR main commit so it
+Speed budget has a measured hosted-runner baseline and its runner test passed. Node-tests remains unresolved: the hosted run of
+the failure-only stack-reading retry failed with the same stack-reading error, so the retry did not fix it. The PR now
+uses `Refs #551` and the node-tests failure is tracked in a separate issue. The changelog was regenerated from the pre-PR main commit so it
 does not list this unmerged branch. No presentation text was touched.

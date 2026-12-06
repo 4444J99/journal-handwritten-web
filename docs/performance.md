@@ -309,5 +309,7 @@ in that workflow, although the job was red because the changelog check was stale
 
 The verifier now repeats the complete stack-reading interaction once when the first attempt fails. The desktop-light
 cell is the browser's cold cell; this preserves a warm attempt while still failing a persistent interaction defect,
-and reports both observations when the retry also fails. A regression test requires the failure-only retry. Hosted
-confirmation remains pending, so the runner failure is not recorded as resolved.
+and reports both observations when the retry also fails. A regression test requires the failure-only retry. The hosted run on
+the retry head (node-tests job 145865523347) failed with the same `desktop-light: interaction check(s) failed:
+stack-reading`, so the retry did not fix it and the failure is not cold-start only. It is tracked in its own issue; this
+change covers the speed-budget baseline and the diagnostics only.
