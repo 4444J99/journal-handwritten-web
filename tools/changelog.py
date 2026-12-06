@@ -108,7 +108,9 @@ def branch_point(root, ref):
     """The commit a branch was cut from: where the work under test meets `ref`.
 
     A pull-request checkout is a merge commit (main's tip plus the branch), so the branch side is its
-    second parent; otherwise HEAD itself. When HEAD is `ref` (a run on main) the answer is `ref`."""
+    second parent, but only when its first parent is already part of `ref` (that is what a pull-request
+    checkout looks like). An ordinary merge on a feature branch, whose first parent is the branch's own
+    work, is judged from HEAD. When HEAD is `ref` (a run on main) the answer is `ref`."""
     rc, head, _ = git(root, "rev-parse", "--verify", "-q", "HEAD^{commit}")
     rc2, tip, _ = git(root, "rev-parse", "--verify", "-q", ref + "^{commit}")
     if rc or rc2:
@@ -116,7 +118,8 @@ def branch_point(root, ref):
     if head.strip() == tip.strip():
         return ref
     side = "HEAD"
-    if git(root, "rev-parse", "--verify", "-q", "HEAD^2^{commit}")[0] == 0:
+    if (git(root, "rev-parse", "--verify", "-q", "HEAD^2^{commit}")[0] == 0
+            and git(root, "merge-base", "--is-ancestor", "HEAD^1", ref)[0] == 0):
         side = "HEAD^2"
     rc, out, _ = git(root, "merge-base", ref, side)
     return out.strip() if rc == 0 and out.strip() else ref

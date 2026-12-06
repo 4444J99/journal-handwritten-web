@@ -190,6 +190,23 @@ class ChangelogTest(unittest.TestCase):
         with Quiet():
             self.assertEqual(self.repo.run("--check", "--lag", "1", "--merge-base"), 0)
 
+    def test_an_ordinary_merge_on_a_branch_is_judged_from_head_not_the_merged_branch(self):
+        self.repo.git("checkout", "-q", "-b", "helper")
+        (self.repo.path / "h.txt").write_text("helper")
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "helper work")
+        self.repo.git("checkout", "-q", "main")
+        for n in range(1, 4):
+            self.repo.merge_pr(n, f"feat-{n}", f"Piece {n} (#{n})", f"2026-12-0{n}T10:00:00-05:00")
+        self.repo.git("checkout", "-q", "-b", "work")
+        (self.repo.path / "w.txt").write_text("work")
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "branch work")
+        self.repo.git("merge", "-q", "--no-ff", "helper", "-m", "Merge helper into work")
+        with Quiet():
+            self.assertEqual(self.repo.run("--check", "--lag", "1"), 1)
+            self.assertEqual(self.repo.run("--check", "--lag", "1", "--merge-base"), 1)
+
     def test_merge_base_still_fails_a_branch_that_misses_a_subject_from_before_it_was_cut(self):
         self.repo.merge_pr(1, "feat-one", "First piece (#1)", "2026-12-01T10:00:00-05:00")
         self.repo.git("checkout", "-q", "-b", "work")
