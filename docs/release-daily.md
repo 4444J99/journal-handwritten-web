@@ -277,6 +277,22 @@ day or threshold, or no `--db`: without the export the lighter gate cannot pass)
 prints the same count as step 6 and as the `runway` line of its summary, at the default threshold.
 Tests: `tests/test_queue_runway.py`.
 
+### Daily runway alert
+
+`.github/workflows/queue-runway.yml` runs the report every day at 10:37 UTC with a two-page daily
+pace and the default five-day warning threshold. GitHub runners cannot read the private, current
+Studio database or the operator's `POSTS` folder. The workflow therefore assesses the newest
+Studio export committed in this repository (`exports/studio-db-delta-2026-11-14`) together with
+the committed posting record. This is a committed-state alert, not a claim about uncommitted
+Studio changes.
+
+When the result is LOW, the workflow opens or updates the single issue `Posting runway low`; its
+body contains only counts, days, ids, pages and gate reasons. An OK result closes that issue. If
+the committed export is missing or cannot be read, the same issue reports `cannot assess` and the
+workflow succeeds, so the loss of assessment is visible without presenting a failed calculation
+as a low runway. A later OK assessment closes it. Tests cover LOW, OK and cannot-assess fixtures in
+`tests/test_queue_runway_workflow.py`.
+
 ## Holding or skipping a page
 
 There is no hold list or skip flag in the tool. A page leaves the queue only by one of the

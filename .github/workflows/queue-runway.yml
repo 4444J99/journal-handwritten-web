@@ -1,0 +1,53 @@
+name: queue-runway
+# The committed export is the last public-safe gate input available to a GitHub runner.
+# A missing or unusable export is reported as cannot-assess rather than failing silently.
+on:
+  schedule:
+    - cron: "37 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  assess:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Assess the committed queue state
+        id: assess
+        run: |
+          set +e
+          python3 tools/queue_runway.py --db exports/studio-db-delta-2026-11-14 \
+            --per-day 2 --warn-days 5 --json > "$RUNNER_TEMP/runway.json"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+            printf '%s\n' '{"status":"cannot-assess","reason":"committed Studio export unavailable or runway assessment failed"}' > "$RUNNER_TEMP/runway.json"
+          fi
+          python3 tools/queue_runway_alert.py "$RUNNER_TEMP/runway.json" \
+            --github-output "$GITHUB_OUTPUT" --body "$RUNNER_TEMP/issue-body.md"
+      - name: Open, update or close the runway issue
+        env:
+          STATE: ${{ steps.assess.outputs.state }}
+        run: |
+          title="Posting runway low"
+          number="$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f per_page=100 --paginate \
+            --jq "[.[] | select(.pull_request | not) | select(.title == \"$title\")][0].number // empty" | head -n 1)"
+          if [ "$STATE" = OK ]; then
+            if [ -n "$number" ]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="Posting runway recovered." >/dev/null
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f state=closed >/dev/null
+            fi
+          elif [ -n "$number" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -F body=@"$RUNNER_TEMP/issue-body.md" >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@"$RUNNER_TEMP/issue-body.md" >/dev/null
+          fi
