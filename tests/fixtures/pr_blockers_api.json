@@ -210,5 +210,28 @@
  },
  "repos/acme/example/commits/ccc/status?per_page=100&page=1": {
   "statuses": []
- }
+ },
+ "repos/acme/example/pulls/9/reviews?per_page=100&page=1": [
+  {
+   "id": 71,
+   "user": {
+    "login": "coderabbitai[bot]"
+   },
+   "commit_id": "bbb",
+   "submitted_at": "2026-12-06T10:00:00Z",
+   "state": "COMMENTED"
+  }
+ ],
+ "repos/acme/example/pulls/3/reviews?per_page=100&page=1": [
+  {
+   "id": 70,
+   "user": {
+    "login": "coderabbitai[bot]"
+   },
+   "commit_id": "aaa",
+   "submitted_at": "2026-12-06T10:00:00Z",
+   "state": "APPROVED"
+  }
+ ],
+ "repos/acme/example/pulls/11/reviews?per_page=100&page=1": []
 }

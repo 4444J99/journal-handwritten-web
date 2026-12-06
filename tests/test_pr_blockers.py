@@ -25,6 +25,9 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertIn("Merge state: `dirty`", report)
         self.assertIn("Review gate: satisfied — Claude review state on the current head is clear", report)
         self.assertIn("Review gate: blocked — no Codex review state for the current head", report)
+        self.assertIn("CodeRabbit: satisfied — CodeRabbit approved the current head", report)
+        self.assertIn("CodeRabbit: pending — CodeRabbit has not approved the current head", report)
+        self.assertIn("CodeRabbit: missing — no CodeRabbit review for the current head", report)
         self.assertIn("Review gate: blocked — Codex review of the current head has unresolved findings", report)
         self.assertIn("Draft/WIP: draft, WIP", report)
         self.assertIn("Pending checks: `build`", report)
@@ -69,6 +72,14 @@ class PullRequestBlockers(unittest.TestCase):
 
     def test_state_from_wrong_account_or_stale_head_does_not_count(self):
         self.assertEqual(self.gate(9), (False, "no Codex review state for the current head"))
+
+    def test_state_order_uses_creation_time_not_edit_time(self):
+        body = '<!-- claude-review-state:v1 {"commit_sha":"aaa","has_unresolved_findings":%s} -->'
+        comments = [{"id": 1, "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-06T00:00:00Z",
+                     "user": {"login": "acme"}, "body": body % "false"},
+                    {"id": 2, "created_at": "2026-12-02T00:00:00Z", "updated_at": "2026-12-02T00:00:00Z",
+                     "user": {"login": "acme"}, "body": body % "true"}]
+        self.assertFalse(self.gate(3, comments)[0])
 
     def test_comments_are_paged(self):
         calls = []

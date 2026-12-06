@@ -93,7 +93,7 @@ def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> 
                 continue
             sha = payload.get("commit_sha") or (payload.get("code_review") or {}).get("commit_sha")
             if sha == head:
-                found.append({"at": comment.get("updated_at") or comment.get("created_at") or "",
+                found.append({"at": comment.get("created_at") or "",
                               "id": comment.get("id", 0), "payload": payload})
     return sorted(found, key=lambda x: (x["at"], x["id"]))
 
@@ -127,6 +127,22 @@ def review_gate(pr: dict, comments: list[dict], owner: str = "") -> tuple[bool, 
         return False, f"{name} review of the current head has unresolved findings"
 
 
+CODERABBIT_ACCOUNTS = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
+
+
+def coderabbit_status(reviews: list[dict], head: str) -> tuple[str, str]:
+    """Describe CodeRabbit's latest REST review of this head; separate from the review gate."""
+    matching = [r for r in reviews if (r.get("user") or {}).get("login", "").lower() in CODERABBIT_ACCOUNTS
+                and r.get("commit_id") == head]
+    if not matching:
+        return "missing", "no CodeRabbit review for the current head"
+    latest = sorted(matching, key=lambda r: (r.get("submitted_at") or r.get("created_at") or "",
+                                              r.get("id", 0)))[-1]
+    if str(latest.get("state") or "").upper() == "APPROVED":
+        return "satisfied", "CodeRabbit approved the current head"
+    return "pending", "CodeRabbit has not approved the current head"
+
+
 def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
     pulls = client.pages(f"repos/{repo}/pulls?state=open")
     rows = []
@@ -136,6 +152,7 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
         sha = pr["head"]["sha"]
         checks = client.object_pages(f"repos/{repo}/commits/{sha}/check-runs", "check_runs")
         comments = client.pages(f"repos/{repo}/issues/{number}/comments")
+        reviews = client.pages(f"repos/{repo}/pulls/{number}/reviews")
         commit = client.get(f"repos/{repo}/commits/{sha}")
         statuses = client.object_pages(f"repos/{repo}/commits/{sha}/status", "statuses")
         latest_status: dict[str, str] = {}
@@ -147,6 +164,7 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
         pending = sorted({c["name"] for c in checks if c.get("status") != "completed"}
                          | {k for k, v in latest_status.items() if v == "pending"})
         gate, gate_detail = review_gate(pr, comments, repo.split('/')[0])
+        rabbit, rabbit_detail = coderabbit_status(reviews, sha)
         labels = [x["name"] for x in pr.get("labels", [])]
         wip = bool(re.search(r"(?:^|\W)wip(?:\W|$)", pr["title"], re.I) or
                    any(x.lower() in {"wip", "do-not-merge", "do not merge", "diagnostic"} for x in labels) or
@@ -157,6 +175,7 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
                      "merge_state": pr.get("mergeable_state") or "unknown",
                      "failing_checks": failing, "pending_checks": pending,
                      "review_gate": gate, "review_detail": gate_detail,
+                     "coderabbit": rabbit, "coderabbit_detail": rabbit_detail,
                      "head_age_days": max(0, (now - parse_time(stamp)).days)})
     return sorted(rows, key=lambda x: x["number"])
 
@@ -174,6 +193,7 @@ def render(rows: list[dict], now: dt.datetime) -> str:
                   f"- Failing checks: {', '.join(f'`{x}`' for x in row['failing_checks']) or 'none'}",
                   f"- Pending checks: {', '.join(f'`{x}`' for x in row['pending_checks']) or 'none'}",
                   f"- Review gate: {'satisfied' if row['review_gate'] else 'blocked'} — {row['review_detail']}",
+                  f"- CodeRabbit: {row['coderabbit']} — {row['coderabbit_detail']}",
                   f"- Head commit age: {row['head_age_days']} day(s)", ""]
     return "\n".join(lines)
 
