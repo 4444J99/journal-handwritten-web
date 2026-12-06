@@ -50,7 +50,20 @@ class Client:
         out: list = []
         page = 1
         while True:
-            chunk = self.get(f"{path}?per_page=100&page={page}")
+            separator = "&" if "?" in path else "?"
+            chunk = self.get(f"{path}{separator}per_page=100&page={page}")
+            out += chunk
+            if len(chunk) < 100:
+                return out
+            page += 1
+
+    def object_pages(self, path: str, key: str) -> list:
+        """All pages of a collection nested under ``key`` in an object response."""
+        out: list = []
+        page = 1
+        while True:
+            separator = "&" if "?" in path else "?"
+            chunk = self.get(f"{path}{separator}per_page=100&page={page}").get(key, [])
             out += chunk
             if len(chunk) < 100:
                 return out
@@ -104,22 +117,27 @@ def review_gate(pr: dict, comments: list[dict], owner: str = "") -> tuple[bool, 
         return False, "Codex review of the current head is not completed"
     unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
         else payload.get("has_unresolved_findings")
-    if unresolved is not False:
+    # Both vendors have emitted JSON booleans and the strings "true"/"false".
+    # Normalize only those explicit values; absent and unfamiliar values remain blocking.
+    if unresolved is False or unresolved == "false":
+        return True, f"{name} review state on the current head is clear"
+    if unresolved is not True and unresolved != "true":
+        return False, f"{name} review of the current head has unknown findings state"
+    else:
         return False, f"{name} review of the current head has unresolved findings"
-    return True, f"{name} review state on the current head is clear"
 
 
 def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
-    pulls = client.get(f"repos/{repo}/pulls?state=open&per_page=100")
+    pulls = client.pages(f"repos/{repo}/pulls?state=open")
     rows = []
     for summary in pulls:
         number = summary["number"]
         pr = client.get(f"repos/{repo}/pulls/{number}")
         sha = pr["head"]["sha"]
-        checks = client.get(f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs", [])
+        checks = client.object_pages(f"repos/{repo}/commits/{sha}/check-runs", "check_runs")
         comments = client.pages(f"repos/{repo}/issues/{number}/comments")
         commit = client.get(f"repos/{repo}/commits/{sha}")
-        statuses = client.get(f"repos/{repo}/commits/{sha}/status?per_page=100").get("statuses", [])
+        statuses = client.object_pages(f"repos/{repo}/commits/{sha}/status", "statuses")
         latest_status: dict[str, str] = {}
         for st in sorted(statuses, key=lambda x: (x.get("updated_at") or "", x.get("id", 0))):
             latest_status[st["context"]] = st["state"]

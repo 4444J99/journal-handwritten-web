@@ -55,7 +55,14 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertEqual(self.gate(11, first), (True, "Codex review state on the current head is clear"))
         bad = json.loads(json.dumps(first))
         bad[0]["body"] = bad[0]["body"].replace("false", '"false"')
-        self.assertFalse(self.gate(11, bad)[0])  # only a real boolean clears
+        self.assertEqual(self.gate(11, bad), (True, "Codex review state on the current head is clear"))
+
+    def test_missing_or_unknown_findings_state_does_not_clear_gate(self):
+        first = self.fixture["repos/acme/example/issues/11/comments?per_page=100&page=1"][:1]
+        for value in ("null", '"unknown"'):
+            bad = json.loads(json.dumps(first))
+            bad[0]["body"] = bad[0]["body"].replace("false", value)
+            self.assertFalse(self.gate(11, bad)[0])
 
     def test_later_unresolved_state_from_codex_bot_overrides_clear(self):
         self.assertEqual(self.gate(11), (False, "Codex review of the current head has unresolved findings"))
@@ -73,6 +80,27 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertEqual(len(C().pages("repos/a/b/issues/1/comments")), 100)
         self.assertEqual(len(calls), 2)
 
+    def test_list_pagination_preserves_existing_query(self):
+        calls = []
+
+        class C(pr_blockers.Client):
+            def get(self, path):
+                calls.append(path)
+                return []
+        C().pages("repos/a/b/pulls?state=open")
+        self.assertEqual(calls, ["repos/a/b/pulls?state=open&per_page=100&page=1"])
+
+    def test_nested_collections_are_paged(self):
+        calls = []
+
+        class C(pr_blockers.Client):
+            def get(self, path):
+                calls.append(path)
+                items = [{}] * 100 if path.endswith("page=1") else [{}]
+                return {"check_runs": items}
+        self.assertEqual(len(C().object_pages("repos/a/b/commits/x/check-runs", "check_runs")), 101)
+        self.assertEqual(len(calls), 2)
+
     def test_workflow_edits_one_marked_comment_and_never_creates_issue(self):
         text = (ROOT / ".github/workflows/pr-blockers.yml").read_text(encoding="utf-8")
         self.assertIn("issues.updateComment", text)
@@ -82,6 +110,7 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertIn("refusing to create one", text)
         self.assertNotIn("throw new Error", text)
         self.assertIn("core.warning", text)
+        self.assertIn("github.paginate(github.rest.issues.listForRepo", text)
 
 
 if __name__ == "__main__":
