@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://versforms.invalid/schemas/capture-v1.schema.json",
+  "title": "Versforms capture record v1",
+  "description": "One photo of a notebook page. The executable validator is tools/ingest_captures.py (validate_record); this schema is the readable companion. No coordinates, file names, paths or poem text are ever stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "formatVersion", "id", "fingerprint", "bytes", "pageId", "dimensions", "captured", "evidence", "device", "place", "exif", "dropped", "uncertainties"],
+  "properties": {
+    "format": { "const": "versforms-capture" },
+    "formatVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^capture:[0-9a-f]{16}$", "description": "first 16 hex digits of the fingerprint" },
+    "fingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "sha256 of the image file bytes" },
+    "bytes": { "type": "integer", "minimum": 0 },
+    "pageId": { "type": ["string", "null"], "description": "notebook page id; null when unbound" },
+    "dimensions": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": { "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } }
+    },
+    "captured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "precision", "source"],
+      "description": "best date evidence; wall-clock, offset not applied. Never a bound on when the text was written.",
+      "properties": {
+        "value": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$" },
+        "precision": { "enum": ["time", "unknown"] },
+        "source": { "type": "string" }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "description": "every date field found, best first",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "value", "source"],
+        "properties": {
+          "field": { "enum": ["DateTimeOriginal", "DateTimeDigitized", "DateTime"] },
+          "value": { "type": "string" },
+          "source": { "type": "string" }
+        }
+      }
+    },
+    "device": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": { "Make": { "type": "string" }, "Model": { "type": "string" } }
+    },
+    "place": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["city"],
+      "description": "city precision only, and only when the export states it",
+      "properties": { "city": { "type": "string", "minLength": 1 } }
+    },
+    "exif": {
+      "type": "object",
+      "description": "allow-listed EXIF fields only (no GPS)",
+      "additionalProperties": false,
+      "properties": {
+        "Orientation": {}, "Software": {}, "DateTime": {}, "ExposureTime": {}, "FNumber": {},
+        "ISOSpeedRatings": {}, "DateTimeOriginal": {}, "DateTimeDigitized": {}, "FocalLength": {},
+        "Flash": {}, "LensModel": {}
+      }
+    },
+    "dropped": { "enum": [[], ["gps"]], "description": "['gps'] when the input carried coordinates, which were discarded" },
+    "uncertainties": { "type": "array", "items": { "enum": ["date-fields-disagree", "no-capture-date", "no-device", "no-dimensions", "unbound-page"] } }
+  }
+}

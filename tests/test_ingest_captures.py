@@ -1,0 +1,168 @@
+"""tools/ingest_captures.py (JHW #624): synthetic fixtures only, no real photos or poem text."""
+import io
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import ingest_captures as I  # noqa: E402
+
+FIXTURE = ROOT / "tests/fixtures/captures/export.json"
+
+
+def run(*args):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = I.main(list(args))
+    return code, out.getvalue(), err.getvalue()
+
+
+def make_jpeg(path, color, exif=None, gps=False, size=(8, 6)):
+    from PIL import Image
+    img = Image.new("RGB", size, color)
+    ex = Image.Exif()
+    for tag, value in (exif or {}).items():
+        ex[tag] = value
+    if gps:
+        ex[0x8825] = {1: "N", 2: (40.0, 40.0, 40.0), 3: "W", 4: (73.0, 56.0, 0.0)}
+    img.save(path, "JPEG", exif=ex)
+
+
+class IngestTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.out = self.tmp / "captures"
+
+    def export(self, *extra):
+        return run("--export", str(FIXTURE), "--any-page", "--out", str(self.out), *extra)
+
+    def test_dry_run_writes_nothing(self):
+        code, text, _ = self.export()
+        self.assertEqual(code, 0)
+        self.assertIn("dry run: 2 record(s), 1 duplicate(s)", text)
+        self.assertFalse(self.out.exists())
+
+    def test_write_is_idempotent(self):
+        self.export("--write")
+        first = {p.name: p.read_bytes() for p in self.out.glob("*.json")}
+        self.assertEqual(len(first), 2)
+        code, text, _ = self.export("--write")
+        self.assertEqual(code, 0)
+        self.assertEqual({p.name: p.read_bytes() for p in self.out.glob("*.json")}, first)
+        self.assertNotIn("new ", text)
+        self.assertEqual(run("validate", "--dir", str(self.out))[0], 0)
+
+    def test_duplicate_files_collapse_to_one_record(self):
+        records, notes = I.build_records(I.entries_from_export(FIXTURE))
+        self.assertEqual(len(records), 2)
+        self.assertEqual(notes, ["a-copy.jpg duplicates capture:1111111111111111"])
+
+    def test_gps_is_dropped_and_city_kept(self):
+        records, _ = I.build_records(I.entries_from_export(FIXTURE))
+        rec = records["capture:1111111111111111"]
+        self.assertEqual(rec["dropped"], ["gps"])
+        self.assertEqual(rec["place"], {"city": "Brooklyn"})
+        blob = json.dumps(rec)
+        for needle in ("40.67", "73.94", "latitude", "longitude", "GPS"):
+            self.assertNotIn(needle, blob)
+
+    def test_missing_exif_is_recorded_as_uncertainty(self):
+        records, _ = I.build_records(I.entries_from_export(FIXTURE))
+        rec = records["capture:2222222222222222"]
+        self.assertEqual(rec["captured"], {"value": None, "precision": "unknown", "source": "none"})
+        self.assertIsNone(rec["device"])
+        self.assertIsNone(rec["dimensions"])
+        self.assertEqual(rec["uncertainties"], ["no-capture-date", "no-device", "no-dimensions"])
+
+    def test_dates_keep_evidence_per_field(self):
+        rec = I.build_records(I.entries_from_export(FIXTURE))[0]["capture:1111111111111111"]
+        self.assertEqual(rec["captured"], {"value": "2013-05-04T10:11:12", "precision": "time",
+                                           "source": "exif:DateTimeOriginal"})
+        self.assertEqual([e["field"] for e in rec["evidence"]], ["DateTimeOriginal", "DateTime"])
+        self.assertIn("date-fields-disagree", rec["uncertainties"])
+
+    def test_differing_record_needs_force(self):
+        self.export("--write")
+        path = next(self.out.glob("*.json"))
+        rec = json.loads(path.read_text())
+        rec["place"] = {"city": "Elsewhere"} if rec["place"] is None else None
+        path.write_text(I.dump(rec))
+        before = path.read_bytes()
+        code, _, err = self.export("--write")
+        self.assertEqual(code, 2)
+        self.assertIn("--force", err)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(self.export("--write", "--force")[0], 0)
+        self.assertNotEqual(path.read_bytes(), before)
+
+    def test_same_content_on_two_pages_is_refused(self):
+        data = json.loads(FIXTURE.read_text())
+        data["captures"][1]["page"] = "pg9"
+        bad = self.tmp / "bad.json"
+        bad.write_text(json.dumps(data))
+        code, _, err = run("--export", str(bad), "--any-page", "--out", str(self.out))
+        self.assertEqual(code, 2)
+        self.assertIn("two pages", err)
+
+    def test_unknown_page_is_refused_unless_any_page(self):
+        code, _, err = run("--export", str(FIXTURE), "--out", str(self.out))
+        self.assertEqual(code, 2)
+        self.assertIn("unknown page id", err)
+
+    def test_folder_reads_exif_with_pillow_and_never_changes_images(self):
+        folder = self.tmp / "photos"
+        folder.mkdir()
+        exif = {0x010F: "Acme", 0x0110: "Cam 2", 0x0132: "2014:01:02 03:04:05"}
+        make_jpeg(folder / "pg1.jpg", "red", exif, gps=True)
+        make_jpeg(folder / "pg1-copy.jpg", "red", exif, gps=True)
+        make_jpeg(folder / "pg3.jpg", "blue")
+        (folder / "notes.txt").write_text("not an image")
+        before = {p.name: p.read_bytes() for p in folder.iterdir()}
+        (self.tmp / "map.json").write_text(json.dumps({"pg1-copy.jpg": "pg1"}))
+        code, text, _ = run("--folder", str(folder), "--pages-map", str(self.tmp / "map.json"),
+                            "--any-page", "--out", str(self.out), "--write")
+        self.assertEqual(code, 0, text)
+        self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir()}, before)
+        recs = [json.loads(p.read_text()) for p in self.out.glob("*.json")]
+        self.assertEqual(len(recs), 2)
+        one = next(r for r in recs if r["pageId"] == "pg1")
+        self.assertEqual(one["device"], {"Make": "Acme", "Model": "Cam 2"})
+        self.assertEqual(one["captured"]["value"], "2014-01-02T03:04:05")
+        self.assertEqual(one["dimensions"], {"width": 8, "height": 6})
+        self.assertEqual(one["dropped"], ["gps"])
+        self.assertNotIn("GPS", json.dumps(one))
+        bare = next(r for r in recs if r["pageId"] == "pg3")
+        self.assertIn("no-capture-date", bare["uncertainties"])
+
+    def test_no_file_names_or_paths_in_records(self):
+        self.export("--write")
+        for p in self.out.glob("*.json"):
+            text = p.read_text()
+            for needle in (".jpg", "/", "a-copy"):
+                self.assertNotIn(needle, text)
+
+    def test_validator_rejects_extra_keys_and_coordinates(self):
+        rec = I.build_records(I.entries_from_export(FIXTURE))[0]["capture:1111111111111111"]
+        self.assertEqual(I.validate_record(rec), [])
+        bad = dict(rec, gps={"latitude": 1})
+        self.assertTrue(I.validate_record(bad))
+        bad = dict(rec, place={"city": "X", "latitude": 1.0})
+        self.assertTrue(I.validate_record(bad))
+        bad = dict(rec, exif={"GPSInfo": 1})
+        self.assertTrue(I.validate_record(bad))
+
+    def test_schema_file_is_valid_json_and_names_the_same_keys(self):
+        schema = json.loads((ROOT / "docs/schemas/capture-v1.schema.json").read_text())
+        self.assertEqual(set(schema["required"]), I.RECORD_KEYS)
+        self.assertEqual(set(schema["properties"]), I.RECORD_KEYS)
+        self.assertFalse(schema["additionalProperties"])
+
+
+if __name__ == "__main__":
+    unittest.main()

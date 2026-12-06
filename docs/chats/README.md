@@ -309,3 +309,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 7. [author] Post.
 
 | 2026-12-06 | [Speed-budget profile removal](2026-12-06-speed-budget-profile-removal.md) | Issue #619: shared `removeDirRobust` helper with retries for the browser profile and temp build folders; cleanup failures are logged, not thrown. |
+| 2026-12-06 | [Capture metadata ingestion](2026-12-06-ingest-captures.md) | Issue #624: `tools/ingest_captures.py`, capture record schema and doc; GPS dropped, city and device precision only. |
