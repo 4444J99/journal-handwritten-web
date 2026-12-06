@@ -7,11 +7,11 @@
 
 ## Author decisions
 
-- The alert threshold defaults to three whole days while posting pace remains open.
-- The alert reports only; it never posts and never changes the posting record.
+- None stated in this session.
 
 ## Plan / next steps
 
+- Requirements from workforce issue #644 (not author decisions): the alert threshold defaults to three whole days while posting pace remains open; the alert reports only, never posts and never changes the posting record.
 - No further work is planned for this issue.
 
 ## Status

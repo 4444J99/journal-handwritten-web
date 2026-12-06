@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -59,6 +60,10 @@ def main(argv=None) -> int:
     ap.add_argument("--github-output", type=Path)
     ap.add_argument("--body", type=Path)
     args = ap.parse_args(argv)
+    for name, out in (("--body", args.body), ("--github-output", args.github_output)):
+        for src in (args.posted, args.threshold):
+            if out and out.exists() and src.exists() and os.path.samefile(out, src):
+                raise SystemExit(f"posting_gap: {name} must not be the input file {src}")
     today = (dt.date.fromisoformat(args.now) if args.now else
              dt.datetime.now(ZoneInfo("America/New_York")).date())
     doc = release_list.parse(args.posted.read_text(encoding="utf-8"))

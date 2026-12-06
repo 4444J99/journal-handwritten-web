@@ -63,6 +63,27 @@ class PostingGapFixtures(unittest.TestCase):
 
 
 class WorkflowContract(unittest.TestCase):
+    def test_output_paths_may_not_alias_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            posted = tmp / "posted.json"
+            threshold = tmp / "days.txt"
+            posted.write_text(json.dumps({"posted": {"p": "2026-12-02"}}), encoding="utf-8")
+            threshold.write_text("3\n", encoding="utf-8")
+            alias = tmp / "alias.json"
+            alias.symlink_to(posted)
+            before = (posted.read_bytes(), threshold.read_bytes())
+            for flag, target in (("--body", posted), ("--body", alias), ("--body", threshold),
+                                 ("--github-output", posted), ("--github-output", alias),
+                                 ("--github-output", threshold)):
+                run = subprocess.run([sys.executable, str(ROOT / "tools/posting_gap.py"),
+                                      "--posted", str(posted), "--threshold", str(threshold),
+                                      "--now", "2026-12-06", flag, str(target)],
+                                     capture_output=True, text=True)
+                self.assertNotEqual(run.returncode, 0, (flag, target))
+                self.assertIn("must not be the input file", run.stderr)
+            self.assertEqual((posted.read_bytes(), threshold.read_bytes()), before)
+
     def test_one_issue_is_updated_and_closed_on_recovery(self):
         path = ROOT / ".github/workflows/queue-runway.yml"
         text = path.read_text(encoding="utf-8")
