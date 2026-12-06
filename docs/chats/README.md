@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Pull request review gate](2026-12-06-review-gate.md) | Issue #587: REST-only saved/fetched PR review data produces a fixture-tested merge or hold verdict. |
 | 2026-12-06 | [Daily release preflight](2026-12-06-release-day-preflight.md) | Issue #590: `release_day.py --preflight` checks every daily facsimile prerequisite without writing, with temporary-repository failure tests. |
 | 2026-12-06 | [Changelog freshness](2026-12-06-changelog-freshness.md) | Issue #586: `changelog.py --check --merge-base` judges a branch at its branch point, so a merge to main no longer turns it red; a post-merge workflow opens a regenerate pull request; fixture-history tests. |
 | 2026-12-06 | [Workflow requirement synchronization](2026-12-06-workflow-requirements-sync.md) | Issue #584: workflow Python package floors derive from `requirements.txt`; drift reports one repair command; the ecosystem check no longer mistakes absent-script metadata for an operational repository seam. |

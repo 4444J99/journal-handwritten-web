@@ -1,0 +1,17 @@
+{
+  "pull_request": {
+    "head": {
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ref": "codex/change"
+    },
+    "draft": false,
+    "title": "Review gate",
+    "labels": []
+  },
+  "issue_comments": [
+    {
+      "body": "codex-review-state:v1 {\"code_review\":{\"status\":\"completed\",\"commit_sha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"has_unresolved_findings\":false}}"
+    }
+  ],
+  "reviews": []
+}
