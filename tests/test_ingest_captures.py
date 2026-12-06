@@ -238,3 +238,13 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertTrue(I.validate_record(bad))
         bad = dict(rec, exif={"Software": [1, 2]})
         self.assertTrue(I.validate_record(bad))
+
+    def test_validator_requires_string_sources(self):
+        rec = next(iter(I.build_records(I.entries_from_export(FIXTURE))[0].values()))
+        nested = {"latitude": 40.67, "longitude": -73.94}
+        self.assertTrue(I.validate_record(dict(rec, captured=dict(rec["captured"], source=nested))))
+        ev = [dict(rec["evidence"][0], source=nested)] + rec["evidence"][1:]
+        self.assertTrue(I.validate_record(dict(rec, evidence=ev)))
+        bare = next(r for r in I.build_records(I.entries_from_export(FIXTURE))[0].values()
+                    if r["captured"]["precision"] == "unknown")
+        self.assertTrue(I.validate_record(dict(bare, captured=dict(bare["captured"], source=nested))))

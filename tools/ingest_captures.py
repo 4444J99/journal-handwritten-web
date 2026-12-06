@@ -189,6 +189,8 @@ def validate_record(rec):
     c = rec["captured"]
     if not (isinstance(c, dict) and set(c) == CAPTURED_KEYS):
         p.append("captured must have exactly value, precision, source")
+    elif not isinstance(c["source"], str):
+        p.append("captured.source must be a string")
     elif c["precision"] == "time":
         if not (isinstance(c["value"], str) and norm_date(c["value"]) == c["value"]):
             p.append("captured.value must be ISO wall-clock time")
@@ -197,7 +199,7 @@ def validate_record(rec):
     for e in rec["evidence"] if isinstance(rec["evidence"], list) else [None]:
         if not (isinstance(e, dict) and set(e) == {"field", "value", "source"}
                 and e["field"] in DATE_FIELDS and isinstance(e["value"], str)
-                and norm_date(e["value"]) == e["value"]):
+                and isinstance(e["source"], str) and norm_date(e["value"]) == e["value"]):
             p.append("evidence entries need field, ISO value, source")
             break
     if rec["device"] is not None and not (
