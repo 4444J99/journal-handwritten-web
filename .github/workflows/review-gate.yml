@@ -1,12 +1,19 @@
 name: cross-vendor review gate
 
+# Every trigger here runs the workflow file and the tool from the default branch, never from the pull
+# request: pull_request_target and issue_comment load the base branch's workflow, and schedule and
+# workflow_dispatch only run on the default branch. A pull request cannot edit the gate that judges it,
+# and the token can write statuses for fork pull requests too. No pull request code is checked out.
+# Reviews (a CodeRabbit approval) arrive without a base-context event of their own, so a schedule
+# re-judges every open pull request.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled, edited]
   issue_comment:
     types: [created, edited]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 
 # Reads the pull request and its reviews, and sets one commit status. It never approves or merges.
 permissions:
@@ -15,7 +22,7 @@ permissions:
   statuses: write
 
 concurrency:
-  group: review-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: review-gate-${{ github.event.pull_request.number || github.event.issue.number || 'all' }}
   cancel-in-progress: true
 
 jobs:
@@ -24,19 +31,22 @@ jobs:
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request
     runs-on: ubuntu-24.04
     steps:
-      # Always the default branch, so the gate that judges a pull request is not edited by that pull request.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
-      - name: Set the cross-vendor-review status on the head commit
+      - name: Set the cross-vendor-review status on each head commit
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
-          python3 tools/review_gate.py --fetch "$PR_NUMBER" --status-json > review-status.json
-          cat review-status.json
-          sha=$(python3 -c 'import json; print(json.load(open("review-status.json"))["sha"])')
-          state=$(python3 -c 'import json; print(json.load(open("review-status.json"))["state"])')
-          description=$(python3 -c 'import json; print(json.load(open("review-status.json"))["description"])')
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
-            -f state="$state" -f context=cross-vendor-review -f description="$description"
+          if [ -n "$PR_NUMBER" ]; then numbers="$PR_NUMBER"
+          else numbers=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].number'); fi
+          for n in $numbers; do
+            python3 tools/review_gate.py --fetch "$n" --status-json > review-status.json
+            cat review-status.json
+            sha=$(python3 -c 'import json; print(json.load(open("review-status.json"))["sha"])')
+            state=$(python3 -c 'import json; print(json.load(open("review-status.json"))["state"])')
+            description=$(python3 -c 'import json; print(json.load(open("review-status.json"))["description"])')
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
+              -f state="$state" -f context=cross-vendor-review -f description="$description"
+          done

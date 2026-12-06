@@ -9,8 +9,8 @@ pull request makes it visible to anyone.
   state, description, verdict). `success` when the gate says merge; `pending` while a review of the
   current head is awaited (none, running, stale head, draft); `failure` for unresolved findings,
   CodeRabbit changes requested on a `codex/` branch, a do-not-merge/diagnostic/WIP mark, or an unreadable head.
-- `.github/workflows/review-gate.yml`: runs on pull request, issue comment and review events, reads the
-  gate from the default branch, permissions contents read, pull requests read, statuses write; never
+- `.github/workflows/review-gate.yml`: runs on `pull_request_target`, issue comment, a 15-minute schedule and manual dispatch, always from the
+  default branch (no pull request code), permissions contents read, pull requests read, statuses write; never
   approves or merges.
 - `docs/pr-blockers.md` documents the status; `tests/test_review_gate.py` has fixtures for success,
   pending, failure, a `codex/` branch with CodeRabbit approval, a stale head, and the workflow's shape.

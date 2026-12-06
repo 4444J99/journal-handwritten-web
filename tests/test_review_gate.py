@@ -243,8 +243,11 @@ class WorkflowTests(unittest.TestCase):
         self.on = self.wf.get("on", self.wf.get(True))
 
     def test_triggers(self):
-        self.assertEqual(set(self.on), {"pull_request", "issue_comment", "pull_request_review"})
-        self.assertEqual(set(self.on["pull_request"]["types"]), {"opened", "synchronize", "reopened", "ready_for_review"})
+        self.assertEqual(set(self.on), {"pull_request_target", "issue_comment", "schedule", "workflow_dispatch"})
+        self.assertTrue({"opened", "synchronize", "reopened", "ready_for_review", "labeled", "unlabeled", "edited"}
+                        <= set(self.on["pull_request_target"]["types"]))
+        self.assertNotIn("pull_request", self.on)
+        self.assertNotIn("pull_request_review", self.on)
 
     def test_permissions_are_contents_and_pull_requests_read_statuses_write(self):
         self.assertEqual(self.wf["permissions"], {"contents": "read", "pull-requests": "read", "statuses": "write"})
