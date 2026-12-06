@@ -24,20 +24,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BUDGET = ROOT / "tools" / "skip-budget.json"
 SKIP_LINE = re.compile(r"^(.*?) \.\.\. skipped (.+?)\s*$")
+TEST_IDENTITY = re.compile(r"^\S+ \([^()]+\)$")
 
 
 def parse_output(text):
     """Return ``[(test name, reason)]`` from unittest's ``-v`` output."""
     found = []
+    preceding_identity = None
     for line in text.splitlines():
-        match = SKIP_LINE.match(line.strip())
+        stripped = line.strip()
+        match = SKIP_LINE.match(stripped)
         if match:
             try:
                 reason = ast.literal_eval(match.group(2))
             except (SyntaxError, ValueError):
                 continue
             if isinstance(reason, str):
-                found.append((match.group(1), reason))
+                description = match.group(1)
+                identity = description if TEST_IDENTITY.fullmatch(description) else preceding_identity
+                found.append((identity or description, reason))
+        elif TEST_IDENTITY.fullmatch(stripped):
+            preceding_identity = stripped
     return found
 
 
@@ -46,7 +53,7 @@ def load_budget(path):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read budget {path}: {exc}") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("budget"), int) or data["budget"] < 0:
+    if not isinstance(data, dict) or type(data.get("budget")) is not int or data["budget"] < 0:
         raise ValueError("budget file needs a non-negative integer 'budget'")
     reasons = data.get("allowed_reasons", [])
     if not isinstance(reasons, list) or any(not isinstance(reason, str) or not reason for reason in reasons):
@@ -65,6 +72,8 @@ class RecordingResult(unittest.TextTestResult):
 
 def discover(root):
     stream = io.StringIO()
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
     suite = unittest.defaultTestLoader.discover(str(root / "tests"), pattern="test_*.py")
     result = unittest.TextTestRunner(stream=stream, verbosity=2, resultclass=RecordingResult).run(suite)
     sys.stdout.write(stream.getvalue())

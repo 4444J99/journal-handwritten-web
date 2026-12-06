@@ -48,6 +48,53 @@ class SkipBudgetFixtures(unittest.TestCase):
         text = 'test_a (fixture.Case.test_a) ... skipped "tool isn\'t installed"\n'
         self.assertEqual(skip_budget.parse_output(text), [("test_a (fixture.Case.test_a)", "tool isn't installed")])
 
+    def test_docstring_and_plain_verbose_skips_keep_test_identities(self):
+        text = """test_doc (fixture.Case.test_doc)
+Explains the behavior. ... skipped 'dependency absent'
+test_plain (fixture.Case.test_plain) ... skipped 'other dependency absent'
+"""
+        self.assertEqual(skip_budget.parse_output(text), [
+            ("test_doc (fixture.Case.test_doc)", "dependency absent"),
+            ("test_plain (fixture.Case.test_plain)", "other dependency absent"),
+        ])
+
+    def test_boolean_budget_is_rejected_but_non_negative_integers_are_valid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "budget.json"
+            for invalid in (True, False):
+                config.write_text(json.dumps({"budget": invalid}), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "non-negative integer"):
+                    skip_budget.load_budget(config)
+            for valid in (0, 1):
+                config.write_text(json.dumps({"budget": valid}), encoding="utf-8")
+                self.assertEqual(skip_budget.load_budget(config), (valid, set()))
+
+    def test_discovery_makes_the_supplied_repository_root_importable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tests").mkdir()
+            (root / "root_support.py").write_text("VALUE = 1\n", encoding="utf-8")
+            (root / "tests" / "test_import.py").write_text(
+                "import root_support\nimport unittest\n"
+                "class ImportTest(unittest.TestCase):\n"
+                "    def test_import(self): self.assertEqual(root_support.VALUE, 1)\n",
+                encoding="utf-8",
+            )
+            _, successful = skip_budget.discover(root)
+            self.assertTrue(successful)
+
+    def test_chat_record_is_in_the_table_and_describes_the_ceiling(self):
+        root = Path(__file__).resolve().parent.parent
+        index = (root / "docs" / "chats" / "README.md").read_text(encoding="utf-8")
+        row = "[CI ffmpeg coverage and skipped-test budget]"
+        self.assertIn(row, index.split("## Repository state", 1)[0])
+        self.assertIn("exceed the budget ceiling", next(line for line in index.splitlines() if row in line))
+        record = (root / "docs" / "chats" / "2026-12-06-ffmpeg-skip-budget.md").read_text(encoding="utf-8")
+        author, plan = record.split("## Author decisions", 1)[1].split("## Plan / next steps", 1)
+        self.assertNotIn("Requirement from", author)
+        self.assertIn("Agent-recorded requirement from workforce issue #647", plan)
+        self.assertIn("exceed the budget ceiling", plan)
+
     def test_cli_accepts_several_files_after_one_input_like_the_workflow(self):
         import subprocess
         import sys

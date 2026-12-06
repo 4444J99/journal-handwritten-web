@@ -291,6 +291,15 @@ Conventions
 | 2026-12-06 | [Pull request blocker report: CodeRabbit approval on codex/ branches](2026-12-06-pr-blockers-codex-coderabbit.md) | Issue #614: `pr_blockers.py` accepts a latest `APPROVED` CodeRabbit review of the head on `codex/` branches, matching `review_gate.py`, with updated docs and fixture tests. |
 | 2026-12-06 | [Suites on main](2026-12-06-workforce-suites-on-main.md) | Issue #621: suites run on push to main and daily; `report-main` job opens, edits or closes one `Main is red: suites` issue. |
 | 2026-12-06 | [Posting runway alert](2026-12-06-posting-runway-alert.md) | Issue #623: daily committed-state runway assessment opens or updates `Posting runway low`, closes it on recovery, and reports cannot-assess without failing. |
+| 2026-12-06 | [Speed-budget profile removal](2026-12-06-speed-budget-profile-removal.md) | Issue #619: shared `removeDirRobust` helper with retries for the browser profile and temp build folders; cleanup failures are logged, not thrown. |
+| 2026-12-06 | [Capture metadata ingestion](2026-12-06-ingest-captures.md) | Issue #624: `tools/ingest_captures.py`, capture record schema and doc; GPS dropped, city and device precision only. |
+| 2026-12-06 | [README and ecosystem drift](2026-12-06-readme-ecosystem-drift.md) | Issue #625: README hosting and wired-repository claims corrected to match `docs/ecosystem.md`; consistency test added. |
+| 2026-12-06 | [py-test-weights tool](2026-12-06-py-test-weights.md) | Issue #626: `tools/py_test_weights.py` (`--measure`, `--check`), test with synthetic trees, weights refreshed. |
+| 2026-12-06 | [Main red: changelog workflow](2026-12-06-main-red-changelog-workflow.md) | Issue #640: red suites on main traced to `changelog --check` and a 403 on the workflow's pull request; workflow now degrades to a warning; owner setting named. |
+| 2026-12-06 | [Static lint in the gate](2026-12-06-lint-gate.md) | Issue #641: `tools/lint.py` (unused imports, undefined names, duplicate defs, bare except, `node --check`), allow file, registered in `check.py`. |
+| 2026-12-06 | [Scheduled public audit](2026-12-06-public-audit-schedule.md) | Issue #642: daily `public-audit.yml`, `public_audit.py --json`, `public_audit_issue.py` keeps one `Public audit findings` issue, tests, doc. |
+| 2026-12-06 | [Repository weight budget](2026-12-06-size-budget.md) | Issue #643: `tools/size_budget.py` and baseline (totals, 1 MiB per-file cap with reasoned exceptions), registered in `check.py`, tests, doc. |
+| 2026-12-06 | [CI ffmpeg coverage and skipped-test budget](2026-12-06-ffmpeg-skip-budget.md) | Issue #647: Python shards install ffmpeg; one global budget lists all skips and fails when chargeable skips exceed the budget ceiling. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
@@ -310,13 +319,3 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
-
-| 2026-12-06 | [Speed-budget profile removal](2026-12-06-speed-budget-profile-removal.md) | Issue #619: shared `removeDirRobust` helper with retries for the browser profile and temp build folders; cleanup failures are logged, not thrown. |
-| 2026-12-06 | [Capture metadata ingestion](2026-12-06-ingest-captures.md) | Issue #624: `tools/ingest_captures.py`, capture record schema and doc; GPS dropped, city and device precision only. |
-| 2026-12-06 | [README and ecosystem drift](2026-12-06-readme-ecosystem-drift.md) | Issue #625: README hosting and wired-repository claims corrected to match `docs/ecosystem.md`; consistency test added. |
-| 2026-12-06 | [py-test-weights tool](2026-12-06-py-test-weights.md) | Issue #626: `tools/py_test_weights.py` (`--measure`, `--check`), test with synthetic trees, weights refreshed. |
-| 2026-12-06 | [Main red: changelog workflow](2026-12-06-main-red-changelog-workflow.md) | Issue #640: red suites on main traced to `changelog --check` and a 403 on the workflow's pull request; workflow now degrades to a warning; owner setting named. |
-| 2026-12-06 | [Static lint in the gate](2026-12-06-lint-gate.md) | Issue #641: `tools/lint.py` (unused imports, undefined names, duplicate defs, bare except, `node --check`), allow file, registered in `check.py`. |
-| 2026-12-06 | [Scheduled public audit](2026-12-06-public-audit-schedule.md) | Issue #642: daily `public-audit.yml`, `public_audit.py --json`, `public_audit_issue.py` keeps one `Public audit findings` issue, tests, doc. |
-| 2026-12-06 | [Repository weight budget](2026-12-06-size-budget.md) | Issue #643: `tools/size_budget.py` and baseline (totals, 1 MiB per-file cap with reasoned exceptions), registered in `check.py`, tests, doc. |
-| 2026-12-06 | [CI ffmpeg coverage and skipped-test budget](2026-12-06-ffmpeg-skip-budget.md) | Issue #647: Python shards install ffmpeg; one global budget lists all skips and fails unexplained growth. |
