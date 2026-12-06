@@ -101,7 +101,10 @@ class LinkTagTests(unittest.TestCase):
 
     def test_service_worker_install_tolerates_an_embedded_font(self):
         sw = (ROOT / "site" / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("cache.add(FONT_URL).catch(", sw)
+        optional = sw[sw.index("const PRECACHE_OPTIONAL = ["):]
+        optional = optional[:optional.index("];")]
+        self.assertIn("FONT_URL", optional)
+        self.assertIn("PRECACHE_OPTIONAL.map((file) => cache.add(file).catch(", sw)
 
 
 class PublicBuildTests(unittest.TestCase):

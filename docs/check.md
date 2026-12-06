@@ -16,6 +16,8 @@ python3 tools/check.py --changed --base REF  # compare against REF's merge base 
 
 The default run (`python3 tools/check.py` with no flags) always executes every check in order and remains the mandatory gate before committing. See [manifest.md](manifest.md) for the sharded `manifest/` layout and `--write` procedure.
 
+The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium loads the reader, waits for service-worker control, goes offline, and reloads the first page at desktop and 390 px phone sizes. Its mutation case proves that removing `index.html` from `sw.js`'s precache is rejected.
+
 ## Selection, timings, and `--changed` (JHW #502)
 
 - `--list` prints each check's name and its declared input patterns, then exits `0`.

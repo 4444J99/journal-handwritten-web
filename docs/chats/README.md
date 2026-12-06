@@ -18,8 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-06 | [Chat record: py-test-weight-docs-links](2026-12-06-py-test-weight-docs-links.md) | Work in progress. |
-| 2026-12-06 | [Posting gap alert](2026-12-06-posting-gap-alert.md) | Issue #644: a read-only scheduled check maintains one `Posting gap` issue when the newest recorded facsimile post exceeds the committed three-day threshold. |
+| 2026-12-06 | [Chat record: main-red-673](2026-12-06-main-red-673.md) | Work in progress. |
 | 2026-12-06 | [Review gate as a commit status](2026-12-06-review-gate-status.md) | Issue #622: `review_gate.py --status-json` and `review-gate.yml` set a `cross-vendor-review` commit status (success, pending, failure) on each pull request head. |
 | 2026-12-06 | [Phone viewports: settled menu count](2026-12-06-phone-viewports-menu-wait.md) | Issue #620: the 390 portrait menu check waits for a settled control count (`tools/settled_count.mjs`) and names the controls found when short. |
 | 2026-12-06 | [Daily facsimile run](2026-12-06-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
@@ -49,6 +48,9 @@ Conventions
 | 2026-12-06 | [Chat record: chat-record-review-fixes](2026-12-06-chat-record-review-fixes.md) | Complete. |
 | 2026-12-06 | [Chat-record scaffold and conflict resolver](2026-12-06-chat-record-conflict-tool.md) | Issue #646: scaffold creation, sorted README insertion, and lossless table-conflict resolution with real Git-conflict tests. |
 | 2026-12-06 | [Coordinates in the public build; main red on the changelog](2026-12-06-public-coordinates.md) | Issues #652, #216: PR #661 regenerated `CHANGELOG.md`; `build_public.py` ships `reader-coords.js` and marks versions whose published text differs from the stored line `noCoords`; no notes published. |
+| 2026-12-06 | [Chat record: py-test-weight-docs-links](2026-12-06-py-test-weight-docs-links.md) | Work in progress. |
+| 2026-12-06 | [Posting gap alert](2026-12-06-posting-gap-alert.md) | Issue #644: a read-only scheduled check maintains one `Posting gap` issue when the newest recorded facsimile post exceeds the committed three-day threshold. |
+| 2026-12-06 | [Offline reader verification](2026-12-06-offline-reader-verification.md) | Issue #645: offline reload, public-build-safe optional caching, root fallback, cache refresh and browser mutations are covered; the font regression assertion follows the optional precache. |
 | 2026-12-06 | [CI ffmpeg coverage and skipped-test budget](2026-12-06-ffmpeg-skip-budget.md) | Issue #647: Python shards install ffmpeg; one global budget lists all skips and fails when chargeable skips exceed the budget ceiling. |
 | 2026-12-05 | [Merged remote branch report](2026-12-05-merged-branch-report.md) | Issue #558: `tools/branches.py` reports merged remote branches through GitHub REST or local Git, includes PR number and age, emits JSON and operator commands, and deletes nothing. |
 | 2026-12-05 | [Daily facsimile run](2026-12-05-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |

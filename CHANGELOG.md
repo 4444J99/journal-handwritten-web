@@ -23,6 +23,7 @@
 
 ### Reader
 
+- 2026-12-06 Add offline reader verification tests (#655)
 - 2026-12-06 Public build ships the Coordinates dialog; versions whose published text differs from the stored line are marked noCoords (#216) (#664)
 - 2026-12-04 WebKit pass of the reader on phone viewports, optional suite (#555) (#565)
 - 2026-12-04 verify_site: capture frames for Unfold dimming, canvas tiles and the theme-switch frame (#554) (#564)
