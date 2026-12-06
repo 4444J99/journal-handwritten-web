@@ -66,6 +66,7 @@
 
 ### Facsimile
 
+- 2026-12-06 Add scheduled workflow for posting runway alerts (#633)
 - 2026-12-06 Add press readiness validation tool (#604)
 - 2026-12-05 Add preflight checks for daily facsimile run (#600)
 - 2026-12-05 Daily facsimile run 2026-12-05: session record; silent-launch lint prunes .venv (#568)
@@ -139,6 +140,7 @@
 
 ### Docs
 
+- 2026-12-06 README: correct hosting and wired-repository claims against docs/ecosystem.md; add consistency test (#625) (#637)
 - 2026-12-06 docs(chats): daily facsimile run 2026-12-06 (release_day --record) (#627)
 - 2026-12-06 docs(chats): record workforce landing of PR #601 (issue #607) (#613)
 - 2026-12-05 Changelog freshness: judge branches at their branch point, regenerate on main (#586) (#596)
@@ -208,6 +210,7 @@
 
 ### Other
 
+- 2026-12-06 tools/ingest_captures.py: capture metadata records bound to page ids (#624) (#635)
 - 2026-12-06 Remove temporary browser profiles with retries through one shared helper (#619) (#632)
 - 2026-12-06 suites: run on main and daily, report a red main as one issue (#621) (#629)
 - 2026-12-06 phone-viewports: wait for a settled menu control count (#620) (#628)
