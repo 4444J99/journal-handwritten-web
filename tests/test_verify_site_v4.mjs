@@ -57,7 +57,9 @@ test('the v4 site verifier passes on site/ at desktop and phone sizes, light and
     const rep = JSON.parse(readFileSync(jsonOut, 'utf8'));
     assert.deepEqual(rep.cells.map(c => c.id), ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark']);
     for (const c of rep.cells) {
-      assert.deepEqual(c.reasons, [], `${c.id}: ${c.reasons.join('; ')}`);
+      // Name each failed check with the verifier's own observation, so a CI log shows why (issue #583), not just which check.
+      const failed = Object.entries(c.checks).filter(([, v]) => v.status === 'EXERCISED-FAIL').map(([k, v]) => `${k}: ${v.observed}`);
+      assert.deepEqual(c.reasons, [], `${c.id}: ${c.reasons.join('; ')}` + (failed.length ? ` | observed: ${failed.join(' | ')}` : ''));
       assert.equal(c.facts.ready, true, `${c.id} never became ready`);
       assert.deepEqual(c.logErrors, [], `${c.id}: Log errors (wrong MIME type?)`);
       for (const k of MUST_PASS) assert.equal(c.checks[k]?.status, 'EXERCISED-PASS', `${c.id} ${k}: ${c.checks[k]?.observed}`);
