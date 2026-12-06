@@ -10,7 +10,7 @@ bio or contact stays missing until the author writes it.
 
     python3 tools/press_readiness.py --template > release/press/press-packet.json   # start a packet
     python3 tools/press_readiness.py                                                # check it
-    python3 tools/press_readiness.py --packet PATH --assets-root DIR --json OUT
+    python3 tools/press_readiness.py --packet PATH --assets-root DIR --json
 
 release/press/press-packet.json is git-ignored (it holds the contact route). The template
 committed beside it holds no copy. The count of posted facsimiles comes from
@@ -45,15 +45,26 @@ OPTIONAL_COPY = ("press_note", "quote_or_interview_limits")
 FEE_STATES = ("none", "required", "unknown")
 PRIORITIES = ("high", "normal", "low", "hold")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+COPY_LIMITS = {
+    "project_description": 1200,
+    "bio": 600,
+    "contact_route": 300,
+    "press_note": 1200,
+    "quote_or_interview_limits": 600,
+}
+PLACEHOLDER = re.compile(r"(?:\[AUTHOR_[A-Z_]+\]|\b(?:TODO|TBD|PLACEHOLDER)\b)")
 
 
 def template() -> dict:
     """An empty packet. Every author field is null; nothing here is copy."""
-    slot = {"text": None, "author_source": None, "decided_at": None}
     return {
         "schema": SCHEMA,
         "is_template": True,
-        "author_copy": {name: dict(slot) for name in REQUIRED_COPY + OPTIONAL_COPY},
+        "author_copy": {
+            name: {"text": None, "author_source": None, "decided_at": None,
+                   "ai_drafted": None, "max_chars": COPY_LIMITS[name]}
+            for name in REQUIRED_COPY + OPTIONAL_COPY
+        },
         "public_url": None,
         "release_receipts": [],
         "assets": [],
@@ -92,6 +103,11 @@ def check_copy(packet: dict) -> tuple[list[str], dict]:
     for name in REQUIRED_COPY + OPTIONAL_COPY:
         slot = copy.get(name)
         slot = slot if isinstance(slot, dict) else {}
+        for key in ("text", "author_source", "decided_at", "ai_drafted", "max_chars"):
+            if key not in slot:
+                reasons.append(f"author-copy-key-missing:{name}:{key}")
+        if slot.get("max_chars") != COPY_LIMITS[name]:
+            reasons.append(f"author-copy-limit-invalid:{name}")
         if not _text(slot.get("text")):
             state[name] = "missing"
             if name in REQUIRED_COPY:
@@ -102,6 +118,10 @@ def check_copy(packet: dict) -> tuple[list[str], dict]:
             reasons.append(f"author-copy-unsourced:{name}")
         else:
             state[name] = "present"
+            if len(slot["text"]) > COPY_LIMITS[name]:
+                reasons.append(f"author-copy-too-long:{name}:{len(slot['text'])}>{COPY_LIMITS[name]}")
+            if slot.get("ai_drafted") is not False:
+                reasons.append(f"author-copy-ai-drafted-not-false:{name}")
     return reasons, state
 
 
@@ -228,6 +248,20 @@ def evaluate(packet, assets_root: Path | None = None, root: Path = ROOT) -> dict
         packet = {}
     elif packet.get("is_template") is not False:
         reasons.append("unfilled-template")
+    for key in ("schema", "is_template", "author_copy", "public_url", "release_receipts", "assets", "targets"):
+        if key not in packet:
+            reasons.append(f"required-key-missing:{key}")
+
+    def find_placeholders(value, path="packet"):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                yield from find_placeholders(child, f"{path}.{key}")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                yield from find_placeholders(child, f"{path}[{index}]")
+        elif isinstance(value, str) and PLACEHOLDER.search(value):
+            yield path
+    reasons += [f"placeholder:{path}" for path in find_placeholders(packet)]
     copy_reasons, copy_state = check_copy(packet)
     reasons += copy_reasons
     if not _https(packet.get("public_url")):
@@ -244,6 +278,7 @@ def evaluate(packet, assets_root: Path | None = None, root: Path = ROOT) -> dict
         "schema": RESULT_SCHEMA,
         "complete_for_author_review": not reasons,
         "reasons": list(dict.fromkeys(reasons)),
+        "problems": [problem_line(reason) for reason in dict.fromkeys(reasons)],
         "author_copy": copy_state,
         "assets": asset_rows,
         "eligible_targets": eligible,
@@ -254,6 +289,38 @@ def evaluate(packet, assets_root: Path | None = None, root: Path = ROOT) -> dict
     }
 
 
+def problem_line(reason: str) -> str:
+    """Turn one stable reason code into one actionable line, without proposing copy."""
+    actions = {
+        "unfilled-template": "set is_template to false after filling the packet",
+        "no-stable-public-url": "set public_url to a complete https URL",
+        "no-cleared-release-receipt": "add a cleared receipt path to release_receipts",
+        "no-cleared-assets": "add at least one cleared asset record",
+        "no-targets": "add at least one target record",
+        "no-eligible-targets": "resolve the held fields for at least one target",
+        "unsupported-packet": f"set schema to {SCHEMA}",
+    }
+    if reason.startswith("author-copy-missing:"):
+        return f"fill {reason.split(':', 1)[1]}.text with the author's own words"
+    if reason.startswith("author-copy-unsourced:"):
+        return f"set {reason.split(':', 1)[1]}.author_source and decided_at"
+    if reason.startswith("author-copy-too-long:"):
+        return f"shorten {reason.split(':', 2)[1]}.text to its max_chars limit"
+    if reason.startswith("author-copy-ai-drafted-not-false:"):
+        return f"set {reason.split(':', 1)[1]}.ai_drafted to false only when the author wrote it"
+    if reason.startswith("required-key-missing:"):
+        return f"add required top-level key {reason.split(':', 1)[1]}"
+    if reason.startswith("placeholder:"):
+        return f"remove the placeholder at {reason.split(':', 1)[1]}"
+    if reason.startswith("author-copy-key-missing:"):
+        _, name, key = reason.split(":")
+        return f"add required key {name}.{key}"
+    if reason.startswith("author-copy-limit-invalid:"):
+        name = reason.rsplit(":", 1)[1]
+        return f"restore {name}.max_chars to {COPY_LIMITS[name]}"
+    return actions.get(reason, f"resolve {reason}")
+
+
 def report_text(r: dict) -> str:
     lines = [f"press packet: {'complete for author review' if r['complete_for_author_review'] else 'incomplete'}",
              f"facsimiles posted: {r['facsimiles_posted']} (a fact, not a trigger)"]
@@ -261,8 +328,8 @@ def report_text(r: dict) -> str:
     lines.append(f"targets: {len(r['eligible_targets'])} eligible, {len(r['held_targets'])} held")
     for t in r["held_targets"]:
         lines.append(f"  held {t['outlet']}: {', '.join(t['held'])}")
-    if r["reasons"]:
-        lines.append("waiting on: " + ", ".join(r["reasons"]))
+    for problem in r["problems"]:
+        lines.append("problem: " + problem)
     lines.append("may contact: no")
     return "\n".join(lines)
 
@@ -271,7 +338,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--packet", type=Path, default=DEFAULT_PACKET)
     ap.add_argument("--assets-root", type=Path, help="directory holding the asset files, to verify their hashes")
-    ap.add_argument("--json", type=Path, help="also write the result as JSON here")
+    ap.add_argument("--json", nargs="?", const="-", metavar="OUT",
+                    help="print JSON instead of text, or write JSON to OUT")
     ap.add_argument("--template", action="store_true", help="print an empty packet and exit")
     args = ap.parse_args(argv)
     if args.template:
@@ -283,9 +351,13 @@ def main(argv=None) -> int:
         print(f"press_readiness: cannot read {args.packet.name}: {e.__class__.__name__}", file=sys.stderr)
         return 2
     result = evaluate(packet, args.assets_root)
-    print(report_text(result))
-    if args.json:
-        args.json.write_text(json.dumps(result, indent=2) + "\n")
+    rendered = json.dumps(result, indent=2) + "\n"
+    if args.json == "-":
+        print(rendered, end="")
+    else:
+        print(report_text(result))
+        if args.json:
+            Path(args.json).write_text(rendered)
     return 0 if result["complete_for_author_review"] else 3
 
 
