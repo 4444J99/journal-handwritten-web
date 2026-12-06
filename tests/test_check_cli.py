@@ -32,6 +32,7 @@ EXPECTED_CHECK_NAMES = (
     "crop-tier",
     "size-tier",
     "silent-launches",
+    "size-budget",
     "lint",
     "variorum-coordinates",
     "translations",
