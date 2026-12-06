@@ -404,6 +404,71 @@ class Allowlist(unittest.TestCase):
         self.assertTrue(any("malformed" in p for p in check(self.root)))
 
 
+class ReviewRound(unittest.TestCase):
+    """Fixes for the Codex and CodeRabbit findings on #510."""
+
+    def links(self, text, **kw):
+        return [t for _, t in docs_links.extract_links(text, **kw)]
+
+    def test_raw_html_block_not_scanned(self):
+        self.assertEqual(self.links("<pre>\n[example](missing.md)\n</pre>\n[real](ok.md)\n"), ["ok.md"])
+
+    def test_code_span_does_not_cross_heading(self):
+        text = "An unmatched ` delimiter\n# [broken](missing.md)\nA final ` delimiter\n"
+        self.assertEqual(self.links(text), ["missing.md"])
+
+    def test_underscores_only_for_emphasis(self):
+        self.assertIn("_private", docs_links.anchors("# _private\n"))
+        self.assertIn("init", docs_links.anchors("# __init__\n"))
+        self.assertIn("snake_case_name", docs_links.anchors("# snake_case_name\n"))
+
+    def test_autolink_text_kept_in_slug(self):
+        self.assertIn("httpsexamplecom", docs_links.anchors("# <https://example.com>\n"))
+
+    def test_multiline_setext_heading(self):
+        self.assertEqual(docs_links.anchors("First line\nsecond line\n===========\n"), {"first-line-second-line"})
+
+    def test_quoted_and_list_indented_code_not_scanned(self):
+        self.assertEqual(self.links(">     [example](missing.md)\n"), [])
+        self.assertEqual(self.links("> [example](missing.md)\n"), ["missing.md"])
+        self.assertEqual(self.links("- Example:\n\n      [example](missing.md)\n"), [])
+
+    def test_tab_indented_heading_is_not_a_section(self):
+        self.assertEqual(docs_links.sections_of("\t## Status\n"), [])
+
+    def test_prose_is_not_a_reference_definition(self):
+        self.assertEqual(self.links("[Note]: This is explanatory prose.\n"), [])
+        self.assertEqual(self.links("[n]: ok.md \"title\"\n"), ["ok.md"])
+
+    def test_table_stops_at_block_start(self):
+        lines = list(enumerate("| a | b |\n|---|---|\n| 1 | 2 |\n# Outside\n[Alpha](x.md)\n".split("\n"), 1))
+        self.assertEqual([n for n, _ in docs_links.table_row_lines(lines)], [1, 2, 3])
+
+    def test_image_does_not_count_as_index_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree(d, row=False)
+            write(d, "docs/chats/README.md", "# Chat log\n\n| Date | Chat |\n|---|---|\n| x | ![a](2026-01-02-alpha.md) |\n")
+            self.assertTrue(any("no row" in p for p in check(d)))
+
+    def test_touches_link_target(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree(d)
+            write(d, "assets/guide.md", "# G\n")
+            write(d, "docs/guide.md", "# Guide\n\n## Setup steps\n\n[a](../assets/guide.md#g)\n")
+            self.assertTrue(docs_links.touches_link_target(Path(d), ["assets/guide.md"]))
+            self.assertFalse(docs_links.touches_link_target(Path(d), ["assets/other.md"]))
+
+
+class ChangedSelection(unittest.TestCase):
+    def test_deleted_link_target_selects_docs_links(self):
+        import check as chk
+        with tempfile.TemporaryDirectory() as d:
+            write(d, "README.md", "[g](assets/guide.md#setup)\n")
+            write(d, "tools/docs_links.py", "")
+            names = [c.name for c in chk.select_changed_checks(["assets/guide.md"], list(chk.CHECKS), Path(d))]
+            self.assertIn("docs-links", names)
+
+
 class Repository(unittest.TestCase):
     def test_repository_passes(self):
         self.assertEqual(docs_links.run_check(ROOT), [])

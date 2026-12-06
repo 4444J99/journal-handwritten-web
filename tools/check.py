@@ -1011,6 +1011,12 @@ def select_changed_checks(changed_paths, checks=CHECKS, root: Path | None = None
     # A changed Markdown file may be the target of a link or anchor in a document that did
     # not change, and a deleted or renamed documented path can break a link: run docs-links.
     dl = next((c for c in checks if c.name == "docs-links"), None)
+    if (dl is not None and dl not in selected and root is not None and normalized
+            and (root / "tools" / "docs_links.py").is_file()):
+        _ensure_tools_path(root)
+        import docs_links
+        if docs_links.touches_link_target(root, normalized):
+            selected = [c for c in checks if c in selected or c is dl]
     if dl is not None and dl not in selected and (
             any(p.endswith(".md") for p in normalized)
             or any(c.name == "docs-paths" for c in selected)):

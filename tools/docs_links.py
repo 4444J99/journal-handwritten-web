@@ -31,6 +31,7 @@ longer matches anything is itself reported, so the list cannot rot.
 import argparse
 import datetime
 import html
+import os
 import re
 import sys
 from urllib.parse import unquote
@@ -48,14 +49,17 @@ QUOTE_STEP = re.compile(r"^ {0,3}>")
 FENCE_REST = re.compile(r"^([ \t]*)(`{3,}|~{3,})(.*)$")
 LIST_MARKER = re.compile(r"^( {0,3})([-+*]|\d{1,9}[.)])([ \t]+|$)")
 SETEXT = re.compile(r"^\s{0,3}(=+|-+)\s*$")
+RAW_HTML_OPEN = re.compile(r"<(pre|script|style|textarea)(?=[\s>]|$)", re.I)
+SPAN_STOP = re.compile(r"\n[ \t]*\n|\n {0,3}#{1,6}(?:[ \t]|\n|$)|\n {0,3}(?:`{3,}|~{3,})")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 REF_USE = re.compile(r"\[([^\]]+)\](?:\[([^\]]*)\])?(?!\()")
 INLINE_LINK = re.compile(r"(?:(?<!(?<!\\)\\)!)?(?<!(?<!\\)\\)\[((?:(?!\n[ \t]*\n)(?:\\[\s\S]|[^\[\]\\])|\[(?:\\[\s\S]|[^\]\\])*\])*)\]\(\s*(<[^>]*>|(?:\\.|[^()\s\\]|\((?:[^()\s]|\((?:[^()\s]|\([^()\s]*\))*\))*\))*)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\)))?\s*\)")
 REF_FULL = re.compile(r"!?\[((?:[^\[\]\\]|\\.)*)\]\[((?:[^\]\\]|\\.)+)\]")
 REF_COLLAPSED = re.compile(r"!?\[((?:[^\[\]\\]|\\.)+)\]\[\]")
 REF_SHORTCUT = re.compile(r"(?<!\])!?\[((?:[^\[\]\\]|\\.)+)\](?![\[(])")
-REF_DEF = re.compile(r'''^ {0,3}\[(?!\^)((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|[^\s<]\S*)(?:(?:[ \t]+|[ \t]*\n[ \t]*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))[ \t]*(?=\n|$))?''', re.M)
+REF_DEF = re.compile(r'''^ {0,3}\[(?!\^)((?:[^\]\\\n]|\\.)+)\]:[ \t]*(?:\n[ \t]*)?(<[^>\n]*>|[^\s<]\S*)(?:(?:[ \t]+|[ \t]*\n[ \t]*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))[ \t]*(?=\n|$)|[ \t]*(?=\n|$))''', re.M)
 TABLE_DELIM = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
+TABLE_END = re.compile(r"^\s{0,3}(?:#{1,6}(?:\s|$)|>|(?:[-*_][ \t]*){3,}$|(?:[-+*]|\d{1,9}[.)])(?:\s|$))")
 LIST_ITEM = re.compile(r"^\s{0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 EXTERNAL = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)")
@@ -144,6 +148,7 @@ def mask(text: str, inline: bool = False, comment_fill: str | None = None) -> st
                 in_code = indented and (in_code or prev_blank)
                 prev_blank = False
                 if in_code:  # an indented code block: no comment, span or fence starts here
+                    blank(buf, i, eol)
                     i = eol
                     continue
             else:
@@ -213,8 +218,8 @@ def mask(text: str, inline: bool = False, comment_fill: str | None = None) -> st
                 k += 1
             run = k - i
             end = re.compile(r"(?<!`)`{%d}(?!`)" % run)
-            stop = re.search(r"\n[ \t]*\n", text[k:])
-            limit = n if not stop else k + stop.start()
+            stop = SPAN_STOP.search(text, k)
+            limit = n if not stop else stop.start()
             close = end.search(text, k, limit)
             if close:
                 if inline:
@@ -222,6 +227,15 @@ def mask(text: str, inline: bool = False, comment_fill: str | None = None) -> st
                 i = close.end()
             else:
                 i = k
+        elif c == "<" and RAW_HTML_OPEN.match(text, i) and text[text.rfind("\n", 0, i) + 1:i].strip() == "" \
+                and i - (text.rfind("\n", 0, i) + 1) < 4:
+            # an HTML block of type 1 (<pre>, <script>, <style>, <textarea>) runs to its closing tag's line
+            tag = RAW_HTML_OPEN.match(text, i).group(1).lower()
+            close = re.compile(r"</%s\s*>" % tag, re.I).search(text, i)
+            end = text.find("\n", close.end()) if close else -1
+            end = n if (not close or end < 0) else end
+            blank(buf, i, end)
+            i = end
         elif text.startswith("<!--", i):
             close = text.find("-->", i + 4)
             end = n if close < 0 else close + 3
@@ -335,9 +349,12 @@ def slugify(heading: str, defs: dict | None = None) -> str:
         else:
             masked_parts.append(seg)
     text = _strip_heading_links("".join(masked_parts), defs, code_spans)
+    text = re.sub(r"<(?:[a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\s<>]*|[^\s@<>]+@[^\s<>]+)>",
+                  lambda m: m.group(0)[1:-1], text)  # an autolink displays its address
     text = html.unescape(re.sub(r"<[^>]+>", "", text))
     text = re.sub(r"(?<!\\)\*", "", text)
-    text = re.sub(r"(?<!\\)(?:(?<!\w)_+|_+(?!\w))", "", text)
+    # underscores are removed only where they delimit emphasis; a lone `_private` keeps its underscore
+    text = re.sub(r"(?<![\w\\])(_+)(?=[^\s_])(.*?[^\s_\\])\1(?!\w)", r"\2", text)
     text = ESCAPE.sub(r"\1", text)
     if code_spans:
         text = re.sub(r"\x00(\d+)\x00", lambda m: code_spans[int(m.group(1))][0], text)
@@ -359,7 +376,11 @@ def headings_of(text: str):
         elif (i + 1 < len(lines) and SETEXT.match(lines[i + 1][1]) and line.strip()
               and lines[i + 1][0] == lines[i][0] + 1
               and not re.match(r"^\s*(?:[|>*+#-]|\d+[.)])", line)):
-            yield line.strip()
+            first = i  # the heading is the whole paragraph above the underline
+            while (first > 0 and lines[first - 1][1].strip() and lines[first - 1][0] == lines[first][0] - 1
+                   and not re.match(r"^\s*(?:[|>*+#-]|\d+[.)])", lines[first - 1][1])):
+                first -= 1
+            yield " ".join(ln.strip() for _, ln in lines[first:i + 1])
 
 
 def anchors(text: str) -> set:
@@ -408,15 +429,17 @@ def indented_code_free(lines: dict, last: int) -> str:
     return "\n".join(out)
 
 
-def inline_links(text: str, base: int = 1):
-    """(line, target) of inline links and images, including images nested in a link's text."""
+def inline_links(text: str, base: int = 1, images: bool = True):
+    """(line, target) of inline links and, unless `images` is False, images (also nested in a link's text)."""
     for m in INLINE_LINK.finditer(text):
-        yield base + text.count("\n", 0, m.start(2)), unwrap(m.group(2))
-        if not m.group(0).startswith("!"):  # an image's description is plain text, never a link
-            yield from inline_links(m.group(1), base + text.count("\n", 0, m.start(1)))
+        is_image = m.group(0).startswith("!")
+        if images or not is_image:
+            yield base + text.count("\n", 0, m.start(2)), unwrap(m.group(2))
+        if not is_image:  # an image's description is plain text, never a link
+            yield from inline_links(m.group(1), base + text.count("\n", 0, m.start(1)), images)
 
 
-def extract_links(text: str):
+def extract_links(text: str, images: bool = True):
     """(line number, target) for each link candidate; inline links and code spans may span source lines.
 
     Fenced and indented code blocks, HTML comments and inline code are not links.
@@ -430,7 +453,7 @@ def extract_links(text: str):
             seen.add(label)
             yield joined.count("\n", 0, m.start(2)) + 1, unwrap(m.group(2))
         blank(buf, m.start(), m.end())
-    yield from inline_links("".join(buf))
+    yield from inline_links("".join(buf), 1, images)
 
 
 def reference_defs(text: str) -> dict:
@@ -549,7 +572,8 @@ def table_row_lines(lines):
             rows.append(lines[i - 1])
             rows.append(lines[i])
             j = i + 1
-            while j < len(lines) and lines[j][1].strip() and lines[j][0] == lines[j - 1][0] + 1:
+            while (j < len(lines) and lines[j][1].strip() and lines[j][0] == lines[j - 1][0] + 1
+                   and not TABLE_END.match(lines[j][1])):
                 rows.append(lines[j])
                 j += 1
             i = j
@@ -572,7 +596,7 @@ def readme_rows(root: Path):
     defs = reference_defs(text)
     chats = (root / CHATS).resolve()
     for _, line in table_row_lines(list(enumerate(text.split("\n"), 1))):
-        found = [t for _, t in extract_links(line)]
+        found = [t for _, t in extract_links(line, images=False)]
         for m in REF_USE.finditer(INLINE_CODE.sub("", line)):
             label = " ".join((m.group(2) or m.group(1)).lower().split()) if m.group(2) != "" else " ".join(m.group(1).lower().split())
             if label in defs:
@@ -638,6 +662,27 @@ def check_records(root: Path, allow: Allow):
         if target not in names and not allow.covers("row", readme, target):
             problems.append(f"{readme}: row links to a record that does not exist: {target}")
     return problems
+
+
+def touches_link_target(root: Path, changed) -> bool:
+    """True when a changed path (or a directory holding one) is the destination of a link in the docs."""
+    top = root.resolve()
+    changed = [c.rstrip("/") for c in changed]
+    for path in doc_files(top):
+        for _, raw in extract_links(path.read_text(encoding="utf-8", errors="replace")):
+            if not raw or EXTERNAL.match(raw):
+                continue
+            file_part = unquote(ESCAPE.sub(r"\1", raw.partition("#")[0].split("?", 1)[0]))
+            if not file_part:
+                continue
+            dest = (top / file_part.lstrip("/")) if file_part.startswith("/") else (path.parent / file_part)
+            try:
+                target = Path(os.path.normpath(dest)).relative_to(top).as_posix()
+            except ValueError:
+                continue
+            if any(c == target or c.startswith(target + "/") or target.startswith(c + "/") for c in changed):
+                return True
+    return False
 
 
 def run_check(root: Path = ROOT):
