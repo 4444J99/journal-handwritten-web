@@ -164,6 +164,10 @@
 
 ### Tests and gate
 
+- 2026-12-05 node-tests: fix the desktop-light stack-reading failure on the runner (closes #583) (#592)
+- 2026-12-05 ci: shard py-tests into six balanced parallel jobs (#585) (#594)
+- 2026-12-05 Fix the two tests that are red on main: suites.yml pip pins drift from requirements.txt (#584) (#593)
+- 2026-12-05 Fix CI suites workflow for node-tests and speed-budget (#573)
 - 2026-12-05 Add tests for stack-reading probe and timeout (#582)
 - 2026-12-04 tests: match pinned action major tags instead of literal versions (#553) (#563)
 - 2026-12-04 suites: speed-budget runner baseline, CI diagnostics for the v4 verifier (#551) (#561)

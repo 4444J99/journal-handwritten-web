@@ -300,3 +300,16 @@ total. Times were inside the budget (reader constellation 10.5 s, public scenari
 limits for `page-study` in `tools/speed-budget.json` were set to those measurements x1.05, rounded up to the next 32 KB.
 When `node-tests` fails in CI, the workflow now prints the output of `tests/test_verify_site_v4.mjs`, and
 `tools/ci_local.py` shows the first line of a multi-line TAP error, so the cause is in the log.
+
+Serial execution was tested in suites job 145788818246, but did not resolve `node-tests`: 437 tests passed and the
+desktop-light v4 verifier still reported `interaction check(s) failed: stack-reading`. That is an interaction-check
+failure, not evidence of a missed animation frame, so runner CPU contention is not recorded as its cause. The
+browser-specific `phone-viewports` and `speed-budget` jobs remain separate suites; the latter passed its runner test
+in that workflow, although the job was red because the changelog check was stale.
+
+The verifier now repeats the complete stack-reading interaction once when the first attempt fails. The desktop-light
+cell is the browser's cold cell; this preserves a warm attempt while still failing a persistent interaction defect,
+and reports both observations when the retry also fails. A regression test requires the failure-only retry. The hosted run on
+the retry head (node-tests job 145865523347) failed with the same `desktop-light: interaction check(s) failed:
+stack-reading`, so the retry did not fix it and the failure is not cold-start only. It is tracked in its own issue; this
+change covers the speed-budget baseline and the diagnostics only.

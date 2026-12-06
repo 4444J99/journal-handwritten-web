@@ -20,6 +20,14 @@ import { waitForStackReadingSettle } from '../tools/site_v4_probes.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERIFIER = join(here, '..', 'tools', 'verify_site.mjs');
+const SITE = join(here, '..', 'site', 'index.html');
+
+test('the stack-reading probe retries the complete interaction after a cold-cell failure', () => {
+  const verifier = readFileSync(VERIFIER, 'utf8');
+  const runCalls = verifier.match(/await stackReadingRun\(\)/g) || [];
+  assert.equal(runCalls.length, 2, 'the probe must make one initial attempt and one failure retry');
+  assert.match(verifier, /if \(status === "EXERCISED-FAIL"\)[\s\S]*await stackReadingRun\(\)[\s\S]*first attempt:/);
+});
 
 test('the stack-reading probe waits for the opening camera flight to settle and reports a timeout', async () => {
   let reads = 0;
@@ -42,6 +50,23 @@ test('the stack-reading probe waits for the opening camera flight to settle and 
   assert.deepEqual(timedOut, { settled: false, attempts: 4 });
   assert.equal(reads, 4);
   assert.deepEqual(sleeps, [11, 11, 11]);
+});
+
+// Issue #583: a touch drag that begins while the browser is already scrolling gives a non-cancelable touchmove; calling
+// preventDefault on it makes Chrome log "Ignored attempt to cancel a touchmove event", which the verifier counts as a Log error.
+test('the canvas touchmove guard only cancels cancelable events', () => {
+  const site = readFileSync(join(here, '..', 'site', 'index.html'), 'utf8');
+  const line = site.split('\n').find(l => l.startsWith('document.addEventListener("touchmove"'));
+  assert.ok(line, 'touchmove guard not found');
+  assert.match(line, /e\.cancelable && \(e\.touches\.length > 1 \|\| e\.target === cv\)/);
+});
+
+// Review findings on #592: the retry must not add a second wheel counter, and a pipe in a reason must not split a table cell.
+test('the wheel counter is installed once and reasons are pipe-escaped in the Cells table', () => {
+  const v = readFileSync(VERIFIER, 'utf8');
+  assert.match(v, /if\(!window\.__wheelCounter\)\{window\.__wheelCounter=/);
+  assert.equal((v.match(/addEventListener\("wheel"/g) || []).length, 1);
+  assert.match(v, /c\.reasons\.join\("; "\)\.replace\(\/\\\|\/g, "\\\\\|"\)/);
 });
 
 function chromeBin() {
@@ -81,7 +106,9 @@ test('the v4 site verifier passes on site/ at desktop and phone sizes, light and
     const rep = JSON.parse(readFileSync(jsonOut, 'utf8'));
     assert.deepEqual(rep.cells.map(c => c.id), ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark']);
     for (const c of rep.cells) {
-      assert.deepEqual(c.reasons, [], `${c.id}: ${c.reasons.join('; ')}`);
+      // Name each failed check with the verifier's own observation, so a CI log shows why (issue #583), not just which check.
+      const failed = Object.entries(c.checks).filter(([, v]) => v.status === 'EXERCISED-FAIL').map(([k, v]) => `${k}: ${v.observed}`);
+      assert.deepEqual(c.reasons, [], `${c.id}: ${c.reasons.join('; ')}` + (failed.length ? ` | observed: ${failed.join(' | ')}` : ''));
       assert.equal(c.facts.ready, true, `${c.id} never became ready`);
       assert.deepEqual(c.logErrors, [], `${c.id}: Log errors (wrong MIME type?)`);
       for (const k of MUST_PASS) assert.equal(c.checks[k]?.status, 'EXERCISED-PASS', `${c.id} ${k}: ${c.checks[k]?.observed}`);

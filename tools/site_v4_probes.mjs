@@ -201,6 +201,7 @@ export function judgeStackReading(r) {
   if (Math.abs(r.maxY - bounds.bottom) > tol) fails.push(`wheeling far down stopped ${px(r.maxY - bounds.bottom)}px from the poem's end`);
   if (Math.abs(r.minY - bounds.top) > tol) fails.push(`wheeling far up stopped ${px(r.minY - bounds.top)}px from the poem's first lines`);
   if (r.uiDuring) fails.push("the controls were showing while scrolling");
+  if (fails.length && r.wheelDiag) fails.push(`wheel diagnostics: ${JSON.stringify(r.wheelDiag)}`);
   const observed = `${head}, opened by a tap: sheet ${Math.round(bounds.width * s)}x${Math.round(bounds.height * s)}px at scale ${s.toFixed(4)} ` +
     `(whole-sheet fit would be ${fit.toFixed(4)}), ${atTop ? "on its first lines" : "not on its first lines"}. ` +
     `Scrolled down by one wheel notch ${px(r.wheelY - cam.y)}px, by the down arrow ${px(r.arrowY - cam.y)}px, by an upward drag ` +
