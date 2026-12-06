@@ -113,6 +113,45 @@ class ReviewGateTests(unittest.TestCase):
         for title in ("WIP: review gate", "[diagnostic] probe", "Gate (do-not-merge)"):
             self.assertEqual(review_gate.decide(fixture(comments=[state()], title=title))[0], "HOLD", title)
 
+    def test_bare_leading_word_is_not_a_marker(self):
+        ok = fixture(comments=[state()], title="Diagnostic page for X")
+        self.assertEqual(review_gate.decide(ok)[0], "MERGE")
+        for title in ("WIP - review gate", "Diagnostic: probe"):
+            self.assertEqual(review_gate.decide(fixture(comments=[state()], title=title))[0], "HOLD", title)
+
+    def test_marker_inside_code_fence_does_not_count(self):
+        for fence in ("```", "~~~", "````"):
+            c = state()
+            c["body"] = f"Earlier state:\n{fence}\n{c['body']}\n{fence}\n"
+            self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "HOLD", fence)
+        c = state()
+        c["body"] = "```\ncode\n```\n" + c["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
+
+    def test_inline_code_starting_a_line_is_not_a_fence(self):
+        old = state(at="2026-12-01T00:00:00Z")
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["body"] = "```has_unresolved_findings``` is true.\n" + new["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
+    def test_tab_indented_fence_text_is_code_not_a_fence(self):
+        old = state(at="2026-12-01T00:00:00Z")
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["body"] = "\t```python\n\tprint(1)\n\n" + new["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
+    def test_unclosed_fence_hides_nothing(self):
+        old = state(at="2026-12-01T00:00:00Z")
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["body"] = "- Example:\n\n  ```python\n  print(1)\n\n" + new["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
+    def test_real_multiline_codex_summary_edited_in_place(self):
+        body = (ROOT / "tests" / "fixtures" / "review_gate_codex_summary.md").read_text(encoding="utf-8")
+        c = {"body": body.replace("HEADSHA", HEAD), "user": {"login": BOT},
+             "created_at": "2026-12-03T19:48:06Z", "updated_at": "2026-12-06T08:20:00Z"}
+        self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
+
     def test_fetch_reads_every_page(self):
         calls = []
 
