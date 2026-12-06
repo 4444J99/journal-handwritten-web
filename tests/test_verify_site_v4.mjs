@@ -61,6 +61,14 @@ test('the canvas touchmove guard only cancels cancelable events', () => {
   assert.match(line, /e\.cancelable && \(e\.touches\.length > 1 \|\| e\.target === cv\)/);
 });
 
+// Review findings on #592: the retry must not add a second wheel counter, and a pipe in a reason must not split a table cell.
+test('the wheel counter is installed once and reasons are pipe-escaped in the Cells table', () => {
+  const v = readFileSync(VERIFIER, 'utf8');
+  assert.match(v, /if\(!window\.__wheelCounter\)\{window\.__wheelCounter=/);
+  assert.equal((v.match(/addEventListener\("wheel"/g) || []).length, 1);
+  assert.match(v, /c\.reasons\.join\("; "\)\.replace\(\/\\\|\/g, "\\\\\|"\)/);
+});
+
 function chromeBin() {
   if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
   if (existsSync('/opt/pw-browsers/chromium')) return '/opt/pw-browsers/chromium';

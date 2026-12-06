@@ -478,7 +478,7 @@ async function runCell(cdp, baseUrl, cell) {
     // CI evidence (#583, second run): no wheel event moved the poem at all (position after the far wheels equals the drag's), while
     // keys and the drag work. Put the pointer over the canvas first, and count the wheel events the page really received.
     await mouse("mouseMoved", cx, cy); await sleep(100);
-    await ev(`(()=>{window.__wheelSeen=0;document.addEventListener("wheel",()=>{window.__wheelSeen++},{capture:true,passive:true})})()`);
+    await ev(`(()=>{window.__wheelSeen=0;if(!window.__wheelCounter){window.__wheelCounter=()=>{window.__wheelSeen++};document.addEventListener("wheel",window.__wheelCounter,{capture:true,passive:true})}})()`);
     await wheel(120); await sleep(300); r.wheelY = await y(); await home();
     await key("ArrowDown", "ArrowDown", 40); await sleep(700); r.arrowY = await y(); await home();
     // an upward drag of a third of the screen, from below the middle
@@ -528,7 +528,7 @@ function markdown(rep) {
   const L = [];
   L.push(`# site/ verification`, ``, `- date: ${rep.date}`, `- chrome: ${rep.chrome.product} (${rep.chrome.userAgent})`, `- site/index.html: ${rep.site.bytes} bytes, sha256 ${rep.site.sha256}`, `- node: ${rep.node}`, `- result: ${rep.ok ? "PASS" : "FAIL"}`, ``);
   L.push(`## Cells`, ``, `| cell | dark assertion | ready | console err/warn | exceptions | Log err | failed req | HTTP>=400 | reasons |`, `|---|---|---|---|---|---|---|---|---|`);
-  for (const c of rep.cells) L.push(`| ${c.id} | expected ${c.facts.darkAssertionExpected}, matched ${c.facts.dark}: ${c.facts.darkAssertionPass ? "ok" : "FAIL"} | ${c.facts.ready ? c.facts.readyMs + "ms" : "NO"} | ${c.console.filter(x => x.type === "error").length}/${c.console.filter(x => x.type === "warning").length} | ${c.exceptions.length} | ${c.logErrors.length} | ${c.failedRequests.length} | ${c.http.length} | ${c.reasons.join("; ") || "none"} |`);
+  for (const c of rep.cells) L.push(`| ${c.id} | expected ${c.facts.darkAssertionExpected}, matched ${c.facts.dark}: ${c.facts.darkAssertionPass ? "ok" : "FAIL"} | ${c.facts.ready ? c.facts.readyMs + "ms" : "NO"} | ${c.console.filter(x => x.type === "error").length}/${c.console.filter(x => x.type === "warning").length} | ${c.exceptions.length} | ${c.logErrors.length} | ${c.failedRequests.length} | ${c.http.length} | ${c.reasons.join("; ").replace(/\|/g, "\\|") || "none"} |`);
   L.push(``, `## Cell facts`, ``, `| cell | viewport | dpr | hover:fine | pointer:coarse | maxTouchPoints | data-theme at load | item key |`, `|---|---|---|---|---|---|---|---|`);
   for (const c of rep.cells) L.push(`| ${c.id} | ${c.facts.innerWidth}x${c.facts.innerHeight} | ${c.facts.dpr} | ${c.facts.hoverFine} | ${c.facts.coarse} | ${c.facts.touchPoints} | ${c.facts.dataTheme} | ${c.facts.itemKey} |`);
   L.push(``, `## v4 coverage`, ``, `| item | ` + rep.cells.map(c => c.id).join(" | ") + ` |`, `|---|` + rep.cells.map(() => "---").join("|") + `|`);
