@@ -43,6 +43,7 @@ EXPECTED_CHECK_NAMES = (
     "posting-log",
     "cadence",
     "reader-judgements",
+    "docs-links",
     "prosody",
     "pronunciation",
     "committee",
@@ -354,6 +355,11 @@ class CheckChangedGitFixtureTest(unittest.TestCase):
         chk = check_mod
         sel = chk.select_changed_checks(["studio/notes.html"], list(chk.CHECKS))
         self.assertIn("profile", [c.name for c in sel])
+
+    def test_changed_markdown_target_selects_docs_links(self):
+        chk = check_mod
+        sel = chk.select_changed_checks(["assets/guide.md"], list(chk.CHECKS))
+        self.assertIn("docs-links", [c.name for c in sel])
 
     def test_changed_combined_with_only_intersects(self):
         (self.root / "site" / "data" / "notes.json").write_text('{"edited": true}', encoding="utf-8")
