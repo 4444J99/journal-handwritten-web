@@ -66,6 +66,8 @@
 
 ### Facsimile
 
+- 2026-12-06 Add press readiness validation tool (#604)
+- 2026-12-05 Add preflight checks for daily facsimile run (#600)
 - 2026-12-05 Daily facsimile run 2026-12-05: session record; silent-launch lint prunes .venv (#568)
 - 2026-12-04 Posting record integrity: posted.json validated before and after every daily run (#557) (#566)
 - 2026-12-04 Daily facsimile run record, 2026-12-04; fix a docs path that failed check.py on main (#546)
@@ -137,6 +139,8 @@
 
 ### Docs
 
+- 2026-12-06 docs(chats): record workforce landing of PR #601 (issue #607) (#613)
+- 2026-12-05 Changelog freshness: judge branches at their branch point, regenerate on main (#586) (#596)
 - 2026-12-05 Session record 2026-12-05: Edition dry-run refresh, vf-0001 option sheets and pairings re-rendered (#572)
 - 2026-12-04 changelog: regenerate, add --lag, make a stale changelog fail ci_local (#552) (#562)
 - 2026-12-04 [workforce] Docs-paths check (#522): docs stay true to the repository (#535)
@@ -164,6 +168,8 @@
 
 ### Tests and gate
 
+- 2026-12-06 Implement review gate tool (#597)
+- 2026-12-05 Add accessibility audit suite (#598)
 - 2026-12-05 ci: shards include nested test packages (tests/e2e_witness); fix test_check_manifest (#585) (#595)
 - 2026-12-05 node-tests: fix the desktop-light stack-reading failure on the runner (closes #583) (#592)
 - 2026-12-05 ci: shard py-tests into six balanced parallel jobs (#585) (#594)
@@ -199,6 +205,8 @@
 
 ### Other
 
+- 2026-12-06 Implement PR blockers updates (#610)
+- 2026-12-06 Add open pull request blockers report (#601)
 - 2026-12-05 Add branch deletion report tool (#574)
 - 2026-12-05 Sync plan documentation files (#569)
 - 2026-12-04 Bump the workflow-actions group with 9 updates (#548)

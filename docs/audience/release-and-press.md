@@ -127,6 +127,8 @@ the contact route.
 cp release/press/press-packet.template.json release/press/press-packet.json
 python3 tools/press_readiness.py                       # text report; exit 0 complete, 3 incomplete
 python3 tools/press_readiness.py --assets-root DIR     # also verify each asset's SHA-256
+python3 tools/press_readiness.py --json                # same result as JSON on stdout
+python3 tools/press_readiness.py --json RESULT.json    # write JSON and retain the text report
 ```
 
 It reports, by field name only: author-copy slots that are missing or have no
@@ -141,6 +143,21 @@ present author copy; a target without recorded requirements, with one that does 
 asking for an asset path the packet lists twice, is held. A URL that cannot be parsed counts as missing. It also prints the number of
 facsimiles recorded in `release/facsimile/posted.json`, as a fact and not a trigger. It writes
 no copy, picks no outlet, and always returns `may_contact: false`.
+
+At the **empty-template** stage the command prints `press packet: incomplete`, then one
+`problem:` line for each required input: changing the template marker only after filling it,
+the three required author-copy fields, public URL, receipt, asset and target. At the
+**half-filled** stage, completed fields disappear from those lines while every remaining field
+and every held-target condition keeps its own actionable line. At the **complete** stage it
+prints `press packet: complete for author review` with no `problem:` lines. Every stage also
+prints author-copy states, eligible/held target counts, the non-triggering facsimile count and
+`may contact: no`.
+
+Each author-copy slot records its `max_chars` limit in the template. Filled copy must stay at or
+below that limit, contain no template marker (`[AUTHOR_…]`, `TODO`, `TBD` or `PLACEHOLDER`), and
+set `ai_drafted` to `false`; the checker never sets that flag or supplies replacement wording.
+The JSON form contains the stable reason codes and one corresponding actionable `problems`
+entry per reason, as well as `may_contact: false`.
 
 ## 6. Disposition and residual dependencies
 

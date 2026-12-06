@@ -1,0 +1,181 @@
+"""Fixture and workflow coverage for the scheduled PR blocker report (#591)."""
+import datetime as dt
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import pr_blockers  # noqa: E402
+
+
+class PullRequestBlockers(unittest.TestCase):
+    def setUp(self):
+        self.fixture_path = ROOT / "tests/fixtures/pr_blockers_api.json"
+        self.fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+        self.now = dt.datetime(2026, 12, 6, 12, tzinfo=dt.timezone.utc)
+
+    def test_saved_api_fixture_has_deterministic_complete_report(self):
+        rows = pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now)
+        report = pr_blockers.render(rows, self.now)
+        self.assertLess(report.index("#3 — Feature"), report.index("#9 — WIP: Other"))
+        self.assertIn("Failing checks: `lint`", report)
+        self.assertIn("Merge state: `dirty`", report)
+        self.assertIn("Review gate: satisfied — Claude review state on the current head is clear", report)
+        self.assertIn("Review gate: blocked — no Codex review state for the current head", report)
+        self.assertIn("CodeRabbit: satisfied — CodeRabbit approved the current head", report)
+        self.assertIn("CodeRabbit: pending — CodeRabbit has not approved the current head", report)
+        self.assertIn("CodeRabbit: missing — no CodeRabbit review for the current head", report)
+        self.assertIn("Review gate: blocked — Codex review of the current head has unresolved findings", report)
+        self.assertIn("Draft/WIP: draft, WIP", report)
+        self.assertIn("Pending checks: `build`", report)
+        self.assertIn("Head commit age: 5 day(s)", report)
+        self.assertIn("Failing checks: `lint`, `local-ci`", report)  # commit status counted
+        self.assertIn("Pending checks: `build`, `local-ci`", report)
+        self.assertIn("### [#11 — Third](https://example.test/pull/11)\n- Draft/WIP: WIP", report)  # diagnostic label
+        self.assertIn(
+            "### [#12 — CodeRabbit approved](https://example.test/pull/12)\n"
+            "- Draft/WIP: none\n"
+            "- Merge state: `clean`\n"
+            "- Failing checks: none\n"
+            "- Pending checks: none\n"
+            "- Review gate: satisfied — CodeRabbit approved the current head\n"
+            "- CodeRabbit: satisfied — CodeRabbit approved the current head",
+            report,
+        )
+
+    def test_cli_reproduces_fixture(self):
+        result = subprocess.run([sys.executable, "tools/pr_blockers.py", "--repo", "acme/example",
+                                 "--fixture", str(self.fixture_path), "--now", "2026-12-06T12:00:00Z"],
+                                cwd=ROOT, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, pr_blockers.render(
+            pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now), self.now))
+
+    def gate(self, number, comments=None, reviews=None):
+        pr = self.fixture[f"repos/acme/example/pulls/{number}"]
+        key = f"repos/acme/example/issues/{number}/comments?per_page=100&page=1"
+        return pr_blockers.review_gate(
+            pr,
+            self.fixture[key] if comments is None else comments,
+            "acme",
+            reviews,
+        )
+
+    def test_newest_owner_state_for_head_wins_and_other_accounts_and_quotes_are_ignored(self):
+        # clear (owner), then later "unresolved" from a look-alike account and a quoted line: still clear
+        self.assertEqual(self.gate(3), (True, "Claude review state on the current head is clear"))
+
+    def test_clear_completed_codex_state_is_satisfied(self):
+        first = self.fixture["repos/acme/example/issues/11/comments?per_page=100&page=1"][:1]
+        self.assertEqual(self.gate(11, first), (True, "Codex review state on the current head is clear"))
+        bad = json.loads(json.dumps(first))
+        bad[0]["body"] = bad[0]["body"].replace("false", '"false"')
+        self.assertEqual(self.gate(11, bad), (True, "Codex review state on the current head is clear"))
+
+    def test_missing_or_unknown_findings_state_does_not_clear_gate(self):
+        first = self.fixture["repos/acme/example/issues/11/comments?per_page=100&page=1"][:1]
+        for value in ("null", '"unknown"'):
+            bad = json.loads(json.dumps(first))
+            bad[0]["body"] = bad[0]["body"].replace("false", value)
+            self.assertFalse(self.gate(11, bad)[0])
+
+    def test_later_unresolved_state_from_codex_bot_overrides_clear(self):
+        self.assertEqual(self.gate(11), (False, "Codex review of the current head has unresolved findings"))
+
+    def test_state_from_wrong_account_or_stale_head_does_not_count(self):
+        self.assertEqual(self.gate(9), (False, "no Codex review state for the current head"))
+
+    def test_state_order_uses_creation_time_not_edit_time(self):
+        body = '<!-- claude-review-state:v1 {"commit_sha":"aaa","has_unresolved_findings":%s} -->'
+        comments = [{"id": 1, "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-06T00:00:00Z",
+                     "user": {"login": "acme"}, "body": body % "false"},
+                    {"id": 2, "created_at": "2026-12-02T00:00:00Z", "updated_at": "2026-12-02T00:00:00Z",
+                     "user": {"login": "acme"}, "body": body % "true"}]
+        self.assertFalse(self.gate(3, comments)[0])
+
+    def test_codex_branch_with_coderabbit_approved_and_no_claude_state_satisfies_gate(self):
+        reviews = self.fixture["repos/acme/example/pulls/12/reviews?per_page=100&page=1"]
+        self.assertEqual(self.gate(12, reviews=reviews), (True, "CodeRabbit approved the current head"))
+
+    def test_codex_branch_without_claude_state_requires_latest_head_coderabbit_approval(self):
+        self.assertEqual(
+            self.gate(12, reviews=[]),
+            (False, "no Claude review state or CodeRabbit approval for the current head"),
+        )
+        base = {"user": {"login": "coderabbitai[bot]"}, "commit_id": "ddd"}
+        self.assertEqual(
+            self.gate(12, reviews=[dict(base, id=1, state="COMMENTED", submitted_at="2026-12-06T10:00:00Z")]),
+            (False, "no Claude review state or CodeRabbit approval for the current head"),
+        )
+        self.assertEqual(
+            self.gate(12, reviews=[{"id": 2, "user": {"login": "coderabbitai[bot]"}, "commit_id": "old",
+                                    "state": "APPROVED", "submitted_at": "2026-12-06T10:00:00Z"}]),
+            (False, "no Claude review state or CodeRabbit approval for the current head"),
+        )
+        self.assertEqual(
+            self.gate(12, reviews=[
+                dict(base, id=3, state="APPROVED", submitted_at="2026-12-06T10:00:00Z"),
+                dict(base, id=4, state="CHANGES_REQUESTED", submitted_at="2026-12-06T11:00:00Z"),
+            ]),
+            (False, "no Claude review state or CodeRabbit approval for the current head"),
+        )
+
+    def test_non_codex_branch_does_not_accept_coderabbit_approval(self):
+        reviews = [{"id": 80, "user": {"login": "coderabbitai[bot]"}, "commit_id": "bbb",
+                    "state": "APPROVED", "submitted_at": "2026-12-06T10:00:00Z"}]
+        self.assertEqual(self.gate(9, reviews=reviews), (False, "no Codex review state for the current head"))
+
+    def test_codex_branch_coderabbit_approval_satisfies_gate_even_with_unresolved_claude(self):
+        first_comment = self.fixture["repos/acme/example/issues/3/comments?per_page=100&page=1"][:1]
+        reviews = self.fixture["repos/acme/example/pulls/3/reviews?per_page=100&page=1"]
+        self.assertEqual(self.gate(3, comments=first_comment, reviews=reviews),
+                         (True, "CodeRabbit approved the current head"))
+
+    def test_comments_are_paged(self):
+        calls = []
+
+        class C(pr_blockers.Client):
+            def get(self, path):
+                calls.append(path)
+                return [{}] * 100 if path.endswith("page=1") else []
+        self.assertEqual(len(C().pages("repos/a/b/issues/1/comments")), 100)
+        self.assertEqual(len(calls), 2)
+
+    def test_list_pagination_preserves_existing_query(self):
+        calls = []
+
+        class C(pr_blockers.Client):
+            def get(self, path):
+                calls.append(path)
+                return []
+        C().pages("repos/a/b/pulls?state=open")
+        self.assertEqual(calls, ["repos/a/b/pulls?state=open&per_page=100&page=1"])
+
+    def test_nested_collections_are_paged(self):
+        calls = []
+
+        class C(pr_blockers.Client):
+            def get(self, path):
+                calls.append(path)
+                items = [{}] * 100 if path.endswith("page=1") else [{}]
+                return {"check_runs": items}
+        self.assertEqual(len(C().object_pages("repos/a/b/commits/x/check-runs", "check_runs")), 101)
+        self.assertEqual(len(calls), 2)
+
+    def test_workflow_edits_one_marked_comment_and_never_creates_issue(self):
+        text = (ROOT / ".github/workflows/pr-blockers.yml").read_text(encoding="utf-8")
+        self.assertIn("issues.updateComment", text)
+        self.assertIn("issues.createComment", text)
+        self.assertIn("issues.deleteComment", text)
+        self.assertNotIn("issues.create(", text)
+        self.assertIn("refusing to create one", text)
+        self.assertNotIn("throw new Error", text)
+        self.assertIn("core.warning", text)
+        self.assertIn("github.paginate(github.rest.issues.listForRepo", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

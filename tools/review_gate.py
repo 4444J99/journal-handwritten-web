@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Decide MERGE or HOLD from saved pull-request review data (#587).
+
+    python3 tools/review_gate.py PR.json
+    python3 tools/review_gate.py --fetch N
+    python3 tools/review_gate.py --fetch N --status-json   # the `cross-vendor-review` commit status
+
+The input contains the pull request (head SHA and branch, draft flag, title and
+labels), issue comments, and reviews.  --fetch obtains those three records with
+REST-only ``gh api`` calls.  This tool is read-only and never merges a pull
+request.  It does not inspect or print repository content.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+# The marker sits on a line of its own, bare or inside an HTML comment, anywhere in a longer body.
+# A quoted line (starting with ">") never matches.
+STATE_RE = re.compile(
+    r"^[ \t]*(?:<!--[ \t]*)?(codex|claude)-review-state:v1[ \t]+(\{[^\r\n]*?\})[ \t]*(?:-->)?[ \t]*$",
+    re.MULTILINE)
+BLOCKING = {"do-not-merge", "diagnostic", "wip"}
+# Who may post a review state: Codex's bot; Claude's reviewer runs under the owner's account.
+# Known limit: Codex Cloud opens its PRs under that same account, so for a codex/ branch a
+# Claude marker is only as trustworthy as the account; a dedicated reviewer account would fix it.
+AUTHORS = {"codex": {"chatgpt-codex-connector[bot]", "chatgpt-codex-connector"},
+           "claude": {"4444j99", "claude[bot]"}}
+# A title marks the pull request only as a prefix (WIP: ..., [diagnostic] ...) or in brackets.
+# A bare leading word ("Diagnostic page for X") is not a marker; it needs a colon or dash, or brackets.
+TITLE_MARK_RE = re.compile(r"^\s*(do-not-merge|diagnostic|wip)\s*[:\-–—]|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
+
+
+def _outside_fences(body: str) -> str:
+    """The body without closed fenced code blocks, so a quoted marker inside a fence never counts.
+
+    A fence that never closes hides nothing: Markdown can end it at a container boundary (a list
+    ending), so its lines stay visible and a real verdict after it cannot disappear."""
+    kept, held, fence = [], [], None
+    for line in body.splitlines():
+        m = FENCE_RE.match(line)
+        if fence is None:
+            # A backtick fence's info string cannot contain a backtick: ```code``` is inline code.
+            if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
+                fence, held = m.group(1), [line]
+            else:
+                kept.append(line)
+        else:
+            held.append(line)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+                fence, held = None, []
+    return "\n".join(kept + held)
+
+
+def _pr(data: dict[str, Any]) -> dict[str, Any]:
+    return data.get("pull_request") or data.get("pr") or data
+
+
+def _head(pr: dict[str, Any]) -> tuple[str, str]:
+    head = pr.get("head") or {}
+    return (pr.get("head_sha") or head.get("sha") or "",
+            pr.get("branch") or pr.get("head_branch") or head.get("ref") or "")
+
+
+def _labels(pr: dict[str, Any]) -> set[str]:
+    out = set()
+    for label in pr.get("labels") or []:
+        value = label.get("name", "") if isinstance(label, dict) else label
+        out.add(str(value).strip().lower())
+    return out
+
+
+def _login(item: dict[str, Any]) -> str:
+    user = item.get("user") or {}
+    return str(user.get("login") if isinstance(user, dict) else user).lower()
+
+
+def _stamp(item: dict[str, Any]) -> str:
+    return str(item.get("updated_at") or item.get("created_at") or item.get("submitted_at") or "")
+
+
+def _latest(items: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The newest item by timestamp; list order breaks ties (and orders items without one)."""
+    best = None
+    for item in items:
+        if best is None or _stamp(item) >= _stamp(best):
+            best = item
+    return best
+
+
+def _head_state(data: dict[str, Any], vendor: str, head_sha: str) -> dict[str, Any] | None:
+    """The newest state this vendor posted for the head: {"created_at", "done", "clear"}, or None."""
+    states = []
+    comments = data.get("issue_comments", data.get("comments", [])) or []
+    for comment in comments:
+        if _login(comment) not in AUTHORS[vendor]:
+            continue
+        for match in STATE_RE.finditer(_outside_fences(str(comment.get("body") or ""))):
+            if match.group(1) != vendor:
+                continue
+            try:
+                payload = json.loads(match.group(2))
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            if vendor == "codex":
+                review = payload.get("code_review")
+                if not isinstance(review, dict):
+                    continue
+                done = review.get("status") == "completed"
+            else:
+                review, done = payload, True
+            if review.get("commit_sha") == head_sha:
+                # Ordered by creation time: a later edit of an older comment must not outrank a newer verdict.
+                states.append({"created_at": comment.get("created_at"),
+                               "done": done, "clear": done and review.get("has_unresolved_findings") is False})
+    return _latest(states)
+
+
+def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
+    """True when the newest state this vendor posted for the head is complete and clear."""
+    latest = _head_state(data, vendor, head_sha)
+    return bool(latest and latest["clear"])
+
+
+def _coderabbit_clear(data: dict[str, Any], head_sha: str) -> bool:
+    mine = [r for r in data.get("reviews", []) or []
+            if _login(r) in CODERABBIT and r.get("commit_id") == head_sha]
+    latest = _latest(mine)
+    # A REST review has no finding collection.  APPROVED is CodeRabbit's
+    # unambiguous no-actionable-findings result; COMMENTED is not enough.
+    return bool(latest and str(latest.get("state") or "").upper() == "APPROVED")
+
+
+def decide(data: dict[str, Any]) -> tuple[str, str]:
+    """Return (MERGE|HOLD, a stable human-readable reason)."""
+    pr = _pr(data)
+    head_sha, branch = _head(pr)
+    if not head_sha or not branch:
+        return "HOLD", "pull request head SHA or branch is missing"
+    if pr.get("draft") is True:
+        return "HOLD", "pull request is a draft"
+    title = str(pr.get("title") or "").strip()
+    labels = _labels(pr)
+    marked = TITLE_MARK_RE.search(title)
+    blocked = sorted((BLOCKING & labels) | ({(marked.group(1) or marked.group(2)).lower()} if marked else set()))
+    if blocked:
+        return "HOLD", f"pull request is marked {blocked[0]}"
+
+    if branch.startswith("codex/"):
+        if _state_clear(data, "claude", head_sha):
+            return "MERGE", "Claude review is complete for the head with no unresolved findings"
+        if _coderabbit_clear(data, head_sha):
+            return "MERGE", "CodeRabbit approved the head with no actionable findings"
+        return "HOLD", "codex/ branch lacks a clear Claude or CodeRabbit review of the head"
+
+    if _state_clear(data, "codex", head_sha):
+        return "MERGE", "Codex review is complete for the head with no unresolved findings"
+    return "HOLD", "no complete Codex review of the head with no unresolved findings"
+
+
+STATUS_CONTEXT = "cross-vendor-review"
+
+
+def _coderabbit_latest(data: dict[str, Any], head_sha: str) -> dict[str, Any] | None:
+    mine = [r for r in data.get("reviews", []) or []
+            if _login(r) in CODERABBIT and r.get("commit_id") == head_sha]
+    return _latest(mine)
+
+
+def status(data: dict[str, Any]) -> dict[str, str]:
+    """The commit status for the head: success (merge), pending (a review is awaited), failure (findings
+    are unresolved, or the pull request is marked or has no usable head).  Never approves or merges."""
+    verdict, reason = decide(data)
+    pr = _pr(data)
+    head_sha, branch = _head(pr)
+    if verdict == "MERGE":
+        state = "success"
+    elif not head_sha or not branch or reason.startswith("pull request is marked"):
+        state = "failure"
+    elif pr.get("draft") is True:
+        state = "pending"
+    else:
+        vendors = ["claude"] if branch.startswith("codex/") else ["codex"]
+        latest = _head_state(data, vendors[0], head_sha)
+        rabbit = _coderabbit_latest(data, head_sha) if branch.startswith("codex/") else None
+        rabbit_bad = bool(rabbit) and str(rabbit.get("state") or "").upper() == "CHANGES_REQUESTED"
+        if (latest and latest["done"] and not latest["clear"]) or rabbit_bad:
+            state, reason = "failure", "review of the head has unresolved findings"
+        else:
+            state = "pending"
+    return {"sha": head_sha, "context": STATUS_CONTEXT, "state": state,
+            "description": f"{verdict}: {reason}"[:140], "verdict": verdict}
+
+
+def _gh(endpoint: str) -> Any:
+    proc = subprocess.run(["gh", "api", endpoint], check=False, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr.strip() or f"gh api {endpoint} failed")
+    return json.loads(proc.stdout)
+
+
+def _gh_pages(endpoint: str) -> list[Any]:
+    """Every page of a list endpoint: per_page=100&page=N until a page comes back short."""
+    out: list[Any] = []
+    page = 1
+    while True:
+        chunk = _gh(f"{endpoint}?per_page=100&page={page}")
+        out.extend(chunk)
+        if len(chunk) < 100:
+            return out
+        page += 1
+
+
+def fetch(number: int) -> dict[str, Any]:
+    """Fetch a PR and its review inputs using GitHub REST endpoints only."""
+    pr = _gh(f"repos/{{owner}}/{{repo}}/pulls/{number}")
+    comments = _gh_pages(f"repos/{{owner}}/{{repo}}/issues/{number}/comments")
+    reviews = _gh_pages(f"repos/{{owner}}/{{repo}}/pulls/{number}/reviews")
+    return {"pull_request": pr, "issue_comments": comments, "reviews": reviews}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("json_file", nargs="?", type=Path)
+    parser.add_argument("--fetch", type=int, metavar="N")
+    parser.add_argument("--status-json", action="store_true",
+                        help="print the commit status (sha, context, state, description) as JSON; exit 0 unless input fails")
+    args = parser.parse_args(argv)
+    if (args.json_file is None) == (args.fetch is None):
+        parser.error("provide exactly one of PR.json or --fetch N")
+    try:
+        data = fetch(args.fetch) if args.fetch is not None else json.loads(args.json_file.read_text(encoding="utf-8"))
+        verdict, reason = decide(data)
+        if args.status_json:
+            print(json.dumps(status(data), sort_keys=True))
+            return 0
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
+        print(f"HOLD: input error: {exc}")
+        return 2
+    print(f"{verdict}: {reason}")
+    return 0 if verdict == "MERGE" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

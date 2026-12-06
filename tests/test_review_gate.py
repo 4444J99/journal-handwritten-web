@@ -1,0 +1,270 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import review_gate
+
+HEAD = "a" * 40
+
+
+def fixture(*, branch="feature/review", comments=None, labels=None, title="Review gate", draft=False, reviews=None):
+    return {
+        "pull_request": {"head": {"sha": HEAD, "ref": branch}, "draft": draft,
+                         "title": title, "labels": labels or []},
+        "issue_comments": comments or [], "reviews": reviews or [],
+    }
+
+
+BOT = "chatgpt-codex-connector[bot]"
+OWNER = "4444J99"
+
+
+def state(vendor="codex", sha=HEAD, unresolved=False, user=None, at="2026-12-06T00:00:00Z", status="completed"):
+    """A review-state comment in the format the reviewers really post."""
+    if vendor == "codex":
+        payload = {"code_review": {"commit_sha": sha, "has_any_findings": unresolved,
+                                   "has_unresolved_findings": unresolved, "status": status}}
+        body = f"<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 {json.dumps(payload)} -->\n\n<details>x</details>"
+    else:
+        payload = {"commit_sha": sha, "has_unresolved_findings": unresolved}
+        body = f"**Claude review**\n\nNo problems.\n\n<!-- claude-review-state:v1 {json.dumps(payload)} -->\n\n---"
+    user = user or (BOT if vendor == "codex" else OWNER)
+    return {"body": body, "user": {"login": user}, "created_at": at}
+
+
+class ReviewGateTests(unittest.TestCase):
+    def test_hold_fixtures(self):
+        fixture_dir = ROOT / "tests" / "fixtures" / "review_gate"
+        for path in sorted(fixture_dir.glob("*.json")):
+            with self.subTest(path=path.name):
+                data = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(review_gate.decide(data)[0], "HOLD")
+
+    def test_current_clear_codex_state_merges(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state()]))[0], "MERGE")
+
+    def test_stale_sha_holds(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state(sha="b" * 40)]))[0], "HOLD")
+
+    def test_edited_older_state_does_not_outrank_newer_verdict(self):
+        old = state(unresolved=False, at="2026-12-01T00:00:00Z")
+        old["updated_at"] = "2026-12-06T00:00:00Z"
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["updated_at"] = "2026-12-02T00:00:00Z"
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
+    def test_missing_state_holds(self):
+        self.assertEqual(review_gate.decide(fixture())[0], "HOLD")
+
+    def test_unresolved_findings_hold(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state(unresolved=True)]))[0], "HOLD")
+
+    def test_codex_branch_does_not_accept_codex_review(self):
+        self.assertEqual(review_gate.decide(fixture(branch="codex/change", comments=[state()]))[0], "HOLD")
+
+    def test_codex_branch_accepts_claude_state(self):
+        self.assertEqual(review_gate.decide(fixture(branch="codex/change", comments=[state("claude")]))[0], "MERGE")
+
+    def test_coderabbit_approval_must_be_for_head(self):
+        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED"}
+        self.assertEqual(review_gate.decide(fixture(branch="codex/change", reviews=[review]))[0], "MERGE")
+        review["commit_id"] = "b" * 40
+        self.assertEqual(review_gate.decide(fixture(branch="codex/change", reviews=[review]))[0], "HOLD")
+
+    def test_wip_label_always_holds(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state()], labels=[{"name": "WIP"}]))[0], "HOLD")
+
+    def test_quoted_state_does_not_count(self):
+        quoted = state()["body"].replace("\n", "\n> ")
+        self.assertEqual(review_gate.decide(fixture(comments=[{"body": f"> {quoted}", "user": {"login": BOT}}]))[0], "HOLD")
+
+    def test_real_format_claude_state_without_code_review_wrapper(self):
+        self.assertIn("claude-review-state", state("claude")["body"])
+        self.assertEqual(review_gate.decide(fixture(branch="codex/change", comments=[state("claude")]))[0], "MERGE")
+
+    def test_later_unresolved_state_for_same_head_overrides_earlier_clear(self):
+        comments = [state(at="2026-12-06T01:00:00Z"), state(unresolved=True, at="2026-12-06T02:00:00Z")]
+        self.assertEqual(review_gate.decide(fixture(comments=comments))[0], "HOLD")
+        comments = [state(unresolved=True, at="2026-12-06T01:00:00Z"), state(at="2026-12-06T02:00:00Z")]
+        self.assertEqual(review_gate.decide(fixture(comments=comments))[0], "MERGE")
+
+    def test_latest_coderabbit_review_of_head_decides(self):
+        base = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD}
+        reviews = [dict(base, state="APPROVED", submitted_at="2026-12-06T01:00:00Z"),
+                   dict(base, state="CHANGES_REQUESTED", submitted_at="2026-12-06T02:00:00Z")]
+        self.assertEqual(review_gate.decide(fixture(branch="codex/c", reviews=reviews))[0], "HOLD")
+
+    def test_incomplete_codex_status_holds(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state(status="running")]))[0], "HOLD")
+
+    def test_state_from_the_wrong_author_does_not_count(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state(user="someone")]))[0], "HOLD")
+        self.assertEqual(review_gate.decide(fixture(branch="codex/c", comments=[state("claude", user=BOT)]))[0], "HOLD")
+        self.assertEqual(review_gate.decide(fixture(comments=[state(user=OWNER)]))[0], "HOLD")
+
+    def test_title_word_is_not_a_marker_but_prefix_is(self):
+        ok = fixture(comments=[state()], title="Add diagnostic page")
+        self.assertEqual(review_gate.decide(ok)[0], "MERGE")
+        for title in ("WIP: review gate", "[diagnostic] probe", "Gate (do-not-merge)"):
+            self.assertEqual(review_gate.decide(fixture(comments=[state()], title=title))[0], "HOLD", title)
+
+    def test_bare_leading_word_is_not_a_marker(self):
+        ok = fixture(comments=[state()], title="Diagnostic page for X")
+        self.assertEqual(review_gate.decide(ok)[0], "MERGE")
+        for title in ("WIP - review gate", "Diagnostic: probe"):
+            self.assertEqual(review_gate.decide(fixture(comments=[state()], title=title))[0], "HOLD", title)
+
+    def test_marker_inside_code_fence_does_not_count(self):
+        for fence in ("```", "~~~", "````"):
+            c = state()
+            c["body"] = f"Earlier state:\n{fence}\n{c['body']}\n{fence}\n"
+            self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "HOLD", fence)
+        c = state()
+        c["body"] = "```\ncode\n```\n" + c["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
+
+    def test_inline_code_starting_a_line_is_not_a_fence(self):
+        old = state(at="2026-12-01T00:00:00Z")
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["body"] = "```has_unresolved_findings``` is true.\n" + new["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
+    def test_tab_indented_fence_text_is_code_not_a_fence(self):
+        old = state(at="2026-12-01T00:00:00Z")
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["body"] = "\t```python\n\tprint(1)\n\n" + new["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
+    def test_unclosed_fence_hides_nothing(self):
+        old = state(at="2026-12-01T00:00:00Z")
+        new = state(unresolved=True, at="2026-12-02T00:00:00Z")
+        new["body"] = "- Example:\n\n  ```python\n  print(1)\n\n" + new["body"]
+        self.assertEqual(review_gate.decide(fixture(comments=[old, new]))[0], "HOLD")
+
+    def test_real_multiline_codex_summary_edited_in_place(self):
+        body = (ROOT / "tests" / "fixtures" / "review_gate_codex_summary.md").read_text(encoding="utf-8")
+        c = {"body": body.replace("HEADSHA", HEAD), "user": {"login": BOT},
+             "created_at": "2026-12-03T19:48:06Z", "updated_at": "2026-12-06T08:20:00Z"}
+        self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
+
+    def test_fetch_reads_every_page(self):
+        calls = []
+
+        def fake(endpoint):
+            calls.append(endpoint)
+            if "/pulls/5" in endpoint and "page" not in endpoint:
+                return {"head": {"sha": HEAD, "ref": "x"}}
+            return [{}] * (100 if endpoint.endswith("page=1") else 3)
+        original = review_gate._gh
+        review_gate._gh = fake
+        try:
+            got = review_gate.fetch(5)
+        finally:
+            review_gate._gh = original
+        self.assertEqual(len(got["issue_comments"]), 103)
+        self.assertEqual(len(got["reviews"]), 103)
+
+    def test_cli_prints_verdict_and_reason(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "pr.json"
+            path.write_text(json.dumps(fixture(comments=[state()])), encoding="utf-8")
+            got = subprocess.run([sys.executable, str(ROOT / "tools/review_gate.py"), str(path)],
+                                 text=True, capture_output=True)
+        self.assertEqual(got.returncode, 0)
+        self.assertRegex(got.stdout, r"^MERGE: .+\n$")
+
+
+class StatusTests(unittest.TestCase):
+    def test_success_when_the_head_review_is_clear(self):
+        got = review_gate.status(fixture(comments=[state()]))
+        self.assertEqual((got["state"], got["context"], got["sha"]), ("success", "cross-vendor-review", HEAD))
+
+    def test_pending_while_no_review_exists(self):
+        self.assertEqual(review_gate.status(fixture())["state"], "pending")
+
+    def test_pending_while_codex_is_still_reviewing(self):
+        self.assertEqual(review_gate.status(fixture(comments=[state(status="in_progress")]))["state"], "pending")
+
+    def test_failure_when_findings_are_unresolved(self):
+        got = review_gate.status(fixture(comments=[state(unresolved=True)]))
+        self.assertEqual(got["state"], "failure")
+        self.assertIn("unresolved findings", got["description"])
+
+    def test_stale_head_commit_is_pending_not_success(self):
+        self.assertEqual(review_gate.status(fixture(comments=[state(sha="b" * 40)]))["state"], "pending")
+
+    def test_a_stale_failed_review_does_not_fail_a_new_head(self):
+        self.assertEqual(review_gate.status(fixture(comments=[state(sha="b" * 40, unresolved=True)]))["state"], "pending")
+
+    def test_codex_branch_with_coderabbit_approval_is_success(self):
+        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED", "submitted_at": "2026-12-06T00:00:00Z"}
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", reviews=[review]))["state"], "success")
+
+    def test_codex_branch_ignores_a_codex_review(self):
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", comments=[state()]))["state"], "pending")
+
+    def test_codex_branch_with_claude_findings_fails(self):
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", comments=[state("claude", unresolved=True)]))["state"], "failure")
+
+    def test_codex_branch_with_coderabbit_changes_requested_fails(self):
+        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "CHANGES_REQUESTED", "submitted_at": "2026-12-06T00:00:00Z"}
+        self.assertEqual(review_gate.status(fixture(branch="codex/x", reviews=[review]))["state"], "failure")
+
+    def test_draft_is_pending_and_marked_is_failure(self):
+        self.assertEqual(review_gate.status(fixture(draft=True, comments=[state()]))["state"], "pending")
+        self.assertEqual(review_gate.status(fixture(labels=[{"name": "do-not-merge"}], comments=[state()]))["state"], "failure")
+
+    def test_missing_head_is_failure(self):
+        self.assertEqual(review_gate.status({"pull_request": {}})["state"], "failure")
+
+    def test_description_fits_the_status_limit(self):
+        self.assertLessEqual(len(review_gate.status(fixture())["description"]), 140)
+
+    def test_cli_status_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "pr.json"
+            path.write_text(json.dumps(fixture(comments=[state(unresolved=True)])), encoding="utf-8")
+            got = subprocess.run([sys.executable, str(ROOT / "tools/review_gate.py"), str(path), "--status-json"],
+                                 text=True, capture_output=True)
+        self.assertEqual(got.returncode, 0)
+        out = json.loads(got.stdout)
+        self.assertEqual((out["state"], out["context"], out["sha"]), ("failure", "cross-vendor-review", HEAD))
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        import yaml
+        self.wf = yaml.safe_load((ROOT / ".github" / "workflows" / "review-gate.yml").read_text(encoding="utf-8"))
+        self.on = self.wf.get("on", self.wf.get(True))
+
+    def test_triggers(self):
+        self.assertEqual(set(self.on), {"pull_request_target", "issue_comment", "schedule", "workflow_dispatch"})
+        self.assertTrue({"opened", "synchronize", "reopened", "ready_for_review", "labeled", "unlabeled", "edited"}
+                        <= set(self.on["pull_request_target"]["types"]))
+        self.assertNotIn("pull_request", self.on)
+        self.assertNotIn("pull_request_review", self.on)
+
+    def test_permissions_are_contents_and_pull_requests_read_statuses_write(self):
+        self.assertEqual(self.wf["permissions"], {"contents": "read", "pull-requests": "read", "statuses": "write"})
+        self.assertNotIn("permissions", self.wf["jobs"]["status"])
+
+    def test_runs_the_default_branch_tool_and_names_the_context(self):
+        text = (ROOT / ".github" / "workflows" / "review-gate.yml").read_text(encoding="utf-8")
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
+        self.assertIn("--status-json", text)
+        self.assertIn("context=cross-vendor-review", text)
+        self.assertEqual(self.wf["concurrency"], {"group": "review-gate", "cancel-in-progress": False})
+        self.assertIn("--paginate", text)
+        self.assertIn('echo "unchanged for $sha"', text)
+        self.assertNotRegex(text, r"(?i)merge_method|/merge|pulls/\S+/reviews\s+-X POST|event=APPROVE")
+        for use in __import__("re").findall(r"(?m)^\s*-?\s*uses:\s*(\S+)", text):
+            self.assertRegex(use, r"@(v\d+|[0-9a-f]{40})$")
+
+
+if __name__ == "__main__":
+    unittest.main()

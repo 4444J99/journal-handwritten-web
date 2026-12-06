@@ -18,8 +18,16 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Review gate as a commit status](2026-12-06-review-gate-status.md) | Issue #622: `review_gate.py --status-json` and `review-gate.yml` set a `cross-vendor-review` commit status (success, pending, failure) on each pull request head. |
+| 2026-12-06 | [Phone viewports: settled menu count](2026-12-06-phone-viewports-menu-wait.md) | Issue #620: the 390 portrait menu check waits for a settled control count (`tools/settled_count.mjs`) and names the controls found when short. |
+| 2026-12-06 | [Daily facsimile run](2026-12-06-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
+| 2026-12-06 | [Open pull request blockers](2026-12-06-pr-blockers.md) | Issue #591: deterministic paginated REST report of holds, checks, commit statuses, cross-vendor review state and head age; scheduled workflow edits one pinned-issue comment. |
+| 2026-12-06 | [Pull request review gate](2026-12-06-review-gate.md) | Issue #587: REST-only saved/fetched PR review data produces a fixture-tested merge or hold verdict. |
+| 2026-12-06 | [Daily release preflight](2026-12-06-release-day-preflight.md) | Issue #590: `release_day.py --preflight` checks every daily facsimile prerequisite without writing, with temporary-repository failure tests. |
 | 2026-12-06 | [Changelog freshness](2026-12-06-changelog-freshness.md) | Issue #586: `changelog.py --check --merge-base` judges a branch at its branch point, so a merge to main no longer turns it red; a post-merge workflow opens a regenerate pull request; fixture-history tests. |
 | 2026-12-06 | [Workflow requirement synchronization](2026-12-06-workflow-requirements-sync.md) | Issue #584: workflow Python package floors derive from `requirements.txt`; drift reports one repair command; the ecosystem check no longer mistakes absent-script metadata for an operational repository seam. |
+| 2026-12-06 | [Workforce queue: land pull request #601 (merge conflict)](2026-12-06-workforce-land-pr-601.md) | Issue #607: landed PR #601 ("Add open pull request blockers report", branch `codex/591-1f06ed72`, head `3d46c78`) on its existing branch; already merges `origin/main`; local gate green; not merged, awaits cross-vendor review. |
+| 2026-12-06 | [Workforce queue: release_day --preflight end-to-end fixture and per-day slots](2026-12-06-preflight-end-to-end.md) | Issue #602: preflight checks every `--per-day` slot; end-to-end tests over the real gate and queue; not merged, awaits cross-vendor review. |
 | 2026-12-06 | [Shard py-tests](2026-12-06-shard-py-tests.md) | Issue #585: `ci_local.py --shard K/N` and a six-way `py-tests` matrix, balanced by measured module times; a test proves the shards cover tests/ exactly once. |
 | 2026-12-05 | [Merged remote branch report](2026-12-05-merged-branch-report.md) | Issue #558: `tools/branches.py` reports merged remote branches through GitHub REST or local Git, includes PR number and age, emits JSON and operator commands, and deletes nothing. |
 | 2026-12-05 | [Daily facsimile run](2026-12-05-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
@@ -261,6 +269,7 @@ Conventions
 | 2026-12-05 | [Stack-reading settle reporting](2026-12-05-stack-reading-settle.md) | Issue #579: the verifier's stack-reading probe behaviorally tests its settle polling and reports camera-flight timeouts in the failed verdict. |
 | 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
+| 2026-12-06 | [Reader contrast, focus and target verification](2026-12-06-reader-a11y.md) | Issue #588: numeric WCAG 2.2 AA opened-menu checks at desktop and phone sizes in both schemes, with a seeded failing fixture and optional local-CI suite. |
 | 2026-12-06 | [node-tests: show why stack-reading fails](2026-12-06-node-tests-observed.md) | Issue #583: the v4 verifier test prints each failed check's observed text in CI; diagnostic only, cause not yet found. |
 | 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
 | 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
@@ -274,6 +283,11 @@ Conventions
 | 2026-12-05 | [Stack-reading settle reporting](2026-12-05-stack-reading-settle.md) | Issue #579: the verifier's stack-reading probe behaviorally tests its settle polling and reports camera-flight timeouts in the failed verdict. |
 | 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
+| 2026-12-05 | [Press packet validation](2026-12-05-press-packet-validation.md) | Issue #589: validates empty, partial and complete press packets field by field, reports actionable text or JSON problems, and never supplies author wording. |
+| 2026-12-06 | [Pull request blocker report follow-ups](2026-12-06-pr-blockers-follow-ups.md) | Issue #609: CodeRabbit has its own status line, review pages are read in full, and edited comments keep creation-order precedence. |
+| 2026-12-06 | [Review gate hardening](2026-12-06-review-gate-hardening.md) | Issue #603: markers inside code fences are ignored, title markers need punctuation, and a real Codex summary fixture is tested. |
+| 2026-12-06 | [Pull request blocker report: CodeRabbit approval on codex/ branches](2026-12-06-pr-blockers-codex-coderabbit.md) | Issue #614: `pr_blockers.py` accepts a latest `APPROVED` CodeRabbit review of the head on `codex/` branches, matching `review_gate.py`, with updated docs and fixture tests. |
+| 2026-12-06 | [Suites on main](2026-12-06-workforce-suites-on-main.md) | Issue #621: suites run on push to main and daily; `report-main` job opens, edits or closes one `Main is red: suites` issue. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
@@ -293,4 +307,6 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
+
+| 2026-12-06 | [Speed-budget profile removal](2026-12-06-speed-budget-profile-removal.md) | Issue #619: shared `removeDirRobust` helper with retries for the browser profile and temp build folders; cleanup failures are logged, not thrown. |
 | 2026-12-05 | [Yellow notebook and camera-roll intake](2026-12-05-yellow-notebook-intake.md) | 31 yellow-notebook pages mapped to the notebook C pages they rework (five new pieces); 2013 photographs matched as witnesses; a video dates `diary2` to 2013-05-27; lane backdrop options, none chosen. Structure only, no poem text. |

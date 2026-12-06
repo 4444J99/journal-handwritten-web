@@ -1,0 +1,13 @@
+{
+  "pull_request": {
+    "head": {
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ref": "feature/review"
+    },
+    "draft": false,
+    "title": "Review gate",
+    "labels": []
+  },
+  "issue_comments": [],
+  "reviews": []
+}

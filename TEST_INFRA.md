@@ -100,6 +100,16 @@ an already active virtualenv — never a bare system interpreter.
 Tier 1 (70), Tier 2 (68), Tier 3 (16), Tier 4 (8), Negative Controls (7):
 169 checks, zero skips.
 
+## Suites on main and the red-main issue
+
+`suites.yml` also runs on every push to `main` and daily at 09:17 UTC, so a red main is seen the day
+it happens. Concurrency is per ref; only pull-request runs are cancelled when superseded, runs on main
+always finish. The final job `report-main` runs on main (push, schedule, manual) after the suite jobs.
+When any suite job failed it opens one issue titled exactly `Main is red: suites`, listing the failed
+job names and the run link, or edits the open issue when there is one (no duplicates). When every suite
+job passed it comments and closes that issue. Only this job has `issues: write`; the workflow and the
+other jobs keep `contents: read`. `tests/test_suites_workflow.py` asserts the triggers and permissions.
+
 ## Pull-request suites (`.github/workflows/suites.yml`)
 
 Pull requests run the suites of `tools/ci_local.py` as separate jobs, so a red job names

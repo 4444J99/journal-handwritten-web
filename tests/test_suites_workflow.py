@@ -24,13 +24,40 @@ class SuitesWorkflow(unittest.TestCase):
         self.assertIn("pull_request", self.wf["on"])
         self.assertEqual(self.wf["permissions"], {"contents": "read"})
 
+    def test_runs_on_main_and_daily_without_cancelling_main(self):
+        self.assertEqual(self.wf["on"]["push"]["branches"], ["main"])
+        self.assertTrue(self.wf["on"]["schedule"][0]["cron"])
+        self.assertIn("workflow_dispatch", self.wf["on"])
+        self.assertEqual(self.wf["concurrency"]["group"], "suites-${{ github.ref }}")
+        self.assertEqual(
+            self.wf["concurrency"]["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}"
+        )
+
+    def test_report_job_has_issues_write_only_on_itself(self):
+        job = self.wf["jobs"]["report-main"]
+        self.assertEqual(job["permissions"], {"contents": "read", "issues": "write"})
+        self.assertEqual(self.wf["permissions"], {"contents": "read"})
+        for name, other in self.wf["jobs"].items():
+            if name != "report-main":
+                self.assertNotIn("permissions", other, name)
+        self.assertIn("always()", job["if"])
+        self.assertIn("refs/heads/main", job["if"])
+        self.assertIn("!= 'pull_request'", job["if"])
+        self.assertEqual(sorted(job["needs"]), sorted(n for n in self.wf["jobs"] if n != "report-main"))
+        run = self._job_runs(job)
+        self.assertIn("Main is red: suites", run)
+        self.assertIn("-X PATCH", run)  # edits the open issue instead of opening a duplicate
+        self.assertIn("state=closed", run)
+        self.assertIn("RUN_URL", run)
+
     def _job_runs(self, job):
         return "\n".join(s.get("run", "") for s in job["steps"])
 
     def test_each_ci_local_suite_has_its_own_job(self):
         wanted = [s for s in ci_local.SUITES if s not in NOT_IN_SUITES]
-        self.assertEqual(sorted(wanted), sorted(self.wf["jobs"]))
-        for name, job in self.wf["jobs"].items():
+        suite_jobs = {n: j for n, j in self.wf["jobs"].items() if n != "report-main"}
+        self.assertEqual(sorted(wanted), sorted(suite_jobs))
+        for name, job in suite_jobs.items():
             runs = self._job_runs(job)
             self.assertRegex(runs, rf"tools/ci_local\.py --only {re.escape(name)}\b", name)
             self.assertEqual(len(re.findall(r"ci_local\.py --only", runs)), 1, name)
@@ -46,7 +73,7 @@ class SuitesWorkflow(unittest.TestCase):
         self.assertNotIn("ci_local", text)
 
     def test_jobs_set_up_what_their_suite_needs(self):
-        jobs = self.wf["jobs"]
+        jobs = {n: j for n, j in self.wf["jobs"].items() if n != "report-main"}
         for name, job in jobs.items():
             uses = " ".join(s.get("uses", "") for s in job["steps"])
             self.assertIn("actions/setup-python@", uses, name)
@@ -54,7 +81,7 @@ class SuitesWorkflow(unittest.TestCase):
             self.assertIn("pip install", self._job_runs(job), name)
         self.assertIn("wrangler", self._job_runs(jobs["studio-cf-node"]))
         # node-tests and studio-cf-node also launch Chrome (reader-*.test.mjs, browser-smoke.test.mjs)
-        for name in ("node-tests", "studio-cf-node", "phone-viewports", "speed-budget"):
+        for name in ("node-tests", "studio-cf-node", "phone-viewports", "speed-budget", "reader-a11y"):
             runs = self._job_runs(jobs[name])
             self.assertIn("playwright@1.57.0 install --with-deps chromium", runs, name)
             self.assertIn("CHROME_BIN", runs, name)
