@@ -43,7 +43,8 @@ def _outside_fences(body: str) -> str:
     for line in body.splitlines():
         m = FENCE_RE.match(line)
         if fence is None:
-            if m:
+            # A backtick fence's info string cannot contain a backtick: ```code``` is inline code.
+            if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
                 fence = m.group(1)
                 continue
             kept.append(line)
