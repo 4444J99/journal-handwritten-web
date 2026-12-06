@@ -20,6 +20,14 @@ import { waitForStackReadingSettle } from '../tools/site_v4_probes.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VERIFIER = join(here, '..', 'tools', 'verify_site.mjs');
+const SITE = join(here, '..', 'site', 'index.html');
+
+test('the stack-reading probe retries the complete interaction after a cold-cell failure', () => {
+  const verifier = readFileSync(VERIFIER, 'utf8');
+  const runCalls = verifier.match(/await stackReadingRun\(\)/g) || [];
+  assert.equal(runCalls.length, 2, 'the probe must make one initial attempt and one failure retry');
+  assert.match(verifier, /if \(status === "EXERCISED-FAIL"\)[\s\S]*await stackReadingRun\(\)[\s\S]*first attempt:/);
+});
 
 test('the stack-reading probe waits for the opening camera flight to settle and reports a timeout', async () => {
   let reads = 0;

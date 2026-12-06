@@ -251,7 +251,6 @@ Conventions
 | 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
 | 2026-12-04 | [One command after a merge or rebase](2026-12-04-sync-generated.md) | Issue #519: `tools/sync_generated.py` regenerates the manifest shards, `docs/tools.md`, `CHANGELOG.md` and `docs/asks.md` and unions the chat README rows after a merge or rebase; conflicts elsewhere are reported by file and line, never guessed; tested on a scratch two-branch merge. |
 | 2026-12-04 | [Tests for the release-path tools](2026-12-04-release-tool-tests.md) | Issue #525: dedicated tests for `studio_files`, `release_gate`, `audience_release` and `check_site_addresses`, and `tests/test_tool_coverage.py` with a shrink-only `NO_TEST_YET` map. |
-| 2026-12-04 | [Suites runner baseline and diagnostics](2026-12-04-suites-runner-baseline.md) | Issue #551: `page-study` byte limits set from the hosted-runner baseline; CI prints the v4 verifier output and ci_local shows block-scalar TAP errors; the verifier failure is not yet reproduced. |
 | 2026-12-04 | [Changelog check inside the gate](2026-12-04-changelog-gate.md) | Issue #552: `CHANGELOG.md` regenerated; `changelog --check --lag N`; a stale changelog now fails `ci_local`. |
 | 2026-12-04 | [Tests that survive Dependabot](2026-12-04-test-action-pins.md) | Issue #553: action-version assertions in tests/ match any pinned major tag; a fixture test proves it. |
 | 2026-12-05 | [WebKit pass of the reader](2026-12-05-webkit-pass.md) | Issue #555: `tools/verify_webkit.mjs` and an optional `webkit` suite run the phone checks in Playwright WebKit; 12 of 12 clean, no difference from Chromium; not a replacement for the author's iPhone. |
@@ -260,6 +259,18 @@ Conventions
 | 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
 | 2026-12-06 | [node-tests: show why stack-reading fails](2026-12-06-node-tests-observed.md) | Issue #583: the v4 verifier test prints each failed check's observed text in CI; diagnostic only, cause not yet found. |
+| 2026-12-03 | [Transclusion primitive and aligned translation grid](2026-12-03-transclusion-translation-grid.md) | Issue #498: permanent-version line transclusion resolves at build time with cycle and missing-target errors; the reader places all available translations beside the original in one coordinate grid; placeholder-only tests cover alignment drift. |
+| 2026-12-04 | [AGENTS.md for non-Claude workers](2026-12-04-agents-md.md) | Issue #518: `AGENTS.md` carries the CLAUDE.md standing rules verbatim plus the gate commands and cross-vendor review gate; `tests/test_agents_md.py` fails on drift. |
+| 2026-12-04 | [One command after a merge or rebase](2026-12-04-sync-generated.md) | Issue #519: `tools/sync_generated.py` regenerates the manifest shards, `docs/tools.md`, `CHANGELOG.md` and `docs/asks.md` and unions the chat README rows after a merge or rebase; conflicts elsewhere are reported by file and line, never guessed; tested on a scratch two-branch merge. |
+| 2026-12-04 | [Tests for the release-path tools](2026-12-04-release-tool-tests.md) | Issue #525: dedicated tests for `studio_files`, `release_gate`, `audience_release` and `check_site_addresses`, and `tests/test_tool_coverage.py` with a shrink-only `NO_TEST_YET` map. |
+| 2026-12-05 | [Suites runner baseline and diagnostics](2026-12-05-suites-runner-baseline.md) | Issue #551: `page-study` byte limits use the hosted-runner baseline; speed-budget passes, while the runner's `stack-reading` verifier failure remains unresolved. |
+| 2026-12-04 | [Changelog check inside the gate](2026-12-04-changelog-gate.md) | Issue #552: `CHANGELOG.md` regenerated; `changelog --check --lag N`; a stale changelog now fails `ci_local`. |
+| 2026-12-04 | [Tests that survive Dependabot](2026-12-04-test-action-pins.md) | Issue #553: action-version assertions in tests/ match any pinned major tag; a fixture test proves it. |
+| 2026-12-05 | [WebKit pass of the reader](2026-12-05-webkit-pass.md) | Issue #555: `tools/verify_webkit.mjs` and an optional `webkit` suite run the phone checks in Playwright WebKit; 12 of 12 clean, no difference from Chromium; not a replacement for the author's iPhone. |
+| 2026-12-05 | [Posting record integrity](2026-12-05-posted-record-integrity.md) | Issue #557: `posted.json` is parsed strictly and validated before and after every daily run (corrupt file, duplicate key or change, out-of-order change, page not in the notebook order, day after today); schema in `docs/schemas/posted-v1.schema.json`. |
+| 2026-12-05 | [Stack-reading settle reporting](2026-12-05-stack-reading-settle.md) | Issue #579: the verifier's stack-reading probe behaviorally tests its settle polling and reports camera-flight timeouts in the failed verdict. |
+| 2026-12-04 | [Frame capture for the last three v4 items](2026-12-04-render-frame-probes.md) | Issue #554: Unfold dimming, canvas tiles and the theme-switch frame measured from the page's real drawing; negative runs recorded. |
+| 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
@@ -279,3 +290,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 5. [author] Decide GRUW: file one batch before posting, or post without (both views are on issue #106; no decision yet).
 6. [author] Pick poem 1 (`p001`, journal page order) and the first-post date (runbook: issue #113); [Claude] build the Instagram template from his material.
 7. [author] Post.
+
