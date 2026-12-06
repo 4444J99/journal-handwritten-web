@@ -119,7 +119,6 @@ class ImportRefusesTests(unittest.TestCase):
     def test_build_sql_refuses_if_the_schema_ever_names_another_object(self):
         original = ie.HERE
         import tempfile
-        import os
         scratch = default_scratch()
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch, prefix="guard-test-") as d:
@@ -134,7 +133,6 @@ class ImportRefusesTests(unittest.TestCase):
     def test_main_returns_1_and_writes_nothing_when_the_guard_trips(self):
         import contextlib
         import io
-        import os
         import tempfile
         from unittest import mock
         scratch = default_scratch()

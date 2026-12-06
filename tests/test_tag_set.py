@@ -1,6 +1,5 @@
 """The tag set per piece, from its metadata (journal-handwritten-web #287). One test per rule."""
 import contextlib
-import copy
 import io
 import json
 import sys

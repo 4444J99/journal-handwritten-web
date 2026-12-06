@@ -9,7 +9,6 @@ draw the object card of every page in site/data/cards.json (record values only, 
     python3 -m unittest tests.test_share_cards -v
 """
 import json
-import re
 import shutil
 import sys
 import tempfile

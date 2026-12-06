@@ -80,7 +80,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-import cut_up  # noqa: E402  (WITHHELD_POOLS: the single definition of withheld)
 
 # Punctuation stripped from the edges of a token. Apostrophes are in the
 # set so a leading/trailing quote is stripped, while a mid-word apostrophe

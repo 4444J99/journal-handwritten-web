@@ -56,7 +56,6 @@ import copy
 import datetime as dt
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
