@@ -59,6 +59,8 @@ EXIF_DATE_RE = re.compile(r"^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
 RECORD_KEYS = {"format", "formatVersion", "id", "fingerprint", "bytes", "pageId", "dimensions",
                "captured", "evidence", "device", "place", "exif", "dropped", "uncertainties"}
+UNCERTAINTIES = ("date-fields-disagree", "image-unreadable", "no-capture-date", "no-device",
+                 "no-dimensions", "unbound-page")
 CAPTURED_KEYS = {"value", "precision", "source"}
 
 
@@ -184,7 +186,7 @@ def validate_record(rec):
         p.append("pageId must be a string or null")
     d = rec["dimensions"]
     if d is not None and not (isinstance(d, dict) and set(d) == {"width", "height"}
-                              and all(isinstance(v, int) and v > 0 for v in d.values())):
+                              and all(type(v) is int and v > 0 for v in d.values())):
         p.append("dimensions must be {width,height} positive integers or null")
     c = rec["captured"]
     if not (isinstance(c, dict) and set(c) == CAPTURED_KEYS):
@@ -217,8 +219,10 @@ def validate_record(rec):
         p.append("exif holds allow-listed fields only")
     if rec["dropped"] not in ([], ["gps"]):
         p.append("dropped is [] or ['gps']")
-    if not (isinstance(rec["uncertainties"], list) and rec["uncertainties"] == sorted(rec["uncertainties"])):
-        p.append("uncertainties must be a sorted list")
+    u = rec["uncertainties"]
+    if not (isinstance(u, list) and all(isinstance(x, str) and x in UNCERTAINTIES for x in u)
+            and u == sorted(u)):
+        p.append("uncertainties must be a sorted list of documented values")
     return p
 
 

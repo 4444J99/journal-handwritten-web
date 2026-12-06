@@ -248,3 +248,10 @@ class ReviewFixesTest(unittest.TestCase):
         bare = next(r for r in I.build_records(I.entries_from_export(FIXTURE))[0].values()
                     if r["captured"]["precision"] == "unknown")
         self.assertTrue(I.validate_record(dict(bare, captured=dict(bare["captured"], source=nested))))
+
+    def test_validator_restricts_uncertainties_to_documented_values(self):
+        rec = next(iter(I.build_records(I.entries_from_export(FIXTURE))[0].values()))
+        self.assertTrue(I.validate_record(dict(rec, uncertainties=[{"latitude": 40.67}])))
+        self.assertTrue(I.validate_record(dict(rec, uncertainties=["made-up"])))
+        schema = json.loads((ROOT / "docs/schemas/capture-v1.schema.json").read_text())
+        self.assertEqual(set(schema["properties"]["uncertainties"]["items"]["enum"]), set(I.UNCERTAINTIES))
