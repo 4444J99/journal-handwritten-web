@@ -40,6 +40,9 @@ altered, fails the run (issue #552): run `python3 tools/changelog.py --write`. T
 tolerated, because every merge to main adds a subject the changelog cannot hold yet and that must not
 break the next worker's gate. When the history cannot be read (a shallow clone, exit 2) the check cannot
 judge and the receipt carries a warning note instead.
+The check reads history only up to the commit the branch was cut from (`--merge-base`, issue #586), so a
+merge to main after the branch was cut never turns it red; `.github/workflows/changelog.yml` keeps main's
+CHANGELOG.md current (docs/changelog-freshness.md).
 
 Skipped tests are listed after the receipt, grouped by the reason each test gave, so a pass with
 skips says what it did not cover and why (for example: wrangler or a browser is not installed).
@@ -322,7 +325,7 @@ def changelog_status(root, python, env, timeout=120):
     tool = root / "tools" / "changelog.py"
     if not tool.exists():
         return False, None
-    code, out, _ = run([python, str(tool), "--check", "--lag", str(CHANGELOG_LAG), "--root", str(root)],
+    code, out, _ = run([python, str(tool), "--check", "--lag", str(CHANGELOG_LAG), "--merge-base", "--root", str(root)],
                        str(root), timeout, env)
     if code == 0:
         return False, None

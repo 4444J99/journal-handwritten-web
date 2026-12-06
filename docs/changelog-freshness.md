@@ -1,0 +1,24 @@
+# Changelog freshness (issue #586)
+
+Every merge to main adds a subject that `CHANGELOG.md` cannot hold yet. Before this change the pull-request
+check compared the changelog with the moving tip of `origin/main`, so each merge turned open branches
+red (release-gate, webkit, phone-viewports, speed-budget, studio-cf) though they never touched the file.
+
+## The two parts
+
+1. **Pull requests are judged at their branch point.** `python3 tools/changelog.py --check --merge-base`
+   reads main's history only up to the commit the branch was cut from. In a pull-request checkout (a
+   merge commit) that is the merge base of main and the branch side (`HEAD^2`); on main itself it is the
+   tip. `tools/ci_local.py` passes `--merge-base`, with the existing `--lag 5` tolerance. A branch cut from
+   main that adds no changelog line passes after main moves on. A branch whose changelog lacks a
+   subject that was already on main when it was cut still fails: run `python3 tools/changelog.py --write`.
+2. **A post-merge workflow keeps main current.** `.github/workflows/changelog.yml` runs on every push to
+   main (and by hand). When `--check --lag 5` fails on main, it runs `--write` on a branch
+   `changelog/regenerate` and opens a pull request (never a push to main). When at most 5 subjects are
+   missing it does nothing, so merging its own pull request does not start another one.
+
+## Tests
+
+`tests/test_changelog.py` builds fixture histories: a branch cut before main moves (red against the tip,
+green with `--merge-base`), a pull-request merge checkout, a branch that really misses a subject, the
+check on main itself, `ci_local` passing the flag, and the workflow's shape.
