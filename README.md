@@ -272,10 +272,14 @@ python3 tools/check.py --write              # after an intended change: refresh 
 
 ## Hosting
 
-**Site (`site/`)** — GitHub Pages via `.github/workflows/pages.yml`. The workflow is manual-only
-until the author decides the site is public: a GitHub Pages site is readable by anyone even when
-the repository is private. A custom domain is added once the name is chosen (`site/CNAME` +
-DNS).
+**Public site** — the published site lives in the separate `4444J99/versforms` repository and is
+deployed there by Cloudflare Pages; only pieces listed in `release/public.json` go to it (see
+"Public and private" below and [docs/ecosystem.md](docs/ecosystem.md)).
+
+**Reader in `site/`** — this repository is public, so everything in it is already readable. The
+GitHub Pages workflow `.github/workflows/pages.yml` is manual-only and refuses to run without the
+typed confirmation `publish-private-site-publicly`; it is not the public site. A custom domain is
+added once the name is chosen (`site/CNAME` + DNS).
 
 **Review studio, historical artifact route** — the earlier artifact (`MVognnZQrtRQ6QCMaF7341`) keeps its
 reviews, decisions and release records in that artifact's database. The current
@@ -417,7 +421,9 @@ repository:
   never cross into them.
 
 Every related `4444J99` repository and its actual seam with this one (wired, contract or none) is in
-[docs/ecosystem.md](docs/ecosystem.md).
+[docs/ecosystem.md](docs/ecosystem.md). Of the repositories above, `4444J99/versforms` (out) and
+`4444J99/tool-notes-docs-capture` (in, private) are wired; `4444J99/linguistic-atomization-framework`
+has a contract here (`tools/linguistic_packet.py`) and no wired side yet.
 
 The published site lives in **`4444J99/versforms`** and is deployed by Cloudflare Pages. Only
 pieces listed in `release/public.json` go there:

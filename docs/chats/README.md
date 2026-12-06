@@ -288,6 +288,7 @@ Conventions
 | 2026-12-06 | [Review gate hardening](2026-12-06-review-gate-hardening.md) | Issue #603: markers inside code fences are ignored, title markers need punctuation, and a real Codex summary fixture is tested. |
 | 2026-12-06 | [Pull request blocker report: CodeRabbit approval on codex/ branches](2026-12-06-pr-blockers-codex-coderabbit.md) | Issue #614: `pr_blockers.py` accepts a latest `APPROVED` CodeRabbit review of the head on `codex/` branches, matching `review_gate.py`, with updated docs and fixture tests. |
 | 2026-12-06 | [Suites on main](2026-12-06-workforce-suites-on-main.md) | Issue #621: suites run on push to main and daily; `report-main` job opens, edits or closes one `Main is red: suites` issue. |
+| 2026-12-06 | [Posting runway alert](2026-12-06-posting-runway-alert.md) | Issue #623: daily committed-state runway assessment opens or updates `Posting runway low`, closes it on recovery, and reports cannot-assess without failing. |
 
 ## Repository state (checked 2026-11-05)
 - `main` at `038d01f` (chat records for #123/#124), with a `local-ci` status; every suite passes locally.
@@ -310,4 +311,5 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 
 | 2026-12-06 | [Speed-budget profile removal](2026-12-06-speed-budget-profile-removal.md) | Issue #619: shared `removeDirRobust` helper with retries for the browser profile and temp build folders; cleanup failures are logged, not thrown. |
 | 2026-12-06 | [Capture metadata ingestion](2026-12-06-ingest-captures.md) | Issue #624: `tools/ingest_captures.py`, capture record schema and doc; GPS dropped, city and device precision only. |
+| 2026-12-06 | [README and ecosystem drift](2026-12-06-readme-ecosystem-drift.md) | Issue #625: README hosting and wired-repository claims corrected to match `docs/ecosystem.md`; consistency test added. |
 | 2026-12-05 | [Yellow notebook and camera-roll intake](2026-12-05-yellow-notebook-intake.md) | 31 yellow-notebook pages mapped to the notebook C pages they rework (five new pieces); 2013 photographs matched as witnesses; a video dates `diary2` to 2013-05-27; lane backdrop options, none chosen. Structure only, no poem text. |
