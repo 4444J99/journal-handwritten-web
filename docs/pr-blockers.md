@@ -23,3 +23,21 @@ request and check permissions; only issue comments are writable.
 For an offline reproduction, save REST responses as a JSON object keyed by the paths requested by
 the tool and pass `--fixture FILE --now ISO_TIME`. This is the same fixture interface used by the
 tests, so output does not depend on the network or wall clock.
+
+## The `cross-vendor-review` commit status
+
+`.github/workflows/review-gate.yml` runs `python3 tools/review_gate.py --fetch N --status-json` on
+pull request events (opened, synchronize, reopened, ready for review), on issue comments on pull requests
+and on pull request reviews, and sets a commit status named `cross-vendor-review` on the head commit,
+so the owner's rule that agents check each other is visible on every pull request. The workflow reads the gate from the default branch, so
+a pull request cannot edit the gate that judges it. Its permissions are contents read, pull requests read
+and statuses write; it never approves or merges.
+
+| Status | When |
+|---|---|
+| `success` | the gate says MERGE: a complete, clear review of the current head (Codex; for a `codex/` branch a clear Claude state or a CodeRabbit approval) |
+| `pending` | a review of the current head is awaited: none yet, still running, only for an older commit, or the pull request is a draft |
+| `failure` | the review of the head has unresolved findings (or CodeRabbit requested changes on a `codex/` branch), the pull request is marked `do-not-merge`, `diagnostic` or `WIP`, or its head cannot be read |
+
+`--status-json` prints `{"context", "description", "sha", "state", "verdict"}` and exits 0 unless the
+input cannot be read; the decision itself is the one `review_gate.py` already makes.

@@ -1,0 +1,42 @@
+name: cross-vendor review gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+# Reads the pull request and its reviews, and sets one commit status. It never approves or merges.
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: review-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  status:
+    # An issue_comment on a plain issue has no pull request to judge.
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-24.04
+    steps:
+      # Always the default branch, so the gate that judges a pull request is not edited by that pull request.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Set the cross-vendor-review status on the head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          python3 tools/review_gate.py --fetch "$PR_NUMBER" --status-json > review-status.json
+          cat review-status.json
+          sha=$(python3 -c 'import json; print(json.load(open("review-status.json"))["sha"])')
+          state=$(python3 -c 'import json; print(json.load(open("review-status.json"))["state"])')
+          description=$(python3 -c 'import json; print(json.load(open("review-status.json"))["description"])')
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
+            -f state="$state" -f context=cross-vendor-review -f description="$description"

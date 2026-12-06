@@ -3,6 +3,7 @@
 
     python3 tools/review_gate.py PR.json
     python3 tools/review_gate.py --fetch N
+    python3 tools/review_gate.py --fetch N --status-json   # the `cross-vendor-review` commit status
 
 The input contains the pull request (head SHA and branch, draft flag, title and
 labels), issue comments, and reviews.  --fetch obtains those three records with
@@ -94,8 +95,8 @@ def _latest(items: list[dict[str, Any]]) -> dict[str, Any] | None:
     return best
 
 
-def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
-    """True when the newest state this vendor posted for the head is complete and clear."""
+def _head_state(data: dict[str, Any], vendor: str, head_sha: str) -> dict[str, Any] | None:
+    """The newest state this vendor posted for the head: {"created_at", "done", "clear"}, or None."""
     states = []
     comments = data.get("issue_comments", data.get("comments", [])) or []
     for comment in comments:
@@ -120,8 +121,13 @@ def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
             if review.get("commit_sha") == head_sha:
                 # Ordered by creation time: a later edit of an older comment must not outrank a newer verdict.
                 states.append({"created_at": comment.get("created_at"),
-                               "clear": done and review.get("has_unresolved_findings") is False})
-    latest = _latest(states)
+                               "done": done, "clear": done and review.get("has_unresolved_findings") is False})
+    return _latest(states)
+
+
+def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
+    """True when the newest state this vendor posted for the head is complete and clear."""
+    latest = _head_state(data, vendor, head_sha)
     return bool(latest and latest["clear"])
 
 
@@ -161,6 +167,40 @@ def decide(data: dict[str, Any]) -> tuple[str, str]:
     return "HOLD", "no complete Codex review of the head with no unresolved findings"
 
 
+STATUS_CONTEXT = "cross-vendor-review"
+
+
+def _coderabbit_latest(data: dict[str, Any], head_sha: str) -> dict[str, Any] | None:
+    mine = [r for r in data.get("reviews", []) or []
+            if _login(r) in CODERABBIT and r.get("commit_id") == head_sha]
+    return _latest(mine)
+
+
+def status(data: dict[str, Any]) -> dict[str, str]:
+    """The commit status for the head: success (merge), pending (a review is awaited), failure (findings
+    are unresolved, or the pull request is marked or has no usable head).  Never approves or merges."""
+    verdict, reason = decide(data)
+    pr = _pr(data)
+    head_sha, branch = _head(pr)
+    if verdict == "MERGE":
+        state = "success"
+    elif not head_sha or not branch or reason.startswith("pull request is marked"):
+        state = "failure"
+    elif pr.get("draft") is True:
+        state = "pending"
+    else:
+        vendors = ["claude"] if branch.startswith("codex/") else ["codex"]
+        latest = _head_state(data, vendors[0], head_sha)
+        rabbit = _coderabbit_latest(data, head_sha) if branch.startswith("codex/") else None
+        rabbit_bad = bool(rabbit) and str(rabbit.get("state") or "").upper() == "CHANGES_REQUESTED"
+        if (latest and latest["done"] and not latest["clear"]) or rabbit_bad:
+            state, reason = "failure", "review of the head has unresolved findings"
+        else:
+            state = "pending"
+    return {"sha": head_sha, "context": STATUS_CONTEXT, "state": state,
+            "description": f"{verdict}: {reason}"[:140], "verdict": verdict}
+
+
 def _gh(endpoint: str) -> Any:
     proc = subprocess.run(["gh", "api", endpoint], check=False, text=True,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -193,12 +233,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("json_file", nargs="?", type=Path)
     parser.add_argument("--fetch", type=int, metavar="N")
+    parser.add_argument("--status-json", action="store_true",
+                        help="print the commit status (sha, context, state, description) as JSON; exit 0 unless input fails")
     args = parser.parse_args(argv)
     if (args.json_file is None) == (args.fetch is None):
         parser.error("provide exactly one of PR.json or --fetch N")
     try:
         data = fetch(args.fetch) if args.fetch is not None else json.loads(args.json_file.read_text(encoding="utf-8"))
         verdict, reason = decide(data)
+        if args.status_json:
+            print(json.dumps(status(data), sort_keys=True))
+            return 0
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"HOLD: input error: {exc}")
         return 2
