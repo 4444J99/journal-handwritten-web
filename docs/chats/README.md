@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Phone viewports: settled menu count](2026-12-06-phone-viewports-menu-wait.md) | Issue #620: the 390 portrait menu check waits for a settled control count (`tools/settled_count.mjs`) and names the controls found when short. |
 | 2026-12-06 | [Daily facsimile run](2026-12-06-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-06 | [Open pull request blockers](2026-12-06-pr-blockers.md) | Issue #591: deterministic paginated REST report of holds, checks, commit statuses, cross-vendor review state and head age; scheduled workflow edits one pinned-issue comment. |
 | 2026-12-06 | [Pull request review gate](2026-12-06-review-gate.md) | Issue #587: REST-only saved/fetched PR review data produces a fixture-tested merge or hold verdict. |
