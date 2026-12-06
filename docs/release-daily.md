@@ -281,17 +281,20 @@ Tests: `tests/test_queue_runway.py`.
 
 `.github/workflows/queue-runway.yml` runs the report every day at 10:37 UTC with a two-page daily
 pace and the default five-day warning threshold. GitHub runners cannot read the private, current
-Studio database or the operator's `POSTS` folder. The workflow therefore assesses the newest
-Studio export committed in this repository (`exports/studio-db-delta-2026-11-14`) together with
-the committed posting record. This is a committed-state alert, not a claim about uncommitted
-Studio changes.
+Studio database or the operator's `POSTS` folder. The workflow is pinned to the partial snapshot
+`exports/studio-db-delta-2026-11-14` together with the committed posting record. That snapshot has
+only the changed decisions, release and version documents described in its README; it is not a
+complete or live Studio backup. This is a committed-state alert, not a claim about uncommitted
+Studio changes. The workflow test fails when a newer committed `studio-db` or `studio-db-delta`
+export exists, requiring the pin and this description to be reviewed together.
 
 When the result is LOW, the workflow opens or updates the single issue `Posting runway low`; its
 body contains only counts, days, ids, pages and gate reasons. An OK result closes that issue. If
-the committed export is missing or cannot be read, the same issue reports `cannot assess` and the
-workflow succeeds, so the loss of assessment is visible without presenting a failed calculation
-as a low runway. A later OK assessment closes it. Tests cover LOW, OK and cannot-assess fixtures in
-`tests/test_queue_runway_workflow.py`.
+the committed export is missing or cannot be read, an existing alert reports `cannot assess`, but
+that state does not open a new low-runway issue. The workflow succeeds, so a known alert shows the
+loss of assessment without presenting a failed calculation as a low runway. A later OK assessment
+closes it. Tests exercise LOW and missing-input command results through the public-safe body builder,
+as well as the OK formatter, in `tests/test_queue_runway_workflow.py`.
 
 ## Holding or skipping a page
 

@@ -10,6 +10,10 @@ permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: queue-runway-issue
+  cancel-in-progress: false
+
 jobs:
   assess:
     runs-on: ubuntu-24.04
@@ -21,6 +25,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - run: python3 -m pip install "Pillow>=11"
       - name: Assess the committed queue state
         id: assess
         run: |
@@ -48,6 +53,6 @@ jobs:
             fi
           elif [ -n "$number" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -F body=@"$RUNNER_TEMP/issue-body.md" >/dev/null
-          else
+          elif [ "$STATE" = LOW ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@"$RUNNER_TEMP/issue-body.md" >/dev/null
           fi

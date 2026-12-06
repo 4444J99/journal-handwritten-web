@@ -5,9 +5,11 @@ posts remain.
 
 ## Produced
 
-- Daily `queue-runway` workflow using the latest committed Studio export and posting record.
-- One issue lifecycle for LOW, recovered and cannot-assess states, with a public-safe body builder.
-- LOW, OK and cannot-assess fixture tests and operator documentation.
+- Daily `queue-runway` workflow using a reviewed, freshness-checked committed Studio export pin and
+  posting record, with its Pillow runtime dependency installed.
+- One serialized issue lifecycle for LOW, recovered and cannot-assess states, with a public-safe body
+  builder; cannot-assess updates an existing alert but does not create a low-runway issue.
+- Command-path LOW and cannot-assess tests, OK formatter coverage and operator documentation.
 
 ## Author decisions
 
