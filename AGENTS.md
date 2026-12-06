@@ -11,6 +11,8 @@ Before a session that touches this project ends, add or update its record in `do
 - One file per chat: `docs/chats/YYYY-MM-DD-<slug>.md` (date = last activity, America/New_York),
   using the same sections as the existing records: Produced, Author decisions, Plan / next steps, Status.
 - Add a row to the table in `docs/chats/README.md`.
+- Use `python3 tools/chat_record.py new SLUG --date YYYY-MM-DD` to create the record and sorted row;
+  use `python3 tools/chat_record.py resolve` to resolve a Git conflict confined to that table.
 - "Author decisions" holds only what the author stated. Claude's suggestions go under "Plan", labelled as suggestions.
 - If the session changed the plan, also update `docs/plan.md` (and the Project doc `claude/plan.md`).
 
