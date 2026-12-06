@@ -1,0 +1,50 @@
+name: changelog
+# Keeps CHANGELOG.md on main current (issue #586). Pull requests are judged at the commit they were
+# cut from (tools/changelog.py --check --merge-base), so a merge to main never turns an open branch
+# red. After a merge to main this opens a pull request that regenerates the file, but only when more
+# than the tolerated newest merges are missing, so merging that pull request does not start another.
+# Details: docs/changelog-freshness.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Regenerate CHANGELOG.md when it is behind
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if python3 tools/changelog.py --check --lag 5 --ref HEAD; then
+            echo "CHANGELOG.md is current enough; nothing to do."
+            exit 0
+          fi
+          branch="changelog/regenerate"
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY%%/*}:$branch" --jq length)
+          python3 tools/changelog.py --write --ref HEAD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add CHANGELOG.md
+          git commit -m "Regenerate CHANGELOG.md"
+          git push --force origin "$branch"
+          if [ "$existing" = "0" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Regenerate CHANGELOG.md" -f head="$branch" -f base=main \
+              -f body="Opened by .github/workflows/changelog.yml: CHANGELOG.md was behind the merged subjects on main (issue #586). Only CHANGELOG.md changes (python3 tools/changelog.py --write)."
+          fi

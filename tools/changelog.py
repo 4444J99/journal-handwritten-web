@@ -104,6 +104,24 @@ def default_ref(root):
     return "HEAD"
 
 
+def branch_point(root, ref):
+    """The commit a branch was cut from: where the work under test meets `ref`.
+
+    A pull-request checkout is a merge commit (main's tip plus the branch), so the branch side is its
+    second parent; otherwise HEAD itself. When HEAD is `ref` (a run on main) the answer is `ref`."""
+    rc, head, _ = git(root, "rev-parse", "--verify", "-q", "HEAD^{commit}")
+    rc2, tip, _ = git(root, "rev-parse", "--verify", "-q", ref + "^{commit}")
+    if rc or rc2:
+        return ref
+    if head.strip() == tip.strip():
+        return ref
+    side = "HEAD"
+    if git(root, "rev-parse", "--verify", "-q", "HEAD^2^{commit}")[0] == 0:
+        side = "HEAD^2"
+    rc, out, _ = git(root, "merge-base", ref, side)
+    return out.strip() if rc == 0 and out.strip() else ref
+
+
 def merged(root, ref, base):
     """[(datetime NY, subject)] for first-parent commits of ref after base, newest first."""
     rc, _, err = git(root, "merge-base", "--is-ancestor", base, ref)
@@ -193,6 +211,9 @@ def main(argv=None):
     g.add_argument("--check", action="store_true", help="exit 1 if CHANGELOG.md lacks a merged subject")
     ap.add_argument("--lag", type=int, default=0, metavar="N",
                     help="with --check: tolerate a missing subject among the N newest merges (default 0)")
+    ap.add_argument("--merge-base", action="store_true",
+                    help="with --check: compare against the commit the branch was cut from, not the moving "
+                         "tip of --ref, so a merge to main after the branch was cut does not fail it (issue #586)")
     ap.add_argument("--root", default=str(ROOT), help="repository (default: this one)")
     ap.add_argument("--ref", help="history to read (default origin/main, else main, else HEAD)")
     ap.add_argument("--base", default=BASE_COMMIT, help=argparse.SUPPRESS)
@@ -204,6 +225,8 @@ def main(argv=None):
         print(f"refused: unknown ref {ref}", file=sys.stderr)
         return 2
     path = root / "CHANGELOG.md"
+    if a.merge_base and a.check:
+        ref = branch_point(root, ref)
     try:
         rows = merged(root, ref, a.base)
         text = path.read_text()

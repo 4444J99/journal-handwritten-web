@@ -160,6 +160,70 @@ class ChangelogTest(unittest.TestCase):
         self.assertEqual(len(changelog.check(text, rows, sha)), 3)
         self.assertEqual(changelog.check(text, rows, sha, lag=2), ["missing: oldest (#1)"])
 
+    def _branch_after_main_moves(self):
+        """main with one merged subject and a current changelog; a branch is cut; main then moves on."""
+        self.repo.merge_pr(1, "feat-one", "First piece (#1)", "2026-12-01T10:00:00-05:00")
+        with Quiet():
+            self.repo.run("--write")
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "Regenerate CHANGELOG.md")
+        self.repo.git("checkout", "-q", "-b", "work")
+        (self.repo.path / "g.txt").write_text("branch change that adds no changelog line")
+        self.repo.git("add", "-A")
+        self.repo.git("commit", "-q", "-m", "branch work")
+        self.repo.git("checkout", "-q", "main")
+        for n in range(2, 5):
+            self.repo.merge_pr(n, f"feat-{n}", f"Later piece {n} (#{n})", f"2026-12-0{n}T10:00:00-05:00")
+
+    def test_a_branch_cut_from_main_passes_after_main_moves_on(self):
+        self._branch_after_main_moves()
+        self.repo.git("checkout", "-q", "work")
+        with Quiet():
+            self.assertEqual(self.repo.run("--check", "--lag", "1"), 1)  # main's moving tip: red (old behaviour)
+            self.assertEqual(self.repo.run("--check", "--lag", "1", "--merge-base"), 0)
+
+    def test_a_pull_request_merge_checkout_is_judged_at_the_branch_point(self):
+        self._branch_after_main_moves()
+        self.repo.git("checkout", "-q", "work")
+        self.repo.git("checkout", "-q", "-b", "pr-merge-ref", "main")
+        self.repo.git("merge", "-q", "--no-ff", "work", "-m", "Merge work into main (the pull request ref)")
+        with Quiet():
+            self.assertEqual(self.repo.run("--check", "--lag", "1", "--merge-base"), 0)
+
+    def test_merge_base_still_fails_a_branch_that_misses_a_subject_from_before_it_was_cut(self):
+        self.repo.merge_pr(1, "feat-one", "First piece (#1)", "2026-12-01T10:00:00-05:00")
+        self.repo.git("checkout", "-q", "-b", "work")
+        self.repo.commit("branch work", "2026-12-02T10:00:00-05:00")
+        with Quiet():
+            self.assertEqual(self.repo.run("--check", "--merge-base"), 1)
+
+    def test_on_main_itself_merge_base_is_the_tip(self):
+        self.repo.merge_pr(1, "feat-one", "First piece (#1)", "2026-12-01T10:00:00-05:00")
+        with Quiet():
+            self.assertEqual(self.repo.run("--check", "--merge-base"), 1)
+            self.repo.run("--write")
+            self.assertEqual(self.repo.run("--check", "--merge-base"), 0)
+
+    def test_ci_local_passes_merge_base_to_the_check(self):
+        calls = []
+        orig = ci_local.run
+        ci_local.run = lambda cmd, *a, **k: (calls.append(cmd), (0, "", ""))[1]
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "tools").mkdir()
+                (Path(d) / "tools" / "changelog.py").write_text("")
+                ci_local.changelog_status(Path(d), sys.executable, {})
+        finally:
+            ci_local.run = orig
+        self.assertIn("--merge-base", calls[0])
+
+    def test_the_post_merge_workflow_regenerates_through_a_pull_request(self):
+        wf = (ROOT / ".github" / "workflows" / "changelog.yml").read_text()
+        for needle in ("push:", "branches: [main]", "workflow_dispatch:", "changelog.py --check",
+                       "changelog.py --write", "pulls", "pull-requests: write"):
+            self.assertIn(needle, wf)
+        self.assertNotIn("git push origin main", wf)
+
     def test_ci_local_fails_on_a_stale_changelog_and_only_notes_a_refusal(self):
         # A root without tools/changelog.py gives no note and no failure.
         self.assertEqual(ci_local.changelog_status(self.repo.path, sys.executable, dict(os.environ)), (False, None))
