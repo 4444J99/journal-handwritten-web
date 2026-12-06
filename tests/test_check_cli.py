@@ -32,6 +32,7 @@ EXPECTED_CHECK_NAMES = (
     "crop-tier",
     "size-tier",
     "silent-launches",
+    "size-budget",
     "lint",
     "variorum-coordinates",
     "translations",
@@ -240,13 +241,15 @@ class CheckChangedGitFixtureTest(unittest.TestCase):
         self.assertIn("0 check(s) selected", r.stdout)
         self.assertTrue(r.stdout.endswith("OK\n"))
 
-    def test_unrelated_file_runs_zero_checks(self):
+    def test_unrelated_file_runs_only_the_repository_wide_size_budget(self):
         (self.root / "NOTES.txt").write_text("unrelated fixture note\n", encoding="utf-8")
         _git(self.root, "add", "NOTES.txt")
         _git(self.root, "commit", "-qm", "unrelated")
         r = _run_check(self.root, "--changed")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("0 check(s) selected", r.stdout)
+        # size-budget (#643) measures every tracked file, so any change selects it and nothing else
+        self.assertIn("running 1 of", r.stdout)
+        self.assertIn("size-budget", r.stdout)
 
     def test_committed_breakages_trigger_matching_checks_only(self):
         # Broken crop manifest committed on feat; also plant an unrelated broken cadence file
