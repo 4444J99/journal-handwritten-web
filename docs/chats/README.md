@@ -317,3 +317,4 @@ Owner in brackets. Order follows the 2026-11-05 advisory.
 | 2026-12-06 | [Static lint in the gate](2026-12-06-lint-gate.md) | Issue #641: `tools/lint.py` (unused imports, undefined names, duplicate defs, bare except, `node --check`), allow file, registered in `check.py`. |
 | 2026-12-06 | [Scheduled public audit](2026-12-06-public-audit-schedule.md) | Issue #642: daily `public-audit.yml`, `public_audit.py --json`, `public_audit_issue.py` keeps one `Public audit findings` issue, tests, doc. |
 | 2026-12-06 | [Repository weight budget](2026-12-06-size-budget.md) | Issue #643: `tools/size_budget.py` and baseline (totals, 1 MiB per-file cap with reasoned exceptions), registered in `check.py`, tests, doc. |
+| 2026-12-06 | [CI ffmpeg coverage and skipped-test budget](2026-12-06-ffmpeg-skip-budget.md) | Issue #647: Python shards install ffmpeg; one global budget lists all skips and fails unexplained growth. |
