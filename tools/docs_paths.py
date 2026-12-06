@@ -97,7 +97,6 @@ DOCUMENTED_ABSENT = {
     # Planned variorum build steps that never landed in main
     "tools/variorum_tokenizer.py": "planned variorum tokenizer; superseded by tools/variorum_ast.py",
     "tools/variorum_ast_builder.py": "planned builder name; the landed tool is tools/variorum_ast.py",
-    "tools/ingest_captures.py": "planned capture-ingest step, never built",
     "tools/derive_post.py": "planned post-payload step, never built",
     "tools/harvest_macos_witnesses.py": "proposed harvester; capture stays in the private capture repo, none belongs here",
     "tools/variorum_social_projection.py": "recorded as not existing in the archival-civilization chat",

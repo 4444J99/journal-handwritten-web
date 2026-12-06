@@ -121,7 +121,7 @@ class MetadataFiltering(unittest.TestCase):
     @needs_venv
     def test_public_font_scrub_preserves_license_text_and_url(self):
         import subprocess
-        from build_public import font_python, FONT_TOOL
+        from build_public import font_python
         root = Path(__file__).resolve().parents[1]
         # The source font is a separate cached file (JHW #29), not an
         # embedded data URI in the source page.

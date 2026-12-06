@@ -143,3 +143,13 @@ export function writeThenExit(stream, text, code, exit = process.exit) {
   const finish = () => { if (!done) { done = true; exit(code); } };
   try { stream.write(text, finish); } catch { finish(); }
 }
+
+// Remove a temporary directory (a browser profile, a build folder) robustly. Chromium can still be flushing files
+// into its profile for a moment after exit, which makes a recursive removal fail with ENOTEMPTY, so retry.
+// Never throws: a failed cleanup is logged and reported as false, so it cannot fail a finished measurement.
+// `rm` and `log` can be injected (tests).
+export async function removeDirRobust(dir, { rm, log = m => console.error(m), maxRetries = 5, retryDelay = 100 } = {}) {
+  const doRm = rm || (async (d, o) => (await import("node:fs/promises")).rm(d, o));
+  try { await doRm(dir, { recursive: true, force: true, maxRetries, retryDelay }); return true; }
+  catch (e) { try { log(`could not remove ${dir}: ${e && e.message || e}`); } catch {} return false; }
+}

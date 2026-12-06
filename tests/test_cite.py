@@ -70,6 +70,7 @@ class Base(unittest.TestCase):
 class BuildTests(Base):
     def test_only_released_pieces_are_in_the_record(self):
         shutil.copy2(ROOT / "site/cite-layer.mjs", self.root / "site/cite-layer.mjs")  # the fixture site has no reader modules
+        shutil.copy2(ROOT / "site/reader-coords.js", self.root / "site/reader-coords.js")  # cite-layer.mjs names it; the build ships it
         out, res = self.build()
         self.assertEqual(res["cite"], {"file": "data/cite.json", "pieces": ["p001", "p003"]})
         text = (out / "data/cite.json").read_text(encoding="utf-8")

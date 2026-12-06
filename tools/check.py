@@ -633,6 +633,46 @@ def run_size_tier(root: Path) -> int:
     return len(size_problems)
 
 
+def run_size_budget(root: Path) -> int:
+    if not (root / "tools" / "size_budget.py").is_file() or not (root / "tools" / "size-budget.json").is_file():
+        print("size budget: tools/size_budget.py or its baseline absent, skipped")  # a synthetic tree (a test fixture)
+        return 0
+    _ensure_tools_path(root)
+    import size_budget  # repository weight against tools/size-budget.json (#643); caps in docs/performance.md
+    try:
+        base = size_budget.load_baseline(root)
+    except size_budget.Stop as e:
+        print(f"SIZE  {e}")  # a broken baseline fails the gate; it must not disable enforcement
+        return 1
+    try:
+        sizes = size_budget.tracked_sizes(root)
+    except size_budget.Stop as e:
+        print(f"note: size budget skipped: {e}")  # not a git checkout: nothing to measure
+        return 0
+    problems, notes = size_budget.check(sizes, base)
+    for note in notes:
+        print(f"note: {note}")
+    for problem in problems:
+        print(f"SIZE  {problem}")
+    print(f"size budget: {len(problems)} problem(s)")
+    return len(problems)
+
+
+def run_lint(root: Path) -> int:
+    if not (root / "tools" / "lint.py").is_file():
+        print("lint: tools/lint.py absent, skipped")  # a synthetic tree (a test fixture) without the tool
+        return 0
+    _ensure_tools_path(root)
+    import lint  # static lint of the repository's own Python and JavaScript (#641); exceptions in tools/lint_allow.txt
+    lines, notes = lint.run(root)
+    for note in notes:
+        print(f"note: {note}")
+    for line in lines:
+        print(f"LINT  {line}")
+    print(f"lint: {len(lines)} problem(s)")
+    return len(lines)
+
+
 def run_silent_launches(root: Path) -> int:
     _ensure_tools_path(root)
     from silent_launch_lint import scan  # no run may make a sound: every browser launch goes through the helper
@@ -863,6 +903,8 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("crop-tier", run_crop_tier, ("images-crops.json", "site/img/p/", "site/img/crop/")),
     CheckSpec("size-tier", run_size_tier, ("images-sizes.json", "site/data/j.json", "site/img/p/", "site/img/p480/", "site/img/p800/")),
     CheckSpec("silent-launches", run_silent_launches, ("*.py", "*.js", "*.mjs", "*.cjs", "*.ts")),
+    CheckSpec("size-budget", run_size_budget, ("*",)),
+    CheckSpec("lint", run_lint, ("tools/", "tests/", "studio/", "studio-cf/", "site/*.js", "site/*.mjs", "site/*.cjs")),
     CheckSpec("variorum-coordinates", run_variorum_coordinates, ("source/canonical.json", "tools/variorum_ast.py", "tools/validate_coord.py")),
     CheckSpec("translations", run_translations, ("source/canonical.json", "site/data/j.json", "source/translations/", "site/data/translations.json", "tools/translations.py")),
     CheckSpec("discourse", run_discourse, ("source/canonical.json", "source/discourse/", "site/discourse/", "site/index.html", "site/edition/", "tools/discourse.py")),

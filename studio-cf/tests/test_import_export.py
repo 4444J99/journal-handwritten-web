@@ -5,7 +5,6 @@ Temporary files go under STUDIO_CF_SCRATCH (default: the lane's scratch director
 import contextlib
 import io
 import json
-import os
 import sqlite3
 import stat
 import sys

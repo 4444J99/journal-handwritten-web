@@ -23,6 +23,7 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {CDP, withBrowser} from '../tools/cdp_client.mjs';
 import {freePort} from '../studio-cf/tests/helpers/wrangler.mjs';
+import {settledCount} from '../tools/settled_count.mjs';
 import silentBrowser from '../tools/silent_browser.cjs'; const {silentChromeArgs} = silentBrowser;
 import * as F from '../site/reader-facsimile.mjs';
 import * as C from '../site/reader-coords.js';
@@ -84,7 +85,7 @@ const AUDIT = `((ins) => {
   const W = innerWidth, H = innerHeight;
   const root = document.querySelector('dialog[open]') || document;
   const out = {scrollWidth: document.documentElement.scrollWidth, bodyScrollWidth: document.body.scrollWidth, W, H,
-    pageScale: visualViewport ? visualViewport.scale : 1, small: [], unsafe: [], count: 0};
+    pageScale: visualViewport ? visualViewport.scale : 1, small: [], unsafe: [], count: 0, names: []};
   for (const el of root.querySelectorAll('button, a[href], input, select, textarea, [role=tab], [role=slider], summary, [data-note-mark]')) {
     if (el.closest('.vc-w') || el.matches('.vc-w')) continue;
     const box = el.getBoundingClientRect();
@@ -103,6 +104,7 @@ const AUDIT = `((ins) => {
     out.count++;
     const name = (el.id ? '#' + el.id : el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : el.tagName.toLowerCase())
       + ' ' + JSON.stringify((el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 24));
+    out.names.push(name);
     // A tap target is the element plus any ::after hit area it draws (note marks).
     let tw = box.width, th = box.height;
     const after = getComputedStyle(el, '::after');
@@ -200,7 +202,9 @@ test('the reader on a phone: safe areas, tap targets, zoom, thumb reach, no side
           await settle();
         };
         const audit = async (state, extra = {}) => {
-          const a = await ev(AUDIT + '(' + JSON.stringify(ins) + ')');
+          const read = () => ev(AUDIT + '(' + JSON.stringify(ins) + ')');
+          // The controls of an opened menu are counted only once the count has settled (issue #620).
+          const a = extra.min ? await settledCount(read, {min: extra.min, what: `${state}${where}: at least ${extra.min} controls checked`}) : await read();
           assert.ok(a.scrollWidth <= a.W && a.bodyScrollWidth <= a.W, `no horizontal page scroll in ${state}${where} (${a.scrollWidth} > ${a.W})`);
           assert.equal(a.pageScale, 1, `the page itself is not zoomed in ${state}${where}`);
           assert.deepEqual(a.small, [], `tap targets of at least 44 px in ${state}${where}`);

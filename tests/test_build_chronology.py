@@ -6,7 +6,6 @@ written.  The corpus and canonical manifests are read from the checkout only.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile

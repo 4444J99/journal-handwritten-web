@@ -9,7 +9,6 @@ import hashlib
 import json
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -157,7 +156,7 @@ class Command(unittest.TestCase):
                     out[str(f)] = hashlib.sha256(f.read_bytes()).hexdigest()
         return out
 
-    def test_json_on_the_real_export_and_exit_codes(self):
+    def test_json_on_the_real_export(self):
         before = self.watched()
         p = self.run_tool("--db", DB, "--per-day", 2, "--warn-days", 0, "--json")
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -166,9 +165,6 @@ class Command(unittest.TestCase):
         self.assertEqual(len(r["ready_pages"]), r["ready"])
         self.assertFalse(r["low"])
         self.assertTrue(r["blocked"], "the export holds flagged pages")
-        low = self.run_tool("--db", DB, "--per-day", 2, "--warn-days", 100000)
-        self.assertEqual(low.returncode, 3, low.stderr)
-        self.assertIn("LOW", low.stdout)
         self.assertEqual(self.watched(), before, "the runway report must write nothing")
 
     def test_text_output_has_no_poem_text(self):

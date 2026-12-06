@@ -3,6 +3,7 @@
 
     python3 tools/review_gate.py PR.json
     python3 tools/review_gate.py --fetch N
+    python3 tools/review_gate.py --fetch N --status-json   # the `cross-vendor-review` commit status
 
 The input contains the pull request (head SHA and branch, draft flag, title and
 labels), issue comments, and reviews.  --fetch obtains those three records with
@@ -26,11 +27,36 @@ STATE_RE = re.compile(
     re.MULTILINE)
 BLOCKING = {"do-not-merge", "diagnostic", "wip"}
 # Who may post a review state: Codex's bot; Claude's reviewer runs under the owner's account.
+# Known limit: Codex Cloud opens its PRs under that same account, so for a codex/ branch a
+# Claude marker is only as trustworthy as the account; a dedicated reviewer account would fix it.
 AUTHORS = {"codex": {"chatgpt-codex-connector[bot]", "chatgpt-codex-connector"},
            "claude": {"4444j99", "claude[bot]"}}
 # A title marks the pull request only as a prefix (WIP: ..., [diagnostic] ...) or in brackets.
-TITLE_MARK_RE = re.compile(r"^\s*[\[(]?(do-not-merge|diagnostic|wip)\b|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
+# A bare leading word ("Diagnostic page for X") is not a marker; it needs a colon or dash, or brackets.
+TITLE_MARK_RE = re.compile(r"^\s*(do-not-merge|diagnostic|wip)\s*[:\-–—]|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
+
+
+def _outside_fences(body: str) -> str:
+    """The body without closed fenced code blocks, so a quoted marker inside a fence never counts.
+
+    A fence that never closes hides nothing: Markdown can end it at a container boundary (a list
+    ending), so its lines stay visible and a real verdict after it cannot disappear."""
+    kept, held, fence = [], [], None
+    for line in body.splitlines():
+        m = FENCE_RE.match(line)
+        if fence is None:
+            # A backtick fence's info string cannot contain a backtick: ```code``` is inline code.
+            if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
+                fence, held = m.group(1), [line]
+            else:
+                kept.append(line)
+        else:
+            held.append(line)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+                fence, held = None, []
+    return "\n".join(kept + held)
 
 
 def _pr(data: dict[str, Any]) -> dict[str, Any]:
@@ -69,14 +95,14 @@ def _latest(items: list[dict[str, Any]]) -> dict[str, Any] | None:
     return best
 
 
-def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
-    """True when the newest state this vendor posted for the head is complete and clear."""
+def _head_state(data: dict[str, Any], vendor: str, head_sha: str) -> dict[str, Any] | None:
+    """The newest state this vendor posted for the head: {"created_at", "done", "clear"}, or None."""
     states = []
     comments = data.get("issue_comments", data.get("comments", [])) or []
     for comment in comments:
         if _login(comment) not in AUTHORS[vendor]:
             continue
-        for match in STATE_RE.finditer(str(comment.get("body") or "")):
+        for match in STATE_RE.finditer(_outside_fences(str(comment.get("body") or ""))):
             if match.group(1) != vendor:
                 continue
             try:
@@ -95,8 +121,13 @@ def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
             if review.get("commit_sha") == head_sha:
                 # Ordered by creation time: a later edit of an older comment must not outrank a newer verdict.
                 states.append({"created_at": comment.get("created_at"),
-                               "clear": done and review.get("has_unresolved_findings") is False})
-    latest = _latest(states)
+                               "done": done, "clear": done and review.get("has_unresolved_findings") is False})
+    return _latest(states)
+
+
+def _state_clear(data: dict[str, Any], vendor: str, head_sha: str) -> bool:
+    """True when the newest state this vendor posted for the head is complete and clear."""
+    latest = _head_state(data, vendor, head_sha)
     return bool(latest and latest["clear"])
 
 
@@ -136,6 +167,40 @@ def decide(data: dict[str, Any]) -> tuple[str, str]:
     return "HOLD", "no complete Codex review of the head with no unresolved findings"
 
 
+STATUS_CONTEXT = "cross-vendor-review"
+
+
+def _coderabbit_latest(data: dict[str, Any], head_sha: str) -> dict[str, Any] | None:
+    mine = [r for r in data.get("reviews", []) or []
+            if _login(r) in CODERABBIT and r.get("commit_id") == head_sha]
+    return _latest(mine)
+
+
+def status(data: dict[str, Any]) -> dict[str, str]:
+    """The commit status for the head: success (merge), pending (a review is awaited), failure (findings
+    are unresolved, or the pull request is marked or has no usable head).  Never approves or merges."""
+    verdict, reason = decide(data)
+    pr = _pr(data)
+    head_sha, branch = _head(pr)
+    if verdict == "MERGE":
+        state = "success"
+    elif not head_sha or not branch or reason.startswith("pull request is marked"):
+        state = "failure"
+    elif pr.get("draft") is True:
+        state = "pending"
+    else:
+        vendors = ["claude"] if branch.startswith("codex/") else ["codex"]
+        latest = _head_state(data, vendors[0], head_sha)
+        rabbit = _coderabbit_latest(data, head_sha) if branch.startswith("codex/") else None
+        rabbit_bad = bool(rabbit) and str(rabbit.get("state") or "").upper() == "CHANGES_REQUESTED"
+        if (latest and latest["done"] and not latest["clear"]) or rabbit_bad:
+            state, reason = "failure", "review of the head has unresolved findings"
+        else:
+            state = "pending"
+    return {"sha": head_sha, "context": STATUS_CONTEXT, "state": state,
+            "description": f"{verdict}: {reason}"[:140], "verdict": verdict}
+
+
 def _gh(endpoint: str) -> Any:
     proc = subprocess.run(["gh", "api", endpoint], check=False, text=True,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -168,12 +233,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("json_file", nargs="?", type=Path)
     parser.add_argument("--fetch", type=int, metavar="N")
+    parser.add_argument("--status-json", action="store_true",
+                        help="print the commit status (sha, context, state, description) as JSON; exit 0 unless input fails")
     args = parser.parse_args(argv)
     if (args.json_file is None) == (args.fetch is None):
         parser.error("provide exactly one of PR.json or --fetch N")
     try:
         data = fetch(args.fetch) if args.fetch is not None else json.loads(args.json_file.read_text(encoding="utf-8"))
         verdict, reason = decide(data)
+        if args.status_json:
+            print(json.dumps(status(data), sort_keys=True))
+            return 0
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"HOLD: input error: {exc}")
         return 2

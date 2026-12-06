@@ -34,6 +34,7 @@ The default run (`python3 tools/check.py` with no flags) always executes every c
 | `crop-tier` | `images-crops.json`, `site/img/p/`, `site/img/crop/` |
 | `size-tier` | `images-sizes.json`, `site/data/j.json`, `site/img/p/`, `site/img/p480/`, `site/img/p800/` |
 | `silent-launches` | `*.py`, `*.js`, `*.mjs`, `*.cjs`, `*.ts` |
+| `lint` | `tools/`, `tests/`, `studio/`, `studio-cf/`, `site/*.js`, `site/*.mjs`, `site/*.cjs` |
 | `variorum-coordinates` | `source/canonical.json`, `tools/variorum_ast.py`, `tools/validate_coord.py` |
 | `translations` | `source/canonical.json`, `site/data/j.json`, `source/translations/`, `site/data/translations.json`, `tools/translations.py` |
 | `discourse` | `source/canonical.json`, `source/discourse/`, `site/discourse/`, `site/index.html`, `site/edition/`, `tools/discourse.py` |
@@ -50,3 +51,9 @@ The default run (`python3 tools/check.py` with no flags) always executes every c
 | `committee` | `docs/committee/`, `schemas/operator-profile.v1.schema.json`, `tools/committee.py` |
 | `tools-index` | `tools/`, `docs/` |
 | `profile` | `release/profile/`, `README.md`, `source/canonical.json`, `site/data/j.json`, `studio/data/review.json`, `release/public.json`, `release/facsimile/posted.json`, and its `tools/` modules |
+
+## Lint (`tools/lint.py`, JHW #641)
+
+`python3 tools/lint.py` (or `check.py --only lint`) uses only the standard library. For every `tools/**/*.py`, `tests/**/*.py` and `studio*/**/*.py` it reports `syntax`, `unused-import`, `undefined-name`, `duplicate-def` (top-level, `@overload` excepted) and `bare-except` (not when the handler re-raises). Imports in a `try` that catches `ImportError` and lines marked `# noqa` / `# noqa: F401` count as declared, and `__init__.py` is not checked for unused imports. Every `.mjs`/`.js`/`.cjs` under `tools/`, `tests/`, `site/`, `studio/`, `studio-cf/` goes through `node --check` (`js-syntax`); without `node` the run prints a note and skips them.
+
+Exceptions go in `tools/lint_allow.txt`, one per line, `path | rule | subject | reason` (`subject` is the name, or `*`); the reason is required, and an entry that no longer matches anything is reported as `stale-allow`.

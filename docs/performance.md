@@ -207,6 +207,14 @@ Reports:
 and set the limits the same way. A limit raised to let a change through
 needs saying so in its pull request.
 
+Raised 2026-12-06 (#216): the public build ships `reader-coords.js`, which the
+page views load to decide whether to show the Coordinates button (one more
+request, about 14 KB compressed). Public `page-scan` bytes to readable and
+bytes total and `page-words` bytes total were set to the median of 3 runs
+× 1.05 from
+[`performance/2026-12-06-216-public-coords.json`](performance/2026-12-06-216-public-coords.json);
+the other limits were left as they were.
+
 ### Changes and measurements
 
 Median of 3 runs each, `diary1`, device scale 3. Reports:
@@ -313,3 +321,20 @@ and reports both observations when the retry also fails. A regression test requi
 the retry head (node-tests job 145865523347) failed with the same `desktop-light: interaction check(s) failed:
 stack-reading`, so the retry did not fix it and the failure is not cold-start only. It is tracked in its own issue; this
 change covers the speed-budget baseline and the diagnostics only.
+
+## Repository weight budget (JHW #643)
+
+`tools/size_budget.py` holds the repository's size, not the page's, against `tools/size-budget.json`; `tools/check.py`
+runs it as `size-budget`. It uses `git ls-files` and file stats only.
+
+- **Per-file cap:** 1 MiB (`cap_bytes`). A new tracked file above it fails. A file that must stay large is listed under
+  `large` with a reason, and fails if it later grows past its listed bytes. Scans belong in the tiers
+  (`docs/image-tiers.md`), not at full size.
+- **Totals:** bytes under `site/`, `studio/`, `site/img/` and all tracked files, each allowed `headroom_pct` (5%) above the baseline.
+- **Largest 20:** printed by `python3 tools/size_budget.py --report`, and stored in the baseline for reference.
+- **Raising a cap or a total:** a reviewed change. Run `python3 tools/size_budget.py --write` (add `--reason "why"` when a new file
+  above the cap is listed; it refuses without one), and commit `tools/size-budget.json` with the content. `--write` keeps existing
+  reasons and drops files that are gone or back under the cap.
+
+Tests: `tests/test_size_budget.py` (a temporary repository for pass, growth, new large file, listed exception, `--write`) and a test
+that the committed baseline matches today's tree.

@@ -8,7 +8,7 @@ import net from 'node:net';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { CDP, withBrowser, writeThenExit } from '../tools/cdp_client.mjs';
+import { CDP, withBrowser, writeThenExit, removeDirRobust } from '../tools/cdp_client.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MODULE = join(here, '..', 'tools', 'cdp_client.mjs');
@@ -303,4 +303,40 @@ test('connect: the time limit is cleared when the socket reports an error first'
     mock.timers.tick(60000);
     assert.equal(ws.closed, false, 'the timer fired after the error and closed the socket again');
   } finally { mock.timers.reset(); }
+});
+
+test('removeDirRobust: passes retry options, reports a failed removal, then removes the tree', async () => {
+  const fs = await import('node:fs'), os = await import('node:os');
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'rm-robust-'));
+  fs.mkdirSync(join(dir, 'Default'));
+  fs.writeFileSync(join(dir, 'Default', 'f'), 'x');
+  let calls = 0; const opts = [];
+  const rm = async (d, o) => {
+    opts.push(o); calls++;
+    if (calls <= 2) { const e = new Error(`ENOTEMPTY: directory not empty, rmdir '${d}/Default'`); e.code = 'ENOTEMPTY'; throw e; }
+    return fs.promises.rm(d, o);
+  };
+  // the injected rm fails: the helper reports false, logs once and does not throw
+  const logs = [];
+  assert.equal(await removeDirRobust(dir, { rm, log: m => logs.push(m) }), false);
+  assert.equal(logs.length, 1);
+  assert.deepEqual(opts[0], { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  assert.equal(await removeDirRobust(dir, { rm: async (d, o) => { calls++; return fs.promises.rm(d, o); } }), true);
+  assert.equal(fs.existsSync(dir), false);
+});
+
+test('removeDirRobust: the real removal retries a directory that is still being filled', async () => {
+  const fs = await import('node:fs'), os = await import('node:os');
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'rm-robust-'));
+  fs.mkdirSync(join(dir, 'Default'));
+  assert.equal(await removeDirRobust(dir), true);
+  assert.equal(fs.existsSync(dir), false);
+  assert.equal(await removeDirRobust(dir), true); // already gone
+});
+
+test('removeDirRobust: a permanent failure is logged and does not throw', async () => {
+  const logs = [];
+  const r = await removeDirRobust('/nonexistent/x', { rm: async () => { throw new Error('EBUSY'); }, log: m => logs.push(m) });
+  assert.equal(r, false);
+  assert.match(logs[0], /could not remove \/nonexistent\/x: EBUSY/);
 });

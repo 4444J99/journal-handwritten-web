@@ -45,6 +45,9 @@
   },
   {
    "number": 11
+  },
+  {
+   "number": 12
   }
  ],
  "repos/acme/example/pulls/3": {
@@ -233,5 +236,45 @@
    "state": "APPROVED"
   }
  ],
- "repos/acme/example/pulls/11/reviews?per_page=100&page=1": []
+ "repos/acme/example/pulls/11/reviews?per_page=100&page=1": [],
+ "repos/acme/example/pulls/12": {
+  "number": 12,
+  "title": "CodeRabbit approved",
+  "html_url": "https://example.test/pull/12",
+  "draft": false,
+  "mergeable_state": "clean",
+  "labels": [],
+  "user": {
+   "login": "worker"
+  },
+  "head": {
+   "sha": "ddd",
+   "ref": "codex/rabbit"
+  }
+ },
+ "repos/acme/example/commits/ddd": {
+  "commit": {
+   "committer": {
+    "date": "2026-12-06T00:00:00Z"
+   }
+  }
+ },
+ "repos/acme/example/commits/ddd/check-runs?per_page=100&page=1": {
+  "check_runs": []
+ },
+ "repos/acme/example/commits/ddd/status?per_page=100&page=1": {
+  "statuses": []
+ },
+ "repos/acme/example/issues/12/comments?per_page=100&page=1": [],
+ "repos/acme/example/pulls/12/reviews?per_page=100&page=1": [
+  {
+   "id": 72,
+   "user": {
+    "login": "coderabbitai[bot]"
+   },
+   "commit_id": "ddd",
+   "submitted_at": "2026-12-06T10:00:00Z",
+   "state": "APPROVED"
+  }
+ ]
 }

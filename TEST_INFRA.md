@@ -100,6 +100,16 @@ an already active virtualenv — never a bare system interpreter.
 Tier 1 (70), Tier 2 (68), Tier 3 (16), Tier 4 (8), Negative Controls (7):
 169 checks, zero skips.
 
+## Suites on main and the red-main issue
+
+`suites.yml` also runs on every push to `main` and daily at 09:17 UTC, so a red main is seen the day
+it happens. Concurrency is per ref; only pull-request runs are cancelled when superseded, runs on main
+always finish. The final job `report-main` runs on main (push, schedule, manual) after the suite jobs.
+When any suite job failed it opens one issue titled exactly `Main is red: suites`, listing the failed
+job names and the run link, or edits the open issue when there is one (no duplicates). When every suite
+job passed it comments and closes that issue. Only this job has `issues: write`; the workflow and the
+other jobs keep `contents: read`. `tests/test_suites_workflow.py` asserts the triggers and permissions.
+
 ## Pull-request suites (`.github/workflows/suites.yml`)
 
 Pull requests run the suites of `tools/ci_local.py` as separate jobs, so a red job names
@@ -139,6 +149,18 @@ Not run on the runner, and why:
 
 The jobs are asserted by `tests/test_suites_workflow.py`: every suite name in `ci_local.SUITES`
 other than the three above appears as exactly one job.
+
+## Shard weights
+
+`py-tests` runs as six shards (`python3 tools/ci_local.py --only py-tests --shard K/6`), split by
+`tools/py-test-weights.json`: seconds per test module, heaviest first onto the lightest shard. A module the file
+does not list is given the median weight, which silently unbalances a shard. `python3 tools/py_test_weights.py --check`
+fails when a `tests/test_*.py` module has no weight, when a weight names a file that is gone, or when the heaviest
+shard is more than 25% above the lightest (not when that shard is one test file, which cannot be split); it prints the per-shard totals. `tests/test_py_test_weights.py` runs it on
+the repository (so the gate catches an unweighted new file) and on synthetic trees. After adding or removing test
+files, run `python3 tools/py_test_weights.py --measure`: it times every module one after another (the whole
+suite's serial time, about a quarter of an hour or more) and rewrites the file. For one new file, adding a
+rounded measured second count by hand is enough if `--check` passes.
 
 ## Keeping CI current
 

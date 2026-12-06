@@ -241,6 +241,13 @@ class ChangelogTest(unittest.TestCase):
             self.assertIn(needle, wf)
         self.assertNotIn("git push origin main", wf)
 
+    def test_a_refused_pull_request_leaves_the_branch_and_a_warning_not_a_red_run(self):
+        wf = (ROOT / ".github" / "workflows" / "changelog.yml").read_text()
+        self.assertIn("if ! out=$(gh api", wf)
+        self.assertIn("::warning::Could not open the pull request", wf)
+        self.assertIn("GITHUB_STEP_SUMMARY", wf)
+        self.assertLess(wf.index("git push --force origin"), wf.index("::warning::"))
+
     def test_ci_local_fails_on_a_stale_changelog_and_only_notes_a_refusal(self):
         # A root without tools/changelog.py gives no note and no failure.
         self.assertEqual(ci_local.changelog_status(self.repo.path, sys.executable, dict(os.environ)), (False, None))

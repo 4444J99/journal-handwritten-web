@@ -5,11 +5,13 @@
 
 The live command uses only GitHub REST endpoints and prints deterministic Markdown. ``--fixture``
 reads a saved JSON object whose keys are REST paths, allowing the report to be reproduced offline.
-The review gate reads the state markers reviewers post as issue comments (the rules of the merge
-gate): a ``codex/`` branch needs a clear ``claude-review-state:v1`` for its head from the owner or
-``claude[bot]``; any other branch needs a completed, clear ``codex-review-state:v1`` for its head from
-``chatgpt-codex-connector[bot]``. The newest state per vendor wins. Draft, WIP-labelled/titled, non-clean merge state and unsuccessful completed
-check runs are reported independently.
+The review gate reads the state markers reviewers post as issue comments and, for ``codex/``
+branches, CodeRabbit's REST reviews (matching the merge gate in ``tools/review_gate.py``): a
+``codex/`` branch needs either a clear ``claude-review-state:v1`` for its head from the owner or
+``claude[bot]``, or a latest ``APPROVED`` CodeRabbit review of its head; any other branch needs a
+completed, clear ``codex-review-state:v1`` for its head from ``chatgpt-codex-connector[bot]``. The
+newest state per vendor wins. Draft, WIP-labelled/titled, non-clean merge state and unsuccessful
+completed check runs are reported independently.
 """
 from __future__ import annotations
 
@@ -98,46 +100,61 @@ def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> 
     return sorted(found, key=lambda x: (x["at"], x["id"]))
 
 
-def review_gate(pr: dict, comments: list[dict], owner: str = "") -> tuple[bool, str]:
-    """Same rules as the merge gate: the other vendor's newest state for the head must be clear.
+def review_gate(
+    pr: dict,
+    comments: list[dict],
+    owner: str = "",
+    reviews: list[dict] | None = None,
+) -> tuple[bool, str]:
+    """Same rules as the merge gate (``tools/review_gate.py``).
 
-    Codex states count only from the Codex bot, Claude states only from the repository owner's
-    account or ``claude[bot]``. CodeRabbit's review of a ``codex/`` branch is not evaluated here.
+    For ``codex/`` branches, either a clear Claude state from the repository owner or
+    ``claude[bot]``, or a latest ``APPROVED`` CodeRabbit review of the head satisfies the gate.
+    Other branches require a completed, clear Codex state from the Codex bot.
     """
     head, branch = pr["head"]["sha"], pr["head"]["ref"]
-    if branch.startswith("codex/"):
+    is_codex_branch = branch.startswith("codex/")
+    if is_codex_branch:
         vendor, accounts, name = "claude", CLAUDE_ACCOUNTS | ({owner.lower()} if owner else set()), "Claude"
     else:
         vendor, accounts, name = "codex", {CODEX_BOT}, "Codex"
     found = states(comments, vendor, accounts, head)
     if not found:
-        return False, f"no {name} review state for the current head"
-    payload = found[-1]["payload"]
-    if vendor == "codex" and (payload.get("code_review") or {}).get("status") != "completed":
-        return False, "Codex review of the current head is not completed"
-    unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
-        else payload.get("has_unresolved_findings")
-    # Both vendors have emitted JSON booleans and the strings "true"/"false".
-    # Normalize only those explicit values; absent and unfamiliar values remain blocking.
-    if unresolved is False or unresolved == "false":
-        return True, f"{name} review state on the current head is clear"
-    if unresolved is not True and unresolved != "true":
-        return False, f"{name} review of the current head has unknown findings state"
+        reason = f"no {name} review state for the current head"
     else:
-        return False, f"{name} review of the current head has unresolved findings"
+        payload = found[-1]["payload"]
+        if vendor == "codex" and (payload.get("code_review") or {}).get("status") != "completed":
+            reason = "Codex review of the current head is not completed"
+        else:
+            unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
+                else payload.get("has_unresolved_findings")
+            # Both vendors have emitted JSON booleans and the strings "true"/"false".
+            # Normalize only those explicit values; absent and unfamiliar values remain blocking.
+            if unresolved is False or unresolved == "false":
+                return True, f"{name} review state on the current head is clear"
+            if unresolved is not True and unresolved != "true":
+                reason = f"{name} review of the current head has unknown findings state"
+            else:
+                reason = f"{name} review of the current head has unresolved findings"
+    if is_codex_branch:
+        if reviews and coderabbit_status(reviews, head)[0] == "satisfied":
+            return True, "CodeRabbit approved the current head"
+        if not found:
+            reason = "no Claude review state or CodeRabbit approval for the current head"
+    return False, reason
 
 
 CODERABBIT_ACCOUNTS = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
 
 
 def coderabbit_status(reviews: list[dict], head: str) -> tuple[str, str]:
-    """Describe CodeRabbit's latest REST review of this head; separate from the review gate."""
-    matching = [r for r in reviews if (r.get("user") or {}).get("login", "").lower() in CODERABBIT_ACCOUNTS
+    """Describe CodeRabbit's latest REST review of this head (also satisfies the gate on ``codex/`` branches)."""
+    matching = [r for r in reviews if ((r.get("user") or {}).get("login") or "").lower() in CODERABBIT_ACCOUNTS
                 and r.get("commit_id") == head]
     if not matching:
         return "missing", "no CodeRabbit review for the current head"
     latest = sorted(matching, key=lambda r: (r.get("submitted_at") or r.get("created_at") or "",
-                                              r.get("id", 0)))[-1]
+                                              r.get("id") or 0))[-1]
     if str(latest.get("state") or "").upper() == "APPROVED":
         return "satisfied", "CodeRabbit approved the current head"
     return "pending", "CodeRabbit has not approved the current head"
@@ -163,7 +180,7 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
                          | {k for k, v in latest_status.items() if v in {"failure", "error"}})
         pending = sorted({c["name"] for c in checks if c.get("status") != "completed"}
                          | {k for k, v in latest_status.items() if v == "pending"})
-        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0])
+        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0], reviews)
         rabbit, rabbit_detail = coderabbit_status(reviews, sha)
         labels = [x["name"] for x in pr.get("labels", [])]
         wip = bool(re.search(r"(?:^|\W)wip(?:\W|$)", pr["title"], re.I) or
