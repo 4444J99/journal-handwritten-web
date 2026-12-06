@@ -1,0 +1,110 @@
+"""Fixture and workflow coverage for the scheduled PR blocker report (#591)."""
+import datetime as dt
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import pr_blockers  # noqa: E402
+
+
+class PullRequestBlockers(unittest.TestCase):
+    def setUp(self):
+        self.fixture_path = ROOT / "tests/fixtures/pr_blockers_api.json"
+        self.fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+        self.now = dt.datetime(2026, 12, 6, 12, tzinfo=dt.timezone.utc)
+
+    def test_saved_api_fixture_has_deterministic_complete_report(self):
+        rows = pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now)
+        report = pr_blockers.render(rows, self.now)
+        self.assertLess(report.index("#3 — Feature"), report.index("#9 — WIP: Other"))
+        self.assertIn("Failing checks: `lint`", report)
+        self.assertIn("Merge state: `dirty`", report)
+        self.assertIn("Review gate: satisfied — Claude review state on the current head is clear", report)
+        self.assertIn("Review gate: blocked — no Codex review state for the current head", report)
+        self.assertIn("CodeRabbit: satisfied — CodeRabbit approved the current head", report)
+        self.assertIn("CodeRabbit: pending — CodeRabbit has not approved the current head", report)
+        self.assertIn("CodeRabbit: missing — no CodeRabbit review for the current head", report)
+        self.assertIn("Review gate: blocked — Codex review of the current head has unresolved findings", report)
+        self.assertIn("Draft/WIP: draft, WIP", report)
+        self.assertIn("Pending checks: `build`", report)
+        self.assertIn("Head commit age: 5 day(s)", report)
+        self.assertIn("Failing checks: `lint`, `local-ci`", report)  # commit status counted
+        self.assertIn("Pending checks: `build`, `local-ci`", report)
+        self.assertIn("### [#11 — Third](https://example.test/pull/11)\n- Draft/WIP: WIP", report)  # diagnostic label
+
+    def test_cli_reproduces_fixture(self):
+        result = subprocess.run([sys.executable, "tools/pr_blockers.py", "--repo", "acme/example",
+                                 "--fixture", str(self.fixture_path), "--now", "2026-12-06T12:00:00Z"],
+                                cwd=ROOT, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, pr_blockers.render(
+            pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now), self.now))
+
+    def gate(self, number, comments=None):
+        pr = self.fixture[f"repos/acme/example/pulls/{number}"]
+        key = f"repos/acme/example/issues/{number}/comments?per_page=100&page=1"
+        return pr_blockers.review_gate(pr, self.fixture[key] if comments is None else comments, "acme")
+
+    def test_newest_owner_state_for_head_wins_and_other_accounts_and_quotes_are_ignored(self):
+        # clear (owner), then later "unresolved" from a look-alike account and a quoted line: still clear
+        self.assertEqual(self.gate(3), (True, "Claude review state on the current head is clear"))
+
+    def test_clear_completed_codex_state_is_satisfied(self):
+        first = self.fixture["repos/acme/example/issues/11/comments?per_page=100&page=1"][:1]
+        self.assertEqual(self.gate(11, first), (True, "Codex review state on the current head is clear"))
+        bad = json.loads(json.dumps(first))
+        bad[0]["body"] = bad[0]["body"].replace("false", '"false"')
+        self.assertFalse(self.gate(11, bad)[0])  # only a real boolean clears
+
+    def test_later_unresolved_state_from_codex_bot_overrides_clear(self):
+        self.assertEqual(self.gate(11), (False, "Codex review of the current head has unresolved findings"))
+
+    def test_state_from_wrong_account_or_stale_head_does_not_count(self):
+        self.assertEqual(self.gate(9), (False, "no Codex review state for the current head"))
+
+    def test_state_order_uses_creation_time_not_edit_time(self):
+        comments = [{"id": 1, "created_at": "2026-12-01T00:00:00Z",
+                     "updated_at": "2026-12-06T00:00:00Z", "user": {"login": "acme"},
+                     "body": '<!-- claude-review-state:v1 {"commit_sha":"aaa","has_unresolved_findings":false} -->'},
+                    {"id": 2, "created_at": "2026-12-02T00:00:00Z",
+                     "updated_at": "2026-12-02T00:00:00Z", "user": {"login": "acme"},
+                     "body": '<!-- claude-review-state:v1 {"commit_sha":"aaa","has_unresolved_findings":true} -->'}]
+        self.assertFalse(self.gate(3, comments)[0])
+
+    def test_comments_are_paged(self):
+        calls = []
+
+        class C(pr_blockers.Client):
+            def get(self, path):
+                calls.append(path)
+                return [{}] * 100 if path.endswith("page=1") else []
+        self.assertEqual(len(C().pages("repos/a/b/issues/1/comments")), 100)
+        self.assertEqual(len(calls), 2)
+
+    def test_open_pulls_and_wrapped_check_runs_are_paged(self):
+        class C(pr_blockers.Client):
+            def get(self, path):
+                if "pulls?state=open" in path:
+                    return [{}] * 100 if path.endswith("page=1") else [{}]
+                return {"check_runs": [{}] * (100 if path.endswith("page=1") else 1)}
+        self.assertEqual(len(C().pages("repos/a/b/pulls?state=open")), 101)
+        self.assertEqual(len(C().pages("repos/a/b/commits/x/check-runs", "check_runs")), 101)
+
+    def test_workflow_edits_one_marked_comment_and_never_creates_issue(self):
+        text = (ROOT / ".github/workflows/pr-blockers.yml").read_text(encoding="utf-8")
+        self.assertIn("issues.updateComment", text)
+        self.assertIn("issues.createComment", text)
+        self.assertIn("issues.deleteComment", text)
+        self.assertNotIn("issues.create(", text)
+        self.assertIn("refusing to create one", text)
+        self.assertNotIn("throw new Error", text)
+        self.assertIn("core.warning", text)
+        self.assertIn("github.paginate(github.rest.issues.listForRepo", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

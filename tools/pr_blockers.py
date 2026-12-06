@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Report every open pull request and its blockers through GitHub REST (JHW #591).
+
+    python3 tools/pr_blockers.py [--repo OWNER/REPO] [--now ISO_TIME] [--fixture FILE]
+
+The live command uses only GitHub REST endpoints and prints deterministic Markdown. ``--fixture``
+reads a saved JSON object whose keys are REST paths, allowing the report to be reproduced offline.
+The review gate reads the state markers reviewers post as issue comments (the rules of the merge
+gate): a ``codex/`` branch needs a clear ``claude-review-state:v1`` for its head from the owner or
+``claude[bot]``; any other branch needs a completed, clear ``codex-review-state:v1`` for its head from
+``chatgpt-codex-connector[bot]``. The newest state per vendor wins. Draft, WIP-labelled/titled, non-clean merge state and unsuccessful completed
+check runs are reported independently.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+
+
+def parse_time(value: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+
+
+class Client:
+    def __init__(self, fixture: dict | None = None) -> None:
+        self.fixture = fixture
+
+    def get(self, path: str):
+        if self.fixture is not None:
+            if path not in self.fixture:
+                raise ValueError(f"fixture has no response for {path}")
+            return self.fixture[path]
+        req = urllib.request.Request("https://api.github.com/" + path, headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN', '')}",
+            "User-Agent": "versforms-pr-blockers/1.0",
+            "X-GitHub-Api-Version": "2022-11-28",
+        })
+        with urllib.request.urlopen(req, timeout=30) as response:
+            return json.load(response)
+
+    def pages(self, path: str, collection_key: str | None = None) -> list:
+        """Read every page of a list endpoint (including wrapped GitHub collections)."""
+        out: list = []
+        page = 1
+        while True:
+            separator = "&" if "?" in path else "?"
+            response = self.get(f"{path}{separator}per_page=100&page={page}")
+            chunk = response[collection_key] if collection_key else response
+            out += chunk
+            if len(chunk) < 100:
+                return out
+            page += 1
+
+
+CODEX_BOT = "chatgpt-codex-connector[bot]"
+CLAUDE_ACCOUNTS = {"claude[bot]"}
+STATE_LINE = re.compile(r"^\s*(?:<!--\s*)?(codex|claude)-review-state:v1\s+(\{.*?\})\s*(?:-->)?\s*$")
+
+
+def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> list[dict]:
+    """State markers for ``head`` posted by ``accounts``; quoted lines never count."""
+    found = []
+    for comment in comments:
+        if (comment.get("user") or {}).get("login", "").lower() not in accounts:
+            continue
+        for line in (comment.get("body") or "").splitlines():
+            m = STATE_LINE.match(line)
+            if not m or m.group(1) != vendor:
+                continue
+            try:
+                payload = json.loads(m.group(2))
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict):
+                continue
+            sha = payload.get("commit_sha") or (payload.get("code_review") or {}).get("commit_sha")
+            if sha == head:
+                found.append({"at": comment.get("created_at") or "",
+                              "id": comment.get("id", 0), "payload": payload})
+    return sorted(found, key=lambda x: (x["at"], x["id"]))
+
+
+def review_gate(pr: dict, comments: list[dict], owner: str = "") -> tuple[bool, str]:
+    """Same rules as the merge gate: the other vendor's newest state for the head must be clear.
+
+    Codex states count only from the Codex bot, Claude states only from the repository owner's
+    account or ``claude[bot]``. CodeRabbit's review of a ``codex/`` branch is not evaluated here.
+    """
+    head, branch = pr["head"]["sha"], pr["head"]["ref"]
+    if branch.startswith("codex/"):
+        vendor, accounts, name = "claude", CLAUDE_ACCOUNTS | ({owner.lower()} if owner else set()), "Claude"
+    else:
+        vendor, accounts, name = "codex", {CODEX_BOT}, "Codex"
+    found = states(comments, vendor, accounts, head)
+    if not found:
+        return False, f"no {name} review state for the current head"
+    payload = found[-1]["payload"]
+    if vendor == "codex" and (payload.get("code_review") or {}).get("status") != "completed":
+        return False, "Codex review of the current head is not completed"
+    unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
+        else payload.get("has_unresolved_findings")
+    if unresolved is not False:
+        return False, f"{name} review of the current head has unresolved findings"
+    return True, f"{name} review state on the current head is clear"
+
+
+CODERABBIT_ACCOUNTS = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
+
+
+def coderabbit_status(reviews: list[dict], head: str) -> tuple[str, str]:
+    """Describe CodeRabbit's latest REST review for this head without changing the review gate."""
+    matching = [r for r in reviews if (r.get("user") or {}).get("login", "").lower() in CODERABBIT_ACCOUNTS
+                and r.get("commit_id") == head]
+    if not matching:
+        return "missing", "no CodeRabbit review for the current head"
+    latest = sorted(matching, key=lambda r: (r.get("submitted_at") or r.get("created_at") or "",
+                                              r.get("id", 0)))[-1]
+    if str(latest.get("state") or "").upper() == "APPROVED":
+        return "satisfied", "CodeRabbit approved the current head"
+    return "pending", "CodeRabbit has not approved the current head"
+
+
+def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
+    pulls = client.pages(f"repos/{repo}/pulls?state=open")
+    rows = []
+    for summary in pulls:
+        number = summary["number"]
+        pr = client.get(f"repos/{repo}/pulls/{number}")
+        sha = pr["head"]["sha"]
+        checks = client.pages(f"repos/{repo}/commits/{sha}/check-runs", "check_runs")
+        comments = client.pages(f"repos/{repo}/issues/{number}/comments")
+        reviews = client.pages(f"repos/{repo}/pulls/{number}/reviews")
+        commit = client.get(f"repos/{repo}/commits/{sha}")
+        statuses = client.get(f"repos/{repo}/commits/{sha}/status?per_page=100").get("statuses", [])
+        latest_status: dict[str, str] = {}
+        for st in sorted(statuses, key=lambda x: (x.get("updated_at") or "", x.get("id", 0))):
+            latest_status[st["context"]] = st["state"]
+        failing = sorted({c["name"] for c in checks if c.get("status") == "completed"
+                          and c.get("conclusion") not in {"success", "neutral", "skipped"}}
+                         | {k for k, v in latest_status.items() if v in {"failure", "error"}})
+        pending = sorted({c["name"] for c in checks if c.get("status") != "completed"}
+                         | {k for k, v in latest_status.items() if v == "pending"})
+        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0])
+        rabbit, rabbit_detail = coderabbit_status(reviews, sha)
+        labels = [x["name"] for x in pr.get("labels", [])]
+        wip = bool(re.search(r"(?:^|\W)wip(?:\W|$)", pr["title"], re.I) or
+                   any(x.lower() in {"wip", "do-not-merge", "do not merge", "diagnostic"} for x in labels) or
+                   bool(re.search(r"(?:^|\W)(?:diagnostic|do-not-merge)(?:\W|$)", pr["title"], re.I)))
+        stamp = commit["commit"].get("committer", {}).get("date") or commit["commit"]["author"]["date"]
+        rows.append({"number": number, "title": pr["title"], "url": pr["html_url"],
+                     "draft": bool(pr.get("draft")), "wip": wip,
+                     "merge_state": pr.get("mergeable_state") or "unknown",
+                     "failing_checks": failing, "pending_checks": pending,
+                     "review_gate": gate, "review_detail": gate_detail,
+                     "coderabbit": rabbit, "coderabbit_detail": rabbit_detail,
+                     "head_age_days": max(0, (now - parse_time(stamp)).days)})
+    return sorted(rows, key=lambda x: x["number"])
+
+
+def render(rows: list[dict], now: dt.datetime) -> str:
+    lines = ["<!-- pr-blockers-report -->", "## Open pull request blockers", "",
+             f"Updated {now.strftime('%Y-%m-%d %H:%M UTC')}. Open pull requests: {len(rows)}.", ""]
+    if not rows:
+        return "\n".join(lines + ["No open pull requests.", ""])
+    for row in rows:
+        flags = [x for x, yes in (("draft", row["draft"]), ("WIP", row["wip"])) if yes] or ["none"]
+        lines += [f"### [#{row['number']} — {row['title']}]({row['url']})",
+                  f"- Draft/WIP: {', '.join(flags)}",
+                  f"- Merge state: `{row['merge_state']}`",
+                  f"- Failing checks: {', '.join(f'`{x}`' for x in row['failing_checks']) or 'none'}",
+                  f"- Pending checks: {', '.join(f'`{x}`' for x in row['pending_checks']) or 'none'}",
+                  f"- Review gate: {'satisfied' if row['review_gate'] else 'blocked'} — {row['review_detail']}",
+                  f"- CodeRabbit: {row['coderabbit']} — {row['coderabbit_detail']}",
+                  f"- Head commit age: {row['head_age_days']} day(s)", ""]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"))
+    ap.add_argument("--now", help="fixed ISO-8601 report time")
+    ap.add_argument("--fixture", help="saved REST responses as one JSON object")
+    args = ap.parse_args(argv)
+    if not args.repo:
+        ap.error("--repo or GITHUB_REPOSITORY is required")
+    try:
+        now = parse_time(args.now) if args.now else dt.datetime.now(dt.timezone.utc)
+        fixture = json.load(open(args.fixture, encoding="utf-8")) if args.fixture else None
+        print(render(collect(Client(fixture), args.repo, now), now), end="")
+        return 0
+    except (OSError, ValueError, KeyError, json.JSONDecodeError, urllib.error.URLError) as exc:
+        print(f"pr_blockers: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
