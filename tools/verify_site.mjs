@@ -475,6 +475,10 @@ async function runCell(cdp, baseUrl, cell) {
     { let still = 0, last = null;
       for (let i = 0; i < 100 && still < 3; i++) { const v = await read(); const c = v.cam.x + "," + v.cam.y + "," + v.cam.s; still = c === last ? still + 1 : 0; last = c; await sleep(100); } }
     await home();
+    // CI evidence (#583, second run): no wheel event moved the poem at all (position after the far wheels equals the drag's), while
+    // keys and the drag work. Put the pointer over the canvas first, and count the wheel events the page really received.
+    await mouse("mouseMoved", cx, cy); await sleep(100);
+    await ev(`(()=>{window.__wheelSeen=0;document.addEventListener("wheel",()=>{window.__wheelSeen++},{capture:true,passive:true})})()`);
     await wheel(120); await sleep(300); r.wheelY = await y(); await home();
     await key("ArrowDown", "ArrowDown", 40); await sleep(700); r.arrowY = await y(); await home();
     // an upward drag of a third of the screen, from below the middle
@@ -495,6 +499,7 @@ async function runCell(cdp, baseUrl, cell) {
     for (let i = 0; i < 60; i++) await wheel(-400);
     await sleep(300); r.minY = await y();
     r.uiDuring = ui;
+    r.wheelDiag = await ev(`(()=>{const e=document.elementFromPoint(${cx},${cy});return{seen:window.__wheelSeen,target:e?e.tagName+"#"+e.id+"."+e.className:null,body:document.body.className}})()`);
     await key("Escape", "Escape", 27); await sleep(800);
     return r;
   }

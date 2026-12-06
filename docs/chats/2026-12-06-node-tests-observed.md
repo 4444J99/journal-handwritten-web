@@ -5,6 +5,8 @@
 - CI's `observed` text (job on 70c7556): on desktop-light the first wheel notch right after the stack opened moved the poem 0 px (needs >= 8), while the arrow key (162 px) and the later 60 wheel events worked. So the failure is the first wheel notch on a slow runner, not scrolling itself.
 - `tools/verify_site.mjs` now waits for the camera to hold still for three samples before the first notch. This is a hypothesis from that evidence; it passes locally (2 of 2, 233 s) and CI decides.
 
+- Second CI run (head 5f146d4, still red): the position after the far wheels equals the drag's (615 px from the first lines), so no wheel event moved the poem at all; the earlier "first notch" reading was wrong and the still-camera wait did not help. The verifier now moves the pointer over the canvas before wheeling, counts the wheel events the page receives, and a failed verdict carries `wheel diagnostics` (events seen, element under the pointer, body classes).
+
 ## Author decisions
 None stated in this session.
 
