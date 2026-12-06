@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-06 | [Open pull request blockers](2026-12-06-pr-blockers.md) | Issue #591: deterministic REST report of draft/WIP, merge state, checks, cross-vendor review gate and head age; scheduled workflow edits one pinned-issue comment. |
 | 2026-12-06 | [Changelog freshness](2026-12-06-changelog-freshness.md) | Issue #586: `changelog.py --check --merge-base` judges a branch at its branch point, so a merge to main no longer turns it red; a post-merge workflow opens a regenerate pull request; fixture-history tests. |
 | 2026-12-06 | [Workflow requirement synchronization](2026-12-06-workflow-requirements-sync.md) | Issue #584: workflow Python package floors derive from `requirements.txt`; drift reports one repair command; the ecosystem check no longer mistakes absent-script metadata for an operational repository seam. |
 | 2026-12-06 | [Shard py-tests](2026-12-06-shard-py-tests.md) | Issue #585: `ci_local.py --shard K/N` and a six-way `py-tests` matrix, balanced by measured module times; a test proves the shards cover tests/ exactly once. |
