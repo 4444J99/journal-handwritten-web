@@ -1,0 +1,214 @@
+{
+ "repos/acme/example/commits/aaa": {
+  "commit": {
+   "committer": {
+    "date": "2026-12-01T12:00:00Z"
+   }
+  }
+ },
+ "repos/acme/example/commits/aaa/check-runs?per_page=100&page=1": {
+  "check_runs": [
+   {
+    "name": "lint",
+    "status": "completed",
+    "conclusion": "failure"
+   },
+   {
+    "name": "tests",
+    "status": "completed",
+    "conclusion": "success"
+   }
+  ]
+ },
+ "repos/acme/example/commits/bbb": {
+  "commit": {
+   "committer": {
+    "date": "2026-12-05T11:00:00Z"
+   }
+  }
+ },
+ "repos/acme/example/commits/bbb/check-runs?per_page=100&page=1": {
+  "check_runs": [
+   {
+    "name": "build",
+    "status": "in_progress",
+    "conclusion": null
+   }
+  ]
+ },
+ "repos/acme/example/pulls?state=open&per_page=100&page=1": [
+  {
+   "number": 9
+  },
+  {
+   "number": 3
+  },
+  {
+   "number": 11
+  }
+ ],
+ "repos/acme/example/pulls/3": {
+  "number": 3,
+  "title": "Feature",
+  "html_url": "https://example.test/pull/3",
+  "draft": false,
+  "mergeable_state": "dirty",
+  "labels": [],
+  "user": {
+   "login": "worker"
+  },
+  "head": {
+   "sha": "aaa",
+   "ref": "codex/feature"
+  }
+ },
+ "repos/acme/example/pulls/9": {
+  "number": 9,
+  "title": "WIP: Other",
+  "html_url": "https://example.test/pull/9",
+  "draft": true,
+  "mergeable_state": "clean",
+  "labels": [
+   {
+    "name": "do-not-merge"
+   }
+  ],
+  "user": {
+   "login": "claude-worker"
+  },
+  "head": {
+   "sha": "bbb",
+   "ref": "claude/other"
+  }
+ },
+ "repos/acme/example/issues/3/comments?per_page=100&page=1": [
+  {
+   "id": 1,
+   "user": {
+    "login": "acme"
+   },
+   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": true} -->",
+   "created_at": "2026-12-02T00:00:00Z",
+   "updated_at": "2026-12-02T00:00:00Z"
+  },
+  {
+   "id": 2,
+   "user": {
+    "login": "acme"
+   },
+   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": false} -->",
+   "created_at": "2026-12-03T00:00:00Z",
+   "updated_at": "2026-12-03T00:00:00Z"
+  },
+  {
+   "id": 3,
+   "user": {
+    "login": "claudefan"
+   },
+   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": true} -->",
+   "created_at": "2026-12-04T00:00:00Z",
+   "updated_at": "2026-12-04T00:00:00Z"
+  },
+  {
+   "id": 4,
+   "user": {
+    "login": "acme"
+   },
+   "body": "> <!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": true} -->",
+   "created_at": "2026-12-04T01:00:00Z",
+   "updated_at": "2026-12-04T01:00:00Z"
+  }
+ ],
+ "repos/acme/example/issues/9/comments?per_page=100&page=1": [
+  {
+   "id": 5,
+   "user": {
+    "login": "chatgpt-codex-connector[bot]"
+   },
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"old\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
+   "created_at": "2026-12-05T10:00:00Z",
+   "updated_at": "2026-12-05T10:00:00Z"
+  },
+  {
+   "id": 6,
+   "user": {
+    "login": "acme"
+   },
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"bbb\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
+   "created_at": "2026-12-05T10:00:00Z",
+   "updated_at": "2026-12-05T10:00:00Z"
+  }
+ ],
+ "repos/acme/example/issues/11/comments?per_page=100&page=1": [
+  {
+   "id": 7,
+   "user": {
+    "login": "chatgpt-codex-connector[bot]"
+   },
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
+   "created_at": "2026-12-05T00:00:00Z",
+   "updated_at": "2026-12-05T00:00:00Z"
+  },
+  {
+   "id": 8,
+   "user": {
+    "login": "chatgpt-codex-connector[bot]"
+   },
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": true, \"status\": \"completed\"}} -->",
+   "created_at": "2026-12-05T01:00:00Z",
+   "updated_at": "2026-12-05T01:00:00Z"
+  }
+ ],
+ "repos/acme/example/pulls/11": {
+  "number": 11,
+  "title": "Third",
+  "html_url": "https://example.test/pull/11",
+  "draft": false,
+  "mergeable_state": "clean",
+  "labels": [
+   {
+    "name": "diagnostic"
+   }
+  ],
+  "user": {
+   "login": "claude-worker"
+  },
+  "head": {
+   "sha": "ccc",
+   "ref": "claude/third"
+  }
+ },
+ "repos/acme/example/commits/ccc": {
+  "commit": {
+   "committer": {
+    "date": "2026-12-05T11:00:00Z"
+   }
+  }
+ },
+ "repos/acme/example/commits/ccc/check-runs?per_page=100&page=1": {
+  "check_runs": []
+ },
+ "repos/acme/example/commits/aaa/status?per_page=100&page=1": {
+  "statuses": [
+   {
+    "context": "local-ci",
+    "state": "failure"
+   }
+  ]
+ },
+ "repos/acme/example/commits/bbb/status?per_page=100&page=1": {
+  "statuses": [
+   {
+    "context": "local-ci",
+    "state": "pending"
+   },
+   {
+    "context": "deploy",
+    "state": "success"
+   }
+  ]
+ },
+ "repos/acme/example/commits/ccc/status?per_page=100&page=1": {
+  "statuses": []
+ }
+}

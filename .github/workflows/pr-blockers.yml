@@ -1,0 +1,54 @@
+name: open pull request blockers
+
+on:
+  schedule:
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  checks: read
+
+concurrency:
+  group: pr-blockers
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/pr_blockers.py --repo "$GITHUB_REPOSITORY" > pr-blockers.md
+      - name: Update the pinned issue's one report comment
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- pr-blockers-report -->';
+            const title = 'Open pull request blockers';
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', per_page: 100
+            });
+            const issue = issues.find(item => !item.pull_request && item.title === title);
+            if (!issue) {
+              core.warning(`No open issue titled "${title}": create and pin it once; refusing to create one from the workflow`);
+              return;
+            }
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo, issue_number: issue.number, per_page: 100
+            });
+            const reports = comments.filter(comment => comment.user.type === 'Bot' && comment.body.includes(marker));
+            const body = fs.readFileSync('pr-blockers.md', 'utf8');
+            if (reports.length) {
+              await github.rest.issues.updateComment({...context.repo, comment_id: reports[0].id, body});
+              for (const extra of reports.slice(1)) {
+                await github.rest.issues.deleteComment({...context.repo, comment_id: extra.id});
+              }
+            } else {
+              await github.rest.issues.createComment({...context.repo, issue_number: issue.number, body});
+            }
