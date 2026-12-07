@@ -2,7 +2,7 @@
 // Load the reader in headless Chromium under the public _headers (JHW #674) and fail on any
 // content-security-policy violation, at desktop and 390 px.
 // Usage: node tools/verify_public_headers.mjs [--site DIR]
-// The headers come from tools/public_headers.py for DIR/index.html, as the public build writes them.
+// DIR/_headers is served as written when it is a built file; otherwise it is rendered by tools/public_headers.py.
 // Exit 0 on success, 1 on a violation or a missing header, 3 when Playwright/Chromium is unavailable.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,12 +25,21 @@ let executable;
 try { executable = playwright.chromium.executablePath(); } catch {}
 if (!executable || !fs.existsSync(executable)) { console.log('SKIP public headers: Playwright Chromium is not installed'); process.exit(3); }
 
-const rendered = spawnSync('python3', [path.join(HERE, 'public_headers.py'), path.join(SITE, 'index.html')], { encoding: 'utf8' });
-if (rendered.status !== 0) { console.error('FAIL public headers: ' + rendered.stderr.trim()); process.exit(1); }
+// A public build carries its own _headers: verify that file as written. The private site/ carries only the
+// template (it holds a placeholder), so the headers are rendered from its index.html the way the build does.
+let headersText;
+const own = path.join(SITE, '_headers');
+const ownText = fs.existsSync(own) ? fs.readFileSync(own, 'utf8') : null;
+if (ownText !== null && !ownText.includes('{SCRIPT_HASHES}')) headersText = ownText;
+else {
+  const rendered = spawnSync('python3', [path.join(HERE, 'public_headers.py'), path.join(SITE, 'index.html')], { encoding: 'utf8' });
+  if (rendered.status !== 0) { console.error('FAIL public headers: ' + rendered.stderr.trim()); process.exit(1); }
+  headersText = rendered.stdout;
+}
 // _headers: a path line, then indented "Name: value" lines; a trailing * matches any suffix.
 const rules = [];
-for (const line of rendered.stdout.split('\n')) {
-  if (!line.trim()) continue;
+for (const line of headersText.split('\n')) {
+  if (!line.trim() || line.startsWith('#')) continue;
   if (!line.startsWith(' ')) rules.push({ pattern: line.trim(), headers: {} });
   else { const i = line.indexOf(':'); rules.at(-1).headers[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
 }
@@ -82,7 +91,11 @@ try {
       const all = [...new Set([...events, ...consoleViolations])];
       if (all.length) throw new Error(`content-security-policy violation: ${all.join('; ')}`);
       console.log(`PASS public headers ${viewport.name}`);
-    } catch (error) { failures.push(`${viewport.name}: ${String(error.message || error).split('\n')[0]}`); }
+    } catch (error) {
+      // a blocked script usually stops the page from starting: report the violation, not only the timeout
+      const seen = [...new Set([...(await page.evaluate(() => window.__csp || []).catch(() => [])), ...consoleViolations])];
+      failures.push(seen.length ? `${viewport.name}: content-security-policy violation: ${seen.join('; ')}` : `${viewport.name}: ${String(error.message || error).split('\n')[0]}`);
+    }
     await context.close();
   }
 } finally {
