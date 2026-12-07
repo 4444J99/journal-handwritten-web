@@ -54,6 +54,7 @@ EXPECTED_CHECK_NAMES = (
     "html",
     "asset-graph",
     "test-inventory",
+    "origin-audit-allow",
     "plan-sync",
     "docs-paths",
     "profile",

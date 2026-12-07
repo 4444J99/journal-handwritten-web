@@ -105,7 +105,24 @@ The source scans come from phone photographs, so the images the public site ship
 - PNG: a `tEXt`, `iTXt`, `zTXt`, `eXIf` or `iCCP` chunk;
 - bytes that are not the format the extension says, or are cut short.
 
-A build with no images also fails, since it would prove nothing. Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` with `tools/build_public.py` into a temporary directory and audits that; it runs as the `image-metadata` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. The deliberate text of the card (location, device and folder names, `docs/decisions.md`) is in the page records and is not touched. `tests/test_image_metadata_audit.py` builds synthetic images with Pillow for each format and segment kind, plus a clean image of each.
+A build with no images also fails, since it would prove nothing. **What a clean run does and does not show.** Exit 0 means no accidental reference of the kinds above is present. It is not a proof against deliberately obfuscated ones: the tool reads each format with a small parser, and a spelling the parser does not model (a JavaScript lexing ambiguity, a rarely used URL form) may escape it. Backslash and tab URL spellings, CSS escapes and `:placeholder` header patterns are modelled. Gaps found in review were closed with tests; new ones should be closed the same way. Feed and sitemap addresses are never covered by the allow list. `--base-url` applies only to a prebuilt directory, since the fixture build writes its feed at the default origin.
+
+Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` with `tools/build_public.py` into a temporary directory and audits that; it runs as the `image-metadata` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. The deliberate text of the card (location, device and folder names, `docs/decisions.md`) is in the page records and is not touched. `tests/test_image_metadata_audit.py` builds synthetic images with Pillow for each format and segment kind, plus a clean image of each.
+
+## Same-origin audit (`tools/origin_audit.py`, JHW #698)
+
+`tools/build_public.py` promises a noindex, self-contained site, and the launch runs with no spend or accounts, so no page may send a reader's visit to a third party. `python3 tools/origin_audit.py BUILD_DIR` reads the HTML, CSS, JavaScript (`.js`, `.mjs`, `sw.js`, inline scripts), web manifest, `feed.xml` and `sitemap.xml` of a built site and fails (exit 1) on any reference to another origin:
+
+- HTML `src`, `href`, `srcset`, `poster`, `action`, `formaction`, `data`, `xlink:href` and a meta refresh URL, inline `<style>` and `<script>` bodies and `style` attributes;
+- CSS `url()` and `@import`;
+- JavaScript strings and templates holding an absolute or protocol-relative URL (`http`, `https`, `ws`, `wss`, `ftp`), which covers `fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `sendBeacon`, `import()` and static imports; comments are skipped;
+- any string of the manifest, and any address in the feed and sitemap.
+
+The site's own origin (`BASE_URL` in `tools/feeds.py`, or `--base-url`) is never another origin; XML and SVG namespace identifiers (`NAMESPACE_URIS` in the tool) are names, not addresses, and are exempt only where they are used as names: an `xmlns` declaration, the first argument of a `*NS` DOM call, or a script constant holding exactly that identifier; as a `src`, `fetch` target or any other value they are findings. `javascript:` URLs, event-handler bodies, import maps, speculation rules and `iframe srcdoc` are read as script or pages of their own. An outbound link the author put there on purpose goes in `tools/origin-audit-allow.json` as `{file, url, reason}`: it matches that exact file and URL, an entry that nothing in the build uses is a finding, and `ceiling` is the most entries the list may hold, so it can only shrink (raising it is a visible edit in review). `check.py` (check `origin-audit-allow`) validates the file. The list is empty today.
+
+Each built HTML page must also have `<meta charset>` as the first element of `<head>`, `<html lang>`, a non-empty `<title>`, a viewport meta, the `noindex` robots meta, and no inline event handler (`onclick=...`) when the Content-Security-Policy in the build's `_headers` does not allow inline scripts. The policy is read from `_headers`; a build without one, or whose policy names another origin, is a finding.
+
+Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` and audits that; it runs as the `origin-audit` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. `tests/test_origin_audit.py` plants each kind of external reference and each missing basic in a synthetic site, and audits a real fixture build.
 
 ## Third-party notices (`tools/third_party.py`, JHW #693)
 
