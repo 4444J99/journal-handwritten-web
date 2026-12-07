@@ -62,7 +62,10 @@ def rfc3339(value):
     if not m:
         return None
     try:
-        return dt.datetime.fromisoformat(m.group(1) + "T" + m.group(2) + (m.group(4).replace("Z", "+00:00")))
+        zone = m.group(4).replace("Z", "+00:00")
+        if zone[0] in "+-" and (int(zone[1:3]) > 23 or int(zone[4:6]) > 59):
+            return None
+        return dt.datetime.fromisoformat(m.group(1) + "T" + m.group(2) + (m.group(3) or "") + zone)
     except ValueError:
         return None
 
@@ -72,15 +75,23 @@ def w3c_datetime(value):
     if not W3C.match(value):
         return False
     try:
-        date = value[:10]
-        if len(value) >= 10:
-            dt.date.fromisoformat(date)
-        elif len(value) == 7:
+        if len(value) == 4:
+            return True
+        if len(value) == 7:
             dt.date.fromisoformat(value + "-01")
-        if "T" in value:
-            hh, mm = value[11:13], value[14:16]
-            return int(hh) < 24 and int(mm) < 60
-        return True
+            return True
+        if "T" not in value:
+            dt.date.fromisoformat(value)
+            return True
+        date, rest = value.split("T", 1)
+        dt.date.fromisoformat(date)
+        zone = re.search(r"(Z|[+-]\d{2}:\d{2})$", rest).group(1)
+        clock = rest[: -len(zone)]
+        hh, mm = int(clock[0:2]), int(clock[3:5])
+        ss = int(clock[6:8]) if len(clock) >= 8 else 0
+        if hh > 23 or mm > 59 or ss > 59:
+            return False
+        return zone == "Z" or (int(zone[1:3]) <= 23 and int(zone[4:6]) <= 59)
     except ValueError:
         return False
 
@@ -124,7 +135,12 @@ def piece_of_vf(ident):
 def piece_of_href(href):
     frag = urlsplit(href).fragment
     parts = frag.split("/")
-    return (parts[1], parts[2] if len(parts) > 2 else None) if parts[0] == "piece" and len(parts) > 1 else (None, None)
+    if parts[0] != "piece":
+        return None, None
+    # the reader's readHash (site/index.html) takes #piece/<piece>/<version>[/<address>] only
+    if len(parts) not in (3, 4) or not all(parts[1:]):
+        return parts[1] if len(parts) > 1 else "", ""
+    return parts[1], parts[2]
 
 
 def released_pieces(build):
@@ -245,9 +261,11 @@ def resolves(build, url, released):
     if pid is not None:
         if released is None:
             return "the build has no data/j.json to open a piece from"
-        if pid not in released:
+        if pid and pid not in released:
             return f"piece {pid!r} is not in the build"
-        if ver is not None and ver not in released[pid]:
+        if not pid or not ver:
+            return "a piece address needs #piece/<piece>/<version> (and at most one more part)"
+        if ver not in released[pid]:
             return f"version {ver!r} is not a version of {pid!r}"
     return None
 
@@ -266,6 +284,9 @@ def validate_sitemap(path, build, base=feeds.BASE_URL, released=None):
         add(f"root element is {root.tag}, not {{{SM_NS}}}urlset")
         return problems
     urls = root.findall(SM + "url")
+    stray = [c.tag for c in root if c.tag != SM + "url"]
+    if stray:
+        add(f"{len(stray)} element(s) that are not {{{SM_NS}}}url, such as {stray[0]}")
     if len(urls) > MAX_URLS:
         add(f"{len(urls)} URLs exceeds the 50,000 limit")
     seen = set()

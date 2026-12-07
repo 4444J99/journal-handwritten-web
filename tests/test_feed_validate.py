@@ -154,6 +154,17 @@ class AtomRules(Base):
                   "  <updated>2026-11-07T00:00:00-05:00</updated>\n  <link")
         self.assertFinds("not the newest entry's updated")
 
+    def test_fractional_seconds_count_when_comparing_updated(self):
+        self.edit("feed.xml", "  <updated>2026-11-06T00:00:00-05:00</updated>\n  <link",
+                  "  <updated>2026-11-06T00:00:00.1-05:00</updated>\n  <link")
+        self.edit("feed.xml", "<updated>2026-11-06T00:00:00-05:00</updated>\n    <content",
+                  "<updated>2026-11-06T00:00:00.9-05:00</updated>\n    <content")
+        self.assertFinds("not the newest entry's updated")
+
+    def test_zone_offset_out_of_range(self):
+        self.edit("feed.xml", "<published>2026-11-06T00:00:00-05:00", "<published>2026-11-06T00:00:00+99:99")
+        self.assertFinds("published is not an RFC 3339")
+
     def test_same_instant_in_another_zone_is_equal(self):
         self.edit("feed.xml", "  <updated>2026-11-06T00:00:00-05:00</updated>\n  <link",
                   "  <updated>2026-11-06T05:00:00Z</updated>\n  <link")
@@ -212,6 +223,28 @@ class SitemapRules(Base):
             self.assertTrue(fv.w3c_datetime(good), good)
         for bad in ("2026-11-06T10:00", "2026-02-30", "2026-11-06T25:00:00Z", ""):
             self.assertFalse(fv.w3c_datetime(bad), bad)
+
+    def test_lastmod_with_impossible_seconds_or_offset(self):
+        for bad in ("2026-11-06T10:00:99Z", "2026-11-06T10:00:00+99:99", "2026-11-06T10:00:00+01:75"):
+            shutil.copy(self.clean / "sitemap.xml", self.out / "sitemap.xml")
+            self.edit("sitemap.xml", "<lastmod>2026-11-06</lastmod>", f"<lastmod>{bad}</lastmod>")
+            self.assertFinds("lastmod is not a W3C datetime")
+
+    def test_url_elements_in_the_wrong_namespace(self):
+        self.edit("sitemap.xml", "<url>", '<url xmlns="">', count=2)
+        self.assertFinds("that are not {http://www.sitemaps.org/schemas/sitemap/0.9}url")
+
+    def test_piece_address_without_a_version(self):
+        self.edit("sitemap.xml", "#piece/p001/p001-1", "#piece/p001")
+        self.assertFinds("a piece address needs #piece/<piece>/<version>")
+
+    def test_piece_address_with_too_many_parts(self):
+        self.edit("sitemap.xml", "#piece/p001/p001-1", "#piece/p001/p001-1/extra/extra")
+        self.assertFinds("a piece address needs #piece/<piece>/<version>")
+
+    def test_piece_address_with_the_optional_coordinates_part_resolves(self):
+        self.edit("sitemap.xml", "#piece/p001/p001-1", "#piece/p001/p001-1/a1")
+        self.assertEqual([], self.problems())
 
     def test_loc_names_a_piece_not_in_the_build(self):
         self.edit("sitemap.xml", "#piece/p001/p001-1", "#piece/p004/p004-0")
