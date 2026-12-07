@@ -180,6 +180,14 @@ class ReviewFindings(Site):
         res = self.audit(site_root=self.src)
         self.assertEqual(["app.mjs: ./gone.mjs (module reference) opens no file in the build"], res.dangling)
 
+    def test_root_relative_and_absolute_static_imports_are_strict(self):
+        self.put("gone.mjs", "x", root=self.src)
+        for spec in ("/gone.mjs", f"{BASE}/gone.mjs"):
+            self.edit("app.mjs", 'import "./lib.mjs";', f'import "./lib.mjs"; import y from "{spec}";')
+            res = self.audit(site_root=self.src)
+            self.assertEqual(["app.mjs: /gone.mjs (module reference) opens no file in the build"], res.dangling, spec)
+            self.edit("app.mjs", f' import y from "{spec}";', "")
+
     def test_absolute_same_origin_javascript_url_is_checked(self):
         self.edit("app.mjs", 'fetch("data/list.json")', f'fetch("{BASE}/data/typo.json")')
         self.assertEqual([f"app.mjs: /data/typo.json (js reference) opens no file in the build"], self.audit(site_root=self.src).dangling)

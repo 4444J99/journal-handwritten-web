@@ -210,7 +210,7 @@ def js_refs(src, text):
         if not v or v.startswith("//"):
             continue
         if looks_like_file(same_origin_path(v)):
-            module = v in static and v.startswith(("./", "../"))
+            module = v in static and (v.startswith(("./", "../", "/")) or bool(SCHEMES.match(v)))
             # a static relative import is strict and resolves from the importing module only; a guarded import() is soft
             out.append(Ref(src, v, "module" if module else SOURCE_JS, soft=not module, glob=v.endswith("/")))
     return out
