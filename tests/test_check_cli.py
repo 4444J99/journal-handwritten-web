@@ -53,6 +53,7 @@ EXPECTED_CHECK_NAMES = (
     "tools-index",
     "html",
     "test-inventory",
+    "origin-audit-allow",
     "plan-sync",
     "docs-paths",
     "profile",

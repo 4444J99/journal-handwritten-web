@@ -27,8 +27,9 @@ Conventions
 | 2026-12-07 | [Chat record: html-validity](2026-12-07-html-validity.md) | Work in progress. |
 | 2026-12-07 | [Chat record: test-inventory](2026-12-07-test-inventory.md) | Done; pull request open for review. |
 | 2026-12-07 | [Chat record: fresh-build-check](2026-12-07-fresh-build-check.md) | Done; pull request open for review. |
-| 2026-12-07 | [Chat record: archive-restore-drill](2026-12-07-archive-restore-drill.md) | Complete. |
 | 2026-12-07 | [Daily facsimile run](2026-12-07-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
+| 2026-12-07 | [Chat record: origin-audit](2026-12-07-origin-audit.md) | Ready for review. |
+| 2026-12-07 | [Chat record: archive-restore-drill](2026-12-07-archive-restore-drill.md) | Complete. |
 | 2026-12-06 | [Chat record: reader-data-failure](2026-12-06-reader-data-failure.md) | Issue #677 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-06 | [Chat record: offline-verifier-673b](2026-12-06-offline-verifier-673b.md) | Work in progress. |
 | 2026-12-06 | [Chat record: main-red-673](2026-12-06-main-red-673.md) | Work in progress. |
