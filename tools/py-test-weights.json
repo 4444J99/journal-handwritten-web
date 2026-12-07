@@ -3,6 +3,7 @@
  "test_agents_md": 1,
  "test_archive_bundle": 2,
  "test_asks": 1,
+ "test_asset_graph_check": 2,
  "test_audience_release": 1,
  "test_audio_harness": 4,
  "test_audio_pilot": 2,

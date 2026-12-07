@@ -52,6 +52,7 @@ EXPECTED_CHECK_NAMES = (
     "committee",
     "tools-index",
     "html",
+    "asset-graph",
     "test-inventory",
     "plan-sync",
     "docs-paths",
