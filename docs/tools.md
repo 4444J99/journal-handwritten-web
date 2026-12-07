@@ -7,7 +7,7 @@ The last column lists docs pages (not chat records) that mention the tool.
 | Tool | Purpose | Usage | Issue | Docs |
 |---|---|---|---|---|
 | `a11y_audit.mjs` | Accessibility audit run inside a page (reader or Studio) by tests/a11y.test.mjs over the Chrome DevTools | — | — | [accessibility.md](accessibility.md) |
-| `archive_bundle.py` | Rebuild the private archive bundle from this repository (journal-handwritten-web #8). | `python3 tools/archive_bundle.py build [--out DIR] [--no-images] [--replace]` | #8 | [plan.md](plan.md) |
+| `archive_bundle.py` | Rebuild the private archive bundle from this repository (journal-handwritten-web #8). | `python3 tools/archive_bundle.py build [--out DIR] [--no-images] [--replace]` | #8 | [plan.md](plan.md), [scan-backup.md](scan-backup.md) |
 | `asks.py` | Every ask in the chat-record ledgers, on one page: docs/asks.md (issue #389). | `python3 tools/asks.py # refresh: fetch the ledgers with 'gh api', then build` | #389 | [asks.md](asks.md), [waiting.md](waiting.md) |
 | `audience_release.py` | Validate a private weekly record against T03's exact output; never schedule. | — | — | — |
 | `author_waiting.py` | What waits on the author: the Studio's Waiting list (issue #396). | `python3 tools/author_waiting.py refresh # read the ledgers with gh, write studio/data/waiting.json` | #396 | [facsimile.md](facsimile.md), [profile.md](profile.md), [waiting.md](waiting.md), [witness-slide-options.md](witness-slide-options.md) |
@@ -106,6 +106,7 @@ The last column lists docs pages (not chat records) that mention the tool.
 | `release_list.py` | The release list of the daily facsimile lane: what was posted, withdrawn, re-posted, re-dated (JHW #293). | `python3 tools/facsimile_post.py withdraw --page P --date D [--reason TEXT]` | #293 | [check.md](check.md), [edition.md](edition.md), [facsimile.md](facsimile.md), [search.md](search.md) |
 | `release_readiness.mjs` | What stands between each piece and a staging/production release, computed by the Studio's own | `python3 studio-cf/prepare_publish.py --out /scratch/prepared # once per source change` | — | [release-readiness.md](release-readiness.md), [runbook-first-post-p001.md](runbook-first-post-p001.md), [uncertain-readings.md](uncertain-readings.md) |
 | `release_report.mjs` | A private, self-contained HTML page that shows tools/release_readiness.mjs output where the owner | `python3 studio-cf/prepare_publish.py --out /scratch/prepared` | — | [release-readiness.md](release-readiness.md) |
+| `restore_drill.py` | Restore and verify a private archive bundle in a clean directory (#695). | `python3 tools/restore_drill.py` | #695 | [scan-backup.md](scan-backup.md) |
 | `restore_missing_reviews.py` | Restore author review documents that vanished from a newer Studio export. | `python3 tools/restore_missing_reviews.py PRIOR_EXPORT CURRENT_EXPORT --list` | — | [posting.md](posting.md) |
 | `review_gate.py` | Decide MERGE or HOLD from saved pull-request review data (#587). | `python3 tools/review_gate.py PR.json` | #587 | [pr-blockers.md](pr-blockers.md) |
 | `scan_backup.py` | Scan custody: an inventory of every scan, and a verifier for each backup copy (JHW #424). | `python3 tools/scan_backup.py inventory # write source/scan-inventory.json` | #424 | [release-daily.md](release-daily.md), [scan-backup.md](scan-backup.md) |
