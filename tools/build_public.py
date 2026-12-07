@@ -430,12 +430,19 @@ def load_release(path):
     return json.loads(p.read_text()) if p.exists() else {"pieces": []}
 
 
-def piece_ids_from_site(directory):
-    """Read piece ids from a built site or from a repository containing ``site/``."""
+def piece_ids_from_site(directory, required=False):
+    """Read piece ids from a built site or from a repository containing ``site/``.
+
+    When ``required`` is true (``--no-drop-against``), a missing inventory raises
+    ValueError instead of returning an empty list, so a misspelled path cannot
+    look like an empty live site (#720).
+    """
     directory = Path(directory)
     candidates = (directory / "data" / "j.json", directory / "site" / "data" / "j.json")
     path = next((p for p in candidates if p.is_file()), None)
     if path is None:
+        if required:
+            raise ValueError(f"{directory} has no data/j.json or site/data/j.json")
         return []
     doc = json.loads(path.read_text(encoding="utf-8"))
     pieces = doc.get("pieces") if isinstance(doc, dict) else None
@@ -970,7 +977,7 @@ def main():
     no_drop_ids = None
     if a.no_drop_against:
         try:
-            no_drop_ids = piece_ids_from_site(a.no_drop_against)
+            no_drop_ids = piece_ids_from_site(a.no_drop_against, required=True)
         except (OSError, ValueError) as e:
             print(f"refused: cannot compare against {a.no_drop_against}: {e}")
             sys.exit(3)

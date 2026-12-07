@@ -112,6 +112,30 @@ class NoDropAgainstTests(unittest.TestCase):
         self.assertEqual(code, 3, out)
         self.assertIn("refused: would drop live pieces: p001", out)
 
+    def test_missing_baseline_inventory_refuses_before_build(self):
+        built = write_site(self.tmp / "built", ["p002"])
+        missing = self.tmp / "no-such-clone"
+        built_called = {"n": 0}
+
+        def count_build(out):
+            built_called["n"] += 1
+
+        code, out, _ = self.run_main(
+            [str(built), "--no-drop-against", str(missing)],
+            after_build=count_build,
+        )
+        self.assertEqual(code, 3, out)
+        self.assertIn("refused: cannot compare against", out)
+        self.assertIn("has no data/j.json", out)
+        self.assertEqual(built_called["n"], 0)
+
+    def test_explicitly_empty_pieces_list_is_a_valid_baseline(self):
+        against = write_site(self.tmp / "against", [])
+        built = write_site(self.tmp / "built", ["p002"])
+        code, out, _ = self.run_main([str(built), "--no-drop-against", str(against)])
+        self.assertEqual(code, 0, out)
+        self.assertIn("no-drop-against: the new build keeps every live piece", out)
+
 
 if __name__ == "__main__":
     unittest.main()
