@@ -73,10 +73,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
 NOINDEX_META = '<meta name="robots" content="noindex">'
-HEADERS = "/*\n  X-Robots-Tag: noindex\n"
-# Content-hashed WebP scans (tools/scan_tier.py, #29): a name is the hash of its bytes, so the
-# file under a name never changes and can be cached for a year without revalidation.
-SCAN_TIER_HEADERS = "/img/w/*\n  Cache-Control: public, max-age=31536000, immutable\n"
 PUBLIC_TITLE = "versforms"
 PUBLIC_FONT_FAMILY = "ajp-scribbles"
 PUBLIC_FONT_FULL = PUBLIC_FONT_FAMILY + " Regular"
@@ -882,13 +878,15 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         html = web_app.link_tags(html, icons=any(f.startswith("icons/") for f in app))
         (out / "index.html").write_text(add_noindex(html), encoding="utf-8")
         scans = build_scan_tier(out, webp)
-        (out / "_headers").write_text(HEADERS + (SCAN_TIER_HEADERS if scans and scans["mapped"] else ""))
+        import public_headers
+        (out / "_headers").write_text(public_headers.render(html, scan_tier=bool(scans and scans["mapped"]), template=site / "_headers"))
     else:
         scans = None
         # the engine needs at least one page; until poem 1 posts, serve blank paper only
         shutil.rmtree(out / "data")
         (out / "index.html").write_text(SHELL)
-        (out / "_headers").write_text(HEADERS)
+        import public_headers
+        (out / "_headers").write_text(public_headers.render(SHELL, template=site / "_headers"))
 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
