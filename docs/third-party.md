@@ -8,18 +8,20 @@ source and licence. The licence of the author's own work is the author's decisio
 ## First-party patterns
 
 - `*.html`
+- `p*/index.html`
+- `links/index.html`
+- `share/vf-*/index.html`
 - `*.js`
 - `*.mjs`
 - `*.xml`
 - `*.webmanifest`
 - `_headers`
-- `_worker.js`
-- `data/*`
+- `data/*.json`
 - `fonts/handwriting.woff2`
-- `icons/*`
-- `img/*`
-- `share/vf-*/index.html`
-- `ui/*`
+- `icons/*.png`
+- `img/**/*.jpg`
+- `img/**/*.webp`
+- `ui/*.svg`
 
 ## Third-party entries
 

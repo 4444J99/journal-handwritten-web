@@ -8,7 +8,7 @@
     python3 tools/third_party.py --site DIR      # audit an already built directory instead of building one
 
 The registry `release/third-party.json` holds
-  * `first_party`: glob patterns (relative to the site root, `*` also matches `/`) for files that are
+  * `first_party`: glob patterns (relative to the site root; `*` stays inside one folder, `**` crosses folders, so a newly added file in a new folder is not approved by an extension pattern) for files that are
     the author's own work. Which licence covers the author's own work is the author's decision and is not
     recorded here;
   * `entries`: one per third-party asset: `id`, `name`, `version`, `source` (URL or repository path),
@@ -35,7 +35,6 @@ Exit codes: 0 fine; 1 a finding or a stale generated page; 2 the registry or the
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import hashlib
 import json
 import re
@@ -72,8 +71,26 @@ def load_registry(root=ROOT):
     return doc
 
 
+def _regex(pattern):
+    """A glob where `*` stays within one path segment, `**` crosses segments, `?` is one character."""
+    out, i = [], 0
+    while i < len(pattern):
+        c = pattern[i]
+        if pattern.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+            continue
+        if pattern.startswith("**", i):
+            out.append(".*")
+            i += 2
+            continue
+        out.append("[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c))
+        i += 1
+    return re.compile("".join(out) + r"\Z")
+
+
 def matches(rel, patterns):
-    return any(fnmatch.fnmatchcase(rel, p) for p in patterns)
+    return any(_regex(p).match(rel) for p in patterns)
 
 
 def entry_problems(reg):

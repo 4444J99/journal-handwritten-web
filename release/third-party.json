@@ -1,18 +1,20 @@
 {
   "first_party": [
     "*.html",
+    "p*/index.html",
+    "links/index.html",
+    "share/vf-*/index.html",
     "*.js",
     "*.mjs",
     "*.xml",
     "*.webmanifest",
     "_headers",
-    "_worker.js",
-    "data/*",
+    "data/*.json",
     "fonts/handwriting.woff2",
-    "icons/*",
-    "img/*",
-    "share/vf-*/index.html",
-    "ui/*"
+    "icons/*.png",
+    "img/**/*.jpg",
+    "img/**/*.webp",
+    "ui/*.svg"
   ],
   "entries": [
     {
@@ -23,7 +25,9 @@
       "license": "Bitstream-Vera",
       "kind": "font",
       "requires_attribution": false,
-      "paths": ["share/vf-*.png"],
+      "paths": [
+        "share/vf-*.png"
+      ],
       "notes": "The font file is not shipped. The share card images are rasters drawn with it (tools/facsimile_post.py FONT). The licence's notice condition applies to copies of the Font Software, which the site does not carry; recorded here so the dependency is visible."
     }
   ]

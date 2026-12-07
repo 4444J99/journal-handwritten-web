@@ -177,3 +177,17 @@ class Repository(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Patterns(unittest.TestCase):
+    def test_star_stays_in_one_folder(self):
+        self.assertTrue(tp.matches("a.js", ["*.js"]))
+        self.assertFalse(tp.matches("vendor/new-library.js", ["*.js"]))
+        self.assertTrue(tp.matches("img/p/x.jpg", ["img/**/*.jpg"]))
+        self.assertTrue(tp.matches("img/x.jpg", ["img/**/*.jpg"]))
+        self.assertFalse(tp.matches("img/p/x.js", ["img/**/*.jpg"]))
+
+    def test_a_vendored_script_in_the_real_registry_is_undeclared(self):
+        reg = tp.load_registry(ROOT)
+        problems, _ = tp.audit({"vendor/new-library.js": "0", "img/z/new-library.js": "0"}, reg)
+        self.assertEqual(sorted(s for k, s, _m in problems if k == "undeclared"), ["img/z/new-library.js", "vendor/new-library.js"])
