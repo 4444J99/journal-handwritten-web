@@ -167,6 +167,8 @@ const CSS = `
 .fx-panel[hidden]{display:none}
 .fx-scan{display:block;max-width:100%;height:auto;margin:0 auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .fx-zoomed .fx-scan{max-width:none}
+.fx-scan.scan-err{position:absolute;opacity:0;pointer-events:none}
+.fx-scan-frame{width:min(100%,var(--fx-w,100%));aspect-ratio:var(--fx-ar);margin:0 auto;background:var(--sheet,#f7f4ec);box-shadow:inset 0 0 0 1px var(--rule,#e2dac8),0 1px 2px var(--sh-1,rgba(60,48,30,.12)),0 14px 34px -14px var(--sh-2,rgba(60,48,30,.28))}
 .fx-text{margin:0 auto;width:fit-content;max-width:34em;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:clamp(17px,2.4vw,20px);line-height:1.5}
 .fx-text .stanza{margin:0 0 1.5em}
 .fx-text .line{white-space:pre-wrap;padding-left:2em;text-indent:-2em;overflow-wrap:anywhere}
@@ -341,6 +343,18 @@ export function openFacsimile(options) {
   const img = doc.createElement("img");
   img.className = "fx-scan"; img.src = entry.scan.src; img.alt = entry.alt;
   img.width = entry.scan.width; img.height = entry.scan.height; img.decoding = "async";
+  img.addEventListener("error", () => {
+    img.classList.add("scan-err");
+    panelEls.scan.classList.add("fx-scan-err");
+    if (!panelEls.scan.querySelector(".fx-scan-frame")) {
+      const frame = doc.createElement("div");
+      frame.className = "fx-scan-frame";
+      frame.setAttribute("aria-hidden", "true");
+      frame.style.setProperty("--fx-w", entry.scan.width + "px");
+      frame.style.setProperty("--fx-ar", `${entry.scan.width}/${entry.scan.height}`);
+      panelEls.scan.append(frame);
+    }
+  }, {once: true});
   panelEls.scan.append(img);
   const zoom = attachZoom(doc, panelEls.scan, img, entry.scan);
 

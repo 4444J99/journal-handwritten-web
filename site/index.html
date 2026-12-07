@@ -81,6 +81,8 @@ body.xfer #cv{visibility:visible}
 .view.leave.to-r{transform:translateX(18px)}
 .leaf{position:absolute;background:var(--sheet);box-shadow:0 0 0 .5px var(--sh-1),0 1px 2px var(--sh-1),0 14px 34px -14px var(--sh-2);isolation:isolate}
 .leaf img{display:block;width:100%;height:100%;filter:var(--scan-filter);mix-blend-mode:var(--blend);-webkit-user-drag:none;user-select:none}
+.leaf.scan-err{box-shadow:inset 0 0 0 1px var(--rule),0 0 0 .5px var(--sh-1),0 1px 2px var(--sh-1),0 14px 34px -14px var(--sh-2)}
+.leaf.scan-err img,.hfstage img.plate.scan-err{opacity:0}
 .leaf svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .leaf rect{fill:transparent;transition:fill .5s var(--ease),stroke .3s}
 .leaf rect.on{fill:var(--hl)}
@@ -361,7 +363,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
 /* states */
 #err{position:fixed;inset:0;display:grid;place-items:center;z-index:40;background:var(--desk)}
-#err .in{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--ui-3)}
+#err .in{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--ui-2)}
+#err #b-retry{color:var(--ui)}
 #err svg.big{width:56px;height:56px;stroke-width:1.1}
 .hint{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:1.5px solid var(--ui-2);z-index:8;pointer-events:none;opacity:0;animation:hint 1.5s var(--ease) .9s 2 both}
 @keyframes hint{0%{opacity:0;transform:scale(.6)}35%{opacity:.55}100%{opacity:0;transform:scale(1.5)}}
@@ -581,7 +584,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   <div class="panel-content" id="notes-panel-body"></div>
 </div>
 
-<div id="err" hidden><div class="in">
+<div id="err" role="alert" hidden><div class="in">
   <svg class="i big" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4"/><path d="M10 12.5l4.5 4.5M14.5 12.5L10 17"/></svg>
   <button class="b" type="button" id="b-retry" aria-label="Retry"><svg class="i" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19.5 4.5v4h-4"/></svg></button>
 </div></div>
@@ -908,7 +911,9 @@ async function loadData(){
     try {
       const r = await fetch("data/j.json", {cache:"no-cache"});
       if (!r.ok) throw new Error(r.status);
-      return await r.json();
+      const d = await r.json();
+      if (!d || typeof d !== "object" || !Array.isArray(d.pages)) throw new Error("bad data");
+      return d;
     } catch(e){ err = e; if (k < 2) await new Promise(res => setTimeout(res, 350 * Math.pow(3, k))); }
   }
   throw err;
@@ -1212,6 +1217,7 @@ function itemForPiece(pc){
   return SCANS.find(first) || FONTS.find(first) || SCANS.find(own) || FONTS.find(own) || BY["p" + pi] || null;
 }
 function prepData(d){
+  BYID = {}; LNK = {};
   DATA = d; ATLAS_SZ = d.atlas; GROUPS = d.groups || [];
   // pieces: versions oldest -> newest (V), the current top, and the stack order (st: version indices, top first)
   PIECES = (d.pieces || []).map((pc, g) => Object.assign({}, pc, {V:pc.V.map(v=>({...v,P:(v.P||[]).map(m=>[m[0],[...m[1]]])})),g, n:pc.V.length}));
@@ -1467,6 +1473,7 @@ function newSeed(){
 const seedNum = s => hash("jc:" + s);
 
 function buildItems(){
+  ITEMS = []; BY = {}; PAGES = []; SCANS = []; FONTS = []; OCCS = []; STK.s = {}; STK.f = {};
   const mctx = document.createElement("canvas").getContext("2d");
   const mk = (k, kind, w, h, extra) => {
     const it = Object.assign({k, kind, i:ITEMS.length, w, h, R:Math.hypot(w, h) / 2, tg:{x:0, y:0, r:0, s:1, a:0}, fr:null, dl:0, mode:"static",
@@ -1691,6 +1698,7 @@ function cluster(us, o){
 }
 function scatter(list, o){
   const R = rng(o.seed), n = list.length;
+  if (!n) return new Map();
   const area = list.reduce((s, it) => s + it.w * it.h, 0) / n;
   const c = Math.sqrt(area / Math.PI / o.dens);
   const idx = list.map((_, i) => i); for (let i = n - 1; i > 0; i--){ const j = Math.floor(R() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
@@ -3012,6 +3020,19 @@ new MutationObserver(ms => { let leaf = false; for (const m of ms){
   }
   for (const n of m.addedNodes) if (n.nodeType === 1){ observeBgs(n); if (!leaf && n.matches && (n.matches(".leaf,.fx-scan,.fx-dialog") || n.querySelector(".leaf,.fx-scan"))) leaf = true; }
 } if (leaf) syncErasure(); }).observe(document.documentElement, {childList:true, subtree:true});
+document.addEventListener("error", e => {
+  const im = e.target;
+  if (!im || im.tagName !== "IMG") return;
+  if (im.hasAttribute("srcset") && !im.dataset.scanFallback){
+    im.dataset.scanFallback = "1";
+    const src = im.getAttribute("src");
+    im.removeAttribute("srcset");
+    if (src){ im.src = src; return; }
+  }
+  const leaf = im.closest(".leaf");
+  if (leaf){ leaf.classList.add("scan-err"); im.classList.add("scan-err"); }
+  else if (im.closest(".hfstage")){ im.classList.add("scan-err"); }
+}, true);
 function thumbStyle(p, H, single = false){
   if(p.derivedRender==='photo' && p.photo?.url)return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${esc(JSON.stringify(p.photo.url))});background-size:contain;background-position:center;background-repeat:no-repeat`;
   if(p.derivedRender){const c=document.createElement("canvas");c.width=p.iw;c.height=p.ih;const g=c.getContext("2d");g.fillStyle=TH.sheet;g.fillRect(0,0,c.width,c.height);g.fillStyle=TH.ink;g.font='34px "Etceter4 Diary"';g.textBaseline="top";p.B[0].L.forEach((t,i)=>{const b=p.box['0-'+i];g.fillText(t,b[2]*p.iw,b[3]*p.ih);});return `width:${p.iw*H/p.ih}px;height:${H}px;background-image:url(${c.toDataURL()});background-size:contain`;}
@@ -3069,6 +3090,7 @@ function pageChanged(pages){
 /* study: the facing-page view (scan | transcription, linked both ways) */
 function renderStudy(dir = 0){
   const p = curPage();
+  if (!p) return;
   const {W, H} = pads();
   const narrow = W < 760;
   const el = document.createElement("div"); el.className = "view";
@@ -3456,7 +3478,7 @@ function renderPal(anim){
     const sw = Math.min(maxW, avH * pg.iw / pg.ih);
     scanEl.style.width = sw + "px"; scanEl.style.alignSelf = "center";
     if (scanEl.dataset.page !== pg.id){
-      scanEl.innerHTML = `<div class="leaf" data-pid="${pg.id}"><img ${scanImgAttrs(pg, sw)} alt="Page ${esc(label(pg.id))}" decoding="async" draggable="false"><svg viewBox="0 0 ${pg.iw} ${pg.ih}" preserveAspectRatio="none" aria-hidden="true"></svg></div>`;
+      scanEl.innerHTML = `<div class="leaf" data-pid="${pg.id}" style="aspect-ratio:${pg.iw}/${pg.ih}"><img ${scanImgAttrs(pg, sw)} alt="Page ${esc(label(pg.id))}" decoding="async" draggable="false"><svg viewBox="0 0 ${pg.iw} ${pg.ih}" preserveAspectRatio="none" aria-hidden="true"></svg></div>`;
       scanEl.dataset.page = pg.id;
     }
     { const im = $("img", scanEl); if (im) im.sizes = Math.max(1, Math.ceil(sw)) + "px"; } // a kept scan follows its box (JHW #274)
@@ -4163,7 +4185,7 @@ function fillPageInfo(pages){
   if (!pages){ if (side === "book" && B.mode === "journal"){ const v = viewFor(B.pid); pages = B.view === "study" ? [curPage()] : v ? v.pages : []; }
     else if (side === "canvas" && focus && focus.it) pages = [P[focus.it.pi]]; else pages = []; }
   const rows = [];
-  for (const p of pages) for (const u of (p.u || [])) rows.push(`<li>${esc(label(p.id))}: ${esc(u)}</li>`);
+  for (const p of pages){ if (!p) continue; for (const u of (p.u || [])) rows.push(`<li>${esc(label(p.id))}: ${esc(u)}</li>`); }
   $("#i-page").innerHTML = rows.length ? `<h3>Uncertain readings · ${pages.map(p => esc(label(p.id))).join(", ")}</h3><ul>${rows.join("")}</ul>` : "";
 }
 
@@ -4306,7 +4328,7 @@ const variorumButton=document.createElement('button');variorumButton.type='butto
 // when the source piece is present in this public build (Series by
 // construction); any other source renders as withheld, never surfaced.
 const foldButton=document.createElement('button');foldButton.type='button';foldButton.className='b';foldButton.textContent='Fold to source';foldButton.id='v-fold-btn';foldButton.hidden=true;
-foldButton.onclick=async()=>{const source=variorumSource();if(!source)return;const host=document.querySelector('#vfold');if(!host)return;const pc=PIECES.find(p=>p.id===source.pieceId);if(!pc)return;const version=pc.V.find(v=>v.id===source.versionId);if(!version)return;const {renderFoldIn}=await import('./reader-features.js');renderFoldIn(host,version,{pieces:PIECES,pages:BYID},pid=>PIECES.some(p=>p.id===pid)?'series':'unknown');host.hidden=false;};
+foldButton.onclick=async()=>{const source=variorumSource();if(!source)return;const host=document.querySelector('#vfold');if(!host)return;const pc=PIECES.find(p=>p.id===source.pieceId);if(!pc)return;const version=pc.V.find(v=>v.id===source.versionId);if(!version)return;try{const {renderFoldIn}=await import('./reader-features.js');renderFoldIn(host,version,{pieces:PIECES,pages:BYID},pid=>PIECES.some(p=>p.id===pid)?'series':'unknown');host.hidden=false;}catch(e){console.warn('fold-in unavailable:',e.message);}};
 document.querySelector('#dock-ver').append(foldButton);
 // Erasure on the scan (journal-handwritten-web #416): while an erasure version is the one
 // in view, each line it dropped is masked on the page image (book scan, study and revision
@@ -4738,55 +4760,65 @@ addEventListener("popstate", onHistoryChange);
 /* =====================================================================================
    BOOT
    ===================================================================================== */
+let booting = false;
 async function boot(){
+  if (booting) return;
+  booting = true;
+  const retry = $("#b-retry");
+  if (retry) retry.disabled = true;
   booted = false;
   readTheme(); resize();
   body.classList.add("side-canvas", "m-journal");
-  let d;
   try {
-    [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), loadWitnesses(), loadDates(), loadCite(), loadSearch(), loadScans(), loadPieceNav(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
-  } catch(e){ $("#err").hidden = false; return; }
-  $("#err").hidden = true;
-  if (PIECE_NAV_MOD){
-    const filtered = PIECE_NAV_MOD.filterPublicData(d, POOLS);
-    d = filtered.data;
-    PIECE_NAV = PIECE_NAV_MOD.createPieceNavigator(filtered.order);
-  }
-  prepData(d);
-  initNotes();
-  initTranslations();
-  initWitnesses();
-  initWorker();
-  buildItems();
-  // A switch made while the data was still loading (a tap, or a hash change, on a slow
-  // phone) ran on no items and cached empty layouts under its key; boot honours that
-  // choice through the hash, so it must recompute the layouts, not reuse the empty ones.
-  LAY.clear(); LAYP.clear(); OVC.clear();
-  initLayoutWorker(); fillInfo(); buildRevDock(); buildHFDock();
-  B.pid = P[0] ? P[0].id : null; B.wide = isWide(); buildViews();
-  initReadProgress(); wireReadToggle();
-  B.lastHash = location.hash || "";
-  forwardHash();
-  const h = readHash();
-  if (h.side === "book") holdAtlases(null);
-  if (h.side === "canvas"){ content = h.c; arr = h.a; seed = h.seed || newSeed(); }
-  else seed = newSeed();
-  applyLayout(false);
-  startCam(false);
-  syncControls();
-  setDirty(); interacted();
-  if (h.side === "book" || h.unavailable) applyHash(h, false); else setHash();
-  if (atlasHold) holdAtlases(bst); // the view the hash opened (a journal page, revisions or a plate)
-  // Pre-roll eagerly now that the first layout is applied: the worker cost is
-  // off-thread, so the old 1200ms idle wait only made the first switch cold.
-  prefetchLayouts();
-  booted = true;
-  if (MOTION && store.get("jc.hint") !== "1" && h.side === "canvas"){
-    const el = document.createElement("div"); el.className = "hint"; body.appendChild(el);
-    setTimeout(() => el.remove(), 4300); store.set("jc.hint", "1");
+    let d;
+    try {
+      [d] = await Promise.all([loadData(), loadPools(), loadNotes(), loadTranslations(), loadRedirects(), loadWitnesses(), loadDates(), loadCite(), loadSearch(), loadScans(), loadPieceNav(), document.fonts ? document.fonts.load('34px "Etceter4 Diary"').catch(() => null) : null]);
+    } catch(e){ $("#err").hidden = false; return; }
+    $("#err").hidden = true;
+    if (PIECE_NAV_MOD){
+      const filtered = PIECE_NAV_MOD.filterPublicData(d, POOLS);
+      d = filtered.data;
+      PIECE_NAV = PIECE_NAV_MOD.createPieceNavigator(filtered.order);
+    }
+    prepData(d);
+    initNotes();
+    initTranslations();
+    initWitnesses();
+    initWorker();
+    buildItems();
+    // A switch made while the data was still loading (a tap, or a hash change, on a slow
+    // phone) ran on no items and cached empty layouts under its key; boot honours that
+    // choice through the hash, so it must recompute the layouts, not reuse the empty ones.
+    LAY.clear(); LAYP.clear(); OVC.clear();
+    initLayoutWorker(); fillInfo(); buildRevDock(); buildHFDock();
+    B.pid = P[0] ? P[0].id : null; B.wide = isWide(); buildViews();
+    initReadProgress(); wireReadToggle();
+    B.lastHash = location.hash || "";
+    forwardHash();
+    const h = readHash();
+    if (h.side === "book") holdAtlases(null);
+    if (h.side === "canvas"){ content = h.c; arr = h.a; seed = h.seed || newSeed(); }
+    else seed = newSeed();
+    applyLayout(false);
+    startCam(false);
+    syncControls();
+    setDirty(); interacted();
+    if (h.side === "book" || h.unavailable) applyHash(h, false); else setHash();
+    if (atlasHold) holdAtlases(bst); // the view the hash opened (a journal page, revisions or a plate)
+    // Pre-roll eagerly now that the first layout is applied: the worker cost is
+    // off-thread, so the old 1200ms idle wait only made the first switch cold.
+    prefetchLayouts();
+    booted = true;
+    if (MOTION && store.get("jc.hint") !== "1" && h.side === "canvas"){
+      const el = document.createElement("div"); el.className = "hint"; body.appendChild(el);
+      setTimeout(() => el.remove(), 4300); store.set("jc.hint", "1");
+    }
+  } finally {
+    booting = false;
+    if (retry) retry.disabled = false;
   }
 }
-$("#b-retry").addEventListener("click", () => { $("#err").hidden = true; boot(); });
+$("#b-retry").addEventListener("click", () => { boot(); });
 rmq.addEventListener && rmq.addEventListener("change", () => { MOTION = !rmq.matches; applyMotion(); if (!MOTION){ drift.on = false; vel.on = false; } });
 
 /* test hooks (no visible effect) */
