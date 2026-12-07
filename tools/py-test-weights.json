@@ -78,6 +78,7 @@
  "test_not_found_page": 1,
  "test_notebook_map": 1,
  "test_notes_sidecar": 1,
+ "test_origin_audit": 3,
  "test_permanent_ids": 1,
  "test_piece_census": 1,
  "test_plan_sync": 1,

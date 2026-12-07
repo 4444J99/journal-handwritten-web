@@ -1,0 +1,253 @@
+"""tools/origin_audit.py (#698): a synthetic site, one planted defect at a time. No poem text."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import origin_audit as oa  # noqa: E402
+
+ORIGIN = "https://site.example"
+CSP = ("Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-abc'; "
+       "style-src 'self' 'unsafe-inline'; img-src 'self' data:")
+HEADERS = "/*\n  X-Robots-Tag: noindex\n  " + CSP + "\n"
+
+
+def page(head_extra="", body="", lang=' lang="en"', title="<title>t</title>", charset='<meta charset="utf-8">',
+         viewport='<meta name="viewport" content="width=device-width">',
+         robots='<meta name="robots" content="noindex">'):
+    return (f"<!doctype html>\n<html{lang}><head>{charset}{viewport}{robots}{title}{head_extra}</head>"
+            f"<body>{body}</body></html>\n")
+
+
+class Site:
+    def __init__(self, files=None, headers=HEADERS):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        files = {"index.html": page(), **(files or {})}
+        if headers is not None:
+            files["_headers"] = headers
+        for rel, text in files.items():
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+    def audit(self, allow=None):
+        files, problems = oa.audit_build(self.root, ORIGIN, allow or [])
+        return problems
+
+
+def audit(files=None, headers=HEADERS, allow=None):
+    site = Site(files, headers)
+    try:
+        return site.audit(allow)
+    finally:
+        site.tmp.cleanup()
+
+
+class CleanSite(unittest.TestCase):
+    def test_self_contained_site_passes(self):
+        files = {
+            "app.js": 'const a = "data/j.json"; fetch("/data/j.json"); // see https://cdn.example/x.js\n'
+                      'const re = /["\']https:\\/\\/x/; import("./m.mjs");\n',
+            "s.css": "body{background:url(img/a.png)} /* url(https://cdn.example/a.png) */",
+            "manifest.webmanifest": json.dumps({"start_url": "/", "icons": [{"src": "icons/a.png"}]}),
+            "feed.xml": f'<feed xmlns="http://www.w3.org/2005/Atom"><id>{ORIGIN}/</id></feed>',
+            "sitemap.xml": f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{ORIGIN}/</loc></url></urlset>',
+            "p/index.html": page(body=f'<a href="{ORIGIN}/x">own</a><svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+        }
+        self.assertEqual([], audit(files))
+
+
+class ExternalReferences(unittest.TestCase):
+    def assertFinds(self, files, needle, **kw):
+        problems = audit(files, **kw)
+        self.assertTrue(any(needle in p for p in problems), problems)
+
+    def test_html_attributes(self):
+        for tag in ('<script src="https://cdn.example/a.js"></script>',
+                    '<link rel="stylesheet" href="//fonts.example/css">',
+                    '<img src="http://t.example/pixel.gif">',
+                    '<img srcset="a.png 1x, https://t.example/b.png 2x">',
+                    '<form action="https://f.example/post"></form>',
+                    '<video poster="https://v.example/p.jpg"></video>',
+                    '<meta http-equiv="refresh" content="0; url=https://x.example/">'):
+            with self.subTest(tag=tag):
+                self.assertFinds({"index.html": page(body=tag)}, "reaches another origin")
+
+    def test_inline_style_and_style_attribute(self):
+        self.assertFinds({"index.html": page(head_extra="<style>@import url(https://fonts.example/a.css);</style>")},
+                         "css @import")
+        self.assertFinds({"index.html": page(body='<p style="background:url(//t.example/x.png)">x</p>')}, "css url()")
+
+    def test_css_file(self):
+        self.assertFinds({"s.css": '@import "https://fonts.example/a.css";'}, "s.css:1: css @import")
+        self.assertFinds({"s.css": "a{\n background:url('https://t.example/p.png')}"}, "s.css:2: css url()")
+
+    def test_javascript_calls(self):
+        for code in ('fetch("https://api.example/x")',
+                     'new XMLHttpRequest().open("GET", "https://api.example/x")',
+                     'new WebSocket("wss://x.example/s")',
+                     'new WebSocket("//x.example/s")',
+                     'import("https://cdn.example/m.mjs")',
+                     'importScripts(`https://cdn.example/w.js`)',
+                     'navigator.sendBeacon("https://t.example/b")',
+                     'import x from "https://cdn.example/m.mjs"'):
+            with self.subTest(code=code):
+                for name in ("a.js", "sw.js", "m.mjs"):
+                    problems = audit({name: code + "\n"})
+                    self.assertTrue(any("reaches another origin" in p for p in problems), (name, problems))
+
+    def test_inline_script_in_html(self):
+        self.assertFinds({"index.html": page(body='<script>\nfetch("https://api.example/x")\n</script>')},
+                         "index.html:3: script address")
+
+    def test_non_executable_script_blocks_are_data(self):
+        files = {"index.html": page(body='<script type="application/json">{"u":"https://x.example/"}</script>')}
+        self.assertEqual([], audit(files))
+
+    def test_manifest_feed_and_sitemap(self):
+        self.assertFinds({"manifest.webmanifest": json.dumps({"icons": [{"src": "https://cdn.example/i.png"}]})},
+                         "manifest value")
+        self.assertFinds({"feed.xml": '<feed xmlns="http://www.w3.org/2005/Atom"><id>https://other.example/</id></feed>'},
+                         "feed.xml:1: address")
+        self.assertFinds({"sitemap.xml": "<urlset>\n<loc>https://other.example/a</loc></urlset>"}, "sitemap.xml:2")
+
+    def test_another_origin_with_same_host_prefix_is_still_another(self):
+        self.assertFinds({"index.html": page(body='<a href="https://site.example.evil.test/">x</a>')},
+                         "reaches another origin")
+        self.assertFinds({"index.html": page(body='<a href="http://site.example/">x</a>')}, "reaches another origin")
+
+    def test_string_prefixes_and_comments_are_not_addresses(self):
+        code = 'const p = "https://"; const q = x.replace("http://", ""); // https://cdn.example/a.js\n/* https://b.example/ */\n'
+        self.assertEqual([], audit({"a.js": code}))
+
+    def test_division_and_regex_do_not_hide_a_url(self):
+        code = 'const n = a / b / c; const s = "https://cdn.example/a.js";\n'
+        self.assertTrue(any("a.js:1" in p for p in audit({"a.js": code})))
+        code = 'const r = /"/; const s = "https://cdn.example/a.js";\n'
+        self.assertTrue(any("a.js:1" in p for p in audit({"a.js": code})))
+
+
+class AllowList(unittest.TestCase):
+    ENTRY = {"file": "index.html", "url": "https://profile.example/me", "reason": "the author's profile link"}
+    FILES = {"index.html": page(body='<a href="https://profile.example/me">me</a>')}
+
+    def test_listed_link_passes(self):
+        self.assertEqual([], audit(self.FILES, allow=[self.ENTRY]))
+
+    def test_listed_link_is_exact_to_file_and_url(self):
+        other = {"file": "other.html", "url": self.ENTRY["url"], "reason": "r"}
+        problems = audit(self.FILES, allow=[other])
+        self.assertTrue(any("reaches another origin" in p for p in problems))
+        self.assertTrue(any("allow list entry unused" in p for p in problems))
+
+    def test_unused_entry_is_a_finding(self):
+        problems = audit({}, allow=[self.ENTRY])
+        self.assertTrue(any("allow list entry unused" in p for p in problems), problems)
+
+    def test_ceiling_and_shape(self):
+        self.assertTrue(oa.allow_problems([self.ENTRY], 0))
+        self.assertEqual([], oa.allow_problems([self.ENTRY], 1))
+        self.assertTrue(oa.allow_problems([self.ENTRY, self.ENTRY], 2))
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "a.json"
+            for text in ('{"ceiling": 0, "allow": [{"file": "a", "url": "b", "reason": " "}]}', "{}", "nope",
+                         '{"ceiling": true, "allow": []}'):
+                bad.write_text(text)
+                with self.assertRaises(oa.AuditError):
+                    oa.load_allow(bad)
+
+    def test_shipped_allow_list_is_valid_and_within_ceiling(self):
+        entries, ceiling = oa.load_allow()
+        self.assertEqual([], oa.allow_problems(entries, ceiling))
+
+
+class DocumentBasics(unittest.TestCase):
+    def assertFinds(self, html, needle):
+        problems = audit({"index.html": html})
+        self.assertTrue(any(needle in p for p in problems), problems)
+
+    def test_each_missing_basic(self):
+        self.assertFinds(page(charset=""), "<meta charset> is not the first")
+        self.assertFinds(page(charset='<meta charset="">'), "names no encoding")
+        self.assertFinds(page(lang=""), "no lang")
+        self.assertFinds(page(lang=' lang=""'), "no lang")
+        self.assertFinds(page(title=""), "<title> is missing or empty")
+        self.assertFinds(page(title="<title>  </title>"), "<title> is missing or empty")
+        self.assertFinds(page(viewport=""), "no viewport meta")
+        self.assertFinds(page(robots=""), "no robots meta with noindex")
+        self.assertFinds(page(robots='<meta name="robots" content="index,follow">'), "no robots meta with noindex")
+
+    def test_charset_must_come_first(self):
+        html = ("<!doctype html><html lang=en><head><title>t</title><meta charset=utf-8>"
+                '<meta name=viewport content="width=device-width"><meta name=robots content=noindex></head></html>')
+        self.assertFinds(html, "<meta charset> is not the first")
+
+    def test_every_page_is_checked(self):
+        problems = audit({"deep/er/index.html": page(title="")})
+        self.assertTrue(any(p.startswith("deep/er/index.html") for p in problems), problems)
+
+    def test_unquoted_attributes_are_read(self):
+        html = ("<!doctype html><html lang=en><head><meta charset=utf8>"
+                '<meta name=viewport content="width=device-width"><meta name=robots content=noindex>'
+                "<title>t</title></head><body></body></html>")
+        self.assertEqual([], audit({"index.html": html}))
+
+
+class ContentSecurityPolicy(unittest.TestCase):
+    HANDLER = {"index.html": page(body='<button onclick="go()">x</button>')}
+
+    def test_handler_fails_when_policy_forbids_inline(self):
+        problems = audit(self.HANDLER)
+        self.assertTrue(any("inline event handler" in p for p in problems), problems)
+
+    def test_handler_allowed_when_policy_allows_inline_scripts(self):
+        headers = HEADERS.replace("script-src 'self' 'sha256-abc'", "script-src 'self' 'unsafe-inline'")
+        self.assertEqual([], audit(self.HANDLER, headers=headers))
+
+    def test_policy_is_read_from_headers_not_assumed(self):
+        headers = "/*\n  Content-Security-Policy: default-src 'self' 'unsafe-inline'\n"
+        self.assertEqual([], audit(self.HANDLER, headers=headers))
+        self.assertTrue(oa.csp_forbids_inline_handlers("Content-Security-Policy: default-src 'self'"))
+        self.assertIsNone(oa.csp_forbids_inline_handlers("X-Frame-Options: DENY"))
+
+    def test_missing_headers_or_policy_is_a_finding(self):
+        for headers in (None, "/*\n  X-Frame-Options: DENY\n"):
+            problems = audit({}, headers=headers)
+            self.assertTrue(any("no Content-Security-Policy" in p for p in problems), problems)
+
+    def test_policy_naming_another_origin_is_a_finding(self):
+        headers = HEADERS.replace("script-src 'self'", "script-src 'self' https://cdn.example")
+        problems = audit({}, headers=headers)
+        self.assertTrue(any("Content-Security-Policy names another origin" in p for p in problems), problems)
+
+
+class Command(unittest.TestCase):
+    def test_exit_codes(self):
+        site = Site()
+        try:
+            self.assertEqual(oa.main([str(site.root), "--base-url", ORIGIN]), 0)
+            (site.root / "index.html").write_text(page(body='<img src="https://t.example/p.gif">'))
+            self.assertEqual(oa.main([str(site.root), "--base-url", ORIGIN]), 1)
+        finally:
+            site.tmp.cleanup()
+        self.assertEqual(oa.main([str(ROOT / "no-such-build"), "--base-url", ORIGIN]), 2)
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(oa.main([empty, "--base-url", ORIGIN]), 1)
+
+    def test_site_origin_comes_from_feeds(self):
+        import feeds
+        self.assertEqual(oa.site_origin(), oa.site_origin(feeds.BASE_URL))
+        with self.assertRaises(oa.AuditError):
+            oa.site_origin("not a url")
+
+    @unittest.skipUnless((ROOT / "tools" / "build_public.py").is_file(), "no build tool")
+    def test_real_fixture_build_is_clean(self):
+        self.assertEqual(oa.main(["--fixture"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

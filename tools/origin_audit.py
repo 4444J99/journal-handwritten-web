@@ -1,0 +1,510 @@
+#!/usr/bin/env python3
+"""Prove a built public site is self-contained and its pages carry the document basics (JHW #698).
+
+    python3 tools/origin_audit.py BUILD_DIR [--base-url URL]   # audit a built site
+    python3 tools/origin_audit.py --fixture                     # build a fixture release, then audit it
+
+tools/build_public.py promises a noindex, self-contained site: no analytics script, font CDN or tracking
+pixel may leak a reader's visit to a third party. This audit fails (exit 1) on any reference to another origin in
+  - HTML: src, href, srcset, poster, action, formaction, data, xlink:href and a meta refresh URL, plus inline
+    <style> and <script> bodies and style attributes;
+  - CSS: url() and @import;
+  - JavaScript (.js, .mjs, sw.js, inline scripts): any string or template that holds an absolute or
+    protocol-relative URL, which covers fetch, XMLHttpRequest, WebSocket, EventSource, importScripts,
+    sendBeacon, import() and static imports (comments are skipped);
+  - the web manifest (every string value), feed.xml and sitemap.xml.
+The site's own origin (BASE_URL in tools/feeds.py, or --base-url) is never another origin. XML and SVG
+namespace identifiers (NAMESPACE_URIS) are names, not addresses, and are not requested. An outbound link
+the author put there on purpose is listed, with a reason, in tools/origin-audit-allow.json; an entry that
+nothing in the build uses is itself a finding, and the list may not grow past its recorded ceiling, so it
+can only shrink.
+
+Each built HTML page must also have: <meta charset> as the first element of <head>, <html lang>, a
+non-empty <title>, a viewport meta, the noindex robots meta, and no inline event handler (onclick=...) when
+the Content-Security-Policy in the build's _headers does not allow inline scripts (the policy is read from
+_headers, not assumed; a build with no policy there is a finding).
+
+Exit 0 clean, 1 findings, 2 could not run. Stdlib only; --fixture needs the build's own dependencies.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+ALLOW_FILE = ROOT / "tools" / "origin-audit-allow.json"
+FIXTURE_RELEASE = ROOT / "tests" / "fixtures" / "image-audit-release.json"
+
+# Namespace identifiers: names that appear in xmlns attributes and createElementNS calls and are never fetched.
+NAMESPACE_URIS = frozenset({
+    "http://www.w3.org/2000/svg",
+    "http://www.w3.org/1999/xhtml",
+    "http://www.w3.org/1999/xlink",
+    "http://www.w3.org/2005/Atom",
+    "http://www.sitemaps.org/schemas/sitemap/0.9",
+})
+
+HTML_URL_ATTRS = {"src", "href", "poster", "action", "formaction", "data", "xlink:href", "background", "cite", "ping"}
+# An absolute URL, or a protocol-relative one whose host has a dot (so "a//b" and "//" alone are not hits).
+URL_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:(?:https?|wss?|ftp):)?//[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?::\d+)?"
+    r"(?:\.[A-Za-z0-9-]+)*[^\s\"'`<>()\\]*", re.I)
+ABS_RE = re.compile(r"^\s*(?:(?:https?|wss?|ftp):)?//", re.I)
+CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)\s*([^'\")\s][^'\")]*)\1\s*\)", re.I)
+CSS_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?(['\"]?)\s*([^'\")\s;]+)", re.I)
+CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+XML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+JS_EXECUTABLE = {"", "text/javascript", "application/javascript", "module"}
+
+
+class AuditError(Exception):
+    pass
+
+
+# ----------------------------------------------------------------------------------------- origins
+
+def site_origin(base_url: str | None = None) -> str:
+    if base_url is None:
+        import feeds
+        base_url = feeds.BASE_URL
+    parts = urlsplit(base_url)
+    if not parts.scheme or not parts.netloc:
+        raise AuditError(f"base URL has no scheme and host: {base_url!r}")
+    return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+def external(url: str, origin: str) -> bool:
+    """True when `url` is an absolute or protocol-relative address that is neither this site nor a namespace."""
+    url = url.strip()
+    if not ABS_RE.match(url):
+        return False
+    clean = url.rstrip(".,;")
+    if clean in NAMESPACE_URIS:
+        return False
+    if url.startswith("//"):
+        url = urlsplit(origin).scheme + ":" + url
+    parts = urlsplit(url)
+    if not parts.netloc:
+        return False
+    return f"{parts.scheme}://{parts.netloc}".lower() != origin
+
+
+def line_of(text: str, index: int) -> int:
+    return text.count("\n", 0, index) + 1
+
+
+# ------------------------------------------------------------------------------------------- CSS
+
+def css_refs(css: str) -> list[tuple[int, str, str]]:
+    """(offset, kind, url) for every url() and @import in css, comments blanked first."""
+    css = CSS_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), css)
+    found = []
+    for m in CSS_URL_RE.finditer(css):
+        found.append((m.start(2), "css url()", m.group(2)))
+    for m in CSS_IMPORT_RE.finditer(css):
+        found.append((m.start(2), "css @import", m.group(2)))
+    return found
+
+
+# ------------------------------------------------------------------------------------ JavaScript
+
+_REGEX_PREV = set("(,=:[!&|?{};+-*%<>~^") | {""}
+_REGEX_WORDS = {"return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do", "instanceof"}
+
+
+def js_strings(src: str) -> list[tuple[int, str]]:
+    """(offset, text) of each string and template literal in JavaScript source.
+
+    Comments are skipped and regular-expression literals are stepped over, so a URL in a comment is not a
+    finding and a quote inside a regex does not open a string.  Template literals are returned whole,
+    `${...}` included: an address written inside one is still an address.
+    """
+    out, i, n = [], 0, len(src)
+    prev = ""      # last significant character
+    word = ""      # last identifier-ish token (to tell `return /x/` from `a / b`)
+    while i < n:
+        c = src[i]
+        if c in " \t\r\n":
+            i += 1
+            continue
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+            continue
+        if c in "'\"`":
+            j, depth = i + 1, 0
+            while j < n:
+                d = src[j]
+                if d == "\\":
+                    j += 2
+                    continue
+                if c == "`" and src.startswith("${", j):
+                    depth += 1
+                    j += 2
+                    continue
+                if c == "`" and d == "}" and depth:
+                    depth -= 1
+                if d == c and not depth:
+                    break
+                if d == "\n" and c != "`":
+                    break
+                j += 1
+            out.append((i + 1, src[i + 1:j]))
+            i, prev, word = j + 1, c, ""
+            continue
+        if c == "/" and (prev in _REGEX_PREV or word in _REGEX_WORDS):
+            j, in_class = i + 1, False
+            while j < n and src[j] != "\n":
+                d = src[j]
+                if d == "\\":
+                    j += 2
+                    continue
+                if d == "[":
+                    in_class = True
+                elif d == "]":
+                    in_class = False
+                elif d == "/" and not in_class:
+                    break
+                j += 1
+            i, prev, word = j + 1, "x", ""
+            continue
+        if c.isalnum() or c in "_$":
+            j = i
+            while j < n and (src[j].isalnum() or src[j] in "_$"):
+                j += 1
+            word, prev, i = src[i:j], "x", j
+            continue
+        prev, word = c, ""
+        i += 1
+    return out
+
+
+def js_refs(src: str) -> list[tuple[int, str, str]]:
+    found = []
+    for offset, text in js_strings(src):
+        for m in URL_RE.finditer(text):
+            found.append((offset + m.start(), "script address", m.group(0)))
+    return found
+
+
+# ----------------------------------------------------------------------------------------- HTML
+
+class Page(HTMLParser):
+    """Collect what the audit needs from one HTML page, with line numbers."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.refs: list[tuple[int, str, str]] = []      # (line, kind, url)
+        self.handlers: list[tuple[int, str]] = []
+        self.inline_css: list[tuple[int, str]] = []
+        self.inline_js: list[tuple[int, str]] = []
+        self.head_children: list[str] = []
+        self.in_head = False
+        self.head_first: tuple[str, dict] | None = None
+        self.html_lang: str | None = None
+        self.title = ""
+        self._in_title = False
+        self._raw: tuple[str, int, dict] | None = None
+        self._buf: list[str] = []
+        self.metas: list[dict] = []
+
+    def _record(self, tag, attrs):
+        a = {k.lower(): (v if v is not None else "") for k, v in attrs}
+        line = self.getpos()[0]
+        for k, v in a.items():
+            if k.startswith("on") and len(k) > 2:
+                self.handlers.append((line, f"<{tag} {k}=...>"))
+            elif k in HTML_URL_ATTRS and v:
+                self.refs.append((line, f"<{tag} {k}>", v))
+            elif k == "srcset" or (k == "imagesrcset"):
+                for part in v.split(","):
+                    token = part.strip().split()
+                    if token:
+                        self.refs.append((line, f"<{tag} {k}>", token[0]))
+            elif k == "style" and v:
+                self.inline_css.append((line, v))
+        if tag == "meta":
+            self.metas.append(a)
+            if a.get("http-equiv", "").lower() == "refresh":
+                m = re.search(r"url\s*=\s*['\"]?([^'\";]+)", a.get("content", ""), re.I)
+                if m:
+                    self.refs.append((line, "<meta refresh>", m.group(1)))
+        return a, line
+
+    def handle_starttag(self, tag, attrs):
+        a, line = self._record(tag, attrs)
+        if tag == "html":
+            self.html_lang = a.get("lang")
+        elif tag == "head":
+            self.in_head = True
+        elif self.in_head and self.head_first is None:
+            self.head_first = (tag, a)
+        if tag == "title":
+            self._in_title = True
+        if tag in ("style", "script"):
+            self._raw = (tag, line, a)
+            self._buf = []
+
+    def handle_startendtag(self, tag, attrs):
+        a, line = self._record(tag, attrs)
+        if self.in_head and self.head_first is None:
+            self.head_first = (tag, a)
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
+        elif tag == "title":
+            self._in_title = False
+        elif self._raw and tag == self._raw[0]:
+            kind, line, a = self._raw
+            body = "".join(self._buf)
+            if kind == "style":
+                self.inline_css.append((line, body))
+            elif a.get("type", "").lower() in JS_EXECUTABLE:
+                self.inline_js.append((line, body))
+            self._raw = None
+
+    def handle_data(self, data):
+        if self._raw:
+            self._buf.append(data)
+        elif self._in_title:
+            self.title += data
+
+
+def csp_forbids_inline_handlers(headers_text: str) -> bool | None:
+    """True/False for the policy's inline-script rule, None when _headers carries no policy."""
+    m = re.search(r"^\s*Content-Security-Policy:\s*(.+)$", headers_text, re.M | re.I)
+    if not m:
+        return None
+    directives = {}
+    for part in m.group(1).split(";"):
+        bits = part.strip().split()
+        if bits:
+            directives[bits[0].lower()] = [b.lower() for b in bits[1:]]
+    sources = directives.get("script-src-attr") or directives.get("script-src") or directives.get("default-src") or []
+    return "'unsafe-inline'" not in sources
+
+
+def csp_hosts(headers_text: str, origin: str) -> list[str]:
+    m = re.search(r"^\s*Content-Security-Policy:\s*(.+)$", headers_text, re.M | re.I)
+    if not m:
+        return []
+    return [u for u in re.findall(r"(?:https?:)?//[^\s;]+", m.group(1)) if external(u, origin)]
+
+
+def basics(page: Page) -> list[str]:
+    out = []
+    first = page.head_first
+    if not first or first[0] != "meta" or "charset" not in first[1]:
+        out.append("<meta charset> is not the first element of <head>")
+    elif not first[1]["charset"].strip():
+        out.append("<meta charset> names no encoding")
+    if not (page.html_lang or "").strip():
+        out.append("<html> has no lang")
+    if not page.title.strip():
+        out.append("<title> is missing or empty")
+    if not any(m.get("name", "").lower() == "viewport" and m.get("content", "").strip() for m in page.metas):
+        out.append("no viewport meta")
+    if not any(m.get("name", "").lower() == "robots" and "noindex" in m.get("content", "").lower() for m in page.metas):
+        out.append("no robots meta with noindex")
+    return out
+
+
+# ------------------------------------------------------------------------------------------ audit
+
+def load_allow(path: Path = ALLOW_FILE) -> tuple[list[dict], int]:
+    """(entries, ceiling). Raises AuditError for a malformed file."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        entries, ceiling = data["allow"], data["ceiling"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise AuditError(f"{path} cannot be read: {exc}") from exc
+    if not isinstance(entries, list) or not isinstance(ceiling, int) or isinstance(ceiling, bool):
+        raise AuditError(f"{path}: 'allow' must be a list and 'ceiling' an integer")
+    for e in entries:
+        if not isinstance(e, dict) or not all(isinstance(e.get(k), str) and e[k].strip() for k in ("file", "url", "reason")):
+            raise AuditError(f"{path}: every entry needs a non-empty file, url and reason: {e!r}")
+    return entries, ceiling
+
+
+def allow_problems(entries: list[dict], ceiling: int) -> list[str]:
+    problems = []
+    if len(entries) > ceiling:
+        problems.append(f"allow list has {len(entries)} entries, more than its ceiling of {ceiling}: it can only shrink")
+    seen = set()
+    for e in entries:
+        key = (e["file"], e["url"])
+        if key in seen:
+            problems.append(f"allow list entry repeated: {e['file']} {e['url']}")
+        seen.add(key)
+    return problems
+
+
+def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[str]]:
+    """(number of files read, findings) for the built site under build."""
+    build = Path(build)
+    allowed = {(e["file"], e["url"]): False for e in allow}
+    problems: list[str] = []
+    files = 0
+
+    def report(rel, line, kind, url):
+        key = (rel, url.strip())
+        if key in allowed:
+            allowed[key] = True
+            return
+        problems.append(f"{rel}:{line}: {kind} reaches another origin: {url.strip()[:120]}")
+
+    def check(rel, text, refs):
+        for offset, kind, url in refs:
+            if external(url, origin):
+                report(rel, line_of(text, offset) if isinstance(offset, int) else offset, kind, url)
+
+    headers_path = build / "_headers"
+    headers = headers_path.read_text(encoding="utf-8") if headers_path.is_file() else ""
+    forbids_inline = csp_forbids_inline_handlers(headers)
+    if forbids_inline is None:
+        problems.append("_headers: no Content-Security-Policy (the build promises one, #674)")
+    for url in csp_hosts(headers, origin):
+        problems.append(f"_headers: Content-Security-Policy names another origin: {url}")
+
+    for path in sorted(p for p in build.rglob("*") if p.is_file()):
+        rel = path.relative_to(build).as_posix()
+        suffix = path.suffix.lower()
+        name = path.name.lower()
+        if suffix in (".html", ".htm"):
+            kind = "html"
+        elif suffix == ".css":
+            kind = "css"
+        elif suffix in (".js", ".mjs", ".cjs"):
+            kind = "js"
+        elif suffix == ".webmanifest" or name == "manifest.json":
+            kind = "manifest"
+        elif suffix == ".xml":
+            kind = "xml"
+        else:
+            continue
+        files += 1
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            problems.append(f"{rel}: cannot be read as text: {exc}")
+            continue
+        if kind == "css":
+            check(rel, text, css_refs(text))
+        elif kind == "js":
+            check(rel, text, js_refs(text))
+        elif kind == "manifest":
+            try:
+                strings = _json_strings(json.loads(text))
+            except ValueError as exc:
+                problems.append(f"{rel}: not valid JSON: {exc}")
+                continue
+            for s in strings:
+                if external(s, origin):
+                    report(rel, 1, "manifest value", s)
+        elif kind == "xml":
+            clean = XML_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+            for m in URL_RE.finditer(clean):
+                if external(m.group(0), origin):
+                    report(rel, line_of(clean, m.start()), "address", m.group(0))
+        else:
+            page = Page()
+            page.feed(text)
+            page.close()
+            for line, what, url in page.refs:
+                if external(url, origin):
+                    report(rel, line, what, url)
+            for line, css in page.inline_css:
+                for offset, what, url in css_refs(css):
+                    if external(url, origin):
+                        report(rel, line + css.count("\n", 0, offset), what, url)
+            for line, js in page.inline_js:
+                for offset, what, url in js_refs(js):
+                    if external(url, origin):
+                        report(rel, line + js.count("\n", 0, offset), what, url)
+            for problem in basics(page):
+                problems.append(f"{rel}: {problem}")
+            if forbids_inline:
+                for line, what in page.handlers:
+                    problems.append(f"{rel}:{line}: inline event handler {what}; the Content-Security-Policy forbids it")
+    for (rel, url), used in allowed.items():
+        if not used:
+            problems.append(f"allow list entry unused (remove it): {rel} {url}")
+    return files, problems
+
+
+def _json_strings(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _json_strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _json_strings(v)]
+    return []
+
+
+def build_fixture(out: Path, release: Path = FIXTURE_RELEASE) -> None:
+    proc = subprocess.run([sys.executable, str(ROOT / "tools" / "build_public.py"), str(out),
+                           "--release", str(release)], cwd=str(ROOT), capture_output=True, text=True)
+    # Exit 3 is the font-rename warning (no font venv on this machine); the font is not an address.
+    font_only = proc.returncode == 3 and "the embedded font was not renamed" in proc.stdout
+    if proc.returncode and not font_only:
+        raise RuntimeError(f"build_public.py exit {proc.returncode}: {(proc.stderr or proc.stdout).strip()[-400:]}")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("build", nargs="?", help="a built public site directory")
+    ap.add_argument("--fixture", action="store_true", help="build the fixture release list, then audit that build")
+    ap.add_argument("--release", default=str(FIXTURE_RELEASE), help="release list for --fixture")
+    ap.add_argument("--base-url", help="the site's own origin (default: BASE_URL in tools/feeds.py)")
+    ap.add_argument("--allow", default=str(ALLOW_FILE), help="allow list (default tools/origin-audit-allow.json)")
+    a = ap.parse_args(argv)
+    if bool(a.build) == a.fixture:
+        ap.error("give a build directory or --fixture, not both and not neither")
+    tmp = None
+    try:
+        origin = site_origin(a.base_url)
+        entries, ceiling = load_allow(Path(a.allow))
+        if a.fixture:
+            tmp = Path(tempfile.mkdtemp(prefix="jhw-origin-audit-"))
+            build = tmp / "out"
+            build_fixture(build, Path(a.release))
+        else:
+            build = Path(a.build)
+            if not build.is_dir():
+                print(f"origin-audit: {build} is not a directory")
+                return 2
+        files, problems = audit_build(build, origin, entries)
+        problems = allow_problems(entries, ceiling) + problems
+    except (AuditError, RuntimeError) as e:
+        print(f"origin-audit: could not run: {e}")
+        return 2
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+    if not files:
+        print("origin-audit: FAIL (no HTML, CSS, script, manifest or XML files in the build; the audit would prove nothing)")
+        return 1
+    for p in problems:
+        print(f"ORIGIN-AUDIT {p}")
+    print(f"origin-audit: {files} file(s), {len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
