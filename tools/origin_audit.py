@@ -59,14 +59,18 @@ NAMESPACE_URIS = frozenset({
 HTML_URL_ATTRS = {"src", "href", "poster", "action", "formaction", "data", "xlink:href", "background", "cite"}
 # An absolute URL, or a protocol-relative one whose host has a dot (so "a//b" and "//" alone are not hits).
 URL_RE = re.compile(
-    r"(?<![A-Za-z0-9_])(?:(?:https?|wss?|ftp):)?//[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?::\d+)?"
+    r"(?<![A-Za-z0-9_])(?:(?:https?|wss?|ftp):)?//(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)(?::\d+)?"
     r"(?:\.[A-Za-z0-9-]+)*[^\s\"'`<>()\\]*", re.I)
 ABS_RE = re.compile(r"^\s*(?:(?:https?|wss?|ftp):)?//", re.I)
 CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)\s*([^'\")\s][^'\")]*)\1\s*\)", re.I)
 CSS_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?(['\"]?)\s*([^'\")\s;]+)", re.I)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 XML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-JS_EXECUTABLE = {"", "text/javascript", "application/javascript", "module"}
+# Every type the HTML standard runs as a classic script, plus modules; any other type is a data block.
+JS_EXECUTABLE = {"", "module", "application/ecmascript", "application/javascript", "application/x-ecmascript",
+                 "application/x-javascript", "text/ecmascript", "text/javascript", "text/javascript1.0",
+                 "text/javascript1.1", "text/javascript1.2", "text/javascript1.3", "text/javascript1.4",
+                 "text/javascript1.5", "text/jscript", "text/livescript", "text/x-ecmascript", "text/x-javascript"}
 
 
 class AuditError(Exception):
@@ -257,6 +261,7 @@ class Page(HTMLParser):
         self.handlers: list[tuple[int, str, str]] = []   # (line, description, attribute value)
         self.inline_css: list[tuple[int, str]] = []
         self.inline_js: list[tuple[int, str]] = []
+        self.srcdocs: list[tuple[int, str]] = []         # iframe srcdoc: a whole HTML document inside an attribute
         self.inline_json: list[tuple[int, str]] = []     # import maps and speculation rules
         self.head_children: list[str] = []
         self.in_head = False
@@ -274,6 +279,8 @@ class Page(HTMLParser):
         for k, v in a.items():
             if k.startswith("on") and len(k) > 2:
                 self.handlers.append((line, f"<{tag} {k}=...>", v))
+            elif k == "srcdoc" and v:
+                self.srcdocs.append((line, v))
             elif k == "ping":
                 for url in v.split():
                     self.refs.append((line, f"<{tag} {k}>", url))
@@ -323,9 +330,9 @@ class Page(HTMLParser):
             body = "".join(self._buf)
             if kind == "style":
                 self.inline_css.append((line, body))
-            elif a.get("type", "").lower() in JS_EXECUTABLE:
+            elif a.get("type", "").split(";")[0].strip().lower() in JS_EXECUTABLE:
                 self.inline_js.append((line, body))
-            elif a.get("type", "").lower() in ("importmap", "speculationrules"):
+            elif a.get("type", "").split(";")[0].strip().lower() in ("importmap", "speculationrules"):
                 self.inline_json.append((line, body))
             self._raw = None
 
@@ -357,11 +364,12 @@ def csp_handler_policy(headers_text: str) -> dict | None:
     directives = csp_directives(headers_text)
     if directives is None:
         return None
-    sources = []
     for name in ("script-src-attr", "script-src", "default-src"):   # an empty list is a policy too: it blocks all
         if name in directives:
             sources = directives[name]
             break
+    else:   # the policy says nothing about scripts, so it restricts none
+        return {"unsafe_inline": True, "unsafe_hashes": False, "hashes": set()}
     lowered = [x.lower() for x in sources]
     hashes = {x.strip("'") for x in sources if re.match(r"'sha(256|384|512)-", x, re.I)}
     nonce_or_hash = bool(hashes) or any(x.startswith("'nonce-") or x == "'strict-dynamic'" for x in lowered)
@@ -474,6 +482,42 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
             if external(url, origin):
                 report(rel, line_of(text, offset) if isinstance(offset, int) else offset, kind, url)
 
+    def scan_html(rel, text, base, full):
+        page = Page()
+        page.feed(text)
+        page.close()
+        for line, what, url in page.refs:
+            if external(url, origin):
+                report(rel, base + line, what, url)
+        for line, css in page.inline_css:
+            for offset, what, url in css_refs(css):
+                if external(url, origin):
+                    report(rel, base + line + css.count("\n", 0, offset), what, url)
+        for line, js in page.inline_js:
+            for offset, what, url in js_refs(js):
+                if external(url, origin):
+                    report(rel, base + line + js.count("\n", 0, offset), what, url)
+        for line, body in page.inline_json:
+            try:
+                strings = _json_strings(json.loads(body))
+            except ValueError as exc:
+                problems.append(f"{rel}:{base + line}: import map or speculation rules are not valid JSON: {exc}")
+                continue
+            for string in strings:
+                if external(string, origin):
+                    report(rel, base + line, "import map or speculation rules", string)
+        for line, what, value in page.handlers:   # whatever the policy permits, a handler is still script
+            for offset, kind2, url in js_refs(value):
+                if external(url, origin):
+                    report(rel, base + line, f"{what} script address", url)
+            if handler_policy is not None and not handler_allowed(handler_policy, value):
+                problems.append(f"{rel}:{base + line}: inline event handler {what}; the Content-Security-Policy forbids it")
+        for line, doc in page.srcdocs:   # an iframe's srcdoc is a page of its own, read the same way
+            scan_html(rel, doc, base + line - 1, False)
+        if full:
+            for problem in basics(page):
+                problems.append(f"{rel}: {problem}")
+
     headers_path = build / "_headers"
     headers = headers_path.read_text(encoding="utf-8") if headers_path.is_file() else ""
     handler_policy = csp_handler_policy(headers)
@@ -523,40 +567,7 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
                 if external(m.group(0), origin):
                     report(rel, line_of(clean, m.start()), "address", m.group(0))
         else:
-            page = Page()
-            page.feed(text)
-            page.close()
-            for line, what, url in page.refs:
-                if external(url, origin):
-                    report(rel, line, what, url)
-            for line, css in page.inline_css:
-                for offset, what, url in css_refs(css):
-                    if external(url, origin):
-                        report(rel, line + css.count("\n", 0, offset), what, url)
-            for line, js in page.inline_js:
-                for offset, what, url in js_refs(js):
-                    if external(url, origin):
-                        report(rel, line + js.count("\n", 0, offset), what, url)
-            for line, body in page.inline_json:
-                try:
-                    strings = _json_strings(json.loads(body))
-                except ValueError as exc:
-                    problems.append(f"{rel}:{line}: import map or speculation rules are not valid JSON: {exc}")
-                    continue
-                for string in strings:
-                    if external(string, origin):
-                        report(rel, line, "import map or speculation rules", string)
-            for line, what, value in page.handlers:   # whatever the policy permits, a handler is still script
-                for offset, kind2, url in js_refs(value):
-                    if external(url, origin):
-                        report(rel, line, f"{what} script address", url)
-            for problem in basics(page):
-                problems.append(f"{rel}: {problem}")
-            if handler_policy is not None:
-                for line, what, value in page.handlers:
-                    if handler_allowed(handler_policy, value):
-                        continue
-                    problems.append(f"{rel}:{line}: inline event handler {what}; the Content-Security-Policy forbids it")
+            scan_html(rel, text, 0, True)
     for (rel, url), used in allowed.items():
         if not used:
             problems.append(f"allow list entry unused (remove it): {rel} {url}")

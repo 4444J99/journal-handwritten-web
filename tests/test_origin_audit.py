@@ -142,6 +142,24 @@ ps://cdn.example/a.js"'):
             self.assertEqual([], audit({"index.html": page(body=f'<script src="{url}"></script>')}), url)
         self.assertTrue(audit({"index.html": page(body=f'<script src="{ORIGIN}:8443/a.js"></script>')}))
 
+    def test_ipv6_literal_hosts(self):
+        self.assertTrue(any("a.js:1" in p for p in audit({"a.js": 'fetch("https://[2001:db8::1]/pixel")\n'})))
+        self.assertTrue(audit({"index.html": page(body='<img src="//[::1]:8080/p.gif">')}))
+
+    def test_every_javascript_mime_type_is_scanned(self):
+        for kind in ("text/ecmascript", "application/ecmascript", "application/x-javascript", "text/javascript1.5",
+                     "text/jscript", "text/javascript; charset=utf-8", "MODULE"):
+            html = {"index.html": page(body=f'<script type="{kind}">fetch("https://tracker.example/p")</script>')}
+            self.assertTrue(any("script address" in p for p in audit(html)), kind)
+
+    def test_iframe_srcdoc_is_read_as_a_page(self):
+        html = {"index.html": page(body='<iframe srcdoc="&lt;img src=&quot;https://tracker.example/p&quot;&gt;"></iframe>')}
+        self.assertTrue(any("<img src> reaches another origin" in p for p in audit(html)), audit(html))
+        html = {"index.html": page(body='<iframe srcdoc="&lt;b onclick=&quot;x()&quot;&gt;b&lt;/b&gt;"></iframe>')}
+        self.assertTrue(any("inline event handler" in p for p in audit(html)))
+        html = {"index.html": page(body='<iframe srcdoc="&lt;p&gt;plain&lt;/p&gt;"></iframe>')}
+        self.assertEqual([], audit(html))
+
     def test_ping_lists_every_destination(self):
         for ping in ("/local https://tracker.example/p", f"{ORIGIN}/local https://tracker.example/p"):
             html = {"index.html": page(body=f'<a href="/" ping="{ping}">home</a>')}
@@ -275,6 +293,9 @@ class ContentSecurityPolicy(unittest.TestCase):
         self.assertEqual([], audit(self.HANDLER, headers=ok))
         other = {"index.html": page(body='<button onclick="stop()">x</button>')}
         self.assertTrue(any("inline event handler" in p for p in audit(other, headers=ok)))
+
+    def test_policy_without_script_rules_restricts_no_scripts(self):
+        self.assertEqual([], audit(self.HANDLER, headers="Content-Security-Policy: img-src 'self'"))
 
     def test_empty_source_list_blocks_handlers(self):
         headers = "Content-Security-Policy: script-src 'unsafe-inline'; script-src-attr"
