@@ -124,6 +124,7 @@
  "test_release_gate": 1,
  "test_release_list": 2,
  "test_release_packet": 1,
+ "test_restore_drill": 1,
  "test_restore_missing_reviews": 1,
  "test_review_gate": 1,
  "test_scan_backup": 1,

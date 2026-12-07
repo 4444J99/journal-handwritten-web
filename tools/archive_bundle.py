@@ -271,6 +271,12 @@ text/, markdown/    one file per page; journal.txt and journal.md hold the whole
 images/             page images (p: full size, i: web size) and spreads (s){images_note}
 MANIFEST.sha256     sha256 of every other file; check with: python3 tools/archive_bundle.py verify DIR
 
+Restore steps (tools/restore_drill.py performs these in this order):
+1. Copy the bundle into a new empty directory; do not restore in place.
+2. Verify every file against MANIFEST.sha256.
+3. Load journal.json and resolve every page-to-scan reference.
+4. Verify every referenced scan exists and matches its journal.json SHA-256.
+
 Private: this bundle carries unpublished line text. Do not publish or commit it.
 """
 
