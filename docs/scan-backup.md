@@ -84,3 +84,33 @@ date twice changes nothing.
 verified, newest first. Commit `source/scan-backups.json` after a `record`.
 
 `record` takes the operator's word that `verify` came back clean; run `verify` first.
+
+## Restore drill for the private archive bundle
+
+`tools/archive_bundle.py` preserves the scans together with the page-to-scan map and the rest of
+the private archive. A successful build is not by itself a restore test. Run the drill to build a
+bundle in a temporary directory, copy it into a second clean directory, and verify the restored
+copy:
+
+```
+python3 tools/restore_drill.py
+```
+
+The drill checks every manifest checksum, loads `journal.json`, resolves every scan named by every
+page, and checks each referenced scan against the SHA-256 in the page map. It also requires the
+bundle's `README.txt` to state those same restore steps in the same order. Success reports the
+total number of files and bytes restored. Both temporary directories are removed afterward.
+
+An existing private bundle can be exercised without rebuilding it:
+
+```
+python3 tools/restore_drill.py --bundle PRIVATE_BUNDLE
+```
+
+A path that is not a directory exits 2 (bad input); a bundle that fails to restore exits 1. A bundle built
+before the restore-steps heading existed fails with "does not contain the restore-steps heading", so
+rebuild older private bundles with `tools/archive_bundle.py` before checking them.
+
+This mode never writes to `PRIVATE_BUNDLE`; it only reads it and writes the disposable restored
+copy. Keep the bundle outside the public repository. A restore failure changes neither the bundle
+nor any backup record, and the tool makes no decision about the number or location of backups.
