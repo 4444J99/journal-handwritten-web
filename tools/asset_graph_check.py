@@ -26,7 +26,7 @@ Dangling (fails): a reference that opens no file in the build. Two kinds are che
 site instead, because the build leaves a file out on purpose and the code copes with its absence: an
 entry of PRECACHE_OPTIONAL ("one the build does not produce is skipped") and a JavaScript literal. Those
 fail only when the source site (site/) does not have the file either, so a typo still fails.
-Orphan (fails): a file of the build that no reference reaches and that is not on tools/asset_graph_allow.json,
+Orphan (fails): a file of the build that no reference chain from index.html or an allow-listed file reaches and that is not on tools/asset_graph_allow.json,
 the short reasoned list of files that are reached by the host or by an address, not by a reference.
 An allow-list entry that nothing needed fails too (--stale for one build; --fixture checks it across both).
 Exit 0 clean, 1 findings, 2 could not run. Stdlib only.
@@ -285,12 +285,13 @@ def html_refs(src, text):
 
 def json_refs(src, text):
     out = []
+    kind = "manifest" if src.endswith(".webmanifest") else "json"
 
     def walk(v):
         if isinstance(v, str):
             c = clean(v)
             if c and "/" in c.strip("/") and looks_like_file(same_origin_path(c)) and not c.startswith("*"):
-                out.append(Ref(src, c, "json"))
+                out.append(Ref(src, c, kind))
         elif isinstance(v, list):
             for x in v:
                 walk(x)
@@ -310,7 +311,7 @@ def json_refs(src, text):
         for v in addrs:
             c = clean(v) if isinstance(v, str) else None
             if c and c not in seen:
-                out.append(Ref(src, c, "json"))
+                out.append(Ref(src, c, kind))
                 seen.add(c)
     return out
 
@@ -418,7 +419,7 @@ def resolve(ref, files, fileset):
         target = target.lstrip("/")
     else:
         here = posixpath.dirname(ref.src)
-        bases = [here] if ref.kind in ("html", "css", "xml", "module") else [here, ""]
+        bases = [here] if ref.kind in ("html", "css", "xml", "module", "manifest") else [here, ""]
         if ref.kind == "precache":
             bases = [""]
     found = []
@@ -469,7 +470,7 @@ def audit(build, base=feeds.BASE_URL, allow=None, site_root=None, ignore_danglin
     files = build_files(build)
     fileset = set(files)
     res.files = len(files)
-    referenced = set()
+    edges = {}
     topdirs = {f.split("/", 1)[0] for f in files if "/" in f}
     if site_root is not None and Path(site_root).is_dir():
         topdirs |= {p.name for p in Path(site_root).iterdir() if p.is_dir()}
@@ -481,7 +482,7 @@ def audit(build, base=feeds.BASE_URL, allow=None, site_root=None, ignore_danglin
                 continue
             hits = [h for h in resolve(ref, files, fileset) if h != rel]
             if hits:
-                referenced.update(hits)
+                edges.setdefault(rel, set()).update(hits)
                 continue
             if resolve(ref, files, fileset):
                 continue  # it names only the file it is in: not a reference, and not dangling
@@ -500,14 +501,25 @@ def audit(build, base=feeds.BASE_URL, allow=None, site_root=None, ignore_danglin
             elif ref.soft and ref.kind == SOURCE_JS:
                 continue  # no source site to compare with: a JavaScript literal alone is not proof
             res.dangling.append(f"{ref.src}: {ref.target} ({ref.kind} reference) opens no file in the build")
+    # reachability: from the site's entry page and the allow-listed files (reached by the host or an address),
+    # so assets that only reference one another, or only a file nothing loads, are orphans
+    roots = set()
+    incoming = {h for hits in edges.values() for h in hits}
     for rel in files:
-        if rel in referenced:
-            continue
         matched = [p for p in allow if fnmatch.fnmatchcase(rel, p)]
         if matched:
-            res.allow_used.update(matched)
-        else:
-            res.orphans.append(rel)
+            roots.add(rel)
+            if rel not in incoming:
+                res.allow_used.update(matched)
+    if "index.html" in fileset:
+        roots.add("index.html")
+    reached, todo = set(roots), list(roots)
+    while todo:
+        for nxt in edges.get(todo.pop(), ()):
+            if nxt not in reached:
+                reached.add(nxt)
+                todo.append(nxt)
+    res.orphans = [rel for rel in files if rel not in reached]
     return res
 
 

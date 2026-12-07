@@ -202,8 +202,8 @@ class ReviewFindings(Site):
 
     def test_manifest_bare_filenames_are_checked(self):
         self.put("manifest.webmanifest", '{"start_url":"missing.html","icons":[{"src":"missing.png"}]}')
-        self.assertEqual({"manifest.webmanifest: missing.html (json reference) opens no file in the build",
-                          "manifest.webmanifest: missing.png (json reference) opens no file in the build"}, set(self.audit().dangling))
+        self.assertEqual({"manifest.webmanifest: missing.html (manifest reference) opens no file in the build",
+                          "manifest.webmanifest: missing.png (manifest reference) opens no file in the build"}, set(self.audit().dangling))
 
     def test_quote_inside_a_regular_expression_does_not_hide_a_later_reference(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'const q = /"/; fetch("data/typo.json")')
@@ -215,6 +215,18 @@ class Query(Site):
         self.put("gone.mjs", "x", root=self.src)
         self.edit("app.mjs", 'import "./lib.mjs";', 'import "./lib.mjs"; import y from "./gone.mjs?v=1";')
         self.assertEqual(["app.mjs: ./gone.mjs (module reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
+
+
+class Reachability(Site):
+    def test_assets_that_only_reference_each_other_are_orphans(self):
+        self.put("a.mjs", 'import "./b.mjs";')
+        self.put("b.mjs", 'import "./a.mjs";')
+        self.assertEqual(["a.mjs", "b.mjs"], self.audit().orphans)
+
+    def test_manifest_urls_resolve_from_the_manifest_directory_only(self):
+        self.put("app/manifest.webmanifest", '{"icons":[{"src":"icons/i.png"}]}')
+        self.edit("index.html", 'href="manifest.webmanifest"', 'href="app/manifest.webmanifest"')
+        self.assertTrue(any("app/manifest.webmanifest: icons/i.png" in d for d in self.audit().dangling))
 
 
 class Division(Site):
