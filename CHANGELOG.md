@@ -4,12 +4,29 @@
 
 ## Week of 2026-12-07 to 2026-12-13
 
+### Reader
+
+- 2026-12-07 Same-origin audit of the built public site and document basics (#698) (#714)
+
+### Facsimile
+
+- 2026-12-07 Daily facsimile run 2026-12-07: session record (#713)
+
+### Variorum
+
+- 2026-12-07 Intake: yellow notebook pages and 2013 photo witnesses (structure only) (#570)
+
+### Docs
+
+- 2026-12-07 Changelog: regenerate for the six merges it lacked (#716)
+
 ### Tests and gate
 
 - 2026-12-07 Add HTML linting tool and tests (#699)
 
 ### Other
 
+- 2026-12-07 Add archive bundle restore drill (#707)
 - 2026-12-07 Feed and sitemap validation of the built output (#694) (#704)
 - 2026-12-07 Third-party notices: registry, build audit, generated page (#693) (#702)
 - 2026-12-07 Public image metadata audit: no EXIF, GPS, XMP, ICC, IPTC or text segment in any shipped image (#692) (#701)
