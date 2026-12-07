@@ -53,6 +53,8 @@
  "test_feeds": 1,
  "test_fillin_font": 1,
  "test_flagged_review": 6,
+ "test_flake_ledger": 1,
+ "test_flake_ledger_workflow": 1,
  "test_font_coverage": 1,
  "test_font_rename": 1,
  "test_fresh_build_check": 2,
