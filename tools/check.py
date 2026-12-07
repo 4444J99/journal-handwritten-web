@@ -840,12 +840,17 @@ def run_tools_index(root: Path) -> int:
 
 def run_html_lint(root: Path) -> int:
     # HTML validity (#679): structure, unique ids, references and document accessibility metadata.
-    _ensure_tools_path(root)
-    import html_lint
-    problems = html_lint.run_check(root)
+    # Minimal fixtures copy check.py alone; skip only where the tool file is absent.
+    problems = []
+    pages = 0
+    if (root / "tools" / "html_lint.py").is_file():
+        _ensure_tools_path(root)
+        import html_lint
+        problems = html_lint.run_check(root)
+        pages = len(html_lint.html_paths(root)) + len(html_lint.generated_pages(root))
     for problem in problems:
         print(f"HTML {problem}")
-    print(f"html lint: {len(html_lint.html_paths(root))} page(s), {len(problems)} problem(s)")
+    print(f"html lint: {pages} page(s), {len(problems)} problem(s)")
     return len(problems)
 
 
@@ -974,7 +979,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
-    CheckSpec("html", run_html_lint, ("site/**/*.html", "studio/index.html", "tools/html_lint.py")),
+    CheckSpec("html", run_html_lint, ("site/", "studio/index.html", "tools/html_lint.py", "tools/build_public.py")),
     CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
     CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),

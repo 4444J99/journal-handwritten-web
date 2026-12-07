@@ -46,6 +46,33 @@ class HtmlLintTests(unittest.TestCase):
             self.assertEqual(["site/edition/p001.html", "site/index.html", "site/links/index.html",
                               "site/ui/help.html", "studio/index.html"], rels)
 
+    def test_self_closing_slash_does_not_close_ordinary_element(self):
+        findings = self.lint(GOOD_HEAD + '<body><div id="panel"/><p>Content</p></body></html>')
+        self.assertTrue(any("unclosed <div>" in f or "does not match" in f for f in findings), findings)
+
+    def test_self_closing_svg_children_are_fine(self):
+        findings = self.lint(GOOD_HEAD + '<body><svg><path d="M0 0"/></svg></body></html>')
+        self.assertEqual([], findings)
+
+    def test_omitted_optional_end_tags_are_valid(self):
+        findings = self.lint(GOOD_HEAD + '<body><ul><li>A<li>B</ul><p>One<p>Two<div></div>'
+                             '<table><tr><td>1<td>2<tr><td>3</table></body></html>')
+        self.assertEqual([], findings)
+
+    def test_generated_public_pages_are_linted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools").mkdir()
+            (root / "tools" / "build_public.py").write_text(
+                'SHELL = "<html><body><div></body></html>"\nNOT_FOUND = "<html lang=\'en\'></html>"\n',
+                encoding="utf-8")
+            findings = html_lint.run_check(root)
+            self.assertTrue(any("build_public.py:SHELL" in f for f in findings), findings)
+            self.assertTrue(any("build_public.py:NOT_FOUND" in f and "viewport" in f for f in findings), findings)
+
+    def test_real_generated_pages_present(self):
+        self.assertEqual(["SHELL", "NOT_FOUND"], sorted(html_lint.generated_pages(ROOT), key=["SHELL", "NOT_FOUND"].index))
+
 
 if __name__ == "__main__":
     unittest.main()
