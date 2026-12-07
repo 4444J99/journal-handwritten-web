@@ -36,6 +36,7 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 | `crop-tier` | `images-crops.json`, `site/img/p/`, `site/img/crop/` |
 | `size-tier` | `images-sizes.json`, `site/data/j.json`, `site/img/p/`, `site/img/p480/`, `site/img/p800/` |
 | `silent-launches` | `*.py`, `*.js`, `*.mjs`, `*.cjs`, `*.ts` |
+| `third-party` | `release/third-party.json`, `docs/third-party.md`, `tools/third_party.py` |
 | `lint` | `tools/`, `tests/`, `studio/`, `studio-cf/`, `site/*.js`, `site/*.mjs`, `site/*.cjs` |
 | `variorum-coordinates` | `source/canonical.json`, `tools/variorum_ast.py`, `tools/validate_coord.py` |
 | `translations` | `source/canonical.json`, `site/data/j.json`, `source/translations/`, `site/data/translations.json`, `tools/translations.py` |
@@ -105,3 +106,7 @@ The source scans come from phone photographs, so the images the public site ship
 - bytes that are not the format the extension says, or are cut short.
 
 A build with no images also fails, since it would prove nothing. Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` with `tools/build_public.py` into a temporary directory and audits that; it runs as the `image-metadata` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. The deliberate text of the card (location, device and folder names, `docs/decisions.md`) is in the page records and is not touched. `tests/test_image_metadata_audit.py` builds synthetic images with Pillow for each format and segment kind, plus a clean image of each.
+
+## Third-party notices (`tools/third_party.py`, JHW #693)
+
+`check.py --only third-party` reads `release/third-party.json` and fails when an entry lacks a name, version, source, SPDX-shaped licence (or the word `unknown`), kind, attribution flag or paths, or when `docs/third-party.md` is stale (`python3 tools/third_party.py --write`). `python3 tools/third_party.py` goes further: it builds the public site into a temp directory (the release lists `release/third-party-release.json` and `release/public.json`), hashes every shipped file, and fails on a file that is neither first-party nor registered (`undeclared`), matched twice (`ambiguous`), or a registered entry that ships nothing (`stale`). The new test module `tests/test_third_party.py` runs the same audit on the real build and on a fixture site. Licences that are not known are recorded as `unknown` and listed under "Waiting on the author"; the author's own work is not given a licence. `THIRD_PARTY_NOTICES.txt` is copied into the site root by `tools/build_public.py` only when an entry requires attribution.

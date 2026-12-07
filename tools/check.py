@@ -658,6 +658,19 @@ def run_size_budget(root: Path) -> int:
     return len(problems)
 
 
+def run_third_party(root: Path) -> int:
+    if not (root / "tools" / "third_party.py").is_file() or not (root / "release" / "third-party.json").is_file():
+        print("third party: tools/third_party.py or its registry absent, skipped")  # a synthetic tree (a test fixture)
+        return 0
+    _ensure_tools_path(root)
+    import third_party  # registry rules and the generated docs/third-party.md (#693); the build audit is tests/test_third_party.py
+    problems = third_party.run_registry_check(root)
+    for p in problems:
+        print(p)
+    print(f"third party: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_lint(root: Path) -> int:
     if not (root / "tools" / "lint.py").is_file():
         print("lint: tools/lint.py absent, skipped")  # a synthetic tree (a test fixture) without the tool
@@ -933,6 +946,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("size-tier", run_size_tier, ("images-sizes.json", "site/data/j.json", "site/img/p/", "site/img/p480/", "site/img/p800/")),
     CheckSpec("silent-launches", run_silent_launches, ("*.py", "*.js", "*.mjs", "*.cjs", "*.ts")),
     CheckSpec("size-budget", run_size_budget, ("*",)),
+    CheckSpec("third-party", run_third_party, ("release/third-party.json", "docs/third-party.md", "tools/third_party.py")),
     CheckSpec("lint", run_lint, ("tools/", "tests/", "studio/", "studio-cf/", "site/*.js", "site/*.mjs", "site/*.cjs")),
     CheckSpec("variorum-coordinates", run_variorum_coordinates, ("source/canonical.json", "tools/variorum_ast.py", "tools/validate_coord.py")),
     CheckSpec("translations", run_translations, ("source/canonical.json", "site/data/j.json", "source/translations/", "site/data/translations.json", "tools/translations.py")),

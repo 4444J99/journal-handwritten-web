@@ -911,6 +911,15 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         import public_headers
         (out / "_headers").write_text(public_headers.render(SHELL, template=site / "_headers"))
 
+    # Third-party notices (#693): written only when release/third-party.json has an entry that requires attribution.
+    import third_party
+    try:
+        notices = third_party.notices_text(third_party.load_registry(ROOT), ROOT)
+    except third_party.Stop as e:
+        sys.exit(f"third-party notices: {e}")
+    if notices is not None:
+        (out / third_party.NOTICES).write_text(notices, encoding="utf-8")
+
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,
             "pools": pools, "translations": translations_written, "search": search_entries,
