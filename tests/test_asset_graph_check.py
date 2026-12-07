@@ -295,6 +295,16 @@ class Clamp(Site):
         self.assertEqual([], [d for d in res.dangling if d.startswith("index.html")])
 
 
+class SourceLookup(Site):
+    def test_root_relative_literal_is_looked_up_from_the_source_root_only(self):
+        self.put("sub/app.js", 'fetch("/data/missing.json");')
+        self.edit("sub/index.html", "<img", '<script src="app.js"></script><img')
+        self.put("sub/data/missing.json", "{}", root=self.src)
+        self.assertTrue(any("/data/missing.json (js reference)" in d for d in self.audit(site_root=self.src).dangling))
+        self.put("data/missing.json", "{}", root=self.src)
+        self.assertEqual([], [d for d in self.audit(site_root=self.src).dangling if "missing.json" in d])
+
+
 class Division(Site):
     def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')

@@ -559,12 +559,22 @@ def _is_site_address(ref, topdirs):
 
 
 def _in_source(site_root, ref):
-    rel = unquote(ref.target).lstrip("/")
+    """The source site has the file the way resolve() would look for it: a root-relative address from the root only."""
+    target = unquote(ref.target)
     root = Path(site_root)
-    if not rel.startswith(("./", "../")) and (root / rel).is_file():
-        return True
-    here = posixpath.normpath(posixpath.join(posixpath.dirname(ref.src), rel))
-    return (root / here).is_file()
+    if target.startswith("/"):
+        return (root / target.lstrip("/")).is_file()
+    rel = target
+    bases = [posixpath.dirname(ref.src)] if ref.kind in ("html", "css", "xml", "module", "manifest") else [posixpath.dirname(ref.src), ""]
+    if ref.kind == "precache":
+        bases = [""]
+    for base in dict.fromkeys(bases):
+        here = posixpath.normpath(posixpath.join(base, rel))
+        while here == ".." or here.startswith("../"):
+            here = here[3:]
+        if (root / here).is_file():
+            return True
+    return False
 
 
 def stale_allow(allow, used):
