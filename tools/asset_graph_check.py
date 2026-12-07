@@ -217,6 +217,10 @@ def js_refs(src, text):
         v = clean("".join(parts))
         if not v or v.startswith("//"):
             continue
+        if v in static and (v.startswith(("./", "../", "/")) or SCHEMES.match(v)):
+            # a static import is an explicit resource reference, whatever its extension
+            out.append(Ref(src, v, "module", soft=False))
+            continue
         if looks_like_file(same_origin_path(v)):
             module = v in static and (v.startswith(("./", "../", "/")) or bool(SCHEMES.match(v)))
             # a static relative import is strict and resolves from the importing module only; a guarded import() is soft
@@ -459,7 +463,7 @@ def resolve(ref, files, fileset):
             pat = joined if "*" in joined else joined.rstrip("/") + "/*"
             found += [f for f in files if fnmatch.fnmatchcase(f, pat)]
             continue
-        for c in ([(joined + "/index.html").lstrip("/")] if is_dir else candidates(joined)):
+        for c in ([joined] if ref.kind == "module" else [(joined + "/index.html").lstrip("/")] if is_dir else candidates(joined)):
             if c in fileset:
                 found.append(c)
                 break

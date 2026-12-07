@@ -305,6 +305,20 @@ class SourceLookup(Site):
         self.assertEqual([], [d for d in self.audit(site_root=self.src).dangling if "missing.json" in d])
 
 
+class Extensionless(Site):
+    def test_extensionless_static_import_is_checked(self):
+        self.edit("app.mjs", 'import "./lib.mjs";', 'import "./lib.mjs"; import "./missing";')
+        self.assertEqual(["app.mjs: ./missing (module reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
+
+    def test_extensionless_static_import_resolves_only_to_that_exact_file(self):
+        self.put("thing", "x")
+        self.put("thing.html", "<!doctype html><title>t</title>")
+        self.edit("app.mjs", 'import "./lib.mjs";', 'import "./lib.mjs"; import "./thing";')
+        res = self.audit(site_root=self.src)
+        self.assertEqual([], res.dangling)
+        self.assertIn("thing.html", res.orphans)
+
+
 class Division(Site):
     def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')
