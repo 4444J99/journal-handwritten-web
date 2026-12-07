@@ -34,14 +34,19 @@ class NoDropAgainstTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="public-no-drop-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, ignore_errors=True))
 
-    def run_main(self, argv):
+    def run_main(self, argv, after_build=None):
+        """Run build_public.main. Optional after_build(out_path) mutates the output during build()."""
         buf = io.StringIO()
         err = io.StringIO()
+
+        def fake_build(out, want, **kwargs):
+            if after_build is not None:
+                after_build(Path(out))
+            return {"pages": [], "shared": {}, "font_error": None, "scans": None}
+
         with mock.patch.object(sys, "argv", ["build_public.py", *argv]), \
              mock.patch.object(build_public, "load_release", return_value={"pieces": ["p002"]}), \
-             mock.patch.object(build_public, "build", return_value={
-                 "pages": [], "shared": {}, "font_error": None, "scans": None,
-             }), \
+             mock.patch.object(build_public, "build", side_effect=fake_build), \
              contextlib.redirect_stdout(buf), \
              contextlib.redirect_stderr(err):
             try:
@@ -90,6 +95,22 @@ class NoDropAgainstTests(unittest.TestCase):
         code, out, _ = self.run_main([str(built), "--against", str(against)])
         self.assertEqual(code, 0, out)
         self.assertIn("would drop live pieces: p001", out)
+
+    def test_in_place_rebuild_uses_pre_build_snapshot(self):
+        """Rebuilding into the baseline itself must still see the pre-build live ids (#720)."""
+        site = write_site(self.tmp / "site", ["p001", "p002"])
+
+        def wipe_to_p002_only(out: Path):
+            import shutil
+            shutil.rmtree(out / "data")
+            write_site(out, ["p002"])
+
+        code, out, _ = self.run_main(
+            [str(site), "--no-drop-against", str(site)],
+            after_build=wipe_to_p002_only,
+        )
+        self.assertEqual(code, 3, out)
+        self.assertIn("refused: would drop live pieces: p001", out)
 
 
 if __name__ == "__main__":

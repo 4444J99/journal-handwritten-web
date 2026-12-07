@@ -449,6 +449,11 @@ def live_drops(against, built):
     return sorted(set(piece_ids_from_site(against)) - set(piece_ids_from_site(built)))
 
 
+def live_drops_from_ids(baseline_ids, built):
+    """Piece ids in a pre-build baseline snapshot that are absent from ``built``."""
+    return sorted(set(baseline_ids) - set(piece_ids_from_site(built)))
+
+
 # Reader modules copied beside index.html when present (the page or another module loads them).
 # Narrower copies of each page scan (JHW #274, tools/image_tiers.py sizes): the reader offers them by
 # srcset beside img/p/<page>.jpg, so a released page ships the copies its scan has.
@@ -952,21 +957,33 @@ def main():
     a = ap.parse_args()
 
     want = list(dict.fromkeys(load_release(a.release).get("pieces", [])))
-    res = build(a.out, want, pool_db=a.pool_db, accept_shared_scan=a.accept_shared_scan, webp=a.webp)
-    print(f"released pieces: {len(want)}; pages: {len(res['pages'])}")
+    # Snapshot live ids before build(): rebuilding into the public clone (or any path that
+    # overlaps the baseline) would otherwise delete the baseline and compare the new build
+    # to itself (#720 Codex finding).
+    against_ids = None
+    against_err = None
     if a.against:
         try:
-            drops = live_drops(a.against, a.out)
+            against_ids = piece_ids_from_site(a.against)
         except (OSError, ValueError) as e:
-            print(f"could not compare against {a.against}: {e}")
-        else:
-            print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
+            against_err = e
+    no_drop_ids = None
     if a.no_drop_against:
         try:
-            drops = live_drops(a.no_drop_against, a.out)
+            no_drop_ids = piece_ids_from_site(a.no_drop_against)
         except (OSError, ValueError) as e:
             print(f"refused: cannot compare against {a.no_drop_against}: {e}")
             sys.exit(3)
+    res = build(a.out, want, pool_db=a.pool_db, accept_shared_scan=a.accept_shared_scan, webp=a.webp)
+    print(f"released pieces: {len(want)}; pages: {len(res['pages'])}")
+    if a.against:
+        if against_err is not None:
+            print(f"could not compare against {a.against}: {against_err}")
+        else:
+            drops = live_drops_from_ids(against_ids, a.out)
+            print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
+    if a.no_drop_against:
+        drops = live_drops_from_ids(no_drop_ids, a.out)
         allowed = list(dict.fromkeys(a.allow_remove))
         unapproved = [p for p in drops if p not in allowed]
         if unapproved:
