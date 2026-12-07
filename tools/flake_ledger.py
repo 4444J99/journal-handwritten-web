@@ -52,7 +52,7 @@ def failed_test_names(log):
         if match:
             name = match.group(1)
         else:
-            match = re.match(r"((?:FAIL|ERROR):\s+.+)$", line)
+            match = re.match(r"((?:FAIL|ERROR):\s+\S+\s+\([\w.]+\))$", line)
             if match:
                 name = match.group(1)
             else:

@@ -63,6 +63,45 @@ class FlakeLedgerTests(unittest.TestCase):
         jobs["5"][1]["conclusion"] = "failure"
         self.assertEqual([], flake_ledger.build_ledger([run], jobs, logs))
 
+    def test_pip_error_lines_are_not_test_names(self):
+        log = ("2026-12-01T10:00:00.1Z ERROR: pip's dependency resolver does not currently take into account\n"
+               "2026-12-01T10:00:01.1Z FAIL: test_x (mod.Cls)\n"
+               "ERROR: test_y (pkg.mod.Cls)\n")
+        self.assertEqual(["FAIL: test_x (mod.Cls)", "ERROR: test_y (pkg.mod.Cls)"],
+                         flake_ledger.failed_test_names(log))
+
+    def _run_main(self, rows, issues):
+        writes = []
+        saved = (flake_ledger.gh_run_pages, flake_ledger.gh_json, flake_ledger.build_ledger,
+                 flake_ledger.subprocess.run)
+        flake_ledger.gh_run_pages = lambda endpoint, limit: []
+        flake_ledger.gh_json = lambda endpoint, *f: issues if "/issues?" in endpoint else []
+        flake_ledger.build_ledger = lambda runs, jobs, logs: rows
+        flake_ledger.subprocess.run = lambda cmd, **kw: writes.append(cmd)
+        try:
+            self.assertEqual(0, flake_ledger.main(["--repo", "o/r"]))
+        finally:
+            (flake_ledger.gh_run_pages, flake_ledger.gh_json, flake_ledger.build_ledger,
+             flake_ledger.subprocess.run) = saved
+        return writes
+
+    def test_main_opens_nothing_when_there_is_nothing_to_report(self):
+        self.assertEqual([], self._run_main([], []))
+
+    def test_main_edits_the_existing_ledger_issue_instead_of_duplicating(self):
+        writes = self._run_main(self._rows(), [{"number": 7, "title": flake_ledger.TITLE}])
+        self.assertEqual(1, len(writes))
+        self.assertIn("PATCH", writes[0])
+        self.assertIn("repos/o/r/issues/7", writes[0])
+
+    def test_main_creates_the_ledger_issue_when_none_exists(self):
+        writes = self._run_main(self._rows(), [{"number": 9, "title": "other"}])
+        self.assertEqual(1, len(writes))
+        self.assertIn("POST", writes[0])
+
+    def _rows(self):
+        return flake_ledger.build_ledger(flake_ledger.flatten_pages(self.fixture["run_pages"]), self.fixture["jobs"], self.fixture["logs"])
+
     def test_run_listing_stops_at_the_limit(self):
         calls = []
 
