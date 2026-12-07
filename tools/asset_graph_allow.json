@@ -1,0 +1,11 @@
+{
+  "_doc": "Files of a public build that no reference reaches, and why that is right (tools/asset_graph_check.py, JHW #691). A pattern is an fnmatch glob over the build-relative path. An entry that no build needs fails the check.",
+  "orphans": {
+    "404.html": "served by the host for an address with no file; nothing links to it",
+    "_headers": "read by the host (docs/public-headers.md); never requested as a page",
+    "feed.xml": "the Atom feed, found by readers from the address the author hands out (docs/feeds.md)",
+    "sitemap.xml": "found by crawlers from the site address (docs/feeds.md)",
+    "links/index.html": "the link-in-bio page, reached by its address, not from the reader (docs/short-links.md)",
+    "share/*/index.html": "a short-link page, reached by its address from outside the site (docs/short-links.md)"
+  }
+}
