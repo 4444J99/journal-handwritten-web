@@ -210,6 +210,12 @@ class ReviewFindings(Site):
         self.assertEqual(["app.mjs: data/typo.json (js reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
 
 
+class Division(Site):
+    def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
+        self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')
+        self.assertEqual(["app.mjs: data/typo.json (js reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
+
+
 class ServiceWorker(Site):
     def test_bad_precache_entry(self):
         self.edit("sw.js", "'data/list.json',", "'data/lst.json',")

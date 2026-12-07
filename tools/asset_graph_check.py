@@ -115,6 +115,8 @@ def _regex_allowed(text, i):
     j = i - 1
     while j >= 0 and text[j] in " \t\r\n":
         j -= 1
+    if j >= 1 and text[j - 1:j + 1] in ("++", "--"):
+        return False  # i++ / 2 divides
     return j < 0 or text[j] in "(,=:[!&|?{};+-*%<>~^"
 
 
