@@ -57,4 +57,23 @@ registry in the public build, which that build does not ship yet (see permanent-
 
 The short links and the link-in-bio index are made from the same records: [short-links.md](short-links.md).
 
-Tests: `tests/test_feeds.py`.
+## Validation (`tools/feed_validate.py`, JHW #694)
+
+A broken feed fails silently in readers and search engines, so every build's `feed.xml` and
+`sitemap.xml` are checked offline against the format rules: `python3 tools/feed_validate.py BUILD_DIR
+[--base-url URL]`. Exit 0 is clean, 1 findings, 2 could not run.
+
+- **Both:** well-formed XML, strict UTF-8.
+- **Atom:** feed `id`, `title`, `updated`; an author on the feed or on every entry; a `link rel="self"`; each entry has `id`,
+  `title`, `updated` and a link. Ids are absolute, unique and carry no query or fragment (an id with one cannot be stable). Every date
+  is RFC 3339 with a zone. The feed's `updated` is the newest entry's. Every link is absolute and under the site origin.
+- **Sitemap:** the sitemaps.org `urlset` namespace; at most 50,000 URLs and 50 MiB; each `loc` absolute, under the origin, at most
+  2,048 characters, unique; `lastmod` a W3C datetime. A piece with no release date has no `lastmod` and passes.
+- **Resolution:** each `loc` opens a built page, and a `#piece/<piece>/<version>` fragment names a piece and version in the build's `data/j.json`.
+- **Unreleased:** no feed entry or `loc` names a piece outside `data/j.json`, the release list as `tools/build_public.py` applied it.
+- **Stability:** `--fixture` builds `tests/fixtures/image-audit-release.json` twice and requires identical feed ids. It runs as the
+  `feed-validate` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`.
+
+`tests/test_feed_validate.py` breaks each rule one at a time over a clean fixture build (a dated piece and a piece with no release date).
+
+Tests: `tests/test_feeds.py`, `tests/test_feed_validate.py`.
