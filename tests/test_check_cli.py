@@ -33,6 +33,7 @@ EXPECTED_CHECK_NAMES = (
     "size-tier",
     "silent-launches",
     "size-budget",
+    "third-party",
     "lint",
     "variorum-coordinates",
     "translations",
