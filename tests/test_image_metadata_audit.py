@@ -63,6 +63,23 @@ class AuditBytes(unittest.TestCase):
                 found = audit.audit_bytes(jpeg_with(marker), "jpeg")
                 self.assertTrue(any(word in f for f in found), found)
 
+    def test_jpeg_segment_after_the_scan_is_found(self):
+        data = save("JPEG")
+        self.assertEqual(b"\xff\xd9", data[-2:])
+        com = b"\xff\xfe" + struct.pack(">H", 11) + b"synthetic"
+        self.assertEqual(["COM (comment)"], audit.audit_bytes(data[:-2] + com + data[-2:], "jpeg"))
+        self.assertEqual([], audit.audit_bytes(save("JPEG", progressive=True), "jpeg"))
+
+    def test_jpeg_cut_before_eoi_is_an_error(self):
+        with self.assertRaises(ValueError):
+            audit.audit_bytes(save("JPEG")[:-2], "jpeg")
+
+    def test_webp_cut_at_a_chunk_boundary_is_an_error(self):
+        whole = save("WEBP", lossless=True)
+        for cut in (12, 16, len(whole) - 1):
+            with self.subTest(cut=cut), self.assertRaises(ValueError):
+                audit.audit_bytes(whole[:cut], "webp")
+
     def test_png_chunk_kinds(self):
         for kind in (b"tEXt", b"iTXt", b"zTXt", b"eXIf", b"iCCP"):
             with self.subTest(kind=kind):
@@ -132,7 +149,7 @@ class AuditBuild(unittest.TestCase):
 
     def test_reuses_the_facsimile_gate_marker_table(self):
         import facsimile_gate
-        self.assertIs(audit.jpeg_metadata_segments, facsimile_gate.jpeg_metadata_segments)
+        self.assertIs(audit.METADATA_MARKERS, facsimile_gate.METADATA_MARKERS)
 
 
 class FixtureBuild(unittest.TestCase):

@@ -8,7 +8,7 @@ The source scans come from phone photographs, so the site's image tiers, share c
 not carry location, device or software data by accident. Every .jpg/.jpeg/.webp/.png file under the
 build directory is read and fails when it carries:
   - JPEG: an APP1 (Exif/XMP), APP2 (ICC), APP13 (IPTC/Photoshop), other APPn or COM segment
-    (the marker table is tools/facsimile_gate.METADATA_MARKERS, not a copy);
+    anywhere in the stream, not only the header (the marker table is tools/facsimile_gate.METADATA_MARKERS, not a copy);
   - WebP: an EXIF, XMP or ICCP chunk (also the matching VP8X flags);
   - PNG: a tEXt, iTXt, zTXt, eXIf or iCCP chunk;
   - a file whose bytes are not the format its extension says, or are cut short.
@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-from facsimile_gate import jpeg_metadata_segments  # noqa: E402
+from facsimile_gate import METADATA_MARKERS  # noqa: E402
 
 EXTENSIONS = {".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp", ".png": "png"}
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -58,15 +58,57 @@ def png_segments(data: bytes) -> list[str]:
     raise ValueError("no IEND chunk")
 
 
+def jpeg_segments(data: bytes) -> list[str]:
+    """Metadata segments anywhere in a JPEG: the header, between scans and before EOI. The marker table is
+    facsimile_gate.METADATA_MARKERS; unlike facsimile_gate.jpeg_metadata_segments this walks past the first
+    start of scan (a progressive or multi-scan file can carry a segment after it)."""
+    if data[:2] != b"\xff\xd8":
+        raise ValueError("not a JPEG (no SOI marker)")
+    found, i, n, scans = [], 2, len(data), 0
+    while i < n:
+        if data[i] != 0xFF:
+            if scans:  # entropy-coded data
+                i += 1
+                continue
+            raise ValueError(f"marker expected at byte {i}")
+        while i < n and data[i] == 0xFF:
+            i += 1
+        if i >= n:
+            break
+        marker = data[i]
+        i += 1
+        if marker == 0x00 or marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            continue
+        if marker == 0xD9:
+            if not scans:
+                raise ValueError("end of image before the start of scan (no image data)")
+            return found
+        if i + 2 > n:
+            raise ValueError("truncated segment length")
+        length = int.from_bytes(data[i:i + 2], "big")
+        if length < 2 or i + length > n:
+            raise ValueError("a segment runs past the end of the file")
+        if marker in METADATA_MARKERS:
+            found.append(METADATA_MARKERS[marker])
+        if marker == 0xDA:
+            scans += 1
+        i += length
+    raise ValueError("the file ends before EOI (cut short)")
+
+
 def webp_segments(data: bytes) -> list[str]:
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise ValueError("not a WebP (no RIFF/WEBP header)")
-    end = min(len(data), 8 + int.from_bytes(data[4:8], "little"))
+    end = 8 + int.from_bytes(data[4:8], "little")
+    if end > len(data):
+        raise ValueError("the file is shorter than its RIFF size (cut short)")
     found, i = [], 12
-    while i + 8 <= end:
+    while i < end:
+        if i + 8 > end:
+            raise ValueError("truncated chunk header")
         kind = data[i:i + 4]
         size = int.from_bytes(data[i + 4:i + 8], "little")
-        if i + 8 + size > len(data):
+        if i + 8 + size > end:
             raise ValueError("a chunk runs past the end of the file")
         if kind in WEBP_CHUNKS:
             found.append(WEBP_CHUNKS[kind])
@@ -74,10 +116,12 @@ def webp_segments(data: bytes) -> list[str]:
             flags = data[i + 8]
             found.extend(label for bit, label in WEBP_FLAGS if flags & bit)
         i += 8 + size + (size & 1)
+    if i > end:
+        raise ValueError("missing chunk padding at the end of the file")
     return found
 
 
-READERS = {"jpeg": jpeg_metadata_segments, "png": png_segments, "webp": webp_segments}
+READERS = {"jpeg": jpeg_segments, "png": png_segments, "webp": webp_segments}
 
 
 def audit_bytes(data: bytes, kind: str) -> list[str]:

@@ -99,7 +99,7 @@ Exit 2 means it could not run (not a git repository, clone or build failed). Opt
 
 The source scans come from phone photographs, so the images the public site ships must not carry location, device or software data by accident. `python3 tools/image_metadata_audit.py BUILD_DIR` reads every `.jpg`, `.jpeg`, `.webp` and `.png` under a built site (image tiers, `share/*.png`, icons) and fails (exit 1) when one carries:
 
-- JPEG: an APP1 (Exif/XMP), APP2 (ICC), APP13 (IPTC/Photoshop), other APPn or COM segment. The marker table is `METADATA_MARKERS` in `tools/facsimile_gate.py`, imported, not copied;
+- JPEG: an APP1 (Exif/XMP), APP2 (ICC), APP13 (IPTC/Photoshop), other APPn or COM segment, anywhere in the stream (header, between scans, before EOI). The marker table is `METADATA_MARKERS` in `tools/facsimile_gate.py`, imported, not copied;
 - WebP: an `EXIF`, `XMP ` or `ICCP` chunk, or the matching VP8X flag;
 - PNG: a `tEXt`, `iTXt`, `zTXt`, `eXIf` or `iCCP` chunk;
 - bytes that are not the format the extension says, or are cut short.
