@@ -97,10 +97,11 @@ class PacketDryRun(unittest.TestCase):
             # + piece-nav.mjs (#294)
             # + the released page's img/p480/ and img/p800/ scan copies (size tier, #274)
             # + cite-layer.mjs and data/cite.json (Cite, #394)
+            # + 404.html, the page for an address with no file (#675)
             # + reader-coords.js (Coordinates, #216)
             paths = [f if isinstance(f, str) else f.get("path") for f in first["preview"]["files"]]
             webp = sorted(f for f in paths if f.startswith("img/w/"))
-            self.assertEqual(len(paths) - len(webp), 34)
+            self.assertEqual(len(paths) - len(webp), 35)
             self.assertIn("img/p480/diary1.jpg", paths)
             self.assertIn("img/p800/diary1.jpg", paths)
             self.assertIn("data/scans.json", paths)

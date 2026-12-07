@@ -2,6 +2,18 @@
 
 <!-- changelog.py: generated from the first-parent history of main; edit with tools/changelog.py --write -->
 
+## Week of 2026-12-07 to 2026-12-13
+
+### Tests and gate
+
+- 2026-12-07 Add HTML linting tool and tests (#699)
+
+### Other
+
+- 2026-12-07 Feed and sitemap validation of the built output (#694) (#704)
+- 2026-12-07 Third-party notices: registry, build audit, generated page (#693) (#702)
+- 2026-12-07 Public image metadata audit: no EXIF, GPS, XMP, ICC, IPTC or text segment in any shipped image (#692) (#701)
+
 ## Week of 2026-11-30 to 2026-12-06
 
 ### Studio
@@ -23,6 +35,9 @@
 
 ### Reader
 
+- 2026-12-06 Reader data failure handling and browser fault tests (#677) (#687)
+- 2026-12-06 Public build: 404 page, no words, noindex, not precached (#675) (#685)
+- 2026-12-06 Public site headers: CSP, framing, referrer and cache rules (#674) (#683)
 - 2026-12-06 Add offline reader verification tests (#655)
 - 2026-12-06 Public build ships the Coordinates dialog; versions whose published text differs from the stored line are marked noCoords (#216) (#664)
 - 2026-12-04 WebKit pass of the reader on phone viewports, optional suite (#555) (#565)
@@ -144,6 +159,7 @@
 
 ### Docs
 
+- 2026-12-06 Fix main red: regenerate changelog, settle offline-reader verifier (#673) (#681)
 - 2026-12-06 Add tool for resolving chat record conflicts (#657)
 - 2026-12-06 Regenerate CHANGELOG.md: main red on changelog --check (#652) (#661)
 - 2026-12-06 changelog workflow: a refused pull request leaves a warning and the branch, not a red run (#640) (#648)
@@ -178,6 +194,9 @@
 
 ### Tests and gate
 
+- 2026-12-06 Tool and test inventory: every tools/ script has a test or a reasoned allow-list entry (#680) (#690)
+- 2026-12-06 Fresh-clone build check (#678) (#688)
+- 2026-12-06 Service worker updates: browser and unit tests for the release swap, rule in performance doc (#686)
 - 2026-12-06 py-test weights: add test_docs_links (#671)
 - 2026-12-06 check.py: docs link checker and chat-record completeness check (#499) (#510)
 - 2026-12-06 Add the new test modules to the py-tests weights (main red after #650, #651) (#653)
@@ -223,6 +242,7 @@
 
 ### Other
 
+- 2026-12-06 Offline verifier: count failed module imports reported on the console (#673) (#682)
 - 2026-12-06 Scheduled public audit: daily workflow, --json output, one-issue helper (#642) (#650)
 - 2026-12-06 tools/ingest_captures.py: capture metadata records bound to page ids (#624) (#635)
 - 2026-12-06 Remove temporary browser profiles with retries through one shared helper (#619) (#632)

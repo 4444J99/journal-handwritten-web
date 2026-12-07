@@ -122,7 +122,7 @@ Python packages in `requirements.txt` (Pillow, fonttools, brotli, Markdown, nump
 ```
 python3 tools/bootstrap_env.py     # once per checkout: creates .venv and installs requirements.txt
 npm install -g wrangler            # once per machine, if `wrangler` is not on PATH (studio-cf suites)
-python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, phone-viewports, speed-budget, studio-cf-py, studio-cf-node, release-gate
+python3 tools/ci_local.py          # runs check, public-guard, site-addresses, py-tests, node-tests, phone-viewports, speed-budget, studio-cf-py, studio-cf-node, release-gate, fresh-build
 ```
 
 `ci_local.py` uses `.venv/bin/python` automatically, or `--python PATH`; with required packages

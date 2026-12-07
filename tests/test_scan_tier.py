@@ -187,7 +187,7 @@ class BuildPublicScanTierTests(unittest.TestCase):
         res = self.build(webp=False)
         self.assertEqual(res["scans"]["mapped"], 0)
         self.assertFalse((self.out / "img" / "w").exists())
-        self.assertNotIn("immutable", (self.out / "_headers").read_text())
+        self.assertNotIn("/img/w/", (self.out / "_headers").read_text())
         self.assertEqual(json.loads((self.out / "data" / "scans.json").read_text())["files"], {})
 
 

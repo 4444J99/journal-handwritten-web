@@ -73,10 +73,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
 NOINDEX_META = '<meta name="robots" content="noindex">'
-HEADERS = "/*\n  X-Robots-Tag: noindex\n"
-# Content-hashed WebP scans (tools/scan_tier.py, #29): a name is the hash of its bytes, so the
-# file under a name never changes and can be cached for a year without revalidation.
-SCAN_TIER_HEADERS = "/img/w/*\n  Cache-Control: public, max-age=31536000, immutable\n"
 PUBLIC_TITLE = "versforms"
 PUBLIC_FONT_FAMILY = "ajp-scribbles"
 PUBLIC_FONT_FULL = PUBLIC_FONT_FAMILY + " Regular"
@@ -155,6 +151,27 @@ SHELL = """<!doctype html>
 @media (prefers-color-scheme: dark){:root{--paper:#16171a;color-scheme:dark}}
 html,body{margin:0;height:100%;background:var(--paper)}
 </style></head><body></body></html>
+"""
+
+# Cloudflare Pages answers any address with no file behind it with /404.html and status 404 (JHW #675).
+# It shows no words: one arrow, labelled for screen readers, back to the reader. noindex like every page;
+# no script, so it needs no hash in the content-security policy; sw.js does not precache it.
+NOT_FOUND = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>versforms</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--paper:#e6dfd2;--ink:#2b2a28;color-scheme:light}
+@media (prefers-color-scheme: dark){:root{--paper:#16171a;--ink:#d8d2c6;color-scheme:dark}}
+html,body{margin:0;height:100%;background:var(--paper)}
+body{display:grid;place-items:center}
+a{display:grid;place-items:center;width:64px;height:64px;color:var(--ink);opacity:.55;border-radius:50%}
+a:hover,a:focus-visible{opacity:1}
+svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+</style></head><body>
+<a href="/" aria-label="versforms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+</body></html>
 """
 
 
@@ -882,13 +899,26 @@ def build(out, want, site=SITE, select=None, corrections=None, strip_prov=True, 
         html = web_app.link_tags(html, icons=any(f.startswith("icons/") for f in app))
         (out / "index.html").write_text(add_noindex(html), encoding="utf-8")
         scans = build_scan_tier(out, webp)
-        (out / "_headers").write_text(HEADERS + (SCAN_TIER_HEADERS if scans and scans["mapped"] else ""))
+        import public_headers
+        (out / "404.html").write_text(NOT_FOUND, encoding="utf-8")
+        (out / "_headers").write_text(public_headers.render(html, scan_tier=bool(scans and scans["mapped"]), template=site / "_headers"))
     else:
         scans = None
         # the engine needs at least one page; until poem 1 posts, serve blank paper only
         shutil.rmtree(out / "data")
         (out / "index.html").write_text(SHELL)
-        (out / "_headers").write_text(HEADERS)
+        (out / "404.html").write_text(NOT_FOUND, encoding="utf-8")
+        import public_headers
+        (out / "_headers").write_text(public_headers.render(SHELL, template=site / "_headers"))
+
+    # Third-party notices (#693): written only when release/third-party.json has an entry that requires attribution.
+    import third_party
+    try:
+        notices = third_party.notices_text(third_party.load_registry(ROOT), ROOT)
+    except third_party.Stop as e:
+        sys.exit(f"third-party notices: {e}")
+    if notices is not None:
+        (out / third_party.NOTICES).write_text(notices, encoding="utf-8")
 
     return {"want": want, "pages": [p["id"] for p in pages], "shared": shared, "siblings": siblings,
             "applied": applied, "published": sorted(owner), "chosen": chosen, "fonts": fonts, "font_error": font_error,

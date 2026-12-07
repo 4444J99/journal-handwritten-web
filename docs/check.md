@@ -36,6 +36,7 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 | `crop-tier` | `images-crops.json`, `site/img/p/`, `site/img/crop/` |
 | `size-tier` | `images-sizes.json`, `site/data/j.json`, `site/img/p/`, `site/img/p480/`, `site/img/p800/` |
 | `silent-launches` | `*.py`, `*.js`, `*.mjs`, `*.cjs`, `*.ts` |
+| `third-party` | `release/third-party.json`, `docs/third-party.md`, `tools/third_party.py` |
 | `lint` | `tools/`, `tests/`, `studio/`, `studio-cf/`, `site/*.js`, `site/*.mjs`, `site/*.cjs` |
 | `variorum-coordinates` | `source/canonical.json`, `tools/variorum_ast.py`, `tools/validate_coord.py` |
 | `translations` | `source/canonical.json`, `site/data/j.json`, `source/translations/`, `site/data/translations.json`, `tools/translations.py` |
@@ -52,6 +53,7 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 | `pronunciation` | `source/canonical.json`, `audio_build/pronunciation/`, `tools/pronunciation.py`, `tools/prosody.py` |
 | `committee` | `docs/committee/`, `schemas/operator-profile.v1.schema.json`, `tools/committee.py` |
 | `tools-index` | `tools/`, `docs/` |
+| `test-inventory` | `tools/`, `tests/` |
 | `profile` | `release/profile/`, `README.md`, `source/canonical.json`, `site/data/j.json`, `studio/data/review.json`, `release/public.json`, `release/facsimile/posted.json`, and its `tools/` modules |
 
 ## Lint (`tools/lint.py`, JHW #641)
@@ -77,3 +79,38 @@ either field should explain why in review. Inspect saved output with
 The budget is 54: the chargeable skips counted in the six CI shards, mostly tests that need `scipy` or
 `pronouncing`, which CI does not install. Those two are deliberately not exempted, so that
 non-coverage stays counted; installing them would let the budget be lowered.
+
+## Fresh-clone build (`tools/fresh_build_check.py`, JHW #678)
+
+The public site must build for anyone, not only on the author's machine. `python3 tools/fresh_build_check.py` clones `HEAD` (or `--ref`) into a temporary directory, runs `tools/build_public.py` there twice, and runs it once from the working tree. It then compares the three outputs by file list and sha256 sum and fails (exit 1) on:
+
+- a file only the working-tree build has or whose bytes differ: the build reads an untracked or uncommitted file;
+- a difference between the two clone builds: a timestamp, an ordering or a random value in the output;
+- the absolute path of the clone, the working tree or the temporary directory inside the clone build's output.
+
+Exit 2 means it could not run (not a git repository, clone or build failed). Options: `--root`, `--ref`, `--build SCRIPT` (called as `SCRIPT OUT_DIR`, from the repository root), `--release FILE`, `--keep`. It writes nothing to the repository. It runs as the `fresh-build` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`; `tests/test_fresh_build_check.py` covers it on a small fixture repository.
+
+## Tool and test inventory (`tools/test_inventory.py`, JHW #680)
+
+`python3 tools/test_inventory.py` prints, once, how many scripts in `tools/` have a test and which have none (`--list` shows each tool with its tests, `--json` the same as data). A test covers a tool when a file under `tests/` imports the module or names its path or exact file name (a `tools/` path, or the file name in quotes); a bare word in a comment does not. `tests/test_tool_coverage.py` is the older check that counts any mention and is not counted here.
+
+`check.py` (check `test-inventory`, also `python3 tools/test_inventory.py --check`) fails when a tool has no covering test and no entry in `tools/test-inventory-allow.json` (tool name to reason), when an entry is for a tool that is now covered or no longer exists, and when a reason is empty. The list therefore only shrinks. The remaining entries are scripts that drive a live browser or read private input.
+
+## Public image metadata audit (`tools/image_metadata_audit.py`, JHW #692)
+
+The source scans come from phone photographs, so the images the public site ships must not carry location, device or software data by accident. `python3 tools/image_metadata_audit.py BUILD_DIR` reads every `.jpg`, `.jpeg`, `.webp` and `.png` under a built site (image tiers, `share/*.png`, icons) and fails (exit 1) when one carries:
+
+- JPEG: an APP1 (Exif/XMP), APP2 (ICC), APP13 (IPTC/Photoshop), other APPn or COM segment, anywhere in the stream (header, between scans, before EOI). The marker table is `METADATA_MARKERS` in `tools/facsimile_gate.py`, imported, not copied;
+- WebP: an `EXIF`, `XMP ` or `ICCP` chunk, or the matching VP8X flag;
+- PNG: a `tEXt`, `iTXt`, `zTXt`, `eXIf` or `iCCP` chunk;
+- bytes that are not the format the extension says, or are cut short.
+
+A build with no images also fails, since it would prove nothing. Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` with `tools/build_public.py` into a temporary directory and audits that; it runs as the `image-metadata` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. The deliberate text of the card (location, device and folder names, `docs/decisions.md`) is in the page records and is not touched. `tests/test_image_metadata_audit.py` builds synthetic images with Pillow for each format and segment kind, plus a clean image of each.
+
+## Third-party notices (`tools/third_party.py`, JHW #693)
+
+`check.py --only third-party` reads `release/third-party.json` and fails when an entry lacks a name, version, source, SPDX-shaped licence (or the word `unknown`), kind, attribution flag or paths, or when `docs/third-party.md` is stale (`python3 tools/third_party.py --write`). `python3 tools/third_party.py` goes further: it builds the public site into a temp directory (the release lists `release/third-party-release.json` and `release/public.json`), hashes every shipped file, and fails on a file that is neither first-party nor registered (`undeclared`), matched twice (`ambiguous`), or a registered entry that ships nothing (`stale`). The new test module `tests/test_third_party.py` runs the same audit on the real build and on a fixture site. Licences that are not known are recorded as `unknown` and listed under "Waiting on the author"; the author's own work is not given a licence. `THIRD_PARTY_NOTICES.txt` is copied into the site root by `tools/build_public.py` only when an entry requires attribution.
+
+## Feed and sitemap validation (`tools/feed_validate.py`, JHW #694)
+
+`python3 tools/feed_validate.py BUILD_DIR` checks the built `feed.xml` and `sitemap.xml` against the Atom (RFC 4287, RFC 3339 dates) and sitemaps.org rules, offline, and that every sitemap address opens a built page and no entry names an unreleased piece. `--fixture` builds `tests/fixtures/image-audit-release.json` twice, validates one and compares the ids of both; it is the `feed-validate` suite of `tools/ci_local.py` and its own job in `.github/workflows/suites.yml`. The rules are listed in [feeds.md](feeds.md), "Validation".

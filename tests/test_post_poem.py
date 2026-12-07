@@ -13,6 +13,7 @@ TOOLS = TESTS.parent / "tools"
 sys.path.insert(0, str(TOOLS))
 import build_public  # noqa: E402
 import post_poem  # noqa: E402
+import public_headers  # noqa: E402
 from PIL import Image  # noqa: E402
 
 GIT_ENV = {
@@ -992,10 +993,10 @@ class BuildTests(Base):
         self.assertIn('<meta name="robots" content="noindex">', html)
         vp = html.index("<meta name=viewport")
         self.assertEqual(html.index('<meta name="robots"'), html.index(">", vp) + 1)
-        # noindex for every path; the only other rule allowed is the immutable cache of the
-        # content-hashed WebP scans (tools/scan_tier.py, #29), present when the tier was built
-        self.assertIn((self.work / "build" / "_headers").read_text(),
-                      ("/*\n  X-Robots-Tag: noindex\n", "/*\n  X-Robots-Tag: noindex\n" + build_public.SCAN_TIER_HEADERS))
+        # noindex for every path, beside the security and cache rules of site/_headers (JHW #674)
+        headers = (self.work / "build" / "_headers").read_text()
+        self.assertTrue(headers.startswith("/*\n  X-Robots-Tag: noindex\n"))
+        self.assertIn("Content-Security-Policy:", headers)
         self.assertIn("<title>versforms</title>", html)
         self.assertEqual(re.findall(r"<title>(.*?)</title>", html), ["versforms"])
         self.assertNotIn("WARNING  visible title", self.out)
@@ -1287,9 +1288,10 @@ class BuildPublicCompat(Base):
         res = build_public.build(out, [], site=self.root / "site")
         self.assertEqual((out / "index.html").read_text(), build_public.SHELL)
         self.assertEqual(re.findall(r"<title>(.*?)</title>", build_public.SHELL), ["versforms"])
-        self.assertEqual(sorted(p.name for p in out.iterdir()), ["_headers", "index.html"])  # the blank page carries the noindex header too
-        self.assertEqual((out / "_headers").read_text(), build_public.HEADERS)
-        self.assertIn("X-Robots-Tag: noindex", build_public.HEADERS)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["404.html", "_headers", "index.html"])  # the blank page carries the noindex header too
+        headers = (out / "_headers").read_text()
+        self.assertEqual(headers, public_headers.render(build_public.SHELL))
+        self.assertIn("X-Robots-Tag: noindex", headers)
         self.assertIn('<meta name="robots" content="noindex">', build_public.SHELL)
         self.assertEqual(res["pages"], [])
 
@@ -1299,6 +1301,8 @@ class BuildPublicCompat(Base):
         env = dict(os.environ)
         # run the real script against the synthetic site by copying it next to it
         shutil.copytree(TOOLS, self.root / "tools")
+        shutil.copy2(TOOLS.parent / "release" / "third-party.json", self.root / "release" / "third-party.json")  # build_public reads it (#693)
+        shutil.copy2(TOOLS.parent / "site" / "_headers", self.root / "site" / "_headers")
         r = subprocess.run([sys.executable, str(self.root / "tools" / "build_public.py"), str(out), "--release", str(self.root / "release" / "public.json")],
                            capture_output=True, text=True, env=env)
         # without the font venv the CLI refuses to call the output good (exit 3, see test_build_public_cli_warns...)
@@ -1427,6 +1431,8 @@ class BrandingTests(Base):
     def test_build_public_cli_warns_when_the_font_cannot_be_renamed(self):
         make_private(self.root, extra_public=["p003"])
         shutil.copytree(TOOLS, self.root / "tools")
+        shutil.copy2(TOOLS.parent / "release" / "third-party.json", self.root / "release" / "third-party.json")  # build_public reads it (#693)
+        shutil.copy2(TOOLS.parent / "site" / "_headers", self.root / "site" / "_headers")
         env = dict(os.environ, **NO_VENV)
         r = subprocess.run([sys.executable, str(self.root / "tools" / "build_public.py"), str(self.tmp / "out"), "--release", str(self.root / "release" / "public.json")],
                            capture_output=True, text=True, env=env)

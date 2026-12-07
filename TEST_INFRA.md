@@ -124,6 +124,7 @@ Node 22 with a full-history checkout (the changelog check needs the base commit)
 | `studio-cf-py` | `unittest discover` over `studio-cf/tests/` | `wrangler` is not installed here, see below |
 | `studio-cf-node` | `node --test` over `studio-cf/tests/*.test.mjs` | `npm install -g wrangler`, Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` (`browser-smoke`) |
 | `release-gate` | `tools/release_gate.py` | none |
+| `fresh-build` | `tools/fresh_build_check.py`: the public build from a clean clone equals the working-tree build | none |
 | `phone-viewports` | `tests/reader-phone-viewports.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
 | `speed-budget` | `tests/speed-budget.test.mjs` | Chromium via Playwright, the `playwright` npm package, `CHROME_BIN` |
 

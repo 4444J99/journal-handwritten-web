@@ -658,6 +658,19 @@ def run_size_budget(root: Path) -> int:
     return len(problems)
 
 
+def run_third_party(root: Path) -> int:
+    if not (root / "tools" / "third_party.py").is_file() or not (root / "release" / "third-party.json").is_file():
+        print("third party: tools/third_party.py or its registry absent, skipped")  # a synthetic tree (a test fixture)
+        return 0
+    _ensure_tools_path(root)
+    import third_party  # registry rules and the generated docs/third-party.md (#693); the build audit is tests/test_third_party.py
+    problems = third_party.run_registry_check(root)
+    for p in problems:
+        print(p)
+    print(f"third party: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_lint(root: Path) -> int:
     if not (root / "tools" / "lint.py").is_file():
         print("lint: tools/lint.py absent, skipped")  # a synthetic tree (a test fixture) without the tool
@@ -838,6 +851,35 @@ def run_tools_index(root: Path) -> int:
     return len(tools_problems)
 
 
+def run_html_lint(root: Path) -> int:
+    # HTML validity (#679): structure, unique ids, references and document accessibility metadata.
+    # Minimal fixtures copy check.py alone; skip only where the tool file is absent.
+    problems = []
+    pages = 0
+    if (root / "tools" / "html_lint.py").is_file():
+        _ensure_tools_path(root)
+        import html_lint
+        problems = html_lint.run_check(root)
+        pages = len(html_lint.html_paths(root)) + len(html_lint.generated_pages(root))
+    for problem in problems:
+        print(f"HTML {problem}")
+    print(f"html lint: {pages} page(s), {len(problems)} problem(s)")
+    return len(problems)
+
+
+def run_test_inventory(root: Path) -> int:
+    # every tool in tools/ has a test that imports or runs it, or a reasoned entry in the allow list (#680)
+    problems = []
+    if (root / "tools" / "test_inventory.py").is_file():
+        _ensure_tools_path(root)
+        import test_inventory
+        problems = test_inventory.run_check(root)
+    for p in problems:
+        print(f"TEST-INVENTORY {p}")
+    print(f"test inventory: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_plan_sync(root: Path) -> int:
     # Project-plan section drift (#556): every one-sided section needs a recorded reason.
     # Minimal manifest fixtures copy check.py alone and carry no plan files; skip only
@@ -904,6 +946,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("size-tier", run_size_tier, ("images-sizes.json", "site/data/j.json", "site/img/p/", "site/img/p480/", "site/img/p800/")),
     CheckSpec("silent-launches", run_silent_launches, ("*.py", "*.js", "*.mjs", "*.cjs", "*.ts")),
     CheckSpec("size-budget", run_size_budget, ("*",)),
+    CheckSpec("third-party", run_third_party, ("release/third-party.json", "docs/third-party.md", "tools/third_party.py")),
     CheckSpec("lint", run_lint, ("tools/", "tests/", "studio/", "studio-cf/", "site/*.js", "site/*.mjs", "site/*.cjs")),
     CheckSpec("variorum-coordinates", run_variorum_coordinates, ("source/canonical.json", "tools/variorum_ast.py", "tools/validate_coord.py")),
     CheckSpec("translations", run_translations, ("source/canonical.json", "site/data/j.json", "source/translations/", "site/data/translations.json", "tools/translations.py")),
@@ -950,6 +993,8 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
+    CheckSpec("html", run_html_lint, ("site/", "studio/index.html", "tools/html_lint.py", "tools/build_public.py")),
+    CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
     CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),
     CheckSpec(

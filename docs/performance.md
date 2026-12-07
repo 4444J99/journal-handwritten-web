@@ -117,6 +117,20 @@ exception or had a failed request.
    in a fallback face; the font simply starts downloading about 90 ms
    earlier.
 
+## Service-worker updates
+
+The rule: every release that changes a cached file bumps `CACHE_VERSION` in `site/sw.js`.
+The new worker installs into a cache of the new name beside the old one, calls `skipWaiting()`,
+and on `activate` deletes every cache whose name is not the current version, then `clients.claim()`.
+The page shows no prompt, banner or text about an update; the visitor's next navigation simply uses
+the new files, online (network-first) and offline (from the new cache).
+
+Checks: `tests/test_sw_cache.mjs` (the bump, the install beside the old cache, the deletion on activate,
+no update text) and `tests/sw-update.test.mjs`, which runs `tools/verify_sw_update.mjs` in Chromium:
+install release A, serve release B (new cache name, changed module), confirm only B's cache remains
+and the changed module runs on the next navigation, online and offline. A mutation test confirms the
+check fails when activate keeps the old cache.
+
 ## What was not changed, and why
 
 - **The constellation** is bound by its two line atlases (`img/a/k0.jpg`,
