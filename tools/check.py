@@ -880,6 +880,23 @@ def run_test_inventory(root: Path) -> int:
     return len(problems)
 
 
+def run_origin_audit_allow(root: Path) -> int:
+    # The origin audit's allow list (#698): well-formed, every entry reasoned, never above its recorded ceiling.
+    problems = []
+    if (root / "tools" / "origin_audit.py").is_file():
+        _ensure_tools_path(root)
+        import origin_audit
+        try:
+            entries, ceiling = origin_audit.load_allow(root / "tools" / "origin-audit-allow.json")
+            problems = origin_audit.allow_problems(entries, ceiling)
+        except origin_audit.AuditError as exc:
+            problems = [str(exc)]
+    for p in problems:
+        print(f"ORIGIN-AUDIT {p}")
+    print(f"origin audit allow list: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_plan_sync(root: Path) -> int:
     # Project-plan section drift (#556): every one-sided section needs a recorded reason.
     # Minimal manifest fixtures copy check.py alone and carry no plan files; skip only
@@ -995,6 +1012,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
     CheckSpec("html", run_html_lint, ("site/", "studio/index.html", "tools/html_lint.py", "tools/build_public.py")),
     CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
+    CheckSpec("origin-audit-allow", run_origin_audit_allow, ("tools/origin_audit.py", "tools/origin-audit-allow.json")),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
     CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),
     CheckSpec(
