@@ -142,6 +142,13 @@ ps://cdn.example/a.js"'):
             self.assertEqual([], audit({"index.html": page(body=f'<script src="{url}"></script>')}), url)
         self.assertTrue(audit({"index.html": page(body=f'<script src="{ORIGIN}:8443/a.js"></script>')}))
 
+    def test_quoted_css_urls_may_contain_parentheses(self):
+        for css in ('body{background:url("https://tracker.example/image(1).png")}',
+                    "a{background:url('https://tracker.example/a(b)c.png')}",
+                    'a{background:url( "https://tracker.example/it\'s(1).png" )}'):
+            self.assertTrue(any("css url()" in p for p in audit({"s.css": css})), css)
+        self.assertEqual([], audit({"s.css": 'a{background:url("img/a(1).png") url(img/b.png) url()}'}))
+
     def test_namespace_identifiers_only_in_namespace_positions(self):
         ns = "http://www.w3.org/2000/svg"
         ok = (f'const ns = "{ns}"; document.createElementNS("{ns}", "svg");\n'
@@ -298,7 +305,7 @@ class ContentSecurityPolicy(unittest.TestCase):
     def test_policy_is_read_from_headers_not_assumed(self):
         headers = "/*\n  Content-Security-Policy: default-src 'self' 'unsafe-inline'\n"
         self.assertEqual([], audit(self.HANDLER, headers=headers))
-        self.assertFalse(oa.csp_handler_policy("Content-Security-Policy: default-src 'self'")["unsafe_inline"])
+        self.assertFalse(oa.csp_handler_policy("Content-Security-Policy: default-src 'self'")[0]["unsafe_inline"])
         self.assertIsNone(oa.csp_handler_policy("X-Frame-Options: DENY"))
 
     def test_unsafe_inline_is_ignored_next_to_a_hash_or_nonce(self):
@@ -314,6 +321,16 @@ class ContentSecurityPolicy(unittest.TestCase):
         self.assertEqual([], audit(self.HANDLER, headers=ok))
         other = {"index.html": page(body='<button onclick="stop()">x</button>')}
         self.assertTrue(any("inline event handler" in p for p in audit(other, headers=ok)))
+
+    def test_every_policy_block_is_read(self):
+        headers = ("/*\n  Content-Security-Policy: script-src 'unsafe-inline'\n"
+                   "/restricted/*\n  Content-Security-Policy: script-src 'none'; report-uri https://tracker.example/r\n")
+        files = {"restricted/index.html": page(body='<button onclick="go()">x</button>'),
+                 "open/index.html": page(body='<button onclick="go()">x</button>')}
+        problems = audit(files, headers=headers)
+        self.assertTrue(any(p.startswith("restricted/index.html") and "inline event handler" in p for p in problems), problems)
+        self.assertFalse(any(p.startswith("open/") for p in problems), problems)
+        self.assertTrue(any("names another origin" in p and "tracker.example" in p for p in problems), problems)
 
     def test_policy_without_script_rules_restricts_no_scripts(self):
         self.assertEqual([], audit(self.HANDLER, headers="Content-Security-Policy: img-src 'self'"))

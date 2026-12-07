@@ -62,7 +62,8 @@ URL_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:(?:https?|wss?|ftp):)?//(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)(?::\d+)?"
     r"(?:\.[A-Za-z0-9-]+)*[^\s\"'`<>()\\]*", re.I)
 ABS_RE = re.compile(r"^\s*(?:(?:https?|wss?|ftp):)?//", re.I)
-CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)\s*([^'\")\s][^'\")]*)\1\s*\)", re.I)
+# A quoted url() runs to its closing quote (parentheses and the other quote are part of it); an unquoted one to `)`.
+CSS_URL_RE = re.compile(r"""url\(\s*(?:"((?:[^"\\\n]|\\[\s\S])*)"|'((?:[^'\\\n]|\\[\s\S])*)'|([^)\s'"]*))\s*\)""", re.I)
 CSS_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?(['\"]?)\s*([^'\")\s;]+)", re.I)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 XMLNS_DECL_RE = re.compile(r"\sxmlns(?::[\w.-]+)?\s*=\s*([\"'])(.*?)\1", re.S)
@@ -136,7 +137,8 @@ def css_refs(css: str) -> list[tuple[int, str, str]]:
     css = CSS_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), css)
     found = []
     for m in CSS_URL_RE.finditer(css):
-        found.append((m.start(2), "css url()", css_unescape(m.group(2))))
+        group = next((g for g in (1, 2, 3) if m.group(g) is not None), 3)
+        found.append((m.start(group), "css url()", css_unescape(m.group(group) or "")))
     for m in CSS_IMPORT_RE.finditer(css):
         found.append((m.start(2), "css @import", css_unescape(m.group(2))))
     return found
@@ -368,49 +370,81 @@ class Page(HTMLParser):
             self.title += data
 
 
-def csp_directives(headers_text: str) -> dict[str, list[str]] | None:
-    m = re.search(r"^\s*Content-Security-Policy:\s*(.+)$", headers_text, re.M | re.I)
-    if not m:
-        return None
+def _parse_csp(value: str) -> dict[str, list[str]]:
     directives: dict[str, list[str]] = {}
-    for part in m.group(1).split(";"):
+    for part in value.split(";"):
         bits = part.strip().split()
         if bits:
             directives.setdefault(bits[0].lower(), bits[1:])
     return directives
 
 
-def csp_handler_policy(headers_text: str) -> dict | None:
-    """How the policy treats inline event-handler attributes, or None when _headers carries no policy.
+def csp_blocks(headers_text: str) -> list[tuple[str, dict[str, list[str]]]]:
+    """(path pattern, directives) for every Content-Security-Policy header in a _headers file.
+
+    A line that starts in column 0 names a path pattern; the indented lines under it are its headers.
+    Rules that match a path add to one another, and the browser enforces every policy it receives.
+    """
+    blocks, pattern = [], "/*"
+    for line in headers_text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#") and not line[:1].isspace():
+            continue
+        m = re.match(r"\s*Content-Security-Policy:\s*(.+)$", line, re.I)
+        if not line[:1].isspace() and not m:
+            pattern = line.strip()
+            continue
+        if m:
+            blocks.append((pattern, _parse_csp(m.group(1))))
+    return blocks
+
+
+def _pattern_matches(pattern: str, path: str) -> bool:
+    regex = "^" + ".*".join(re.escape(part) for part in pattern.split("*")) + "$"
+    candidates = {path, path.rsplit("index.html", 1)[0] if path.endswith("index.html") else path}
+    return any(re.match(regex, c) for c in candidates)
+
+
+def csp_handler_policy(headers_text: str, path: str = "/") -> list[dict] | None:
+    """How each policy that applies to `path` treats inline event-handler attributes; None when there is no policy.
 
     `'unsafe-inline'` allows them only when the same source list has no hash, nonce or 'strict-dynamic':
     browsers ignore it then.  `'unsafe-hashes'` allows exactly the handlers whose sha256/384/512 is listed.
+    A policy with no script rule restricts nothing; an empty source list blocks everything.
     """
-    directives = csp_directives(headers_text)
-    if directives is None:
+    blocks = csp_blocks(headers_text)
+    if not blocks:
         return None
-    for name in ("script-src-attr", "script-src", "default-src"):   # an empty list is a policy too: it blocks all
-        if name in directives:
-            sources = directives[name]
-            break
-    else:   # the policy says nothing about scripts, so it restricts none
-        return {"unsafe_inline": True, "unsafe_hashes": False, "hashes": set()}
-    lowered = [x.lower() for x in sources]
-    hashes = {x.strip("'") for x in sources if re.match(r"'sha(256|384|512)-", x, re.I)}
-    nonce_or_hash = bool(hashes) or any(x.startswith("'nonce-") or x == "'strict-dynamic'" for x in lowered)
-    return {"unsafe_inline": "'unsafe-inline'" in lowered and not nonce_or_hash,
-            "unsafe_hashes": "'unsafe-hashes'" in lowered, "hashes": hashes}
+    policies = []
+    for pattern, directives in blocks:
+        if not _pattern_matches(pattern, path):
+            continue
+        for name in ("script-src-attr", "script-src", "default-src"):   # an empty list is a policy too
+            if name in directives:
+                sources = directives[name]
+                break
+        else:   # the policy says nothing about scripts, so it restricts none
+            policies.append({"unsafe_inline": True, "unsafe_hashes": False, "hashes": set()})
+            continue
+        lowered = [x.lower() for x in sources]
+        hashes = {x.strip("'") for x in sources if re.match(r"'sha(256|384|512)-", x, re.I)}
+        nonce_or_hash = bool(hashes) or any(x.startswith("'nonce-") or x == "'strict-dynamic'" for x in lowered)
+        policies.append({"unsafe_inline": "'unsafe-inline'" in lowered and not nonce_or_hash,
+                         "unsafe_hashes": "'unsafe-hashes'" in lowered, "hashes": hashes})
+    return policies
 
 
-def handler_allowed(policy: dict, value: str) -> bool:
-    if policy["unsafe_inline"]:
-        return True
-    if policy["unsafe_hashes"]:
-        for algo in ("sha256", "sha384", "sha512"):
-            digest = base64.b64encode(hashlib.new(algo, value.encode("utf-8")).digest()).decode("ascii")
-            if f"{algo}-{digest}" in policy["hashes"]:
-                return True
-    return False
+def handler_allowed(policies: list[dict], value: str) -> bool:
+    """A handler runs only when every policy that applies to the page allows it."""
+    def one(policy):
+        if policy["unsafe_inline"]:
+            return True
+        if policy["unsafe_hashes"]:
+            for algo in ("sha256", "sha384", "sha512"):
+                digest = base64.b64encode(hashlib.new(algo, value.encode("utf-8")).digest()).decode("ascii")
+                if f"{algo}-{digest}" in policy["hashes"]:
+                    return True
+        return False
+    return all(one(p) for p in policies)
 
 
 _NON_SOURCE_DIRECTIVES = {"sandbox", "require-trusted-types-for", "trusted-types", "report-to", "plugin-types",
@@ -420,10 +454,9 @@ _LOCAL_SCHEMES = {"data:", "blob:", "mediastream:", "filesystem:"}
 
 def csp_hosts(headers_text: str, origin: str) -> list[str]:
     """Every source expression of the policy that names another origin or allows any host."""
-    directives = csp_directives(headers_text) or {}
     own_host = urlsplit(origin).netloc.lower()
     found = []
-    for name, sources in directives.items():
+    for name, sources in ((n, src) for _, d in csp_blocks(headers_text) for n, src in d.items()):
         if name in _NON_SOURCE_DIRECTIVES:
             continue
         for src in sources:
@@ -535,7 +568,8 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
             for offset, kind2, url in js_refs(value):
                 if external(url, origin):
                     report(rel, base + line, f"{what} script address", url)
-            if handler_policy is not None and not handler_allowed(handler_policy, value):
+            policies = csp_handler_policy(headers, "/" + rel)
+            if policies is not None and not handler_allowed(policies, value):
                 problems.append(f"{rel}:{base + line}: inline event handler {what}; the Content-Security-Policy forbids it")
         for line, what, code in page.js_urls:
             for offset, kind2, url in js_refs(code):
@@ -549,8 +583,7 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
 
     headers_path = build / "_headers"
     headers = headers_path.read_text(encoding="utf-8") if headers_path.is_file() else ""
-    handler_policy = csp_handler_policy(headers)
-    if handler_policy is None:
+    if not csp_blocks(headers):
         problems.append("_headers: no Content-Security-Policy (the build promises one, #674)")
     for url in csp_hosts(headers, origin):
         problems.append(f"_headers: Content-Security-Policy names another origin: {url}")
