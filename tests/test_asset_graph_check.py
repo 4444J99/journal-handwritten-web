@@ -243,6 +243,25 @@ class BaseAndComments(Site):
         self.assertEqual([], self.audit(site_root=self.src).dangling)
 
 
+class LateFindings(Site):
+    def test_protocol_relative_same_origin_url_is_checked(self):
+        self.edit("index.html", 'src="img/one.png"', 'src="//site.example/img/nine.png"')
+        self.assertTrue(any("/img/nine.png (html reference)" in d for d in self.audit().dangling))
+
+    def test_precache_constant_entries_keep_the_list_strictness(self):
+        self.put("data/core.json", "{}", root=self.src)
+        self.edit("sw.js", "const PRECACHE = [", "const CORE = 'data/core.json';\nconst PRECACHE = [\n  CORE,")
+        self.assertEqual(["sw.js: data/core.json (precache reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
+
+    def test_allowance_for_pages_that_link_to_each_other_is_still_needed(self):
+        self.put("share/a/index.html", '<!doctype html><title>a</title><a href="../b/">b</a>')
+        self.put("share/b/index.html", '<!doctype html><title>b</title><a href="../a/">a</a>')
+        allow = {**ALLOW, "share/*/index.html": "short links"}
+        res = self.audit(allow)
+        self.assertEqual([], res.orphans)
+        self.assertEqual([], ag.stale_allow(allow, res.allow_used))
+
+
 class Division(Site):
     def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')

@@ -76,7 +76,9 @@ class Ref:
 def clean(value):
     """The path part of a reference, or None when it is not a local file address."""
     value = (value or "").strip()
-    if not value or value.startswith("#") or value.startswith("//"):
+    if value.startswith("//"):
+        value = "https:" + value  # protocol-relative: same-origin filtering decides whether it is ours
+    if not value or value.startswith("#"):
         return None
     if SCHEMES.match(value) and not value.lower().startswith(("http://", "https://")):
         return None  # data:, mailto:, javascript:, blob: ...
@@ -363,6 +365,11 @@ def precache_refs(src, text):
             v = clean("".join(p or "" for p in parts))
             if v:
                 out.append(Ref(src, v, "precache", soft=soft))
+        for ident in re.findall(r"(?:^|[\[,])\s*([A-Za-z_$][\w$]*)\s*(?=,|$)", m.group(1)):
+            c = re.search(r"\b(?:const|let|var)\s+" + re.escape(ident) + r"\s*=\s*(['\"])([^'\"\n]+)\1", text)
+            v = clean(c.group(2)) if c else None
+            if v:
+                out.append(Ref(src, v, "precache", soft=soft))
     return out
 
 
@@ -516,24 +523,25 @@ def audit(build, base=feeds.BASE_URL, allow=None, site_root=None, ignore_danglin
                 continue  # no source site to compare with: a JavaScript literal alone is not proof
             res.dangling.append(f"{ref.src}: {ref.target} ({ref.kind} reference) opens no file in the build")
     # reachability: from the site's entry page and the allow-listed files (reached by the host or an address),
-    # so assets that only reference one another, or only a file nothing loads, are orphans
-    roots = set()
-    incoming = {h for hits in edges.values() for h in hits}
-    for rel in files:
-        matched = [p for p in allow if fnmatch.fnmatchcase(rel, p)]
-        if matched:
-            roots.add(rel)
-            if rel not in incoming:
-                res.allow_used.update(matched)
-    if "index.html" in fileset:
-        roots.add("index.html")
-    reached, todo = set(roots), list(roots)
-    while todo:
-        for nxt in edges.get(todo.pop(), ()):
-            if nxt not in reached:
-                reached.add(nxt)
-                todo.append(nxt)
-    res.orphans = [rel for rel in files if rel not in reached]
+    # so assets that only reference each other, or only a file nothing loads, are orphans
+    def reach(patterns):
+        roots = {rel for rel in files if any(fnmatch.fnmatchcase(rel, p) for p in patterns)}
+        if "index.html" in fileset:
+            roots.add("index.html")
+        seen, todo = set(roots), list(roots)
+        while todo:
+            for nxt in edges.get(todo.pop(), ()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    todo.append(nxt)
+        return seen
+
+    everything = reach(list(allow))
+    # an entry is needed when the files reached without it are fewer than with it
+    for p in allow:
+        if any(fnmatch.fnmatchcase(rel, p) for rel in files) and reach([q for q in allow if q != p]) != everything:
+            res.allow_used.add(p)
+    res.orphans = [rel for rel in files if rel not in everything]
     return res
 
 
