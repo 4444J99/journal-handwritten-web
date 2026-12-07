@@ -18,11 +18,12 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-07 | [Chat record: test-inventory](2026-12-07-test-inventory.md) | Done; pull request open for review. |
-| 2026-12-07 | [Chat record: fresh-build-check](2026-12-07-fresh-build-check.md) | Done; pull request open for review. |
 | 2026-12-07 | [Chat record: sw-update-676](2026-12-07-sw-update-676.md) | Work in progress. |
 | 2026-12-07 | [Chat record: not-found-page-675](2026-12-07-not-found-page-675.md) | Issue #675 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-07 | [Chat record: public-site-headers](2026-12-07-public-site-headers.md) | Issue #674 done on a branch; pull request awaiting cross-vendor review. |
+| 2026-12-07 | [Chat record: html-validity](2026-12-07-html-validity.md) | Work in progress. |
+| 2026-12-07 | [Chat record: test-inventory](2026-12-07-test-inventory.md) | Done; pull request open for review. |
+| 2026-12-07 | [Chat record: fresh-build-check](2026-12-07-fresh-build-check.md) | Done; pull request open for review. |
 | 2026-12-06 | [Chat record: reader-data-failure](2026-12-06-reader-data-failure.md) | Issue #677 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-06 | [Chat record: offline-verifier-673b](2026-12-06-offline-verifier-673b.md) | Work in progress. |
 | 2026-12-06 | [Chat record: main-red-673](2026-12-06-main-red-673.md) | Work in progress. |
