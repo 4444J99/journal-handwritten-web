@@ -21,6 +21,7 @@ Conventions
 | 2026-12-07 | [Chat record: sw-update-676](2026-12-07-sw-update-676.md) | Work in progress. |
 | 2026-12-07 | [Chat record: not-found-page-675](2026-12-07-not-found-page-675.md) | Issue #675 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-07 | [Chat record: public-site-headers](2026-12-07-public-site-headers.md) | Issue #674 done on a branch; pull request awaiting cross-vendor review. |
+| 2026-12-06 | [Chat record: reader-data-failure](2026-12-06-reader-data-failure.md) | Issue #677 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-06 | [Chat record: offline-verifier-673b](2026-12-06-offline-verifier-673b.md) | Work in progress. |
 | 2026-12-06 | [Chat record: main-red-673](2026-12-06-main-red-673.md) | Work in progress. |
 | 2026-12-06 | [Review gate as a commit status](2026-12-06-review-gate-status.md) | Issue #622: `review_gate.py --status-json` and `review-gate.yml` set a `cross-vendor-review` commit status (success, pending, failure) on each pull request head. |
