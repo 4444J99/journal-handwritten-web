@@ -164,7 +164,7 @@ test('the reader wires forwarding into boot and hashchange', async () => {
   const source = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
   assert.match(source, /addEventListener\("hashchange", \(\) => \{ forwardHash\(\); applyHash\(readHash\(\), true\); \}\);/);
   assert.match(source, /loadTranslations\(\), loadRedirects\(\),/);
-  assert.match(source, /forwardHash\(\);\n  const h = readHash\(\);/);
+  assert.match(source, /forwardHash\(\);\n\s*const h = readHash\(\);/);
 });
 
 test('every committed redirect leads somewhere the registry knows', () => {
