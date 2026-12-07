@@ -82,7 +82,20 @@ def site_origin(base_url: str | None = None) -> str:
     parts = urlsplit(base_url)
     if not parts.scheme or not parts.netloc:
         raise AuditError(f"base URL has no scheme and host: {base_url!r}")
-    return f"{parts.scheme}://{parts.netloc}".lower()
+    return _origin_of(base_url)
+
+
+def _origin_of(url: str) -> str:
+    """scheme://host[:port] with the scheme's default port dropped, as a browser compares origins."""
+    parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    try:
+        host, port = (parts.hostname or "").lower(), parts.port
+    except ValueError:
+        return url.lower()
+    if port is not None and port != {"http": 80, "https": 443, "ws": 80, "wss": 443, "ftp": 21}.get(scheme):
+        host = f"{host}:{port}"
+    return f"{scheme}://{host}"
 
 
 def external(url: str, origin: str) -> bool:
@@ -95,10 +108,7 @@ def external(url: str, origin: str) -> bool:
         return False
     if url.startswith("//"):
         url = urlsplit(origin).scheme + ":" + url
-    parts = urlsplit(url)
-    if not parts.netloc:
-        return False
-    return f"{parts.scheme}://{parts.netloc}".lower() != origin
+    return _origin_of(url) != origin
 
 
 def line_of(text: str, index: int) -> int:
@@ -107,14 +117,26 @@ def line_of(text: str, index: int) -> int:
 
 # ------------------------------------------------------------------------------------------- CSS
 
+_CSS_ESCAPE_RE = re.compile(r"\\(?:([0-9A-Fa-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\s\S]))")
+
+
+def css_unescape(text: str) -> str:
+    def one(m):
+        if m.group(1):
+            code = int(m.group(1), 16)
+            return chr(code) if 0 < code <= 0x10FFFF else "\ufffd"
+        return "" if m.group(2) in ("\n", "\r\n", "\r", "\f") else m.group(2)
+    return _CSS_ESCAPE_RE.sub(one, text)
+
+
 def css_refs(css: str) -> list[tuple[int, str, str]]:
     """(offset, kind, url) for every url() and @import in css, comments blanked first."""
     css = CSS_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), css)
     found = []
     for m in CSS_URL_RE.finditer(css):
-        found.append((m.start(2), "css url()", m.group(2)))
+        found.append((m.start(2), "css url()", css_unescape(m.group(2))))
     for m in CSS_IMPORT_RE.finditer(css):
-        found.append((m.start(2), "css @import", m.group(2)))
+        found.append((m.start(2), "css @import", css_unescape(m.group(2))))
     return found
 
 
@@ -133,6 +155,7 @@ def js_strings(src: str) -> list[tuple[int, str]]:
     """
     out, i, n = [], 0, len(src)
     prev = ""      # last significant character
+    prev2 = ""     # the one before it (`n++ / 2` divides; `= /x/` starts a regex)
     word = ""      # last identifier-ish token (to tell `return /x/` from `a / b`)
     while i < n:
         c = src[i]
@@ -166,9 +189,9 @@ def js_strings(src: str) -> list[tuple[int, str]]:
                     break
                 j += 1
             out.append((i + 1, src[i + 1:j]))
-            i, prev, word = j + 1, c, ""
+            i, prev, prev2, word = j + 1, c, prev, ""
             continue
-        if c == "/" and (prev in _REGEX_PREV or word in _REGEX_WORDS):
+        if c == "/" and ((prev in _REGEX_PREV and not (prev and prev in "+-" and prev2 == prev)) or word in _REGEX_WORDS):
             j, in_class = i + 1, False
             while j < n and src[j] != "\n":
                 d = src[j]
@@ -182,15 +205,15 @@ def js_strings(src: str) -> list[tuple[int, str]]:
                 elif d == "/" and not in_class:
                     break
                 j += 1
-            i, prev, word = j + 1, "x", ""
+            i, prev, prev2, word = j + 1, "x", prev, ""
             continue
         if c.isalnum() or c in "_$":
             j = i
             while j < n and (src[j].isalnum() or src[j] in "_$"):
                 j += 1
-            word, prev, i = src[i:j], "x", j
+            word, prev, prev2, i = src[i:j], "x", prev, j
             continue
-        prev, word = c, ""
+        prev, prev2, word = c, prev, ""
         i += 1
     return out
 
@@ -234,6 +257,7 @@ class Page(HTMLParser):
         self.handlers: list[tuple[int, str, str]] = []   # (line, description, attribute value)
         self.inline_css: list[tuple[int, str]] = []
         self.inline_js: list[tuple[int, str]] = []
+        self.inline_json: list[tuple[int, str]] = []     # import maps and speculation rules
         self.head_children: list[str] = []
         self.in_head = False
         self.head_first: tuple[str, dict] | None = None
@@ -301,6 +325,8 @@ class Page(HTMLParser):
                 self.inline_css.append((line, body))
             elif a.get("type", "").lower() in JS_EXECUTABLE:
                 self.inline_js.append((line, body))
+            elif a.get("type", "").lower() in ("importmap", "speculationrules"):
+                self.inline_json.append((line, body))
             self._raw = None
 
     def handle_data(self, data):
@@ -331,7 +357,11 @@ def csp_handler_policy(headers_text: str) -> dict | None:
     directives = csp_directives(headers_text)
     if directives is None:
         return None
-    sources = directives.get("script-src-attr") or directives.get("script-src") or directives.get("default-src") or []
+    sources = []
+    for name in ("script-src-attr", "script-src", "default-src"):   # an empty list is a policy too: it blocks all
+        if name in directives:
+            sources = directives[name]
+            break
     lowered = [x.lower() for x in sources]
     hashes = {x.strip("'") for x in sources if re.match(r"'sha(256|384|512)-", x, re.I)}
     nonce_or_hash = bool(hashes) or any(x.startswith("'nonce-") or x == "'strict-dynamic'" for x in lowered)
@@ -507,6 +537,19 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
                 for offset, what, url in js_refs(js):
                     if external(url, origin):
                         report(rel, line + js.count("\n", 0, offset), what, url)
+            for line, body in page.inline_json:
+                try:
+                    strings = _json_strings(json.loads(body))
+                except ValueError as exc:
+                    problems.append(f"{rel}:{line}: import map or speculation rules are not valid JSON: {exc}")
+                    continue
+                for string in strings:
+                    if external(string, origin):
+                        report(rel, line, "import map or speculation rules", string)
+            for line, what, value in page.handlers:   # whatever the policy permits, a handler is still script
+                for offset, kind2, url in js_refs(value):
+                    if external(url, origin):
+                        report(rel, line, f"{what} script address", url)
             for problem in basics(page):
                 problems.append(f"{rel}: {problem}")
             if handler_policy is not None:

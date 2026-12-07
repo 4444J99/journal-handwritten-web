@@ -111,6 +111,37 @@ ps://cdn.example/a.js"'):
                 html = {"index.html": page(body=f"<script>\nfetch({literal})\n</script>")}
                 self.assertTrue(any("reaches another origin" in p for p in audit(html)))
 
+    def test_postfix_operator_then_division_is_not_a_regex(self):
+        for code in ('let n = 1; const r = n++ / 2; fetch("https://cdn.example/a.js");\n',
+                     'let n = 4; const q = n-- / 2; fetch("https://cdn.example/a.js");\n'):
+            self.assertTrue(any("a.js:1" in p for p in audit({"a.js": code})), code)
+        self.assertEqual([], audit({"a.js": 'const r = /"https:\\/\\/x.example/; const s = 1;\n/* "a" */\n'}))
+
+    def test_css_escapes_are_decoded(self):
+        for css in ('body{background:url("https\\3a //tracker.example/p")}', "a{background:url(https\\:\\/\\/t.example/p)}",
+                    '@import "\\68ttps://fonts.example/a.css";'):
+            self.assertTrue(any("reaches another origin" in p for p in audit({"s.css": css})), css)
+
+    def test_import_map_and_speculation_rules(self):
+        for kind, body in (("importmap", '{"imports":{"lib":"https://cdn.example/lib.js"}}'),
+                           ("importmap", '{"scopes":{"/a/":{"lib":"//cdn.example/lib.js"}}}'),
+                           ("speculationrules", '{"prefetch":[{"urls":["https://other.example/"]}]}')):
+            html = {"index.html": page(body=f'<script type="{kind}">{body}</script><script type="module">import "lib";</script>')}
+            self.assertTrue(any("import map or speculation rules reaches another origin" in p for p in audit(html)), body)
+        ok = {"index.html": page(body='<script type="importmap">{"imports":{"lib":"/lib.js"}}</script>')}
+        self.assertEqual([], audit(ok))
+
+    def test_handler_bodies_are_scanned_even_when_permitted(self):
+        html = {"index.html": page(body="<button onclick=\"fetch('https://tracker.example/p')\">go</button>")}
+        allowed = HEADERS.replace("script-src 'self' 'sha256-abc'", "script-src 'self' 'unsafe-inline'")
+        for headers in (HEADERS, allowed):
+            self.assertTrue(any("script address reaches another origin" in p for p in audit(html, headers=headers)))
+
+    def test_default_ports_are_the_same_origin(self):
+        for url in (ORIGIN + ":443/a.js", "HTTPS://SITE.EXAMPLE/a.js", "//site.example:443/a.js"):
+            self.assertEqual([], audit({"index.html": page(body=f'<script src="{url}"></script>')}), url)
+        self.assertTrue(audit({"index.html": page(body=f'<script src="{ORIGIN}:8443/a.js"></script>')}))
+
     def test_ping_lists_every_destination(self):
         for ping in ("/local https://tracker.example/p", f"{ORIGIN}/local https://tracker.example/p"):
             html = {"index.html": page(body=f'<a href="/" ping="{ping}">home</a>')}
@@ -244,6 +275,11 @@ class ContentSecurityPolicy(unittest.TestCase):
         self.assertEqual([], audit(self.HANDLER, headers=ok))
         other = {"index.html": page(body='<button onclick="stop()">x</button>')}
         self.assertTrue(any("inline event handler" in p for p in audit(other, headers=ok)))
+
+    def test_empty_source_list_blocks_handlers(self):
+        headers = "Content-Security-Policy: script-src 'unsafe-inline'; script-src-attr"
+        problems = audit(self.HANDLER, headers=headers)
+        self.assertTrue(any("inline event handler" in p for p in problems), problems)
 
     def test_script_hash_containing_slashes_is_not_a_host(self):
         import public_headers
