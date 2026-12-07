@@ -1288,7 +1288,7 @@ class BuildPublicCompat(Base):
         res = build_public.build(out, [], site=self.root / "site")
         self.assertEqual((out / "index.html").read_text(), build_public.SHELL)
         self.assertEqual(re.findall(r"<title>(.*?)</title>", build_public.SHELL), ["versforms"])
-        self.assertEqual(sorted(p.name for p in out.iterdir()), ["_headers", "index.html"])  # the blank page carries the noindex header too
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["404.html", "_headers", "index.html"])  # the blank page carries the noindex header too
         headers = (out / "_headers").read_text()
         self.assertEqual(headers, public_headers.render(build_public.SHELL))
         self.assertIn("X-Robots-Tag: noindex", headers)

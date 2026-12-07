@@ -90,6 +90,7 @@
  "test_pronunciation": 1,
  "test_prosody": 1,
  "test_public_audit": 1,
+ "test_not_found_page": 1,
  "test_public_audit_issue": 1,
  "test_public_audit_workflow": 1,
  "test_public_guard": 6,
