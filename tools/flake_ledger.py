@@ -139,7 +139,7 @@ def gh_run_pages(endpoint, limit):
     """Fetch workflow runs page by page and stop as soon as ``limit`` runs are in hand."""
     runs, page = [], 1
     while len(runs) < limit:
-        per_page = min(100, limit - len(runs))
+        per_page = 100  # constant: a smaller final page would shift the next page's offset
         out = subprocess.check_output(
             ["gh", "api", f"{endpoint}&per_page={per_page}&page={page}"], text=True)
         batch = flatten_pages(json.loads(out))

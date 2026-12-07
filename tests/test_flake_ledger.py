@@ -69,7 +69,7 @@ class FlakeLedgerTests(unittest.TestCase):
         def fake(cmd, text):
             calls.append(cmd[-1])
             n = int(cmd[-1].rsplit("per_page=", 1)[1].split("&")[0])
-            return json.dumps({"workflow_runs": [{"id": i} for i in range(n)]})
+            return json.dumps({"workflow_runs": [{"id": i} for i in range(n)]})  # a full page of n
 
         original = flake_ledger.subprocess.check_output
         flake_ledger.subprocess.check_output = fake
@@ -79,7 +79,8 @@ class FlakeLedgerTests(unittest.TestCase):
             flake_ledger.subprocess.check_output = original
         self.assertEqual(150, len(runs))
         self.assertEqual(2, len(calls))
-        self.assertIn("per_page=50&page=2", calls[1])
+        self.assertIn("per_page=100&page=1", calls[0])
+        self.assertIn("per_page=100&page=2", calls[1])
 
     def test_jobs_request_includes_all_attempts_and_workflow_serialises(self):
         self.assertIn("filter=all", (ROOT / "tools/flake_ledger.py").read_text())
