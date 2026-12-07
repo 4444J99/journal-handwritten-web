@@ -1120,12 +1120,13 @@ class LivePieceDropGuardTests(Base):
         git(clone, "push", "-q", "origin", "main")
         return clone
 
-    def test_live_piece_missing_from_new_build_exits_two_and_names_it(self):
+    def test_live_piece_missing_from_new_build_exits_three_and_names_it(self):
         self.prepare()
         clone = self.live_clone(["p003"])
         with mock.patch.dict(os.environ, NO_VENV):
-            self.assertEqual(self.go("p001", "--accept-embedded-font", public=clone), 2, self.out)
+            self.assertEqual(self.go("p001", "--accept-embedded-font", public=clone), 3, self.out)
         self.assertIn("live piece(s) missing from the new build: p003", self.out)
+        self.assertIn("--force does not override this", self.out)
 
     def test_explicit_and_already_recorded_withdrawals_allow_the_drop(self):
         self.prepare()
@@ -1172,7 +1173,7 @@ class LivePieceDropGuardTests(Base):
         # A later omission of the restored live piece must not ride the old withdrawal.
         release["pieces"] = [p for p in release["pieces"] if p != "p003"]
         (self.root / "release" / "public.json").write_text(json.dumps(release, indent=2) + "\n")
-        self.assertEqual(self.go("p001", public=clone), 2, self.out)
+        self.assertEqual(self.go("p001", public=clone), 3, self.out)
         self.assertIn("live piece(s) missing from the new build: p003", self.out)
 
     def test_build_public_against_reports_drop_without_failure(self):

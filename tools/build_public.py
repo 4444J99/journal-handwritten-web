@@ -2,6 +2,7 @@
 """Build the public site from the private one, carrying only released pieces.
 
     python3 tools/build_public.py OUT_DIR [--release release/public.json] [--against DIR]
+        [--no-drop-against DIR] [--allow-remove PIECE_ID]
 
 The release list (release/public.json) names the pieces that have been posted:
     {"pieces": ["p001", ...]}
@@ -933,6 +934,12 @@ def main():
     ap.add_argument("--release", default=str(ROOT / "release" / "public.json"))
     ap.add_argument("--against", metavar="DIR",
                     help="report live pieces in this built site (or clone containing site/) that the new build would drop; reporting never fails the build")
+    ap.add_argument("--no-drop-against", metavar="DIR",
+                    help="refuse (exit 3) if the new build would drop any live piece from this built site "
+                         "(or clone containing site/, or a directory that holds data/j.json); "
+                         "name intentional removals with --allow-remove (issue #720)")
+    ap.add_argument("--allow-remove", action="append", default=[], metavar="PIECE_ID",
+                    help="with --no-drop-against: piece id that may disappear from the new build (repeatable)")
     ap.add_argument("--pool-db", default=None, metavar="DIR",
                     help="studio database export directory (COLLECTION/DOCID.json); when given, every whitelisted piece must be in Series and shared scans are checked (issue #65)")
     ap.add_argument("--accept-shared-scan", action="append", default=[], metavar="IDS",
@@ -954,6 +961,22 @@ def main():
             print(f"could not compare against {a.against}: {e}")
         else:
             print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
+    if a.no_drop_against:
+        try:
+            drops = live_drops(a.no_drop_against, a.out)
+        except (OSError, ValueError) as e:
+            print(f"refused: cannot compare against {a.no_drop_against}: {e}")
+            sys.exit(3)
+        allowed = list(dict.fromkeys(a.allow_remove))
+        unapproved = [p for p in drops if p not in allowed]
+        if unapproved:
+            print("refused: would drop live pieces: " + ", ".join(unapproved)
+                  + ". Name each intentional removal with --allow-remove PIECE_ID.")
+            sys.exit(3)
+        if drops:
+            print("allowed drop of live pieces: " + ", ".join(drops))
+        else:
+            print("no-drop-against: the new build keeps every live piece")
     scans = res.get("scans")
     if scans and scans.get("mapped"):
         print(f"  scans: {scans['mapped']} WebP files, {scans['jpg_bytes']} -> {scans['webp_bytes']} bytes (data/scans.json)")

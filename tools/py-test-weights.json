@@ -104,6 +104,7 @@
  "test_public_guard": 6,
  "test_public_headers": 1,
  "test_public_metadata": 3,
+ "test_public_no_drop": 1,
  "test_publish_privacy_policy": 1,
  "test_py_shards": 1,
  "test_py_test_weights": 1,
