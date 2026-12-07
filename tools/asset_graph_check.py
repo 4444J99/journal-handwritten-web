@@ -93,8 +93,12 @@ def looks_like_file(value):
     return ext in EXTENSIONS
 
 
+CSS_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+
+
 def css_refs(src, text, kind="css"):
     out = []
+    text = CSS_COMMENT.sub(" ", text)
     for m in CSS_URL.finditer(text):
         v = clean(m.group(1) or m.group(2) or m.group(3))
         if v:
@@ -104,6 +108,14 @@ def css_refs(src, text, kind="css"):
         if v:
             out.append(Ref(src, v, kind))
     return out
+
+
+def _regex_allowed(text, i):
+    """A / starts a regular expression (not a division) when the last code character cannot end an operand."""
+    j = i - 1
+    while j >= 0 and text[j] in " \t\r\n":
+        j -= 1
+    return j < 0 or text[j] in "(,=:[!&|?{};+-*%<>~^"
 
 
 def _scan_js(text, i, in_template_expr):
@@ -118,6 +130,17 @@ def _scan_js(text, i, in_template_expr):
         elif c == "/" and text[i + 1:i + 2] == "*":
             j = text.find("*/", i + 2)
             i = n if j < 0 else j + 2
+        elif c == "/" and _regex_allowed(text, i):
+            j, in_class = i + 1, False
+            while j < n and text[j] != "\n" and (in_class or text[j] != "/"):
+                if text[j] == "\\":
+                    j += 1
+                elif text[j] == "[":
+                    in_class = True
+                elif text[j] == "]":
+                    in_class = False
+                j += 1
+            i = j + 1
         elif c in "'\"":
             j, buf = i + 1, []
             while j < n and text[j] != c and text[j] != "\n":
@@ -170,20 +193,48 @@ def js_literals(text):
     return list(_scan_js(text, 0, False))
 
 
+STATIC_IMPORT = re.compile(r"""(?:\bimport|\bexport)\b[^;'"`()]*?\bfrom\s*(['"])([^'"\n]+)\1|\bimport\s*(['"])([^'"\n]+)\3""")
+
+
 def js_refs(src, text):
     out = []
+    static = {m.group(2) or m.group(4) for m in STATIC_IMPORT.finditer(text)}
     for parts, templ in js_literals(text):
         if None in parts:
-            v = clean(re.sub(r"\*+", "*", "".join("*" if p is None else p for p in parts)))
-            if v and "*" in v and looks_like_file(v) and not v.startswith("*") and v.strip("*/") != "":
+            raw = re.sub(r"\*+", "*", "".join("*" if p is None else p for p in parts))
+            v = clean(raw)
+            if v and "*" in v and looks_like_file(same_origin_path(v)) and not v.startswith("*") and v.strip("*/") != "":
                 out.append(Ref(src, v, SOURCE_JS, soft=True, glob=True))
             continue
         v = clean("".join(parts))
         if not v or v.startswith("//"):
             continue
-        if looks_like_file(v):
-            out.append(Ref(src, v, SOURCE_JS, soft=True, glob=v.endswith("/")))
+        if looks_like_file(same_origin_path(v)):
+            module = v in static and v.startswith(("./", "../"))
+            # a static relative import is strict and resolves from the importing module only; a guarded import() is soft
+            out.append(Ref(src, v, "module" if module else SOURCE_JS, soft=not module, glob=v.endswith("/")))
     return out
+
+
+def srcset_urls(value):
+    """Candidate URLs of a srcset: a URL is a run of non-space characters, so a comma inside one (data:) stays."""
+    urls, i, n = [], 0, len(value)
+    while i < n:
+        while i < n and (value[i].isspace() or value[i] == ","):
+            i += 1
+        j = i
+        while j < n and not value[j].isspace():
+            j += 1
+        url = value[i:j]
+        if not url:
+            break
+        stripped = url.rstrip(",")
+        urls.append(stripped)
+        i = j
+        if stripped == url:  # descriptors follow, up to the next comma
+            while i < n and value[i] != ",":
+                i += 1
+    return urls
 
 
 class _Html(html.parser.HTMLParser):
@@ -198,9 +249,8 @@ class _Html(html.parser.HTMLParser):
             if v:
                 self.refs.append(Ref(self.src, v, "html"))
         for name in ("srcset", "imagesrcset"):
-            for cand in (a.get(name) or "").split(","):
-                tok = cand.strip().split()
-                v = clean(tok[0]) if tok else None
+            for url in srcset_urls(a.get(name) or ""):
+                v = clean(url)
                 if v:
                     self.refs.append(Ref(self.src, v, "html"))
         if tag == "meta":
@@ -245,15 +295,21 @@ def json_refs(src, text):
         elif isinstance(v, dict):
             for x in v.values():
                 walk(x)
-    walk(json.loads(text))
-    if src.endswith(".webmanifest"):
-        try:
-            start = json.loads(text).get("start_url")
-        except AttributeError:
-            start = None
-        c = clean(start) if isinstance(start, str) else None
-        if c and not looks_like_file(c):
-            out.append(Ref(src, c, "json"))
+    doc = json.loads(text)
+    walk(doc)
+    if src.endswith(".webmanifest") and isinstance(doc, dict):
+        addrs = [doc.get("start_url")]
+        for key in ("icons", "shortcuts", "screenshots"):
+            for item in doc.get(key) or []:
+                if isinstance(item, dict):
+                    addrs.append(item.get("src") or item.get("url"))
+                    addrs += [i.get("src") for i in item.get("icons") or [] if isinstance(i, dict)]
+        seen = {(r.target) for r in out}
+        for v in addrs:
+            c = clean(v) if isinstance(v, str) else None
+            if c and c not in seen:
+                out.append(Ref(src, c, "json"))
+                seen.add(c)
     return out
 
 
@@ -360,7 +416,7 @@ def resolve(ref, files, fileset):
         target = target.lstrip("/")
     else:
         here = posixpath.dirname(ref.src)
-        bases = [here] if ref.kind in ("html", "css", "xml") else [here, ""]
+        bases = [here] if ref.kind in ("html", "css", "xml", "module") else [here, ""]
         if ref.kind == "precache":
             bases = [""]
     found = []

@@ -166,6 +166,42 @@ class JavaScript(Site):
         self.assertIn("img/g1.png", res.orphans)
 
 
+class ReviewFindings(Site):
+    def test_static_import_resolves_from_the_importing_module_only(self):
+        self.put("sub/app.mjs", 'import "./lib.mjs";')
+        self.edit("sub/index.html", "<img", '<script type="module" src="app.mjs"></script><img')
+        res = self.audit(site_root=self.src)
+        self.assertEqual(["sub/app.mjs: ./lib.mjs (module reference) opens no file in the build"], res.dangling)
+
+    def test_missing_static_import_fails_even_if_the_source_has_it_but_dynamic_import_is_soft(self):
+        self.put("gone.mjs", "x", root=self.src)
+        self.edit("app.mjs", 'import "./lib.mjs";', 'import "./lib.mjs"; import x from "./gone.mjs"; await import("./later.mjs");')
+        self.put("later.mjs", "x", root=self.src)
+        res = self.audit(site_root=self.src)
+        self.assertEqual(["app.mjs: ./gone.mjs (module reference) opens no file in the build"], res.dangling)
+
+    def test_absolute_same_origin_javascript_url_is_checked(self):
+        self.edit("app.mjs", 'fetch("data/list.json")', f'fetch("{BASE}/data/typo.json")')
+        self.assertEqual([f"app.mjs: /data/typo.json (js reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
+
+    def test_srcset_data_url_with_a_comma(self):
+        self.edit("index.html", 'srcset="img/two.png 1x,', 'srcset="data:image/png;base64,AAAA 1x, img/two.png 1x,')
+        self.assertEqual([], self.audit(site_root=self.src).dangling)
+
+    def test_css_comment_is_not_a_reference(self):
+        self.put("more.css", '/* background:url("img/old.png") */ p{margin:0}')
+        self.assertEqual([], self.audit(site_root=self.src).dangling)
+
+    def test_manifest_bare_filenames_are_checked(self):
+        self.put("manifest.webmanifest", '{"start_url":"missing.html","icons":[{"src":"missing.png"}]}')
+        self.assertEqual({"manifest.webmanifest: missing.html (json reference) opens no file in the build",
+                          "manifest.webmanifest: missing.png (json reference) opens no file in the build"}, set(self.audit().dangling))
+
+    def test_quote_inside_a_regular_expression_does_not_hide_a_later_reference(self):
+        self.edit("app.mjs", 'fetch("data/list.json")', 'const q = /"/; fetch("data/typo.json")')
+        self.assertEqual(["app.mjs: data/typo.json (js reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
+
+
 class ServiceWorker(Site):
     def test_bad_precache_entry(self):
         self.edit("sw.js", "'data/list.json',", "'data/lst.json',")

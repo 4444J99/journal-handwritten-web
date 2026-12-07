@@ -1016,7 +1016,8 @@ CHECKS: tuple[CheckSpec, ...] = (
         (
             "site/", "release/public.json", "source/", "studio/data/", "images-manifest.json",
             "tools/asset_graph_check.py", "tools/asset_graph_allow.json", "tools/build_public.py",
-            "tools/feeds.py", "tests/fixtures/image-audit-release.json",
+            "tools/cite.py", "tools/feeds.py", "tools/share_cards.py", "tools/short_links.py", "tools/web_app.py",
+            "tests/fixtures/image-audit-release.json",
         ),
     ),
     CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
