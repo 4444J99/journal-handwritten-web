@@ -45,7 +45,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -255,7 +255,7 @@ class _Html(html.parser.HTMLParser):
         if tag == "base":
             v = clean(a.get("href"))
             if v is not None and self.base is None:
-                self.base = same_origin_path(v)
+                self.base = v
             return
         for name in ("src", "href", "poster", "data-src", "data-href"):
             v = clean(a.get(name))
@@ -292,10 +292,14 @@ def html_refs(src, text):
     p.feed(text)
     p.close()
     if p.base:  # <base href>: relative references resolve from it, not from the page directory
-        base = p.base if p.base.endswith("/") else posixpath.dirname(p.base) + "/"
+        here = "http://page.invalid/" + posixpath.dirname(src) + ("/" if posixpath.dirname(src) else "")
+        base_url = urljoin(here, p.base)
         for r in p.refs:
-            if not r.target.startswith(("/",)) and not SCHEMES.match(r.target):
-                r.target = posixpath.join(base, r.target) if base.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(r.src), base, r.target))
+            if r.target.startswith("/") or SCHEMES.match(r.target):
+                continue
+            full = urljoin(base_url, r.target)
+            u = urlsplit(full)
+            r.target = u.path if u.netloc == "page.invalid" else full  # other origins stay absolute for the origin filter
     return p.refs
 
 
@@ -435,6 +439,7 @@ def candidates(rel):
 def resolve(ref, files, fileset):
     """Build-relative files the reference opens ([] when none)."""
     target = unquote(ref.target)
+    is_dir = target.endswith("/") or target in ("", ".")
     if target.startswith("/"):
         bases = [""]
         target = target.lstrip("/")
@@ -454,7 +459,7 @@ def resolve(ref, files, fileset):
             pat = joined if "*" in joined else joined.rstrip("/") + "/*"
             found += [f for f in files if fnmatch.fnmatchcase(f, pat)]
             continue
-        for c in candidates(joined):
+        for c in ([(joined + "/index.html").lstrip("/")] if is_dir else candidates(joined)):
             if c in fileset:
                 found.append(c)
                 break

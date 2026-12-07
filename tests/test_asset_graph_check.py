@@ -262,6 +262,28 @@ class LateFindings(Site):
         self.assertEqual([], ag.stale_allow(allow, res.allow_used))
 
 
+class BaseAndDirectories(Site):
+    def test_relative_base_on_a_page_in_a_subdirectory_is_resolved_once(self):
+        self.put("sub/assets/app.js", "x")
+        self.put("sub/page.html", '<!doctype html><html lang="en"><head><base href="assets/"><title>t</title></head><body><script src="app.js"></script></body></html>')
+        self.edit("index.html", 'href="sub/"', 'href="sub/page.html"')
+        res = self.audit(site_root=self.src)
+        self.assertEqual([], [d for d in res.dangling if d.startswith("sub/page.html")])
+        self.assertNotIn("sub/assets/app.js", res.orphans)
+
+    def test_external_base_sends_relative_references_to_the_other_origin(self):
+        self.put("index.html", '<!doctype html><html lang="en"><head><base href="https://other.example/assets/"><title>t</title></head><body><script src="app.js"></script></body></html>')
+        self.assertEqual([], [d for d in self.audit(site_root=self.src).dangling if d.startswith("index.html")])
+
+    def test_trailing_slash_means_the_directory_index_only(self):
+        self.put("img/a.png", "x")
+        self.put("section.html", "<!doctype html><title>s</title>")
+        self.edit("index.html", 'href="sub/"', 'href="sub/"><a href="section/"></a><img src="img/a.png/"')
+        dangling = self.audit(site_root=self.src).dangling
+        self.assertTrue(any("section/ (html reference)" in d for d in dangling), dangling)
+        self.assertTrue(any("img/a.png/ (html reference)" in d for d in dangling), dangling)
+
+
 class Division(Site):
     def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')
