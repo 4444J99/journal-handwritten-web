@@ -27,7 +27,12 @@ const PROBE_PATH = '/__offline_service_worker_probe__.html';
 const PROBE = `<!doctype html><meta charset="utf-8"><title>Offline worker probe</title><script>
 navigator.serviceWorker.register('/sw.js');
 </script>`;
+// context.setOffline() does not reach fetches the service worker makes (Chromium 143, Playwright 1.57): a
+// network-first worker still got the file from this server, so a module missing from the precache loaded
+// "offline". While a reload is offline the server drops every request, so only the worker's cache can answer.
+let serverOffline = false;
 const server = http.createServer(async (req, res) => {
+  if (serverOffline) { req.socket.destroy(); return; }
   const pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   // Install from a page that cannot load reader assets. Otherwise clients.claim() can take control
   // during the first online reader load and runtime-cache a module omitted from the precache.
@@ -65,6 +70,7 @@ try {
       await page.goto(base + PROBE_PATH);
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
       offline = true;
+      serverOffline = true;
       await context.setOffline(true);
       await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
       await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
@@ -77,6 +83,7 @@ try {
       if (offlineFailed.length) throw new Error(`same-origin requests failed offline: ${[...new Set(offlineFailed)].join(', ')}`);
       console.log(`PASS offline reader ${viewport.name}`);
     } catch (error) { failures.push(`${viewport.name}: ${String(error.message || error).split('\n')[0]}`); }
+    serverOffline = false;
     await context.close();
   }
 } finally {
