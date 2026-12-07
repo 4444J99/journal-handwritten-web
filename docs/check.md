@@ -94,3 +94,14 @@ Exit 2 means it could not run (not a git repository, clone or build failed). Opt
 `python3 tools/test_inventory.py` prints, once, how many scripts in `tools/` have a test and which have none (`--list` shows each tool with its tests, `--json` the same as data). A test covers a tool when a file under `tests/` imports the module or names its path or exact file name (a `tools/` path, or the file name in quotes); a bare word in a comment does not. `tests/test_tool_coverage.py` is the older check that counts any mention and is not counted here.
 
 `check.py` (check `test-inventory`, also `python3 tools/test_inventory.py --check`) fails when a tool has no covering test and no entry in `tools/test-inventory-allow.json` (tool name to reason), when an entry is for a tool that is now covered or no longer exists, and when a reason is empty. The list therefore only shrinks. The remaining entries are scripts that drive a live browser or read private input.
+
+## Public image metadata audit (`tools/image_metadata_audit.py`, JHW #692)
+
+The source scans come from phone photographs, so the images the public site ships must not carry location, device or software data by accident. `python3 tools/image_metadata_audit.py BUILD_DIR` reads every `.jpg`, `.jpeg`, `.webp` and `.png` under a built site (image tiers, `share/*.png`, icons) and fails (exit 1) when one carries:
+
+- JPEG: an APP1 (Exif/XMP), APP2 (ICC), APP13 (IPTC/Photoshop), other APPn or COM segment. The marker table is `METADATA_MARKERS` in `tools/facsimile_gate.py`, imported, not copied;
+- WebP: an `EXIF`, `XMP ` or `ICCP` chunk, or the matching VP8X flag;
+- PNG: a `tEXt`, `iTXt`, `zTXt`, `eXIf` or `iCCP` chunk;
+- bytes that are not the format the extension says, or are cut short.
+
+A build with no images also fails, since it would prove nothing. Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` with `tools/build_public.py` into a temporary directory and audits that; it runs as the `image-metadata` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. The deliberate text of the card (location, device and folder names, `docs/decisions.md`) is in the page records and is not touched. `tests/test_image_metadata_audit.py` builds synthetic images with Pillow for each format and segment kind, plus a clean image of each.
