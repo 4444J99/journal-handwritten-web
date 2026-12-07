@@ -162,3 +162,41 @@ test('a file that is neither cached nor reachable fails instead of returning the
   const res = await w.respond('/data/unknown.json');
   assert.equal(res.type, 'error');
 });
+
+test('a version bump installs under a new cache name and activate deletes every other cache', async () => {
+  const bumped = SW.replace("CACHE_VERSION = 'jhw-v3'", "CACHE_VERSION = 'jhw-v4'");
+  assert.notEqual(bumped, SW);
+  const keep = new Map();
+  const stores = new Map([['jhw-v3', new Map([[ORIGIN + '/index.html', new Response('old')]])], ['unrelated', new Map()]]);
+  const handlers = {};
+  const caches = {
+    open: async name => ({
+      put: async (req, res) => { if (!stores.has(name)) stores.set(name, new Map()); stores.get(name).set(req.url, res); },
+      add: async path => { if (!stores.has(name)) stores.set(name, new Map()); stores.get(name).set(ORIGIN + '/' + path, new Response('new ' + path)); },
+      addAll: async paths => { if (!stores.has(name)) stores.set(name, new Map()); for (const p of paths) stores.get(name).set(ORIGIN + '/' + p, new Response('new ' + p)); },
+    }),
+    match: async req => { for (const s of stores.values()) if (s.has(req.url)) return s.get(req.url); return undefined; },
+    keys: async () => [...stores.keys()],
+    delete: async name => stores.delete(name),
+  };
+  const self = {location: {origin: ORIGIN}, registration: {scope: ORIGIN + '/'}, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() { keep.set('skipped', true); }, clients: {claim() { keep.set('claimed', true); }}};
+  vm.runInNewContext(bumped, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
+  let pending;
+  handlers.install({waitUntil: p => { pending = p; }});
+  await pending;
+  assert.deepEqual([...stores.keys()].sort(), ['jhw-v3', 'jhw-v4', 'unrelated'], 'the new cache is built beside the old one');
+  assert.equal(keep.get('skipped'), true, 'the new worker does not wait for tabs to close');
+  handlers.activate({waitUntil: p => { pending = p; }});
+  await pending;
+  assert.deepEqual([...stores.keys()], ['jhw-v4'], 'only the new cache remains');
+  assert.equal(keep.get('claimed'), true, 'open pages are controlled by the new worker at once');
+  assert.equal(await (await caches.match(new Request(ORIGIN + '/index.html'))).text(), 'new index.html');
+});
+
+test('an update shows no text: the worker and the page registration have no prompt or banner', () => {
+  assert.doesNotMatch(SW, /postMessage|showNotification|confirm\(|alert\(/);
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const start = html.indexOf("navigator.serviceWorker.register");
+  const block = html.slice(start - 200, start + 300);
+  assert.doesNotMatch(block, /controllerchange|updatefound|confirm\(|alert\(|prompt\(|innerHTML|textContent/);
+});
