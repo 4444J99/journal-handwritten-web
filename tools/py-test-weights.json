@@ -149,6 +149,7 @@
  "test_tag_set": 6,
  "test_tei_emit": 1,
  "test_test_inventory": 1,
+ "test_third_party": 2,
  "test_tool_coverage": 2,
  "test_tools_index": 1,
  "test_trace_reader_marks": 1,
