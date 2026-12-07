@@ -83,9 +83,12 @@ try {
       const csp = response.headers()['content-security-policy'];
       if (!csp) throw new Error('index.html carries no Content-Security-Policy header');
       for (const name of ['x-content-type-options', 'referrer-policy']) if (!response.headers()[name]) throw new Error(`index.html carries no ${name} header`);
-      await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
-      await page.evaluate(() => document.getElementById('b-side-book').click());
-      await page.waitForFunction(() => document.querySelectorAll('#bstage [data-pid]').length > 0, null, { timeout: 30000 });
+      // The blank shell of a build with nothing released has no reader: loading it under the headers is the whole check.
+      if (await page.evaluate(() => !!document.getElementById('b-side-book'))) {
+        await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 30000 });
+        await page.evaluate(() => document.getElementById('b-side-book').click());
+        await page.waitForFunction(() => document.querySelectorAll('#bstage [data-pid]').length > 0, null, { timeout: 30000 });
+      }
       await page.waitForLoadState('networkidle', { timeout: 30000 });
       const events = await page.evaluate(() => window.__csp);
       const all = [...new Set([...events, ...consoleViolations])];

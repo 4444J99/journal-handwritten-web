@@ -70,3 +70,14 @@ test('a built site whose _headers carry a stale script hash fails', async t => {
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /content-security-policy violation/);
 });
+
+test('the blank shell of a build with nothing released loads under its _headers', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'public-headers-shell-'));
+  try {
+    const shell = spawnSync('python3', ['-c', 'import sys; sys.path.insert(0, "tools"); import build_public, public_headers; open(sys.argv[1] + "/index.html", "w").write(build_public.SHELL); open(sys.argv[1] + "/_headers", "w").write(public_headers.render(build_public.SHELL))', dir], { cwd: ROOT, encoding: 'utf8' });
+    assert.equal(shell.status, 0, shell.stderr);
+    const result = run(dir);
+    if (result.status === 3) return t.skip(result.stdout.trim());
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
