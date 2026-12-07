@@ -1,0 +1,16 @@
+{
+ "check_sharpness_jhw39.py": "one-off scan-sharpness measure over the private scans (diary_originals.zip is not in the repository)",
+ "silent-init.js": "page-injected script for the silent browser; exercised only inside a live browser",
+ "t08_reproduce_alive.mjs": "reproduces the T08 alive visit; needs a live browser and the private T08 input",
+ "verify-release-studio.mjs": "drives the release studio in a live browser",
+ "verify_audio_pilot.mjs": "drives the audio pilot in a live browser",
+ "verify_notes.mjs": "drives the notes workbench in a live browser",
+ "verify_reader_integration.mjs": "drives the reader in a live browser",
+ "verify_reader_menu.mjs": "drives the reader menu in a live browser",
+ "verify_reader_packages.mjs": "drives the reader packages in a live browser",
+ "verify_reader_review.mjs": "drives the reader review view in a live browser",
+ "verify_release_preview.cjs": "drives the release preview in a live browser",
+ "verify_script_realizations.mjs": "drives script realizations in a live browser",
+ "verify_variorum.mjs": "drives the variorum in a live browser",
+ "verify_variorum_promotions.mjs": "drives variorum promotions in a live browser"
+}

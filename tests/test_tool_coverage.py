@@ -27,11 +27,7 @@ NO_TEST_YET = {
     "verify_variorum.mjs": "drives the variorum in a live browser",
     "verify_variorum_promotions.mjs": "drives variorum promotions in a live browser",
     "t08_reproduce_alive.mjs": "reproduces the T08 alive visit; needs a live browser and the private T08 input",
-    "build_t08_combination_fixture.py": "builds a T08 fixture from private input",
-    "backfill_cut_up_method.py": "one-off backfill of the author's records",
     "check_sharpness_jhw39.py": "one-off scan-sharpness measure over the private scans",
-    "font_rename.py": "one-off font rename over the author's font files",
-    "trace_reader_marks.py": "traces reader marks against the author's private scans",
     "silent-init.js": "page-injected script for the silent browser; exercised only inside a live browser",
 }
 

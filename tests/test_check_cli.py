@@ -50,6 +50,7 @@ EXPECTED_CHECK_NAMES = (
     "pronunciation",
     "committee",
     "tools-index",
+    "test-inventory",
     "plan-sync",
     "docs-paths",
     "profile",
