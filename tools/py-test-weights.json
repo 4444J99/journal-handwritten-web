@@ -51,6 +51,7 @@
  "test_fillin_font": 1,
  "test_flagged_review": 6,
  "test_font_coverage": 1,
+ "test_fresh_build_check": 2,
  "test_glyph_workflow": 1,
  "test_grid_preview": 3,
  "test_hundred_goal": 1,
@@ -68,6 +69,7 @@
  "test_media_kit": 4,
  "test_media_kit_story_clips": 84,
  "test_media_options": 43,
+ "test_not_found_page": 1,
  "test_notebook_map": 1,
  "test_notes_sidecar": 1,
  "test_permanent_ids": 1,
@@ -90,7 +92,6 @@
  "test_pronunciation": 1,
  "test_prosody": 1,
  "test_public_audit": 1,
- "test_not_found_page": 1,
  "test_public_audit_issue": 1,
  "test_public_audit_workflow": 1,
  "test_public_guard": 6,
@@ -130,6 +131,7 @@
  "test_silent_launch_lint": 4,
  "test_site_addresses": 2,
  "test_size_budget": 3,
+ "test_skip_budget": 0.1,
  "test_source_adapters": 1,
  "test_source_foundation": 1,
  "test_source_regions": 22,
@@ -159,6 +161,5 @@
  "test_web_app": 1,
  "test_witness_slide_options": 1,
  "test_witnesses": 1,
- "test_workflow_pins": 1,
- "test_skip_budget": 0.1
+ "test_workflow_pins": 1
 }

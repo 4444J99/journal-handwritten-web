@@ -76,7 +76,7 @@ from pathlib import Path
 
 import skip_budget
 
-SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "speed-budget", "reader-a11y", "webkit", "studio-cf-py", "studio-cf-node", "release-gate"]
+SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "speed-budget", "reader-a11y", "webkit", "studio-cf-py", "studio-cf-node", "release-gate", "fresh-build"]
 # The headless phone-viewport tests (issue #315) run as their own suite, so the receipt names them.
 PHONE_TESTS = "reader-phone-viewports.test.mjs"
 # The speed budget (issue #391) measures the reader and a public build on a throttled phone profile; its own suite.
@@ -320,6 +320,8 @@ def plan(root, python=None, shard=None):
         out.append(("studio-cf-node", ["node", "--test", "--test-reporter=tap", "--test-concurrency=1", *cf_node], "node"))
     if (root / "tools" / "release_gate.py").exists():
         out.append(("release-gate", [python, str(root / "tools" / "release_gate.py")], None))
+    if (root / "tools" / "fresh_build_check.py").exists():
+        out.append(("fresh-build", [python, str(root / "tools" / "fresh_build_check.py"), "--root", str(root)], None))
     return out
 
 
@@ -464,7 +466,7 @@ def main():
                 code = code or 1
         elif name == "check":
             detail = out.strip().splitlines()[-1] if out.strip() else ""
-        elif name in ("release-gate", "public-guard"):
+        elif name in ("release-gate", "public-guard", "fresh-build"):
             detail = out.strip().splitlines()[-1] if out.strip() else ""
         if skipped:
             detail += f", {skipped} skipped"
