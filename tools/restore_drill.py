@@ -141,6 +141,9 @@ def main(argv=None) -> int:
     parser.add_argument("--bundle", type=Path, help="verify an existing bundle without writing to it")
     args = parser.parse_args(argv)
     try:
+        if args.bundle is not None and not args.bundle.is_dir():
+            print(f"restore drill: bad input: --bundle is not a directory: {args.bundle}", file=sys.stderr)
+            return 2
         with tempfile.TemporaryDirectory(prefix="archive-restore-drill-") as work:
             work = Path(work)
             bundle = args.bundle.resolve() if args.bundle else work / "bundle"

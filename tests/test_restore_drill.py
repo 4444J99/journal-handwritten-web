@@ -71,6 +71,14 @@ class RestoreDrill(unittest.TestCase):
         with self.assertRaisesRegex(drill.RestoreError, "steps differ"):
             drill.restore(self.bundle, self.tmp / "restore-stale")
 
+    def test_missing_or_non_directory_bundle_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "nope"
+            afile = Path(tmp) / "f.txt"
+            afile.write_text("x")
+            for bad in (missing, afile):
+                self.assertEqual(drill.main(["--bundle", str(bad)]), 2)
+
     def test_bundle_mode_does_not_write_to_bundle(self):
         before = {p.relative_to(self.bundle): (p.stat().st_mtime_ns, p.read_bytes())
                   for p in self.bundle.rglob("*") if p.is_file()}

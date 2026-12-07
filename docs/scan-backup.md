@@ -107,6 +107,10 @@ An existing private bundle can be exercised without rebuilding it:
 python3 tools/restore_drill.py --bundle PRIVATE_BUNDLE
 ```
 
+A path that is not a directory exits 2 (bad input); a bundle that fails to restore exits 1. A bundle built
+before the restore-steps heading existed fails with "does not contain the restore-steps heading", so
+rebuild older private bundles with `tools/archive_bundle.py` before checking them.
+
 This mode never writes to `PRIVATE_BUNDLE`; it only reads it and writes the disposable restored
 copy. Keep the bundle outside the public repository. A restore failure changes neither the bundle
 nor any backup record, and the tool makes no decision about the number or location of backups.
