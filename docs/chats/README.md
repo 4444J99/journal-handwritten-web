@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-07 | [Chat record: rollback-drill](2026-12-07-rollback-drill.md) | Issue #696 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-07 | [Chat record: feed-validation-694](2026-12-07-feed-validation-694.md) | Ready for review. |
 | 2026-12-07 | [Chat record: third-party-notices](2026-12-07-third-party-notices.md) | Issue #693 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-07 | [Chat record: image-metadata-audit](2026-12-07-image-metadata-audit.md) | Work in progress. |

@@ -125,6 +125,7 @@
  "test_release_packet": 1,
  "test_restore_missing_reviews": 1,
  "test_review_gate": 1,
+ "test_rollback_drill": 3,
  "test_scan_backup": 1,
  "test_scan_tier": 1,
  "test_schedule_publish": 2,
