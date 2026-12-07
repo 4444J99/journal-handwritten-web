@@ -246,7 +246,7 @@ def exposure_map(src, selection):
 
 
 def expected_files(src, result):
-    names = {"index.html", "_headers", "data/j.json", "img/a/t0.jpg", "img/a/k0.jpg"}
+    names = {"index.html", "_headers", "404.html", "data/j.json", "img/a/t0.jpg", "img/a/k0.jpg"}
     names.update(asset for asset in build_public.READER_ASSETS if (src.site / asset).is_file())
     if result.get("translations"):
         names.add("data/translations.json")  # written only when public translations of this release exist

@@ -104,6 +104,16 @@ class NotFoundPageTests(unittest.TestCase):
             self.assertFalse((out / nonsense).exists(), nonsense)
             self.assertFalse((out / nonsense / "index.html").exists(), nonsense)
 
+    def test_the_release_packet_whitelist_expects_the_page(self):
+        import prepare_release_packet
+
+        class Src:
+            site = self.root / "site"
+        self.assertIn("404.html", prepare_release_packet.expected_files(Src, {"pages": []}))
+        out = self.build(RELEASED)
+        built = {p.relative_to(out).as_posix() for p in out.glob("*.html")}
+        self.assertTrue(built <= prepare_release_packet.expected_files(Src, {"pages": []}) | {"index.html"})
+
     def test_no_short_link_can_take_the_page_name(self):
         import short_links
         with self.assertRaises(short_links.LinkError):
