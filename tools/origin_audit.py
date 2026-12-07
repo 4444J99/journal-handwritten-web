@@ -29,6 +29,8 @@ Exit 0 clean, 1 findings, 2 could not run. Stdlib only; --fixture needs the buil
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import re
 import shutil
@@ -54,7 +56,7 @@ NAMESPACE_URIS = frozenset({
     "http://www.sitemaps.org/schemas/sitemap/0.9",
 })
 
-HTML_URL_ATTRS = {"src", "href", "poster", "action", "formaction", "data", "xlink:href", "background", "cite", "ping"}
+HTML_URL_ATTRS = {"src", "href", "poster", "action", "formaction", "data", "xlink:href", "background", "cite"}
 # An absolute URL, or a protocol-relative one whose host has a dot (so "a//b" and "//" alone are not hits).
 URL_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:(?:https?|wss?|ftp):)?//[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?::\d+)?"
@@ -193,11 +195,31 @@ def js_strings(src: str) -> list[tuple[int, str]]:
     return out
 
 
+_ESCAPE_RE = re.compile(r"\\(?:u\{([0-9A-Fa-f]+)\}|u([0-9A-Fa-f]{4})|x([0-9A-Fa-f]{2})|(\r\n|[\s\S]))")
+_SIMPLE_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}
+
+
+def js_unescape(text: str) -> str:
+    """The value a JavaScript string literal's body evaluates to: `https:\\/\\/x` and `\\x68ttp` read as written."""
+    def one(m):
+        code = m.group(1) or m.group(2) or m.group(3)
+        if code:
+            try:
+                return chr(int(code, 16))
+            except ValueError:
+                return m.group(0)
+        ch = m.group(4)
+        return "" if ch in ("\n", "\r\n", "\r") else _SIMPLE_ESCAPES.get(ch, ch)
+    return _ESCAPE_RE.sub(one, text)
+
+
 def js_refs(src: str) -> list[tuple[int, str, str]]:
     found = []
     for offset, text in js_strings(src):
-        for m in URL_RE.finditer(text):
-            found.append((offset + m.start(), "script address", m.group(0)))
+        # An address is matched in the decoded value, so an escaped spelling cannot hide it; the finding
+        # points at the start of the literal.
+        for m in URL_RE.finditer(js_unescape(text)):
+            found.append((offset, "script address", m.group(0)))
     return found
 
 
@@ -209,7 +231,7 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.refs: list[tuple[int, str, str]] = []      # (line, kind, url)
-        self.handlers: list[tuple[int, str]] = []
+        self.handlers: list[tuple[int, str, str]] = []   # (line, description, attribute value)
         self.inline_css: list[tuple[int, str]] = []
         self.inline_js: list[tuple[int, str]] = []
         self.head_children: list[str] = []
@@ -227,7 +249,10 @@ class Page(HTMLParser):
         line = self.getpos()[0]
         for k, v in a.items():
             if k.startswith("on") and len(k) > 2:
-                self.handlers.append((line, f"<{tag} {k}=...>"))
+                self.handlers.append((line, f"<{tag} {k}=...>", v))
+            elif k == "ping":
+                for url in v.split():
+                    self.refs.append((line, f"<{tag} {k}>", url))
             elif k in HTML_URL_ATTRS and v:
                 self.refs.append((line, f"<{tag} {k}>", v))
             elif k == "srcset" or (k == "imagesrcset"):
@@ -285,25 +310,71 @@ class Page(HTMLParser):
             self.title += data
 
 
-def csp_forbids_inline_handlers(headers_text: str) -> bool | None:
-    """True/False for the policy's inline-script rule, None when _headers carries no policy."""
+def csp_directives(headers_text: str) -> dict[str, list[str]] | None:
     m = re.search(r"^\s*Content-Security-Policy:\s*(.+)$", headers_text, re.M | re.I)
     if not m:
         return None
-    directives = {}
+    directives: dict[str, list[str]] = {}
     for part in m.group(1).split(";"):
         bits = part.strip().split()
         if bits:
-            directives[bits[0].lower()] = [b.lower() for b in bits[1:]]
+            directives.setdefault(bits[0].lower(), bits[1:])
+    return directives
+
+
+def csp_handler_policy(headers_text: str) -> dict | None:
+    """How the policy treats inline event-handler attributes, or None when _headers carries no policy.
+
+    `'unsafe-inline'` allows them only when the same source list has no hash, nonce or 'strict-dynamic':
+    browsers ignore it then.  `'unsafe-hashes'` allows exactly the handlers whose sha256/384/512 is listed.
+    """
+    directives = csp_directives(headers_text)
+    if directives is None:
+        return None
     sources = directives.get("script-src-attr") or directives.get("script-src") or directives.get("default-src") or []
-    return "'unsafe-inline'" not in sources
+    lowered = [x.lower() for x in sources]
+    hashes = {x.strip("'") for x in sources if re.match(r"'sha(256|384|512)-", x, re.I)}
+    nonce_or_hash = bool(hashes) or any(x.startswith("'nonce-") or x == "'strict-dynamic'" for x in lowered)
+    return {"unsafe_inline": "'unsafe-inline'" in lowered and not nonce_or_hash,
+            "unsafe_hashes": "'unsafe-hashes'" in lowered, "hashes": hashes}
+
+
+def handler_allowed(policy: dict, value: str) -> bool:
+    if policy["unsafe_inline"]:
+        return True
+    if policy["unsafe_hashes"]:
+        for algo in ("sha256", "sha384", "sha512"):
+            digest = base64.b64encode(hashlib.new(algo, value.encode("utf-8")).digest()).decode("ascii")
+            if f"{algo}-{digest}" in policy["hashes"]:
+                return True
+    return False
+
+
+_NON_SOURCE_DIRECTIVES = {"sandbox", "require-trusted-types-for", "trusted-types", "report-to", "plugin-types",
+                          "upgrade-insecure-requests", "block-all-mixed-content"}
+_LOCAL_SCHEMES = {"data:", "blob:", "mediastream:", "filesystem:"}
 
 
 def csp_hosts(headers_text: str, origin: str) -> list[str]:
-    m = re.search(r"^\s*Content-Security-Policy:\s*(.+)$", headers_text, re.M | re.I)
-    if not m:
-        return []
-    return [u for u in re.findall(r"(?:https?:)?//[^\s;]+", m.group(1)) if external(u, origin)]
+    """Every source expression of the policy that names another origin or allows any host."""
+    directives = csp_directives(headers_text) or {}
+    own_host = urlsplit(origin).netloc.lower()
+    found = []
+    for name, sources in directives.items():
+        if name in _NON_SOURCE_DIRECTIVES:
+            continue
+        for src in sources:
+            low = src.lower()
+            if low.startswith("'") or low in _LOCAL_SCHEMES:
+                continue
+            if low == "*" or low.endswith(":") and "//" not in low:   # any host, or a whole scheme such as https:
+                found.append(src)
+            elif "//" in low or low.startswith("//"):
+                if external(src if re.match(r"^(?:\w+:)?//", low) else "//" + src, origin):
+                    found.append(src)
+            elif low.split("/", 1)[0] != own_host and not low.startswith("/"):   # a bare host such as cdn.example
+                found.append(src)
+    return found
 
 
 def basics(page: Page) -> list[str]:
@@ -375,8 +446,8 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
 
     headers_path = build / "_headers"
     headers = headers_path.read_text(encoding="utf-8") if headers_path.is_file() else ""
-    forbids_inline = csp_forbids_inline_handlers(headers)
-    if forbids_inline is None:
+    handler_policy = csp_handler_policy(headers)
+    if handler_policy is None:
         problems.append("_headers: no Content-Security-Policy (the build promises one, #674)")
     for url in csp_hosts(headers, origin):
         problems.append(f"_headers: Content-Security-Policy names another origin: {url}")
@@ -438,8 +509,10 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
                         report(rel, line + js.count("\n", 0, offset), what, url)
             for problem in basics(page):
                 problems.append(f"{rel}: {problem}")
-            if forbids_inline:
-                for line, what in page.handlers:
+            if handler_policy is not None:
+                for line, what, value in page.handlers:
+                    if handler_allowed(handler_policy, value):
+                        continue
                     problems.append(f"{rel}:{line}: inline event handler {what}; the Content-Security-Policy forbids it")
     for (rel, url), used in allowed.items():
         if not used:

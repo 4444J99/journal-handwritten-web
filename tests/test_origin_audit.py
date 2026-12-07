@@ -100,6 +100,23 @@ class ExternalReferences(unittest.TestCase):
                     problems = audit({name: code + "\n"})
                     self.assertTrue(any("reaches another origin" in p for p in problems), (name, problems))
 
+    def test_escaped_spellings_are_decoded(self):
+        for literal in (r'"https:\/\/cdn.example\/a.js"', r'"\x68ttps://cdn.example/a.js"',
+                        r'"\u0068ttps://cdn.example/a.js"', r'"\u{68}ttps://cdn.example/a.js"',
+                        r'"htt\
+ps://cdn.example/a.js"'):
+            with self.subTest(literal=literal):
+                self.assertTrue(any("a.js:1" in p for p in audit({"a.js": f"fetch({literal})\n"})),
+                                audit({"a.js": f"fetch({literal})\n"}))
+                html = {"index.html": page(body=f"<script>\nfetch({literal})\n</script>")}
+                self.assertTrue(any("reaches another origin" in p for p in audit(html)))
+
+    def test_ping_lists_every_destination(self):
+        for ping in ("/local https://tracker.example/p", f"{ORIGIN}/local https://tracker.example/p"):
+            html = {"index.html": page(body=f'<a href="/" ping="{ping}">home</a>')}
+            self.assertTrue(any("<a ping>" in p for p in audit(html)), ping)
+        self.assertEqual([], audit({"index.html": page(body='<a href="/" ping="/a /b">home</a>')}))
+
     def test_inline_script_in_html(self):
         self.assertFinds({"index.html": page(body='<script>\nfetch("https://api.example/x")\n</script>')},
                          "index.html:3: script address")
@@ -211,8 +228,35 @@ class ContentSecurityPolicy(unittest.TestCase):
     def test_policy_is_read_from_headers_not_assumed(self):
         headers = "/*\n  Content-Security-Policy: default-src 'self' 'unsafe-inline'\n"
         self.assertEqual([], audit(self.HANDLER, headers=headers))
-        self.assertTrue(oa.csp_forbids_inline_handlers("Content-Security-Policy: default-src 'self'"))
-        self.assertIsNone(oa.csp_forbids_inline_handlers("X-Frame-Options: DENY"))
+        self.assertFalse(oa.csp_handler_policy("Content-Security-Policy: default-src 'self'")["unsafe_inline"])
+        self.assertIsNone(oa.csp_handler_policy("X-Frame-Options: DENY"))
+
+    def test_unsafe_inline_is_ignored_next_to_a_hash_or_nonce(self):
+        for extra in ("'sha256-abc'", "'nonce-xyz'", "'strict-dynamic'"):
+            headers = f"Content-Security-Policy: script-src 'self' 'unsafe-inline' {extra}"
+            problems = audit(self.HANDLER, headers=headers)
+            self.assertTrue(any("inline event handler" in p for p in problems), (extra, problems))
+
+    def test_unsafe_hashes_allows_only_the_listed_handler(self):
+        import base64, hashlib
+        digest = base64.b64encode(hashlib.sha256(b"go()").digest()).decode()
+        ok = f"Content-Security-Policy: script-src 'self' 'unsafe-hashes' 'sha256-{digest}'"
+        self.assertEqual([], audit(self.HANDLER, headers=ok))
+        other = {"index.html": page(body='<button onclick="stop()">x</button>')}
+        self.assertTrue(any("inline event handler" in p for p in audit(other, headers=ok)))
+
+    def test_script_hash_containing_slashes_is_not_a_host(self):
+        import public_headers
+        text = public_headers.render("<script>const n = 19;</script>", template=ROOT / "site" / "_headers")
+        self.assertIn("//", text.split("sha256-")[1].split("'")[0])
+        self.assertEqual([], oa.csp_hosts(text, ORIGIN))
+
+    def test_policy_hosts_in_every_spelling(self):
+        for src in ("https://cdn.example", "//cdn.example/x", "cdn.example", "https:", "*", "wss://x.example"):
+            headers = f"Content-Security-Policy: default-src 'self'; connect-src 'self' {src}"
+            self.assertTrue(oa.csp_hosts(headers, ORIGIN), src)
+        own = f"Content-Security-Policy: default-src 'self' {ORIGIN} data: blob:; sandbox allow-scripts"
+        self.assertEqual([], oa.csp_hosts(own, ORIGIN))
 
     def test_missing_headers_or_policy_is_a_finding(self):
         for headers in (None, "/*\n  X-Frame-Options: DENY\n"):
