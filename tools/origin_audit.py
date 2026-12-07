@@ -65,6 +65,7 @@ ABS_RE = re.compile(r"^\s*(?:(?:https?|wss?|ftp):)?//", re.I)
 CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)\s*([^'\")\s][^'\")]*)\1\s*\)", re.I)
 CSS_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?(['\"]?)\s*([^'\")\s;]+)", re.I)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+XMLNS_DECL_RE = re.compile(r"\sxmlns(?::[\w.-]+)?\s*=\s*([\"'])(.*?)\1", re.S)
 XML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 # Every type the HTML standard runs as a classic script, plus modules; any other type is a data block.
 JS_EXECUTABLE = {"", "module", "application/ecmascript", "application/javascript", "application/x-ecmascript",
@@ -106,9 +107,6 @@ def external(url: str, origin: str) -> bool:
     """True when `url` is an absolute or protocol-relative address that is neither this site nor a namespace."""
     url = url.strip()
     if not ABS_RE.match(url):
-        return False
-    clean = url.rstrip(".,;")
-    if clean in NAMESPACE_URIS:
         return False
     if url.startswith("//"):
         url = urlsplit(origin).scheme + ":" + url
@@ -240,13 +238,36 @@ def js_unescape(text: str) -> str:
     return _ESCAPE_RE.sub(one, text)
 
 
+_NS_CALL_RE = re.compile(
+    r"(?:createElementNS|createAttributeNS|setAttributeNS|getAttributeNS|hasAttributeNS|removeAttributeNS|"
+    r"getElementsByTagNameNS|createDocument|isDefaultNamespace)\s*\(\s*$")
+_NS_DECL_RE = re.compile(r"\b(?:const|let|var)\s+[\w$]+\s*=\s*$")   # `const ns = "http://www.w3.org/2000/svg"`
+_XMLNS_BEFORE_RE = re.compile(r"xmlns(?::[\w.-]+)?\s*=\s*[\"']?$", re.I)
+
+
+def _namespace_use(src: str, offset: int, text: str, decoded: str, m) -> bool:
+    """True when this match is a namespace identifier in a namespace position, which is a name and not a request:
+    the whole first argument of a *NS call, a constant declared as the whole identifier, or the value of an
+    xmlns attribute written inside a string."""
+    if decoded[m.start():m.end()].rstrip(".,;") not in NAMESPACE_URIS:
+        return False
+    if _XMLNS_BEFORE_RE.search(decoded[:m.start()][-40:]):
+        return True
+    if not (m.start() == 0 and m.end() == len(decoded)):
+        return False
+    before = src[:offset - 1][-80:]
+    return bool(_NS_CALL_RE.search(before) or _NS_DECL_RE.search(before))
+
+
 def js_refs(src: str) -> list[tuple[int, str, str]]:
     found = []
     for offset, text in js_strings(src):
         # An address is matched in the decoded value, so an escaped spelling cannot hide it; the finding
         # points at the start of the literal.
-        for m in URL_RE.finditer(js_unescape(text)):
-            found.append((offset, "script address", m.group(0)))
+        decoded = js_unescape(text)
+        for m in URL_RE.finditer(decoded):
+            if not _namespace_use(src, offset, text, decoded, m):
+                found.append((offset, "script address", m.group(0)))
     return found
 
 
@@ -261,6 +282,7 @@ class Page(HTMLParser):
         self.handlers: list[tuple[int, str, str]] = []   # (line, description, attribute value)
         self.inline_css: list[tuple[int, str]] = []
         self.inline_js: list[tuple[int, str]] = []
+        self.js_urls: list[tuple[int, str, str]] = []    # javascript: URLs: script, not an address
         self.srcdocs: list[tuple[int, str]] = []         # iframe srcdoc: a whole HTML document inside an attribute
         self.inline_json: list[tuple[int, str]] = []     # import maps and speculation rules
         self.head_children: list[str] = []
@@ -285,7 +307,10 @@ class Page(HTMLParser):
                 for url in v.split():
                     self.refs.append((line, f"<{tag} {k}>", url))
             elif k in HTML_URL_ATTRS and v:
-                self.refs.append((line, f"<{tag} {k}>", v))
+                if re.sub(r"[\x00-\x20]", "", v)[:11].lower() == "javascript:":
+                    self.js_urls.append((line, f"<{tag} {k}=javascript:>", re.sub(r"^[\x00-\x20]*javascript:", "", v, flags=re.I)))
+                else:
+                    self.refs.append((line, f"<{tag} {k}>", v))
             elif k == "srcset" or (k == "imagesrcset"):
                 for part in v.split(","):
                     token = part.strip().split()
@@ -512,6 +537,10 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
                     report(rel, base + line, f"{what} script address", url)
             if handler_policy is not None and not handler_allowed(handler_policy, value):
                 problems.append(f"{rel}:{base + line}: inline event handler {what}; the Content-Security-Policy forbids it")
+        for line, what, code in page.js_urls:
+            for offset, kind2, url in js_refs(code):
+                if external(url, origin):
+                    report(rel, base + line, f"{what} script address", url)
         for line, doc in page.srcdocs:   # an iframe's srcdoc is a page of its own, read the same way
             scan_html(rel, doc, base + line - 1, False)
         if full:
@@ -563,6 +592,8 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
                     report(rel, 1, "manifest value", s)
         elif kind == "xml":
             clean = XML_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+            # xmlns declarations name a vocabulary; they are the one place a namespace identifier is not an address
+            clean = XMLNS_DECL_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)) if m.group(2) in NAMESPACE_URIS else m.group(0), clean)
             for m in URL_RE.finditer(clean):
                 if external(m.group(0), origin):
                     report(rel, line_of(clean, m.start()), "address", m.group(0))

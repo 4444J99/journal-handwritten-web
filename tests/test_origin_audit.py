@@ -142,6 +142,25 @@ ps://cdn.example/a.js"'):
             self.assertEqual([], audit({"index.html": page(body=f'<script src="{url}"></script>')}), url)
         self.assertTrue(audit({"index.html": page(body=f'<script src="{ORIGIN}:8443/a.js"></script>')}))
 
+    def test_namespace_identifiers_only_in_namespace_positions(self):
+        ns = "http://www.w3.org/2000/svg"
+        ok = (f'const ns = "{ns}"; document.createElementNS("{ns}", "svg");\n'
+              f'el.setAttributeNS(null, "x", "1"); el.innerHTML = \'<svg xmlns="{ns}"></svg>\';\n')
+        self.assertEqual([], audit({"a.js": ok}))
+        for bad in (f'fetch("{ns}");\n', f'img.src = "{ns}";\n', f'new Image().src = `{ns}`;\n'):
+            self.assertTrue(any("a.js:1" in p for p in audit({"a.js": bad})), bad)
+        self.assertTrue(audit({"index.html": page(body=f'<img src="{ns}">')}))
+        self.assertTrue(audit({"manifest.webmanifest": json.dumps({"icons": [{"src": ns}]})}))
+        self.assertTrue(audit({"feed.xml": f"<feed><id>{ns}</id></feed>"}))
+        self.assertEqual([], audit({"feed.xml": f'<feed xmlns:s="{ns}"><s:x/></feed>'}))
+
+    def test_javascript_urls_are_scanned_as_script(self):
+        for href in ("javascript:fetch('https://tracker.example/p')", " JaVaScRiPt:fetch('//tracker.example/p')",
+                     "java\tscript:fetch('https://tracker.example/p')"):
+            html = {"index.html": page(body=f'<a href="{href}">x</a>')}
+            self.assertTrue(any("script address reaches another origin" in p for p in audit(html)), href)
+        self.assertEqual([], audit({"index.html": page(body='<a href="javascript:void(0)">x</a>')}))
+
     def test_ipv6_literal_hosts(self):
         self.assertTrue(any("a.js:1" in p for p in audit({"a.js": 'fetch("https://[2001:db8::1]/pixel")\n'})))
         self.assertTrue(audit({"index.html": page(body='<img src="//[::1]:8080/p.gif">')}))
