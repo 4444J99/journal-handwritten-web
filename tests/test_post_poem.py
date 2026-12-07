@@ -1301,6 +1301,7 @@ class BuildPublicCompat(Base):
         env = dict(os.environ)
         # run the real script against the synthetic site by copying it next to it
         shutil.copytree(TOOLS, self.root / "tools")
+        shutil.copy2(TOOLS.parent / "release" / "third-party.json", self.root / "release" / "third-party.json")  # build_public reads it (#693)
         shutil.copy2(TOOLS.parent / "site" / "_headers", self.root / "site" / "_headers")
         r = subprocess.run([sys.executable, str(self.root / "tools" / "build_public.py"), str(out), "--release", str(self.root / "release" / "public.json")],
                            capture_output=True, text=True, env=env)
@@ -1430,6 +1431,7 @@ class BrandingTests(Base):
     def test_build_public_cli_warns_when_the_font_cannot_be_renamed(self):
         make_private(self.root, extra_public=["p003"])
         shutil.copytree(TOOLS, self.root / "tools")
+        shutil.copy2(TOOLS.parent / "release" / "third-party.json", self.root / "release" / "third-party.json")  # build_public reads it (#693)
         shutil.copy2(TOOLS.parent / "site" / "_headers", self.root / "site" / "_headers")
         env = dict(os.environ, **NO_VENV)
         r = subprocess.run([sys.executable, str(self.root / "tools" / "build_public.py"), str(self.tmp / "out"), "--release", str(self.root / "release" / "public.json")],
