@@ -203,6 +203,20 @@ ps://cdn.example/a.js"'):
         self.assertTrue(any("a.js:1" in p for p in audit({"a.js": code})))
         self.assertEqual([], audit({"a.js": 'function f() { return /"https:\\/\\/x/.test(y); }\n'}))
 
+    def test_browser_url_spellings_and_unquoted_css_escapes_and_placeholders(self):
+        for src in ("https:\\\\tracker.example/p", "ht\ttps://tracker.example/p", "  https://tracker.example/p",
+                    "https:\\/tracker.example/p"):
+            self.assertTrue(any("reaches another origin" in p
+                                for p in audit({"index.html": page(body=f'<img src="{src}">')})), src)
+        css = "body{background:url(https\\3a //tracker.example/pixel)}"
+        self.assertTrue(any("css url()" in p for p in audit({"s.css": css})), css)
+        self.assertEqual([], audit({"s.css": "body{background:url(img/a.png)}"}))
+        headers = ("/*\n  Content-Security-Policy: script-src 'unsafe-inline'\n"
+                   "/restricted/:name\n  Content-Security-Policy: script-src 'none'\n")
+        files = {"restricted/a.html": page(body='<button onclick="go()">x</button>')}
+        problems = audit(files, headers=headers)
+        self.assertTrue(any(p.startswith("restricted/a.html") and "inline event handler" in p for p in problems), problems)
+
     def test_ipv6_literal_hosts(self):
         self.assertTrue(any("a.js:1" in p for p in audit({"a.js": 'fetch("https://[2001:db8::1]/pixel")\n'})))
         self.assertTrue(audit({"index.html": page(body='<img src="//[::1]:8080/p.gif">')}))

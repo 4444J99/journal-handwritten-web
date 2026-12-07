@@ -70,7 +70,7 @@ URL_RE = re.compile(
     r"(?:\.[A-Za-z0-9-]+)*[^\s\"'`<>()\\]*", re.I)
 ABS_RE = re.compile(r"^\s*(?:(?:https?|wss?|ftp):)?//", re.I)
 # A quoted url() runs to its closing quote (parentheses and the other quote are part of it); an unquoted one to `)`.
-CSS_URL_RE = re.compile(r"""url\(\s*(?:"((?:[^"\\\n]|\\[\s\S])*)"|'((?:[^'\\\n]|\\[\s\S])*)'|([^)\s'"]*))\s*\)""", re.I)
+CSS_URL_RE = re.compile(r"""url\(\s*(?:"((?:[^"\\\n]|\\[\s\S])*)"|'((?:[^'\\\n]|\\[\s\S])*)'|((?:\\[0-9A-Fa-f]{1,6}[ \t\n\f]?|\\[\s\S]|[^)\s'"\\])*))\s*\)""", re.I)
 CSS_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?(['\"]?)\s*([^'\")\s;]+)", re.I)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 XMLNS_DECL_RE = re.compile(r"\sxmlns(?::[\w.-]+)?\s*=\s*([\"'])(.*?)\1", re.S)
@@ -111,9 +111,17 @@ def _origin_of(url: str) -> str:
     return f"{scheme}://{host}"
 
 
+def _browser_spelling(url: str) -> str:
+    """The URL as a browser reads it: leading/trailing C0 and space trimmed, tabs and newlines removed,
+    and backslashes taken as slashes (for the http(s)/ws(s)/ftp schemes this audit cares about)."""
+    url = url.strip("".join(chr(c) for c in range(0x21)))
+    url = re.sub(r"[\t\n\r]", "", url)
+    return url.replace("\\", "/") if re.match(r"^(?:[A-Za-z]+:)?[\\/]{2}", url) else url
+
+
 def external(url: str, origin: str) -> bool:
     """True when `url` is an absolute or protocol-relative address that is neither this site nor a namespace."""
-    url = url.strip()
+    url = _browser_spelling(url)
     if not ABS_RE.match(url):
         return False
     if url.startswith("//"):
@@ -421,7 +429,11 @@ def csp_blocks(headers_text: str) -> list[tuple[str, dict[str, list[str]]]]:
 
 
 def _pattern_matches(pattern: str, path: str) -> bool:
-    regex = "^" + ".*".join(re.escape(part) for part in pattern.split("*")) + "$"
+    # `*` is a splat; `:name` is a placeholder matching one path segment (Cloudflare Pages _headers syntax)
+    pieces = []
+    for part in pattern.split("*"):
+        pieces.append("[^/]+".join(re.escape(x) for x in re.split(r"(?<=/):[A-Za-z_][A-Za-z0-9_]*", part)))
+    regex = "^" + ".*".join(pieces) + "$"
     candidates = {path}
     if path.endswith("index.html"):
         candidates.add(path[:-len("index.html")])
