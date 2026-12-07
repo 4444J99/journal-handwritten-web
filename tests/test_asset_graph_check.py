@@ -275,6 +275,10 @@ class BaseAndDirectories(Site):
         self.put("index.html", '<!doctype html><html lang="en"><head><base href="https://other.example/assets/"><title>t</title></head><body><script src="app.js"></script></body></html>')
         self.assertEqual([], [d for d in self.audit(site_root=self.src).dangling if d.startswith("index.html")])
 
+    def test_root_relative_reference_takes_the_origin_of_an_external_base(self):
+        self.put("index.html", '<!doctype html><html lang="en"><head><base href="https://other.example/assets/"><title>t</title></head><body><script src="/app.js"></script></body></html>')
+        self.assertEqual([], [d for d in self.audit(site_root=self.src).dangling if d.startswith("index.html")])
+
     def test_trailing_slash_means_the_directory_index_only(self):
         self.put("img/a.png", "x")
         self.put("section.html", "<!doctype html><title>s</title>")

@@ -295,9 +295,9 @@ def html_refs(src, text):
         here = "http://page.invalid/" + posixpath.dirname(src) + ("/" if posixpath.dirname(src) else "")
         base_url = urljoin(here, p.base)
         for r in p.refs:
-            if r.target.startswith("/") or SCHEMES.match(r.target):
+            if SCHEMES.match(r.target):
                 continue
-            full = urljoin(base_url, r.target)
+            full = urljoin(base_url, r.target)  # root-relative references also take the base's origin
             u = urlsplit(full)
             r.target = u.path if u.netloc == "page.invalid" else full  # other origins stay absolute for the origin filter
     return p.refs
