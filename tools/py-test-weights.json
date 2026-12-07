@@ -49,6 +49,7 @@
  "test_facsimile_palette": 2,
  "test_facsimile_post": 9,
  "test_facsimile_quoted": 2,
+ "test_feed_validate": 3,
  "test_feeds": 1,
  "test_fillin_font": 1,
  "test_flagged_review": 6,

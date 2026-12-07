@@ -183,6 +183,20 @@ jobs:
       - run: python3 -m pip install $PIP_PACKAGES
       - run: python3 tools/ci_local.py --only image-metadata
 
+  feed-validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - run: python3 -m pip install $PIP_PACKAGES
+      - run: python3 tools/ci_local.py --only feed-validate
+
   phone-viewports:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -291,7 +305,7 @@ jobs:
     # Opens or updates one issue when a run on main is red, and closes it when main is green.
     name: report-main
     if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    needs: [py-tests, skip-budget, node-tests, studio-cf-py, studio-cf-node, release-gate, fresh-build, image-metadata, phone-viewports, speed-budget, webkit, reader-a11y]
+    needs: [py-tests, skip-budget, node-tests, studio-cf-py, studio-cf-node, release-gate, fresh-build, image-metadata, feed-validate, phone-viewports, speed-budget, webkit, reader-a11y]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
