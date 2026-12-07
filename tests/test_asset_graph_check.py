@@ -229,6 +229,20 @@ class Reachability(Site):
         self.assertTrue(any("app/manifest.webmanifest: icons/i.png" in d for d in self.audit().dangling))
 
 
+class BaseAndComments(Site):
+    def test_base_href_changes_where_relative_references_resolve(self):
+        self.put("assets/app.js", "x")
+        self.put("index.html", '<!doctype html><html lang="en"><head><base href="/assets/"><title>t</title></head><body><script src="app.js"></script></body></html>')
+        res = self.audit(site_root=self.src)
+        self.assertNotIn("assets/app.js", res.orphans)
+        self.assertEqual([], [d for d in res.dangling if d.startswith("index.html")])
+
+    def test_commented_static_import_does_not_make_a_dynamic_import_strict(self):
+        self.put("optional.mjs", "x", root=self.src)
+        self.edit("app.mjs", 'import "./lib.mjs";', 'import "./lib.mjs"; // import "./optional.mjs";\nawait import("./optional.mjs");')
+        self.assertEqual([], self.audit(site_root=self.src).dangling)
+
+
 class Division(Site):
     def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')

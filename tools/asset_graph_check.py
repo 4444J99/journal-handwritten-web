@@ -198,9 +198,13 @@ def js_literals(text):
 STATIC_IMPORT = re.compile(r"""(?:\bimport|\bexport)\b[^;'"`()]*?\bfrom\s*(['"])([^'"\n]+)\1|\bimport\s*(['"])([^'"\n]+)\3""")
 
 
+JS_COMMENT = re.compile(r"/\*.*?\*/|(?m:(?:^|(?<=\s))//[^\n]*)", re.S)
+
+
 def js_refs(src, text):
     out = []
-    static = {clean(m.group(2) or m.group(4)) for m in STATIC_IMPORT.finditer(text)}
+    code = JS_COMMENT.sub(" ", text)
+    static = {clean(m.group(2) or m.group(4)) for m in STATIC_IMPORT.finditer(code)}
     for parts, templ in js_literals(text):
         if None in parts:
             raw = re.sub(r"\*+", "*", "".join("*" if p is None else p for p in parts))
@@ -242,10 +246,15 @@ def srcset_urls(value):
 class _Html(html.parser.HTMLParser):
     def __init__(self, src):
         super().__init__(convert_charrefs=True)
-        self.src, self.refs, self._raw, self._in = src, [], [], None
+        self.src, self.refs, self._raw, self._in, self.base = src, [], [], None, None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "base":
+            v = clean(a.get("href"))
+            if v is not None and self.base is None:
+                self.base = same_origin_path(v)
+            return
         for name in ("src", "href", "poster", "data-src", "data-href"):
             v = clean(a.get(name))
             if v:
@@ -280,6 +289,11 @@ def html_refs(src, text):
     p = _Html(src)
     p.feed(text)
     p.close()
+    if p.base:  # <base href>: relative references resolve from it, not from the page directory
+        base = p.base if p.base.endswith("/") else posixpath.dirname(p.base) + "/"
+        for r in p.refs:
+            if not r.target.startswith(("/",)) and not SCHEMES.match(r.target):
+                r.target = posixpath.join(base, r.target) if base.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(r.src), base, r.target))
     return p.refs
 
 
