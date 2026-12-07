@@ -77,3 +77,13 @@ either field should explain why in review. Inspect saved output with
 The budget is 54: the chargeable skips counted in the six CI shards, mostly tests that need `scipy` or
 `pronouncing`, which CI does not install. Those two are deliberately not exempted, so that
 non-coverage stays counted; installing them would let the budget be lowered.
+
+## Fresh-clone build (`tools/fresh_build_check.py`, JHW #678)
+
+The public site must build for anyone, not only on the author's machine. `python3 tools/fresh_build_check.py` clones `HEAD` (or `--ref`) into a temporary directory, runs `tools/build_public.py` there twice, and runs it once from the working tree. It then compares the three outputs by file list and sha256 sum and fails (exit 1) on:
+
+- a file only the working-tree build has or whose bytes differ: the build reads an untracked or uncommitted file;
+- a difference between the two clone builds: a timestamp, an ordering or a random value in the output;
+- the absolute path of the clone, the working tree or the temporary directory inside the clone build's output.
+
+Exit 2 means it could not run (not a git repository, clone or build failed). Options: `--root`, `--ref`, `--build SCRIPT` (called as `SCRIPT OUT_DIR`, from the repository root), `--release FILE`, `--keep`. It writes nothing to the repository. It runs as the `fresh-build` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`; `tests/test_fresh_build_check.py` covers it on a small fixture repository.
