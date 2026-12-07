@@ -391,6 +391,12 @@ class ContentSecurityPolicy(unittest.TestCase):
         self.assertIn("//", text.split("sha256-")[1].split("'")[0])
         self.assertEqual([], oa.csp_hosts(text, ORIGIN))
 
+    def test_report_uri_is_a_url_reference(self):
+        for ok in ("./csp-report", "csp-report", "/csp-report", ORIGIN + "/r"):
+            self.assertEqual([], oa.csp_hosts(f"Content-Security-Policy: default-src 'self'; report-uri {ok}", ORIGIN), ok)
+        for bad in ("https://tracker.example/r", "//tracker.example/r"):
+            self.assertTrue(oa.csp_hosts(f"Content-Security-Policy: default-src 'self'; report-uri {bad}", ORIGIN), bad)
+
     def test_policy_hosts_in_every_spelling(self):
         for src in ("https://cdn.example", "//cdn.example/x", "cdn.example", "https:", "*", "wss://x.example"):
             headers = f"Content-Security-Policy: default-src 'self'; connect-src 'self' {src}"

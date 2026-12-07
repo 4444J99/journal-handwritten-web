@@ -46,7 +46,7 @@ import tempfile
 import html
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -485,6 +485,9 @@ def csp_hosts(headers_text: str, origin: str) -> list[str]:
     found = []
     for name, sources in ((n, src) for _, d in csp_blocks(headers_text) for n, src in d.items()):
         if name in _NON_SOURCE_DIRECTIVES:
+            continue
+        if name == "report-uri":   # URL references, not source expressions: a relative one is on this origin
+            found.extend(u for u in sources if external(urljoin(origin + "/", u), origin))
             continue
         for src in sources:
             low = src.lower()
