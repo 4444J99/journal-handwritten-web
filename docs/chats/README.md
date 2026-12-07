@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-07 | [Chat record: not-found-page-675](2026-12-07-not-found-page-675.md) | Issue #675 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-07 | [Chat record: public-site-headers](2026-12-07-public-site-headers.md) | Issue #674 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-06 | [Chat record: offline-verifier-673b](2026-12-06-offline-verifier-673b.md) | Work in progress. |
 | 2026-12-06 | [Chat record: main-red-673](2026-12-06-main-red-673.md) | Work in progress. |
