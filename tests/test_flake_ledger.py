@@ -42,6 +42,49 @@ class FlakeLedgerTests(unittest.TestCase):
         self.assertIn("Last seen", body)
         self.assertIn("https://example.invalid/runs/11", body)
 
+    def test_timestamped_and_ci_local_log_lines_give_one_name(self):
+        log = ("2026-12-01T10:00:00.1234567Z FAIL: test_a (mod.Cls)\n"
+               "2026-12-01T10:00:01.0000000Z not ok 3 - tap name\n"
+               "failed: FAIL: test_a (mod.Cls) -- boom\n"
+               "failed: tap name -- error: x\n"
+               "2026-12-01T10:00:02Z failed: other tap\n")
+        self.assertEqual(["FAIL: test_a (mod.Cls)", "tap name", "other tap"],
+                         flake_ledger.failed_test_names(log))
+
+    def test_rerun_attempts_of_one_run_are_a_flake(self):
+        run = {"id": 5, "head_sha": "s", "head_branch": "main", "event": "push", "status": "completed",
+               "conclusion": "success", "created_at": "2026-12-04T10:00:00Z", "html_url": "https://example.invalid/runs/5"}
+        jobs = {"5": [
+            {"id": 51, "name": "j", "conclusion": "failure", "run_attempt": 1, "started_at": "2026-12-04T10:00:00Z"},
+            {"id": 52, "name": "j", "conclusion": "success", "run_attempt": 2, "started_at": "2026-12-04T10:20:00Z"}]}
+        logs = {"51": "2026-12-04T10:05:00.1Z FAIL: test_x (m.C)\n"}
+        rows = flake_ledger.build_ledger([run], jobs, logs)
+        self.assertEqual([("Job", "j"), ("Test", "FAIL: test_x (m.C)")], [(r["kind"], r["name"]) for r in rows])
+        jobs["5"][1]["conclusion"] = "failure"
+        self.assertEqual([], flake_ledger.build_ledger([run], jobs, logs))
+
+    def test_run_listing_stops_at_the_limit(self):
+        calls = []
+
+        def fake(cmd, text):
+            calls.append(cmd[-1])
+            n = int(cmd[-1].rsplit("per_page=", 1)[1].split("&")[0])
+            return json.dumps({"workflow_runs": [{"id": i} for i in range(n)]})
+
+        original = flake_ledger.subprocess.check_output
+        flake_ledger.subprocess.check_output = fake
+        try:
+            runs = flake_ledger.gh_run_pages("repos/o/r/actions/workflows/suites.yml/runs?status=completed", 150)
+        finally:
+            flake_ledger.subprocess.check_output = original
+        self.assertEqual(150, len(runs))
+        self.assertEqual(2, len(calls))
+        self.assertIn("per_page=50&page=2", calls[1])
+
+    def test_jobs_request_includes_all_attempts_and_workflow_serialises(self):
+        self.assertIn("filter=all", (ROOT / "tools/flake_ledger.py").read_text())
+        self.assertIn("concurrency:", (ROOT / ".github/workflows/flake-ledger.yml").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()
