@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-07 | [Chat record: test-inventory](2026-12-07-test-inventory.md) | Done; pull request open for review. |
 | 2026-12-07 | [Chat record: fresh-build-check](2026-12-07-fresh-build-check.md) | Done; pull request open for review. |
 | 2026-12-07 | [Chat record: sw-update-676](2026-12-07-sw-update-676.md) | Work in progress. |
 | 2026-12-07 | [Chat record: not-found-page-675](2026-12-07-not-found-page-675.md) | Issue #675 done on a branch; pull request awaiting cross-vendor review. |
