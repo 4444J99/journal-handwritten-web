@@ -2,8 +2,8 @@
 """Post a poem: gate it, build the public site for it, and prepare a pull request.
 
     python3 tools/post_poem.py PIECE_ID [PIECE_ID ...] --db EXPORT_DIR [--public-repo PATH]
-        [--include-versions] [--force] [--accept-shared-scan IDS] [--accept-embedded-font]
-        [--dry-run] [--no-pr]
+        [--include-versions] [--withdraw PIECE] [--allow-remove PIECE] [--force]
+        [--accept-shared-scan IDS] [--accept-embedded-font] [--dry-run] [--no-pr]
 
 The public repository (4444J99/versforms) is only ever changed through a pull request that
 this script prepares and the author merges. See docs/posting.md.
@@ -14,6 +14,7 @@ Exit codes
     3  a hard stop; --force never overrides these:
          own pool is reserve or archive, shared scan (including the facing page of a spread
          image), stale transcript, unknown piece id, public repository preconditions,
+         a live piece that the new build would drop (unless --withdraw / --allow-remove names it),
          the old project name found anywhere in the output (text, decoded fonts), an embedded font
          that does not parse, an embedded font that cannot be decoded here (no font venv) without
          --accept-embedded-font, output checks
@@ -1047,6 +1048,8 @@ def parse_args(argv):
     ap.add_argument("--include-versions", action="store_true", help="publish the whole version stack (needs the author's approval)")
     ap.add_argument("--withdraw", action="append", default=[], metavar="PIECE",
                     help="explicitly remove a live piece and append that withdrawal to release/public.json")
+    ap.add_argument("--allow-remove", action="append", default=[], metavar="PIECE",
+                    help="same as --withdraw: explicitly remove a live piece (issue #720)")
     ap.add_argument("--force", action="store_true", help="override the three gates only")
     ap.add_argument("--accept-shared-scan", action="append", default=[], metavar="IDS", help="ids of Series pieces / other-line items whose writing may show in a shared scan")
     ap.add_argument("--accept-embedded-font", action="store_true", help="only for the case where the embedded font cannot be decoded and checked (the font venv is missing): accept publishing it unchecked")
@@ -1060,7 +1063,7 @@ def parse_args(argv):
 def run(a):
     root = Path(a.source)
     pids = list(dict.fromkeys(a.pieces))
-    withdrawals = list(dict.fromkeys(a.withdraw))
+    withdrawals = list(dict.fromkeys(list(a.withdraw) + list(a.allow_remove)))
     accepted = {x for chunk in a.accept_shared_scan for x in re.split(r"[,\s]+", chunk) if x}
     results = []  # (kind, pid, name, ok, detail, forced)
 
@@ -1270,13 +1273,14 @@ def run(a):
         recorded = withdrawn_release_pieces(src.release_doc)
         unapproved = [p for p in drops if p not in withdrawals and p not in recorded]
         if unapproved:
-            say("FAIL  gate live piece(s) missing from the new build: " + ", ".join(unapproved) +
-                ". Name each intentional removal with --withdraw PIECE; release/public.json will record it.")
-            return EXIT_GATE
+            say("FAIL  stop live piece(s) missing from the new build: " + ", ".join(unapproved) +
+                ". Name each intentional removal with --withdraw / --allow-remove PIECE; "
+                "release/public.json will record it. --force does not override this.")
+            return EXIT_STOP
         if drops:
-            say("PASS  gate live-piece drop guard: explicitly withdrawn or already recorded: " + ", ".join(drops))
+            say("PASS  stop live-piece drop guard: explicitly withdrawn or already recorded: " + ", ".join(drops))
         else:
-            say("PASS  gate live-piece drop guard: the new build keeps every live piece")
+            say("PASS  stop live-piece drop guard: the new build keeps every live piece")
     published = set(res["published"])
     texts_ok = {s for (pg, bi) in published for s in src.jpages[pg]["B"][bi]["L"]} | set(corrections.values())
     scan = name_scan(out)
