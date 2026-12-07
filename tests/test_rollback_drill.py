@@ -164,6 +164,39 @@ class RollbackDrillTests(unittest.TestCase):
             self.assertIn("PASS", txt)
             self.assertEqual(_worktree_count(repo), 1)
 
+    def test_relative_python_path_resolves_from_invoking_directory(self) -> None:
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            _init_repo(repo)
+            _commit_files(
+                repo,
+                {
+                    "release/public.json": json.dumps({"pieces": ["p001"]}),
+                    "tools/build_public.py": (
+                        "import json, sys\n"
+                        "from pathlib import Path\n"
+                        "out = Path(sys.argv[1])\n"
+                        "(out / 'data').mkdir(parents=True, exist_ok=True)\n"
+                        "(out / 'index.html').write_text('<!doctype html><title>f</title>', encoding='utf-8')\n"
+                        "(out / 'data' / 'j.json').write_text(json.dumps({'pieces': [{'id': 'p001'}]}), encoding='utf-8')\n"
+                    ),
+                    "tools/public_guard.py": GOOD_GUARD_SCRIPT,
+                },
+                "release",
+                tag="v2026.12.01",
+            )
+            bindir = Path(tmp) / "venv" / "bin"
+            bindir.mkdir(parents=True)
+            (bindir / "python").symlink_to(sys.executable)
+            old = os.getcwd()
+            os.chdir(tmp)
+            try:
+                rc, out = _run_main(["--root", str(repo), "--python", "venv/bin/python", "--json"])
+            finally:
+                os.chdir(old)
+            self.assertEqual(rc, 0, out)
+
     def test_last_flag_and_usage_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"

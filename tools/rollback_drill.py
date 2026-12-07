@@ -187,10 +187,22 @@ def _pick_build_subdir(wt: Path) -> str | None:
     return None
 
 
+def _resolve_python(python: str) -> str:
+    """Anchor a relative interpreter path (one with a separator) to the invoking directory.
+
+    The build and guard run with cwd set to a temporary worktree, so a path like
+    `.venv/bin/python` would otherwise be looked up there.  Bare names keep PATH lookup.
+    """
+    if os.sep in python or (os.altsep and os.altsep in python):
+        return os.path.abspath(python)
+    return python
+
+
 def drill_tag(
     root: Path, tag: str, *, python: str = sys.executable, timeout: int = 300
 ) -> dict:
     """Check out `tag` into a temporary worktree, build, check non-empty, run public_guard, and clean up."""
+    python = _resolve_python(python)
     rev = _git(root, "rev-parse", "--verify", "--quiet", f"{tag}^{{commit}}", check=False)
     commit = rev.stdout.strip()
     if rev.returncode != 0 or not commit:
