@@ -838,6 +838,19 @@ def run_tools_index(root: Path) -> int:
     return len(tools_problems)
 
 
+def run_test_inventory(root: Path) -> int:
+    # every tool in tools/ has a test that imports or runs it, or a reasoned entry in the allow list (#680)
+    problems = []
+    if (root / "tools" / "test_inventory.py").is_file():
+        _ensure_tools_path(root)
+        import test_inventory
+        problems = test_inventory.run_check(root)
+    for p in problems:
+        print(f"TEST-INVENTORY {p}")
+    print(f"test inventory: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_plan_sync(root: Path) -> int:
     # Project-plan section drift (#556): every one-sided section needs a recorded reason.
     # Minimal manifest fixtures copy check.py alone and carry no plan files; skip only
@@ -950,6 +963,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("pronunciation", run_pronunciation, ("source/canonical.json", "audio_build/pronunciation/", "tools/pronunciation.py", "tools/prosody.py")),
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
+    CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
     CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),
     CheckSpec(
