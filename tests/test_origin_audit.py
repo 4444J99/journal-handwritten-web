@@ -159,6 +159,8 @@ ps://cdn.example/a.js"'):
                      "java\tscript:fetch('https://tracker.example/p')"):
             html = {"index.html": page(body=f'<a href="{href}">x</a>')}
             self.assertTrue(any("script address reaches another origin" in p for p in audit(html)), href)
+        encoded = "javascript:fetch(%27https%3A%2F%2Ftracker.example%2Fp%27)"
+        self.assertTrue(any("script address" in p for p in audit({"index.html": page(body=f'<a href="{encoded}">x</a>')})))
         self.assertEqual([], audit({"index.html": page(body='<a href="javascript:void(0)">x</a>')}))
 
     def test_ipv6_literal_hosts(self):

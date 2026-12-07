@@ -39,7 +39,7 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -308,7 +308,7 @@ class Page(HTMLParser):
                     self.refs.append((line, f"<{tag} {k}>", url))
             elif k in HTML_URL_ATTRS and v:
                 if re.sub(r"[\x00-\x20]", "", v)[:11].lower() == "javascript:":
-                    self.js_urls.append((line, f"<{tag} {k}=javascript:>", re.sub(r"^[\x00-\x20]*javascript:", "", v, flags=re.I)))
+                    self.js_urls.append((line, f"<{tag} {k}=javascript:>", unquote(re.sub(r"^[\x00-\x20]*javascript:", "", v, flags=re.I))))
                 else:
                     self.refs.append((line, f"<{tag} {k}>", v))
             elif k == "srcset" or (k == "imagesrcset"):
