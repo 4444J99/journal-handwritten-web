@@ -18,7 +18,6 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-07 | [Chat record: archive-restore-drill](2026-12-07-archive-restore-drill.md) | Complete. |
 | 2026-12-07 | [Chat record: feed-validation-694](2026-12-07-feed-validation-694.md) | Ready for review. |
 | 2026-12-07 | [Chat record: third-party-notices](2026-12-07-third-party-notices.md) | Issue #693 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-07 | [Chat record: image-metadata-audit](2026-12-07-image-metadata-audit.md) | Work in progress. |
@@ -28,6 +27,8 @@ Conventions
 | 2026-12-07 | [Chat record: html-validity](2026-12-07-html-validity.md) | Work in progress. |
 | 2026-12-07 | [Chat record: test-inventory](2026-12-07-test-inventory.md) | Done; pull request open for review. |
 | 2026-12-07 | [Chat record: fresh-build-check](2026-12-07-fresh-build-check.md) | Done; pull request open for review. |
+| 2026-12-07 | [Chat record: archive-restore-drill](2026-12-07-archive-restore-drill.md) | Complete. |
+| 2026-12-07 | [Daily facsimile run](2026-12-07-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-06 | [Chat record: reader-data-failure](2026-12-06-reader-data-failure.md) | Issue #677 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-06 | [Chat record: offline-verifier-673b](2026-12-06-offline-verifier-673b.md) | Work in progress. |
 | 2026-12-06 | [Chat record: main-red-673](2026-12-06-main-red-673.md) | Work in progress. |
@@ -73,6 +74,7 @@ Conventions
 | 2026-12-05 | [Plan section sync](2026-12-05-plan-section-sync.md) | Issue #556: `plan_sync.py` reports one-sided plan sections; the gate permits only differences in a reasoned allow-list, with a regression test for new drift. |
 | 2026-12-05 | [Suites runner baseline and diagnostics](2026-12-05-suites-runner-baseline.md) | Issue #551: `page-study` byte limits use the hosted-runner baseline; speed-budget passes, while the runner's `stack-reading` verifier failure remains unresolved. |
 | 2026-12-05 | [Press packet validation](2026-12-05-press-packet-validation.md) | Issue #589: validates empty, partial and complete press packets field by field, reports actionable text or JSON problems, and never supplies author wording. |
+| 2026-12-05 | [Yellow notebook and camera-roll intake](2026-12-05-yellow-notebook-intake.md) | 31 yellow-notebook pages mapped to the notebook C pages they rework (five new pieces); 2013 photographs matched as witnesses; a video dates `diary2` to 2013-05-27; lane backdrop options, none chosen. Structure only, no poem text. |
 | 2026-12-04 | [Daily facsimile run](2026-12-04-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-04 | [Scheduled external-link check](2026-12-04-external-links.md) | Issue #523: polite cached checks of documentation HTTPS sources, a serialized weekly workflow that maintains one labelled failure issue, and loopback-only coverage. |
 | 2026-12-04 | [release_day --json](2026-12-04-release-day-json.md) | Issue #521: `tools/release_day.py --json PATH` writes the run's summary as JSON (recorded, slated, held, failing, runway, git add list, exit code); schema, tests and operator page. |

@@ -2,6 +2,18 @@
 
 <!-- changelog.py: generated from the first-parent history of main; edit with tools/changelog.py --write -->
 
+## Week of 2026-12-07 to 2026-12-13
+
+### Tests and gate
+
+- 2026-12-07 Add HTML linting tool and tests (#699)
+
+### Other
+
+- 2026-12-07 Feed and sitemap validation of the built output (#694) (#704)
+- 2026-12-07 Third-party notices: registry, build audit, generated page (#693) (#702)
+- 2026-12-07 Public image metadata audit: no EXIF, GPS, XMP, ICC, IPTC or text segment in any shipped image (#692) (#701)
+
 ## Week of 2026-11-30 to 2026-12-06
 
 ### Studio
@@ -182,6 +194,8 @@
 
 ### Tests and gate
 
+- 2026-12-06 Tool and test inventory: every tools/ script has a test or a reasoned allow-list entry (#680) (#690)
+- 2026-12-06 Fresh-clone build check (#678) (#688)
 - 2026-12-06 Service worker updates: browser and unit tests for the release swap, rule in performance doc (#686)
 - 2026-12-06 py-test weights: add test_docs_links (#671)
 - 2026-12-06 check.py: docs link checker and chat-record completeness check (#499) (#510)
