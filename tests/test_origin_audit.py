@@ -170,6 +170,39 @@ ps://cdn.example/a.js"'):
         self.assertTrue(any("script address" in p for p in audit({"index.html": page(body=f'<a href="{encoded}">x</a>')})))
         self.assertEqual([], audit({"index.html": page(body='<a href="javascript:void(0)">x</a>')}))
 
+    def test_review_round_gaps(self):
+        # noindex is a whole directive; an SVG title is not the document title; refresh without url=
+        self.assertTrue(audit({"index.html": page(robots='<meta name="robots" content="index, not-noindex">')}))
+        self.assertEqual([], audit({"index.html": page(robots='<meta name="robots" content="NOINDEX, follow">')}))
+        svg_only = page(title="", body="<svg><title>Icon</title></svg>")
+        self.assertTrue(any("<title>" in p for p in audit({"index.html": svg_only})))
+        self.assertEqual([], audit({"index.html": page(body="<svg><title>Icon</title></svg>")}))
+        body_title = ("<!doctype html><html lang=en><head><meta charset=utf-8>"
+                      '<meta name=viewport content="width=device-width"><meta name=robots content=noindex></head>'
+                      "<body><title>t</title></body></html>")
+        self.assertEqual([], audit({"index.html": body_title}))
+        for content in ("0;https://assets.example/", "5, https://assets.example/", "0; url=https://assets.example/"):
+            html_ = {"index.html": page(head_extra=f'<meta http-equiv="refresh" content="{content}">')}
+            self.assertTrue(any("<meta refresh>" in p for p in audit(html_)), content)
+        self.assertEqual([], audit({"index.html": page(head_extra='<meta http-equiv="refresh" content="300">')}))
+        # feed and sitemap addresses are never allow-listed; entity-encoded addresses are decoded
+        entry = {"file": "sitemap.xml", "url": "https://cdn.example/page", "reason": "r"}
+        problems = audit({"sitemap.xml": "<urlset><loc>https://cdn.example/page</loc></urlset>"}, allow=[entry])
+        self.assertTrue(any("sitemap.xml:1: address reaches another origin" in p for p in problems), problems)
+        self.assertTrue(audit({"sitemap.xml": "<urlset><loc>https:&#47;&#47;cdn.example/page</loc></urlset>"}))
+        # --base-url with --fixture is refused
+        with self.assertRaises(SystemExit):
+            oa.main(["--fixture", "--base-url", ORIGIN])
+
+    def test_lexer_member_return_and_if_condition_regex(self):
+        code = 'const ratio = item.return / 2; import("https://assets.example/theme.mjs");\n'
+        self.assertTrue(any("a.js:1" in p for p in audit({"a.js": code})))
+        code = 'if (ready) /"/.test(value); fetch("https://cdn.example/a.js");\n'
+        self.assertTrue(any("a.js:1" in p for p in audit({"a.js": code})))
+        code = 'const a = f(x) / 2; const b = "https://cdn.example/a.js";\n'
+        self.assertTrue(any("a.js:1" in p for p in audit({"a.js": code})))
+        self.assertEqual([], audit({"a.js": 'function f() { return /"https:\\/\\/x/.test(y); }\n'}))
+
     def test_ipv6_literal_hosts(self):
         self.assertTrue(any("a.js:1" in p for p in audit({"a.js": 'fetch("https://[2001:db8::1]/pixel")\n'})))
         self.assertTrue(audit({"index.html": page(body='<img src="//[::1]:8080/p.gif">')}))
@@ -331,6 +364,18 @@ class ContentSecurityPolicy(unittest.TestCase):
         self.assertTrue(any(p.startswith("restricted/index.html") and "inline event handler" in p for p in problems), problems)
         self.assertFalse(any(p.startswith("open/") for p in problems), problems)
         self.assertTrue(any("names another origin" in p and "tracker.example" in p for p in problems), problems)
+
+    def test_comma_separated_policies_and_served_urls_and_coverage(self):
+        headers = "/*\n  Content-Security-Policy: script-src 'unsafe-inline' 'self',script-src 'none'\n"
+        problems = audit(self.HANDLER, headers=headers)
+        self.assertTrue(any("inline event handler" in p for p in problems), problems)
+        headers = ("/*\n  Content-Security-Policy: script-src 'unsafe-inline'\n"
+                   "/contact\n  Content-Security-Policy: script-src 'none'\n")
+        files = {"contact.html": page(body='<button onclick="go()">x</button>')}
+        self.assertTrue(any("contact.html" in p and "inline event handler" in p for p in audit(files, headers=headers)))
+        only_restricted = "/restricted/*\n  Content-Security-Policy: script-src 'self'\n"
+        problems = audit({}, headers=only_restricted)
+        self.assertTrue(any("index.html: no Content-Security-Policy in _headers applies" in p for p in problems), problems)
 
     def test_policy_without_script_rules_restricts_no_scripts(self):
         self.assertEqual([], audit(self.HANDLER, headers="Content-Security-Policy: img-src 'self'"))

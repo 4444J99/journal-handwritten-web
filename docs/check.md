@@ -105,7 +105,9 @@ The source scans come from phone photographs, so the images the public site ship
 - PNG: a `tEXt`, `iTXt`, `zTXt`, `eXIf` or `iCCP` chunk;
 - bytes that are not the format the extension says, or are cut short.
 
-A build with no images also fails, since it would prove nothing. Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` with `tools/build_public.py` into a temporary directory and audits that; it runs as the `image-metadata` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. The deliberate text of the card (location, device and folder names, `docs/decisions.md`) is in the page records and is not touched. `tests/test_image_metadata_audit.py` builds synthetic images with Pillow for each format and segment kind, plus a clean image of each.
+A build with no images also fails, since it would prove nothing. **What a clean run does and does not show.** Exit 0 means no accidental reference of the kinds above is present. It is not a proof against deliberately obfuscated ones: the tool reads each format with a small parser, and a browser-specific spelling (an unusual URL normalisation, a JavaScript lexing ambiguity, a `_headers` path syntax the matcher does not model) may escape it. Gaps found in review were closed with tests; new ones should be closed the same way. Feed and sitemap addresses are never covered by the allow list. `--base-url` applies only to a prebuilt directory, since the fixture build writes its feed at the default origin.
+
+Exit 2 means it could not run. `--fixture` builds `tests/fixtures/image-audit-release.json` with `tools/build_public.py` into a temporary directory and audits that; it runs as the `image-metadata` suite of `tools/ci_local.py` and as its own job in `.github/workflows/suites.yml`. The deliberate text of the card (location, device and folder names, `docs/decisions.md`) is in the page records and is not touched. `tests/test_image_metadata_audit.py` builds synthetic images with Pillow for each format and segment kind, plus a clean image of each.
 
 ## Same-origin audit (`tools/origin_audit.py`, JHW #698)
 

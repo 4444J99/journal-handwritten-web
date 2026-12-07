@@ -24,6 +24,12 @@ non-empty <title>, a viewport meta, the noindex robots meta, and no inline event
 the Content-Security-Policy in the build's _headers does not allow inline scripts (the policy is read from
 _headers, not assumed; a build with no policy there is a finding).
 
+A clean run (exit 0) shows that no accidental reference of the kinds above is present. It is not a proof against
+deliberately obfuscated ones: the scanners read HTML, CSS, JavaScript and XML with small, tested parsers, so unusual
+spellings (a JavaScript lexer ambiguity, a URL form browsers normalise in rare ways, a `_headers` pattern syntax the
+matcher does not model) can escape them. Each gap found in review has been closed with a test; docs/check.md lists
+the approach and its limits.
+
 Exit 0 clean, 1 findings, 2 could not run. Stdlib only; --fixture needs the build's own dependencies.
 """
 from __future__ import annotations
@@ -37,6 +43,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import html
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -159,6 +166,8 @@ def js_strings(src: str) -> list[tuple[int, str]]:
     """
     out, i, n = [], 0, len(src)
     prev = ""      # last significant character
+    parens: list[bool] = []   # one entry per open "(": does it follow if/while/for/with?
+    closed_control = False    # the last ")" closed such a condition, so a "/" after it starts a regex
     prev2 = ""     # the one before it (`n++ / 2` divides; `= /x/` starts a regex)
     word = ""      # last identifier-ish token (to tell `return /x/` from `a / b`)
     while i < n:
@@ -195,7 +204,9 @@ def js_strings(src: str) -> list[tuple[int, str]]:
             out.append((i + 1, src[i + 1:j]))
             i, prev, prev2, word = j + 1, c, prev, ""
             continue
-        if c == "/" and ((prev in _REGEX_PREV and not (prev and prev in "+-" and prev2 == prev)) or word in _REGEX_WORDS):
+        if c == "/" and ((prev in _REGEX_PREV and not (prev and prev in "+-" and prev2 == prev))
+                         or (word in _REGEX_WORDS and prev2 != ".")
+                         or (prev == ")" and closed_control)):
             j, in_class = i + 1, False
             while j < n and src[j] != "\n":
                 d = src[j]
@@ -217,6 +228,10 @@ def js_strings(src: str) -> list[tuple[int, str]]:
                 j += 1
             word, prev, prev2, i = src[i:j], "x", prev, j
             continue
+        if c == "(":
+            parens.append(word in ("if", "while", "for", "with"))
+        elif c == ")":
+            closed_control = parens.pop() if parens else False
         prev, prev2, word = c, prev, ""
         i += 1
     return out
@@ -293,6 +308,7 @@ class Page(HTMLParser):
         self.html_lang: str | None = None
         self.title = ""
         self._in_title = False
+        self._svg = 0
         self._raw: tuple[str, int, dict] | None = None
         self._buf: list[str] = []
         self.metas: list[dict] = []
@@ -323,8 +339,8 @@ class Page(HTMLParser):
         if tag == "meta":
             self.metas.append(a)
             if a.get("http-equiv", "").lower() == "refresh":
-                m = re.search(r"url\s*=\s*['\"]?([^'\";]+)", a.get("content", ""), re.I)
-                if m:
+                m = re.match(r"\s*[\d.]*\s*(?:[;,]\s*|\s+)?(?:url\s*=\s*)?['\"]?([^'\";]*)", a.get("content", ""), re.I)
+                if m and m.group(1).strip() and not re.fullmatch(r"[\d.\s]*", m.group(1)):
                     self.refs.append((line, "<meta refresh>", m.group(1)))
         return a, line
 
@@ -336,7 +352,9 @@ class Page(HTMLParser):
             self.in_head = True
         elif self.in_head and self.head_first is None:
             self.head_first = (tag, a)
-        if tag == "title":
+        if tag == "svg":
+            self._svg += 1
+        if tag == "title" and not self._svg:   # an SVG <title> labels the drawing, not the document
             self._in_title = True
         if tag in ("style", "script"):
             self._raw = (tag, line, a)
@@ -352,6 +370,8 @@ class Page(HTMLParser):
             self.in_head = False
         elif tag == "title":
             self._in_title = False
+        elif tag == "svg" and self._svg:
+            self._svg -= 1
         elif self._raw and tag == self._raw[0]:
             kind, line, a = self._raw
             body = "".join(self._buf)
@@ -394,13 +414,20 @@ def csp_blocks(headers_text: str) -> list[tuple[str, dict[str, list[str]]]]:
             pattern = line.strip()
             continue
         if m:
-            blocks.append((pattern, _parse_csp(m.group(1))))
+            for policy in m.group(1).split(","):   # a comma separates policies delivered in one header value
+                if policy.strip():
+                    blocks.append((pattern, _parse_csp(policy)))
     return blocks
 
 
 def _pattern_matches(pattern: str, path: str) -> bool:
     regex = "^" + ".*".join(re.escape(part) for part in pattern.split("*")) + "$"
-    candidates = {path, path.rsplit("index.html", 1)[0] if path.endswith("index.html") else path}
+    candidates = {path}
+    if path.endswith("index.html"):
+        candidates.add(path[:-len("index.html")])
+        candidates.add(path[:-len("/index.html")] or "/")
+    elif path.endswith(".html"):   # Cloudflare Pages serves /contact.html as /contact
+        candidates.add(path[:-len(".html")])
     return any(re.match(regex, c) for c in candidates)
 
 
@@ -486,7 +513,7 @@ def basics(page: Page) -> list[str]:
         out.append("<title> is missing or empty")
     if not any(m.get("name", "").lower() == "viewport" and m.get("content", "").strip() for m in page.metas):
         out.append("no viewport meta")
-    if not any(m.get("name", "").lower() == "robots" and "noindex" in m.get("content", "").lower() for m in page.metas):
+    if not any(m.get("name", "").lower() == "robots" and "noindex" in re.split(r"[\s,]+", m.get("content", "").lower()) for m in page.metas):
         out.append("no robots meta with noindex")
     return out
 
@@ -578,6 +605,8 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
         for line, doc in page.srcdocs:   # an iframe's srcdoc is a page of its own, read the same way
             scan_html(rel, doc, base + line - 1, False)
         if full:
+            if csp_blocks(headers) and not csp_handler_policy(headers, "/" + rel):
+                problems.append(f"{rel}: no Content-Security-Policy in _headers applies to this page")
             for problem in basics(page):
                 problems.append(f"{rel}: {problem}")
 
@@ -625,11 +654,12 @@ def audit_build(build: Path, origin: str, allow: list[dict]) -> tuple[int, list[
                     report(rel, 1, "manifest value", s)
         elif kind == "xml":
             clean = XML_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+            clean = html.unescape(clean)   # `https:&#47;&#47;x` is an address once decoded
             # xmlns declarations name a vocabulary; they are the one place a namespace identifier is not an address
             clean = XMLNS_DECL_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)) if m.group(2) in NAMESPACE_URIS else m.group(0), clean)
             for m in URL_RE.finditer(clean):
-                if external(m.group(0), origin):
-                    report(rel, line_of(clean, m.start()), "address", m.group(0))
+                if external(m.group(0), origin):   # the feed and sitemap may name only the site's own origin: no allow list
+                    problems.append(f"{rel}:{line_of(clean, m.start())}: address reaches another origin: {m.group(0)[:120]}")
         else:
             scan_html(rel, text, 0, True)
     for (rel, url), used in allowed.items():
@@ -667,6 +697,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if bool(a.build) == a.fixture:
         ap.error("give a build directory or --fixture, not both and not neither")
+    if a.fixture and a.base_url:
+        ap.error("--base-url applies to a prebuilt directory; the fixture build writes its feed at the default origin")
     tmp = None
     try:
         origin = site_origin(a.base_url)
