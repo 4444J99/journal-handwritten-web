@@ -200,7 +200,7 @@ STATIC_IMPORT = re.compile(r"""(?:\bimport|\bexport)\b[^;'"`()]*?\bfrom\s*(['"])
 
 def js_refs(src, text):
     out = []
-    static = {m.group(2) or m.group(4) for m in STATIC_IMPORT.finditer(text)}
+    static = {clean(m.group(2) or m.group(4)) for m in STATIC_IMPORT.finditer(text)}
     for parts, templ in js_literals(text):
         if None in parts:
             raw = re.sub(r"\*+", "*", "".join("*" if p is None else p for p in parts))

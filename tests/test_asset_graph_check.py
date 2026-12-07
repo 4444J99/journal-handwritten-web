@@ -210,6 +210,13 @@ class ReviewFindings(Site):
         self.assertEqual(["app.mjs: data/typo.json (js reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
 
 
+class Query(Site):
+    def test_static_import_with_a_query_string_is_still_strict(self):
+        self.put("gone.mjs", "x", root=self.src)
+        self.edit("app.mjs", 'import "./lib.mjs";', 'import "./lib.mjs"; import y from "./gone.mjs?v=1";')
+        self.assertEqual(["app.mjs: ./gone.mjs (module reference) opens no file in the build"], self.audit(site_root=self.src).dangling)
+
+
 class Division(Site):
     def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')
