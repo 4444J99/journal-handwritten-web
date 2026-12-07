@@ -453,8 +453,8 @@ def resolve(ref, files, fileset):
         joined = posixpath.normpath(posixpath.join(base, target)) if target not in ("", ".", "./") else (base or ".")
         if joined == ".":
             joined = ""
-        if joined.startswith(".."):
-            continue
+        while joined == ".." or joined.startswith("../"):
+            joined = joined[3:]  # a browser clamps parent traversal at the URL root
         if ref.glob:
             pat = joined if "*" in joined else joined.rstrip("/") + "/*"
             found += [f for f in files if fnmatch.fnmatchcase(f, pat)]

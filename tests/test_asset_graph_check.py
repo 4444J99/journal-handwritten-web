@@ -284,6 +284,13 @@ class BaseAndDirectories(Site):
         self.assertTrue(any("img/a.png/ (html reference)" in d for d in dangling), dangling)
 
 
+class Clamp(Site):
+    def test_parent_traversal_above_the_root_is_clamped_like_a_browser(self):
+        self.edit("index.html", 'src="img/one.png"', 'src="../../img/one.png"')
+        res = self.audit(site_root=self.src)
+        self.assertEqual([], [d for d in res.dangling if d.startswith("index.html")])
+
+
 class Division(Site):
     def test_division_after_a_postfix_operator_is_not_a_regular_expression(self):
         self.edit("app.mjs", 'fetch("data/list.json")', 'let n = i++ / 2; fetch("data/typo.json")')
