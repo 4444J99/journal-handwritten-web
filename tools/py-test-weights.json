@@ -93,6 +93,7 @@
  "test_public_audit_issue": 1,
  "test_public_audit_workflow": 1,
  "test_public_guard": 6,
+ "test_public_headers": 1,
  "test_public_metadata": 3,
  "test_publish_privacy_policy": 1,
  "test_py_shards": 1,

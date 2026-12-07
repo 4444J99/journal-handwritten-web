@@ -1,0 +1,22 @@
+# Response headers for the public site (Cloudflare Pages format). Source template: tools/public_headers.py
+# fills {SCRIPT_HASHES} with the sha256 of each inline script in the built index.html and writes the result
+# as _headers beside it; tools/build_public.py calls it. This directory is never deployed as it stands.
+# Rules that match a path add to the ones above them.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' {SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# content-hashed WebP scans only (tools/scan_tier.py): atlases and page images under img/ keep their names across builds
+/img/w/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: no-cache
+
+/data/j.json
+  Cache-Control: no-cache
