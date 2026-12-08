@@ -104,7 +104,9 @@ class LinkTagTests(unittest.TestCase):
         optional = sw[sw.index("const PRECACHE_OPTIONAL = ["):]
         optional = optional[:optional.index("];")]
         self.assertIn("FONT_URL", optional)
-        self.assertIn("PRECACHE_OPTIONAL.map((file) => cache.add(file).catch(", sw)
+        # each optional add is caught on its own, so one missing file cannot reject the install
+        self.assertIn("PRECACHE_OPTIONAL.map((file) => cache.match(file)", sw)
+        self.assertIn(".catch(() => undefined)", sw)
 
 
 class PublicBuildTests(unittest.TestCase):
