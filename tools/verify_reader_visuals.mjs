@@ -18,6 +18,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import silentBrowser from './silent_browser.cjs';
+import {unfoldDimProbe, judgeUnfoldDim, themeFrameArm, themeFrameRead, judgeThemeFrame} from './site_v4_render_probes.mjs';
 const {silentLaunch} = silentBrowser;
 const require = createRequire(import.meta.url);
 const crypto = require('node:crypto');
@@ -35,6 +36,16 @@ const FIXTURE = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 
 const htmlBytes = fs.readFileSync(html);
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const report = {engine, reader: path.relative(root, html), readerSha256: sha(htmlBytes), fixture: 'tests/fixtures/reader-visuals-data.json', checks: [], pageErrors: [], assetErrors: [], skipped: null, pass: false};
+// Synthetic atlas: a solid light-grey PNG of the fixture's declared size (zero real media), so line sprites can load and draw.
+function solidPng(w, h) {
+  const crc = buf => { let c, n, t = []; for (n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xffffffff; for (const b of buf) x = t[(x ^ b) & 255] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const out = Buffer.alloc(12 + data.length); out.writeUInt32BE(data.length, 0); out.write(type, 4, 'ascii'); data.copy(out, 8); out.writeUInt32BE(crc(out.subarray(4, 8 + data.length)), 8 + data.length); return out; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 0;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(w, 200)]);
+  const raw = Buffer.concat(Array.from({length: h}, () => row));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', head), chunk('IDAT', require('node:zlib').deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const ATLAS_PNG = solidPng(FIXTURE.atlas[0][0], FIXTURE.atlas[0][1]);
 const types = {'.html':'text/html; charset=utf-8', '.json':'application/json', '.js':'text/javascript', '.mjs':'text/javascript', '.cjs':'text/javascript', '.css':'text/css', '.woff2':'font/woff2', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.svg':'image/svg+xml'};
 const pass = (name, details) => { report.checks.push({name, pass: true, ...(details ? {details} : {})}); console.log('PASS ' + name); };
 
@@ -47,10 +58,13 @@ async function run() {
   let server;
   try {
     server = http.createServer((req, res) => {
-      const pathname = new URL(req.url, 'http://localhost').pathname;
+      const raw = new URL(req.url, 'http://localhost').pathname;
+      // The reader is served at /site/index.html, so its relative fetches arrive under /site/.
+      const pathname = raw.startsWith('/site/') && /^\/site\/(data|img|fonts)\//.test(raw) ? raw.slice(5) : raw;
       if (pathname === '/data/j.json') {
         res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(FIXTURE)); return;
       }
+      if (/^\/img\/a\/[^/]+\.jpg$/.test(pathname)) { res.writeHead(200, {'content-type': 'image/png'}); res.end(ATLAS_PNG); return; }
       if (pathname.startsWith('/data/') || pathname.startsWith('/img/') || pathname.startsWith('/fonts/')) {
         // The fixture carries every datum the reader needs; scans, atlases, sidecars
         // and the font are synthetic-by-omission here: no real text, no real media.
@@ -65,11 +79,15 @@ async function run() {
     const base = 'http://127.0.0.1:' + server.address().port;
 
     let playwright;
-    try { playwright = require(arg('--playwright') || path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES || '', 'playwright')); }
+    const skip = reason => { report.skipped = reason; report.pass = true; console.log('SKIP ' + reason); writeReport(); };
+    try { playwright = require(arg('--playwright') || 'playwright'); }
     catch { playwright = null; }
-    if (!playwright) { report.skipped = 'playwright not installed'; report.pass = true; console.log('SKIP ' + report.skipped); writeReport(); return; }
+    if (!playwright) return skip('playwright not installed');
     const browserEngine = playwright[engine];
-    if (!browserEngine) { report.skipped = engine + ' not available in playwright'; report.pass = true; console.log('SKIP ' + report.skipped); writeReport(); return; }
+    if (!browserEngine) return skip(engine + ' not available in playwright');
+    let executable = null;
+    try { executable = browserEngine.executablePath(); } catch {}
+    if (!executable || !fs.existsSync(executable)) return skip(engine + ' browser executable is not installed');
 
     let browser, activePage;
     try {
@@ -83,36 +101,49 @@ async function run() {
       await page.waitForFunction(() => window.__jc && window.__jc.booted);
       pass('reader boots on the synthetic fixture', {items: await page.evaluate(() => __jc.items())});
 
-      // 1. Unfold control: activating the dimming state, then collapsing back.
-      const unfold = page.locator('button[data-c="unfold"]');
-      const lines = page.locator('button[data-c="lines"]');
-      await unfold.click();
+      // The controls live in the menu dialog, which starts hidden: open it through its button before using one.
+      const press = async selector => {
+        if (await page.locator('#ov').isHidden()) await page.locator('#b-menu').click();
+        await page.locator(selector).click();
+      };
+      const closeMenu = async () => { await page.evaluate(() => window.__jc.ui(false)); await page.waitForFunction(() => document.querySelector('#ov').hidden); };
+      const settled = () => page.waitForFunction(() => window.__jc.settled);
+
+      // 1. Unfold control: the state toggles, then the real frame is read (the focused page's own lines stay undimmed).
+      await press('button[data-c="unfold"]');
       await page.waitForFunction(() => window.__jc.state === 'unfold-poem');
-      assert.equal(await unfold.getAttribute('aria-pressed'), 'true', 'the unfold button must read pressed while the dimming state is active');
+      assert.equal(await page.locator('button[data-c="unfold"]').getAttribute('aria-pressed'), 'true', 'the unfold button must read pressed while the dimming state is active');
       pass('unfold activates: state unfolds and the control reads pressed', await page.evaluate(() => ({state: __jc.state, pressed: document.querySelector('button[data-c="unfold"]').getAttribute('aria-pressed')})));
+      await closeMenu(); await settled();
+      const [dimStatus, dimObserved] = judgeUnfoldDim(await page.evaluate(`(${unfoldDimProbe})()`));
+      assert.equal(dimStatus, 'EXERCISED-PASS', 'unfold dimming: ' + dimObserved);
+      pass('unfold dimming: focused page lines undimmed, other pages dimmed in a real draw frame', dimObserved);
 
-      await lines.click();
+      await press('button[data-c="lines"]');
       await page.waitForFunction(() => window.__jc.state === 'lines-poem');
-      assert.equal(await unfold.getAttribute('aria-pressed'), 'false', 'collapse restores the lines control');
+      assert.equal(await page.locator('button[data-c="unfold"]').getAttribute('aria-pressed'), 'false', 'collapse restores the lines control');
       pass('unfold collapse restores the lines state', await page.evaluate(() => ({state: __jc.state, pressed: document.querySelector('button[data-c="unfold"]').getAttribute('aria-pressed')})));
+      await closeMenu(); await settled();
 
-      // 2. Theme toggle: frame/theme attribute and contrasting styles.
+      // 2. Theme switch on the canvas: the held frame (#veil) goes up, matches the frame before the tap, then lifts.
+      await page.evaluate(() => window.__jc.ui(true));
+      assert.equal(await page.evaluate(() => window.__jc.side), 'canvas', 'the theme-frame check runs on the canvas');
+      const armError = await page.evaluate(`(${themeFrameArm})()`);
+      assert.ok(!armError, 'theme frame probe armed: ' + armError);
+      await page.locator('#b-theme').click();
+      const [frameStatus, frameObserved] = judgeThemeFrame(await page.evaluate(`(${themeFrameRead})()`));
+      assert.equal(frameStatus, 'EXERCISED-PASS', 'theme-switch frame: ' + frameObserved);
+      pass('theme switch holds the last canvas frame, then lifts it', frameObserved);
       const theme = page.locator('#b-theme');
-      const bgBefore = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      await theme.click();
-      await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
       assert.equal(await theme.getAttribute('aria-pressed'), 'true');
-      const bgDark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      assert.ok(/^rgb\(\s*18/.test(bgDark), 'dark theme paints the contrasting canvas colour, got ' + bgDark);
-      assert.notStrictEqual(bgBefore, bgDark, 'theme switch must change the computed style');
-      pass('theme switch sets data-theme=dark and contrasting styles', {before: bgBefore, dark: bgDark});
-
+      await page.waitForFunction(() => !document.querySelector('#veil'));
+      await page.evaluate(() => window.__jc.ui(true));
       await theme.click();
-      await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'light' && !document.querySelector('#veil'));
       assert.equal(await theme.getAttribute('aria-pressed'), 'false');
-      const bgLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      assert.ok(/^rgb\(\s*230/.test(bgLight), 'light theme restores the canvas colour, got ' + bgLight);
-      pass('theme switch restores data-theme=light', {light: bgLight});
+      pass('theme switch restores data-theme=light');
+      await closeMenu();
 
       // 3. Multi-version piece: version-strip labels and version-stack peel.
       const multi = await page.evaluate(() => __jc.pieces().find(p => p.n >= 2));
@@ -130,15 +161,15 @@ async function run() {
       const pt0 = await page.evaluate(() => __jc.stack().pt);
       const cur0 = await currentOf();
       assert.ok(cur0 !== null, 'the version strip marks its current version');
-      await page.keyboard.press(']');
-      await page.waitForFunction(() => { const s = window.__jc.stack(); return s && s.pt !== pt0; });
+      await page.keyboard.press('[');
+      await page.waitForFunction(pt => { const s = window.__jc.stack(); return s && s.pt !== pt; }, pt0);
       const pt1 = await page.evaluate(() => __jc.stack().pt);
       assert.ok(pt1 > pt0, 'peel later moves the stack target');
       assert.equal(await currentOf(), String(Math.round(pt1)), 'the version-strip current mark follows the peel target');
       pass('version-stack peel moves the stack and the strip mark', {pt0, pt1});
 
-      await page.keyboard.press('[');
-      await page.waitForFunction(() => { const s = window.__jc.stack(); return s && s.pt === pt0; });
+      await page.keyboard.press(']');
+      await page.waitForFunction(pt => { const s = window.__jc.stack(); return s && s.pt === pt; }, pt0);
       assert.equal(await page.evaluate(() => __jc.stack().pt), pt0);
       assert.equal(await currentOf(), cur0);
       pass('version-stack peel returns to the front version', {pt: pt0});
@@ -154,16 +185,16 @@ async function run() {
       console.log('OK: ' + report.checks.length + ' reader visual-state checks');
     } catch (error) {
       report.pass = false; report.error = error.stack || String(error);
-      if (activePage) { await page.screenshot({path: path.join(outDir, 'failure.png')}).catch(() => {}); }
+      if (activePage) { await activePage.screenshot({path: path.join(outDir, 'failure.png')}).catch(() => {}); }
       console.error(report.error); process.exitCode = 1;
     } finally {
       await browser?.close();
-      await new Promise(resolve => server.close(resolve));
     }
   } catch (error) {
     report.pass = false; report.error = error.stack || String(error);
     console.error(report.error); process.exitCode = 1;
   } finally {
+    if (server) await new Promise(resolve => server.close(resolve));
     writeReport();
   }
 }
