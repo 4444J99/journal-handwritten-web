@@ -43,7 +43,7 @@ function worker({online = true, network = {}, slowOpen = false, missing = []} = 
   vm.runInNewContext(SW, {self, caches, fetch, URL, Response, Request, Promise});
   const respond = async path => {
     let p = null;
-    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, respondWith: r => { p = r; }});
+    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, waitUntil() {}, respondWith: r => { p = r; }});
     if (!p) return undefined;
     const res = await p;
     await new Promise(r => setTimeout(r, 0)); // let the background cache.put settle
@@ -52,7 +52,7 @@ function worker({online = true, network = {}, slowOpen = false, missing = []} = 
   // the page reads the body as soon as it has the response, before a slow cache has opened
   const read = async path => {
     let p = null;
-    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, respondWith: r => { p = r; }});
+    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, waitUntil() {}, respondWith: r => { p = r; }});
     const body = await (await p).text();
     await new Promise(r => setTimeout(r, 20));
     return body;
@@ -260,13 +260,14 @@ test('an update shows no text: the worker and the page registration have no prom
   assert.doesNotMatch(block, /controllerchange|updatefound|confirm\(|alert\(|prompt\(|innerHTML|textContent/);
 });
 
-test('activate holds the worker alive until the optional precache finishes', async () => {
+test('fetch events keep the worker alive for optional precache without delaying activate or responses', async () => {
   const handlers = {};
   let finished = 0;
   const caches = {
     open: async () => ({
-      add: async path => { if (path !== 'index.html' && path !== 'data/j.json') { await new Promise(r => setTimeout(r, 30)); finished++; } },
+      add: async path => { if (path !== 'index.html' && path !== 'data/j.json') { await new Promise(r => setTimeout(r, 40)); finished++; } },
       addAll: async () => {},
+      put: async () => {},
     }),
     match: async () => undefined,
     keys: async () => [],
@@ -276,8 +277,14 @@ test('activate holds the worker alive until the optional precache finishes', asy
   vm.runInNewContext(SW, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
   let install; handlers.install({waitUntil: p => { install = p; }});
   await install;
-  assert.equal(finished, 0, 'install resolved before the optional adds');
   let activate; handlers.activate({waitUntil: p => { activate = p; }});
   await activate;
-  assert.ok(finished > 0, 'activate waited for the optional adds');
+  assert.equal(finished, 0, 'activate did not wait for the optional adds');
+  let lifetime = null, responded = null;
+  handlers.fetch({request: {method: 'GET', url: ORIGIN + '/index.html'}, waitUntil: p => { lifetime = p; }, respondWith: r => { responded = r; }});
+  assert.ok(lifetime, 'the fetch event extends the worker lifetime');
+  await responded;
+  assert.equal(finished, 0, 'the response was not held for the optional adds');
+  await lifetime;
+  assert.ok(finished > 0, 'the lifetime promise covers the optional adds');
 });

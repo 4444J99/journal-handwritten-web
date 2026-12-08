@@ -61,8 +61,8 @@ const PRECACHE_OPTIONAL = [
   FONT_URL,
 ];
 const SHELL_URL = 'index.html';
-// Settles when the background optional fills finish; activate waits on it (after cleanup and claim) so the
-// browser keeps the worker alive for them instead of abandoning them once install resolves.
+// Settles when the background optional fills finish. Fetch events hand it to waitUntil, which keeps the worker
+// alive for those downloads without delaying activation or any response (activate must stay quick, #735).
 let optionalDone = Promise.resolve();
 
 self.addEventListener('install', (event) => {
@@ -81,7 +81,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
       keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key)),
-    )).then(() => self.clients.claim()).then(() => optionalDone),
+    )).then(() => self.clients.claim()),
   );
 });
 
@@ -111,6 +111,7 @@ function isScan(request) {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  event.waitUntil(optionalDone);
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
