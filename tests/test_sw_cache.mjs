@@ -23,6 +23,7 @@ function worker({online = true, network = {}, slowOpen = false, missing = []} = 
         if (missing.includes(path)) throw new Error('404 ' + path);
         store(name).set(ORIGIN + '/' + path, new Response('installed ' + path));
       },
+      match: async () => undefined,
       addAll: async paths => { for (const path of paths) await caches_add(name, path); },
     }),
     match: async req => { for (const s of stores.values()) if (s.has(req.url)) return s.get(req.url); return undefined; },
@@ -43,7 +44,7 @@ function worker({online = true, network = {}, slowOpen = false, missing = []} = 
   vm.runInNewContext(SW, {self, caches, fetch, URL, Response, Request, Promise});
   const respond = async path => {
     let p = null;
-    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, respondWith: r => { p = r; }});
+    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, waitUntil() {}, respondWith: r => { p = r; }});
     if (!p) return undefined;
     const res = await p;
     await new Promise(r => setTimeout(r, 0)); // let the background cache.put settle
@@ -52,7 +53,7 @@ function worker({online = true, network = {}, slowOpen = false, missing = []} = 
   // the page reads the body as soon as it has the response, before a slow cache has opened
   const read = async path => {
     let p = null;
-    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, respondWith: r => { p = r; }});
+    handlers.fetch({request: {method: 'GET', url: ORIGIN + path}, waitUntil() {}, respondWith: r => { p = r; }});
     const body = await (await p).text();
     await new Promise(r => setTimeout(r, 20));
     return body;
@@ -106,6 +107,19 @@ test('activating a changed cache version removes the old cache', async () => {
   assert.deepEqual([...w.stores.keys()], ['jhw-v3']);
 });
 
+test('an outgoing worker does not recreate its cache after activate deleted it', async () => {
+  const w = worker({network: {'/img/m/p001.jpg': 'scan'}});
+  await w.install();
+  await w.respond('/img/m/p001.jpg');
+  assert.ok(w.stores.has('jhw-v3'));
+  w.stores.set('jhw-v3-next', new Map());
+  w.stores.delete('jhw-v3');
+  await w.respond('/img/m/p001.jpg');
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(w.stores.has('jhw-v3'), false, 'store must not recreate the deleted cache');
+  assert.ok(w.stores.has('jhw-v3-next'));
+});
+
 test('a response the page reads at once is still cached when the cache opens late', async () => {
   // Review finding on #475: res.clone() inside caches.open().then() ran after the body was consumed.
   const w = worker({slowOpen: true, network: {'/img/a/t0.jpg': 'atlas', '/img/m/p001.jpg': 'scan', '/fonts/handwriting.woff2': 'font'}});
@@ -121,10 +135,60 @@ test('a response the page reads at once is still cached when the cache opens lat
 test('install succeeds when the public build omits optional files, and still stores the ones it has', async () => {
   const w = worker({missing: ['img/a/k1.jpg', 'img/a/t1.jpg', 'data/dates.json', 'data/notes.json', 'data/pools.json', 'data/redirects.json', 'data/witnesses.json']});
   await w.install();
+  await new Promise(r => setTimeout(r, 20)); // optional precache is fire-and-forget after the core
   const keys = [...w.stores.get('jhw-v3').keys()].map(k => new URL(k).pathname);
   assert.ok(keys.includes('/index.html') && keys.includes('/data/j.json') && keys.includes('/img/a/k0.jpg'));
   assert.ok(keys.includes('/piece-nav.mjs') && keys.includes('/search-layer.mjs') && keys.includes('/witnesses-layer.mjs'), 'reader modules are precached');
   assert.ok(!keys.includes('/img/a/k1.jpg'));
+});
+
+test('install skipWaiting runs after the core precache without waiting for optional files', async () => {
+  const handlers = {};
+  const stores = new Map();
+  let optionalStarted = false;
+  let skipAt = null;
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const caches = {
+    open: async name => ({
+      add: async path => {
+        if (path === 'index.html' || path === 'data/j.json') {
+          if (!stores.has(name)) stores.set(name, new Map());
+          stores.get(name).set(ORIGIN + '/' + path, new Response('core'));
+          return;
+        }
+        optionalStarted = true;
+        await gate;
+        if (!stores.has(name)) stores.set(name, new Map());
+        stores.get(name).set(ORIGIN + '/' + path, new Response('optional'));
+      },
+      match: async () => undefined,
+      addAll: async paths => {
+        if (!stores.has(name)) stores.set(name, new Map());
+        for (const path of paths) stores.get(name).set(ORIGIN + '/' + path, new Response('core'));
+      },
+    }),
+    match: async () => undefined,
+    keys: async () => [...stores.keys()],
+    delete: async name => stores.delete(name),
+  };
+  const self = {
+    location: {origin: ORIGIN},
+    registration: {scope: ORIGIN + '/'},
+    addEventListener: (t, f) => { handlers[t] = f; },
+    skipWaiting() { skipAt = true; },
+    clients: {claim() {}},
+  };
+  vm.runInNewContext(SW, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
+  let pending;
+  handlers.install({waitUntil: p => { pending = p; }});
+  await pending;
+  await new Promise(r => setTimeout(r, 5)); // the background fill starts a few async hops after install resolves
+  assert.ok(skipAt !== null, 'skipWaiting ran while the optional adds were still held');
+  assert.equal(optionalStarted, true, 'optional precache was kicked off');
+  assert.deepEqual([...stores.get('jhw-v3').keys()].map(k => new URL(k).pathname).sort(), ['/data/j.json', '/index.html']);
+  release();
+  await new Promise(r => setImmediate(r));
 });
 
 test('install is refused when the shell itself cannot be fetched', async () => {
@@ -173,6 +237,7 @@ test('a version bump installs under a new cache name and activate deletes every 
     open: async name => ({
       put: async (req, res) => { if (!stores.has(name)) stores.set(name, new Map()); stores.get(name).set(req.url, res); },
       add: async path => { if (!stores.has(name)) stores.set(name, new Map()); stores.get(name).set(ORIGIN + '/' + path, new Response('new ' + path)); },
+      match: async () => undefined,
       addAll: async paths => { if (!stores.has(name)) stores.set(name, new Map()); for (const p of paths) stores.get(name).set(ORIGIN + '/' + p, new Response('new ' + p)); },
     }),
     match: async req => { for (const s of stores.values()) if (s.has(req.url)) return s.get(req.url); return undefined; },
@@ -199,4 +264,77 @@ test('an update shows no text: the worker and the page registration have no prom
   const start = html.indexOf("navigator.serviceWorker.register");
   const block = html.slice(start - 200, start + 300);
   assert.doesNotMatch(block, /controllerchange|updatefound|confirm\(|alert\(|prompt\(|innerHTML|textContent/);
+});
+
+test('fetch events keep the worker alive for optional precache without delaying activate or responses', async () => {
+  const handlers = {};
+  let finished = 0;
+  const caches = {
+    open: async () => ({
+      add: async path => { if (path !== 'index.html' && path !== 'data/j.json') { await new Promise(r => setTimeout(r, 40)); finished++; } },
+      match: async () => undefined,
+      addAll: async () => {},
+      put: async () => {},
+    }),
+    match: async () => undefined,
+    keys: async () => ['jhw-v3'],
+    delete: async () => true,
+  };
+  const self = {location: {origin: ORIGIN}, registration: {scope: ORIGIN + '/'}, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: {claim() {}}};
+  vm.runInNewContext(SW, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
+  let install; handlers.install({waitUntil: p => { install = p; }});
+  await install;
+  let activate; handlers.activate({waitUntil: p => { activate = p; }});
+  await activate;
+  assert.equal(finished, 0, 'activate did not wait for the optional adds');
+  let lifetime = null, responded = null;
+  handlers.fetch({request: {method: 'GET', url: ORIGIN + '/index.html'}, waitUntil: p => { lifetime = p; }, respondWith: r => { responded = r; }});
+  assert.ok(lifetime, 'the fetch event extends the worker lifetime');
+  await responded;
+  assert.equal(finished, 0, 'the response was not held for the optional adds');
+  await lifetime;
+  assert.ok(finished > 0, 'the lifetime promise covers the optional adds');
+});
+
+test('a restarted worker refills only the optional files its cache lacks, on its first fetch', async () => {
+  const handlers = {};
+  const held = new Set(['index.html', 'data/j.json', 'reader-coords.js']);
+  const added = [];
+  const caches = {
+    open: async () => ({
+      match: async path => (held.has(path) ? new Response('held') : undefined),
+      add: async path => { added.push(path); held.add(path); },
+      addAll: async () => {},
+      put: async () => {},
+    }),
+    match: async () => undefined,
+    keys: async () => ['jhw-v3'],
+    delete: async () => true,
+  };
+  const self = {location: {origin: ORIGIN}, registration: {scope: ORIGIN + '/'}, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: {claim() {}}};
+  vm.runInNewContext(SW, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
+  let lifetime = null, responded = null;
+  handlers.fetch({request: {method: 'GET', url: ORIGIN + '/index.html'}, waitUntil: p => { lifetime = p; }, respondWith: r => { responded = r; }});
+  await responded;
+  await lifetime;
+  assert.ok(added.includes('data/search.json'), 'a missing optional file was fetched after restart');
+  assert.equal(added.includes('reader-coords.js'), false, 'a file already cached was not fetched again');
+  assert.equal(added.includes('index.html'), false);
+});
+
+test('a restarted outgoing worker does not recreate its deleted cache while refilling', async () => {
+  const handlers = {};
+  let opened = 0;
+  const caches = {
+    open: async () => { opened++; return {match: async () => undefined, add: async () => {}, addAll: async () => {}, put: async () => {}}; },
+    match: async () => undefined,
+    keys: async () => ['jhw-v4'],
+    delete: async () => true,
+  };
+  const self = {location: {origin: ORIGIN}, registration: {scope: ORIGIN + '/'}, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: {claim() {}}};
+  vm.runInNewContext(SW, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
+  let lifetime = null;
+  handlers.fetch({request: {method: 'POST', url: ORIGIN + '/x'}, waitUntil: p => { lifetime = p; }, respondWith() {}});
+  await lifetime;
+  assert.equal(opened, 0);
 });

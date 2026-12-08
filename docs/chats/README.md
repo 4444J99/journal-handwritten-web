@@ -20,8 +20,9 @@ Conventions
 |---|---|---|
 | 2026-12-08 | [Chat record: lane-backdrop-options](2026-12-08-lane-backdrop-options.md) | Work in progress. |
 | 2026-12-08 | [Chat record: intake-check](2026-12-08-intake-check.md) | Work in progress. |
-| 2026-12-08 | [Chat record: reader-visual-checks](2026-12-08-reader-visual-checks.md) | Work in progress. |
+| 2026-12-08 | [Chat record: sw-update-activate-wait](2026-12-08-sw-update-activate-wait.md) | Pull request ready for review. |
 | 2026-12-08 | [Chat record: external-links-classification](2026-12-08-external-links-classification.md) | Work in progress. |
+| 2026-12-08 | [Chat record: reader-visual-checks](2026-12-08-reader-visual-checks.md) | Work in progress. |
 | 2026-12-08 | [Daily facsimile run](2026-12-08-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-07 | [Chat record: public-no-drop-guard](2026-12-07-public-no-drop-guard.md) | Work in progress. |
 | 2026-12-07 | [Chat record: offline-precache-red](2026-12-07-offline-precache-red.md) | Main red on node-tests: the offline verifier now cuts the test server off while offline, because `setOffline` does not reach service-worker fetches. |

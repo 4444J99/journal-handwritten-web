@@ -31,6 +31,6 @@ test('the browser check fails when activate keeps the old cache', async t => {
     const result = run(site);
     if (result.status === 3) return t.skip(result.stdout.trim());
     assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /FAIL sw update after the update only/);
+    assert.match(result.stderr, /FAIL sw update after the update only .*may remain/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

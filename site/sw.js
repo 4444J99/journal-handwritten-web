@@ -61,12 +61,34 @@ const PRECACHE_OPTIONAL = [
   FONT_URL,
 ];
 const SHELL_URL = 'index.html';
+// Settles when the background optional fills finish. Fetch events hand it to waitUntil, which keeps the worker
+// alive for those downloads without delaying activation or any response (activate must stay quick, #735).
+let optionalDone = Promise.resolve();
+let optionalStarted = false;
+
+// Fetch each optional file this version's cache does not hold yet. Install starts it, and the first fetch of
+// every later worker lifetime starts it again: a worker that idled out before the background downloads
+// finished loses that promise, and install never reruns, so the gap would otherwise stay until the next
+// update. It skips cached entries, never blocks activate or responses, and never creates a cache that is not there.
+function fillOptional() {
+  optionalStarted = true;
+  optionalDone = caches.keys().then((keys) => {
+    if (keys.includes(CACHE_VERSION) === false) return undefined;
+    return caches.open(CACHE_VERSION).then((cache) => Promise.all(PRECACHE_OPTIONAL.map((file) => cache.match(file)
+      .then((hit) => (hit ? undefined : cache.add(file)))
+      .catch(() => undefined))));
+  }).catch(() => undefined);
+}
 
 self.addEventListener('install', (event) => {
+  // Resolve install (and therefore activate + skipWaiting) after the atomic core only. Optional
+  // entries keep filling B in the background: waiting for them delayed activate long enough that a
+  // returning visitor could still see A beside B when the update check timed out (#734 / #735).
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE)
-      .then(() => Promise.all(PRECACHE_OPTIONAL.map((file) => cache.add(file).catch(() => undefined)))))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE).then(() => {
+      fillOptional();
+      return self.skipWaiting();
+    })),
   );
 });
 
@@ -80,9 +102,14 @@ self.addEventListener('activate', (event) => {
 
 // Clone before the response goes back to the page: once the page reads the body, a clone made later,
 // after caches.open() resolves, throws and the copy is never stored (review finding on #475).
+// If activate already deleted this worker's cache while a newer version sits beside it, skip the write:
+// an outgoing worker's in-flight fetch must not recreate the cache activate just removed (#735).
 function store(request, res) {
   const copy = res.clone();
-  caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+  caches.keys().then((keys) => {
+    if (keys.includes(CACHE_VERSION) === false && keys.some((key) => key !== CACHE_VERSION)) return;
+    return caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+  });
 }
 
 function isFont(request) {
@@ -99,6 +126,8 @@ function isScan(request) {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (optionalStarted === false) fillOptional();
+  event.waitUntil(optionalDone);
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
