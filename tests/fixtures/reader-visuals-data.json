@@ -1,0 +1,260 @@
+{
+  "v": 1,
+  "atlas": [
+    [
+      2048,
+      2112
+    ],
+    [
+      2048,
+      2197
+    ]
+  ],
+  "groups": [
+    [
+      "t1",
+      "t2"
+    ]
+  ],
+  "pages": [
+    {
+      "id": "t1",
+      "iw": 1135,
+      "ih": 1600,
+      "W": 617.8,
+      "H": 870.7,
+      "c": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "sp": {
+        "s": "right",
+        "cb": [
+          1351,
+          270,
+          2741,
+          2229
+        ],
+        "k": "t1.jpg",
+        "f": null
+      },
+      "u": [
+        "Synthetic placeholder page: zero poem text."
+      ],
+      "a": [
+        0,
+        0,
+        0,
+        213,
+        300
+      ],
+      "pl": [],
+      "B": [
+        {
+          "t": 0,
+          "L": [
+            "Line one token",
+            "Line two token"
+          ],
+          "g": [
+            0,
+            0,
+            0
+          ],
+          "v": 0,
+          "lineIds": [
+            "t1-0-0",
+            "t1-0-1"
+          ]
+        },
+        {
+          "t": 0,
+          "L": [
+            "Line three token"
+          ],
+          "g": [
+            0,
+            1,
+            0
+          ],
+          "v": 1,
+          "lineIds": [
+            "t1-1-0"
+          ]
+        }
+      ],
+      "x": [
+        [
+          0,
+          0,
+          0.04,
+          0.01,
+          0.4,
+          0.07
+        ],
+        [
+          0,
+          1,
+          0.04,
+          0.08,
+          0.7,
+          0.14
+        ],
+        [
+          1,
+          0,
+          0.04,
+          0.3,
+          0.9,
+          0.42
+        ]
+      ]
+    },
+    {
+      "id": "t2",
+      "iw": 1135,
+      "ih": 1600,
+      "W": 617.8,
+      "H": 870.7,
+      "c": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "sp": {
+        "s": "left",
+        "cb": [
+          1351,
+          270,
+          2741,
+          2229
+        ],
+        "k": "t2.jpg",
+        "f": null
+      },
+      "u": [
+        "Synthetic placeholder page: zero poem text."
+      ],
+      "a": [
+        0,
+        0,
+        0,
+        213,
+        300
+      ],
+      "pl": [],
+      "B": [
+        {
+          "t": 0,
+          "L": [
+            "Line four token",
+            "Line five token"
+          ],
+          "g": [
+            1,
+            0,
+            0
+          ],
+          "v": 0,
+          "lineIds": [
+            "t2-0-0",
+            "t2-0-1"
+          ]
+        }
+      ],
+      "x": [
+        [
+          0,
+          0,
+          0.04,
+          0.01,
+          0.4,
+          0.07
+        ],
+        [
+          0,
+          1,
+          0.04,
+          0.08,
+          0.7,
+          0.14
+        ]
+      ]
+    }
+  ],
+  "pieces": [
+    {
+      "id": "pv",
+      "V": [
+        {
+          "id": "pv-v0",
+          "s": "j",
+          "P": [
+            [
+              "t1",
+              [
+                0,
+                1
+              ]
+            ]
+          ],
+          "d": null,
+          "method": "original"
+        },
+        {
+          "id": "pv-v1",
+          "s": "j",
+          "P": [
+            [
+              "t1",
+              [
+                2
+              ]
+            ]
+          ],
+          "d": null,
+          "method": "original"
+        }
+      ],
+      "top": 0,
+      "st": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "pw",
+      "V": [
+        {
+          "id": "pw-v0",
+          "s": "j",
+          "P": [
+            [
+              "t2",
+              [
+                0
+              ]
+            ]
+          ],
+          "d": null,
+          "method": "original"
+        }
+      ],
+      "top": 0,
+      "st": [
+        0
+      ]
+    }
+  ],
+  "prov": {
+    "repo": "4444J99/journal-handwritten-web",
+    "commit": "synthetic",
+    "path": "tests/fixtures/reader-visuals-data.json"
+  },
+  "acceptedReadings": {},
+  "sourceAnchors": {},
+  "sourceBindings": {}
+}
