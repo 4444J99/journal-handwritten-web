@@ -155,6 +155,7 @@
  "test_studio_export_workflow": 1,
  "test_studio_files": 1,
  "test_studio_publish": 1,
+ "test_studio_roundtrip_drill": 3,
  "test_suites_workflow": 1,
  "test_sync_generated": 8,
  "test_tag_set": 6,

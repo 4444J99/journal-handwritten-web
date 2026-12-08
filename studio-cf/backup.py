@@ -73,16 +73,43 @@ class BackupError(Exception):
 
 def studio_identity(env=None, toml_path=WRANGLER_TOML):
     """The identity a backup belongs to: the studio's name and its D1 database (binding DB)."""
-    import tomllib
-    with open(toml_path, "rb") as f:
-        conf = tomllib.load(f)
-    section = conf if env is None else conf.get("env", {}).get(env)
-    if section is None:
-        raise BackupError(f"wrangler.toml has no environment {env!r}")
-    dbs = [d for d in section.get("d1_databases", []) if d.get("binding") == "DB"]
-    if len(dbs) != 1 or not dbs[0].get("database_id") or not dbs[0].get("database_name"):
-        raise BackupError("wrangler.toml does not name exactly one D1 database bound as DB")
-    return {"studio": conf["name"], "database": dbs[0]["database_name"], "databaseId": dbs[0]["database_id"]}
+    try:
+        import tomllib  # py>=3.11
+        with open(toml_path, "rb") as f:
+            conf = tomllib.load(f)
+        section = conf if env is None else conf.get("env", {}).get(env)
+        if section is None:
+            raise BackupError(f"wrangler.toml has no environment {env!r}")
+        dbs = [d for d in section.get("d1_databases", []) if d.get("binding") == "DB"]
+        if len(dbs) != 1 or not dbs[0].get("database_id") or not dbs[0].get("database_name"):
+            raise BackupError("wrangler.toml does not name exactly one D1 database bound as DB")
+        return {"studio": conf["name"], "database": dbs[0]["database_name"], "databaseId": dbs[0]["database_id"]}
+    except ModuleNotFoundError:
+        # Offline, stdlib-only fallback for Python <3.11 (no tomllib/tomli on this Mac).
+        raw = Path(toml_path).read_text(encoding="utf-8")
+        m = re.search(r'(?m)^name\s*=\s*"([^"]+)"\s*$', raw)
+        if not m:
+            raise BackupError("wrangler.toml is missing a top-level `name = \"...\"`")
+        studio = m.group(1)
+
+        want = "d1_databases" if env is None else f"env.{env}.d1_databases"
+        # Split into table blocks; collect keys of each [[want]] block independent of order.
+        blocks, cur = [], None
+        for line in raw.splitlines():
+            h = re.match(r'^\s*(\[\[?)\s*([^\]]+?)\s*\]\]?\s*(?:#.*)?$', line)
+            if h:
+                cur = {} if (h.group(1) == "[[" and h.group(2) == want) else None
+                if cur is not None:
+                    blocks.append(cur)
+                continue
+            kv = re.match(r'^\s*(\w+)\s*=\s*"([^"]*)"', line)
+            if kv and cur is not None:
+                cur[kv.group(1)] = kv.group(2)
+        dbs = [d for d in blocks if d.get("binding") == "DB"]
+        if len(dbs) != 1 or not dbs[0].get("database_id") or not dbs[0].get("database_name"):
+            raise BackupError("wrangler.toml does not name exactly one D1 database bound as DB")
+        database_name, database_id = dbs[0]["database_name"], dbs[0]["database_id"]
+        return {"studio": studio, "database": database_name, "databaseId": database_id}
 
 
 def today_new_york():
