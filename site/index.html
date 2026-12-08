@@ -4464,7 +4464,7 @@ function openTranslation(pieceId, versionId){
  const exit=make('button','Close');exit.type='button';exit.onclick=close;toolbar.append(exit);
  grid.className='vf-grid tr-grid';
  // Two or fewer translations all show. With more, two chosen ones sit beside the original (translations-layer.mjs selectTranslations).
- const chosen=[list[0].id,list[1].id],render=()=>{
+ const chosen=list.slice(0,TRANSLATIONS_LAYER.COMPARE_MAX).map(t=>t.id),render=()=>{
   const shown=TRANSLATIONS_LAYER.selectTranslations(list,chosen);grid.replaceChildren();grid.style.gridTemplateColumns=`repeat(${shown.length+1},minmax(12rem,1fr))`;
   const original=make('div');original.className='vf-column-label';original.append(make('p','Original'));grid.append(original);
   for(const t of shown){const head=make('div');head.className='vf-column-label';head.append(make('p',TRANSLATIONS_LAYER.translationLabel(t)),make('p',[t.translator.name,t.translator.role,t.date].join(' · ')));grid.append(head);}

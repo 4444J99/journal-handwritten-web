@@ -184,3 +184,9 @@ test('the reader offers two choosers only when more than two translations exist'
   assert.match(html, /TRANSLATIONS_LAYER\.selectTranslations\(list,chosen\)/);
   assert.match(html, /translationAttribution\(t\)/);
 });
+
+test('the reader starts its chosen pair from the translations that exist (a single one included)', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(html, /const chosen=list\.slice\(0,TRANSLATIONS_LAYER\.COMPARE_MAX\)\.map\(t=>t\.id\)/);
+  assert.doesNotMatch(html, /list\[1\]\.id/);
+});
