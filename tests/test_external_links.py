@@ -198,6 +198,52 @@ class ExternalLinksTest(unittest.TestCase):
         self.assertIn("Exit codes: 0 all checked links pass;", external_links.__doc__)
         self.assertIn("2 bad input", external_links.__doc__)
 
+    def test_classified_entries_are_skipped_and_counted_by_class(self):
+        urls = ["https://claude.ai/chat/abc-123", "https://claude.ai/code/session_x",
+                "https://example.org/walled", "https://example.org/exact", self.base + "/missing"]
+        temp, root = self.fixture(urls)
+        self.addCleanup(temp.cleanup)
+        (root / "docs" / "external-links-ignore.json").write_text(json.dumps([
+            {"prefix": "https://claude.ai/", "class": "auth_gated", "reason": "private"},
+            {"url": "https://example.org/walled", "class": "bot_walled", "reason": "waf"},
+            {"url": "https://example.org/exact", "reason": "no class"},
+        ]), encoding="utf-8")
+        report = external_links.run(root, root / "cache.json", 24, 1, delay=0)
+        self.assertEqual(report["checked"], 1)
+        self.assertEqual(report["ignored"], 4)
+        self.assertEqual(report["ignored_by_class"], {"auth_gated": 2, "bot_walled": 1, "other": 1})
+        self.assertEqual([f["status"] for f in report["files"]["README.md"]], [404])
+
+    def test_prefix_does_not_hide_real_public_failures_and_exact_does_not_match_longer(self):
+        temp, root = self.fixture([self.base + "/missing", self.base + "/redirect"])
+        self.addCleanup(temp.cleanup)
+        (root / "docs" / "external-links-ignore.json").write_text(json.dumps([
+            {"url": self.base + "/mis", "reason": "exact only"},
+            {"prefix": "https://claude.ai/chat/", "class": "auth_gated", "reason": "private"}]), encoding="utf-8")
+        report = external_links.run(root, root / "cache.json", 24, 1, delay=0)
+        self.assertEqual(report["failures"], 2)
+        kinds = {f["kind"] for f in report["files"]["README.md"]}
+        self.assertEqual(kinds, {"http", "permanent_redirect"})
+
+    def test_allowlist_rejects_missing_reason_both_keys_and_unknown_class(self):
+        temp, root = self.fixture([self.base + "/ok"])
+        self.addCleanup(temp.cleanup)
+        path = root / "docs" / "external-links-ignore.json"
+        for bad in ([{"url": "https://a.org/"}], [{"url": "https://a.org/", "prefix": "https://a.org", "reason": "x"}],
+                    [{"url": "https://a.org/", "reason": "x", "class": "nope"}], [{"reason": "x"}]):
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                external_links.load_ignore(path)
+
+    def test_repo_allowlist_is_valid_and_classifies_known_provenance(self):
+        entries = external_links.load_ignore(external_links.ROOT / "docs" / "external-links-ignore.json")
+        for url, cls in (("https://claude.ai/chat/0daa58e2", "auth_gated"),
+                         ("https://claude.ai/project/x", "auth_gated"),
+                         ("https://versforms.pages.dev/links/", "unregistered_or_prelaunch")):
+            self.assertEqual(external_links.classify(url, entries)["class"], cls)
+        self.assertIsNone(external_links.classify(
+            "https://developers.facebook.com/docs/instagram-platform/content-publishing", entries))
+
 
 if __name__ == "__main__":
     unittest.main()
