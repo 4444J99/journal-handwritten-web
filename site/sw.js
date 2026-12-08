@@ -64,6 +64,21 @@ const SHELL_URL = 'index.html';
 // Settles when the background optional fills finish. Fetch events hand it to waitUntil, which keeps the worker
 // alive for those downloads without delaying activation or any response (activate must stay quick, #735).
 let optionalDone = Promise.resolve();
+let optionalStarted = false;
+
+// Fetch each optional file this version's cache does not hold yet. Install starts it, and the first fetch of
+// every later worker lifetime starts it again: a worker that idled out before the background downloads
+// finished loses that promise, and install never reruns, so the gap would otherwise stay until the next
+// update. It skips cached entries, never blocks activate or responses, and never creates a cache that is not there.
+function fillOptional() {
+  optionalStarted = true;
+  optionalDone = caches.keys().then((keys) => {
+    if (keys.includes(CACHE_VERSION) === false) return undefined;
+    return caches.open(CACHE_VERSION).then((cache) => Promise.all(PRECACHE_OPTIONAL.map((file) => cache.match(file)
+      .then((hit) => (hit ? undefined : cache.add(file)))
+      .catch(() => undefined))));
+  }).catch(() => undefined);
+}
 
 self.addEventListener('install', (event) => {
   // Resolve install (and therefore activate + skipWaiting) after the atomic core only. Optional
@@ -71,7 +86,7 @@ self.addEventListener('install', (event) => {
   // returning visitor could still see A beside B when the update check timed out (#734 / #735).
   event.waitUntil(
     caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE).then(() => {
-      optionalDone = Promise.all(PRECACHE_OPTIONAL.map((file) => cache.add(file).catch(() => undefined)));
+      fillOptional();
       return self.skipWaiting();
     })),
   );
@@ -111,6 +126,7 @@ function isScan(request) {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (optionalStarted === false) fillOptional();
   event.waitUntil(optionalDone);
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
