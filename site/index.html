@@ -4462,13 +4462,23 @@ function openTranslation(pieceId, versionId){
  const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const close=()=>{abort.abort();dialog.close();dialog.remove();translationClose=null;origin?.focus();};translationClose=close;
  const exit=make('button','Close');exit.type='button';exit.onclick=close;toolbar.append(exit);
- grid.className='vf-grid tr-grid';grid.style.gridTemplateColumns=`repeat(${list.length+1},minmax(12rem,1fr))`;
- const original=make('div');original.className='vf-column-label';original.append(make('p','Original'));grid.append(original);
- for(const t of list){const head=make('div');head.className='vf-column-label';head.append(make('p',TRANSLATIONS_LAYER.translationLabel(t)),make('p',[t.translator.name,t.translator.role,t.date].join(' · ')));grid.append(head);}
- for(const row of TRANSLATIONS_LAYER.alignedRows(versionSourceLines(version),list)){
+ grid.className='vf-grid tr-grid';
+ // Two or fewer translations all show. With more, two chosen ones sit beside the original (translations-layer.mjs selectTranslations).
+ const chosen=list.slice(0,TRANSLATIONS_LAYER.COMPARE_MAX).map(t=>t.id),render=()=>{
+  const shown=TRANSLATIONS_LAYER.selectTranslations(list,chosen);grid.replaceChildren();grid.style.gridTemplateColumns=`repeat(${shown.length+1},minmax(12rem,1fr))`;
+  const original=make('div');original.className='vf-column-label';original.append(make('p','Original'));grid.append(original);
+  for(const t of shown){const head=make('div');head.className='vf-column-label';head.append(make('p',TRANSLATIONS_LAYER.translationLabel(t)),make('p',[t.translator.name,t.translator.role,t.date].join(' · ')));grid.append(head);}
+  for(const row of TRANSLATIONS_LAYER.alignedRows(versionSourceLines(version),shown)){
    const src=make('div');src.className='vf-cell';if(row.source)src.append(make('p',row.source.text));else src.dataset.state='absent';grid.append(src);
-   row.translations.forEach((texts,i)=>{const dst=make('div');dst.className='vf-cell';for(const text of texts){const line=make('p',text);line.lang=list[i].language;line.dir=list[i].direction;dst.append(line);}if(!texts.length)dst.dataset.state='absent';grid.append(dst);});
+   row.translations.forEach((texts,i)=>{const dst=make('div');dst.className='vf-cell';for(const text of texts){const line=make('p',text);line.lang=shown[i].language;line.dir=shown[i].direction;dst.append(line);}if(!texts.length)dst.dataset.state='absent';grid.append(dst);});
+  }
+ };
+ if(list.length>TRANSLATIONS_LAYER.COMPARE_MAX)for(const slot of [0,1]){
+  const select=make('select');select.setAttribute('aria-label',`Translation ${slot+1}`);
+  for(const t of list){const option=make('option',TRANSLATIONS_LAYER.translationAttribution(t));option.value=t.id;select.append(option);}
+  select.value=chosen[slot];select.onchange=()=>{chosen[slot]=select.value;render();};toolbar.append(select);
  }
+ render();
  dialog.append(toolbar,grid);document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close();},{signal:abort.signal});document.addEventListener('reader:sourcechange',close,{signal:abort.signal});dialog.showModal();exit.focus();
 }
 const translationButton=document.createElement('button');translationButton.type='button';translationButton.className='b';translationButton.textContent='Translation';translationButton.id='v-trans-btn';translationButton.hidden=true;

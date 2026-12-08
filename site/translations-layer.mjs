@@ -91,6 +91,23 @@ export function translationLabel(t) {
   return `${t.language} ${t.type}`;
 }
 
+// Which translations a side-by-side view shows. Up to two translations all show, exactly as before
+// (zero and one included). With more, the view compares two: the ids the reader chose when both are
+// in the list (the same one twice shows once), and the first two when none is valid. Order follows the list, never the choice order,
+// so a column keeps its place. Nothing is invented: the result is always a subset of `list`.
+export const COMPARE_MAX = 2;
+export function selectTranslations(list, ids) {
+  if (!Array.isArray(list) || list.length <= COMPARE_MAX) return Array.isArray(list) ? list.slice() : [];
+  const wanted = Array.isArray(ids) ? [...new Set(ids)].filter(id => list.some(t => t.id === id)) : [];
+  return wanted.length ? list.filter(t => wanted.includes(t.id)) : list.slice(0, COMPARE_MAX);
+}
+
+// The attribution of one translation as the column head and the chooser show it: language tag and
+// type (literal or creative), then who made it and in what role. Same words in both places.
+export function translationAttribution(t) {
+  return [translationLabel(t), t.translator.name, t.translator.role].join(' · ');
+}
+
 // Rows for a side-by-side view. sourceLines is the version's lines in reading
 // order, [{lineId, text}]. Each row is {source: [{lineId, text}], text}:
 // translation lines keep their order; a source line no translation line
