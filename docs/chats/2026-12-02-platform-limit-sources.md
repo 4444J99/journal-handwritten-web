@@ -8,10 +8,10 @@ Date: 2026-12-02 (America/New_York). Scheduled cloud worker run for issue #453.
   `tools/facsimile_gate.py` (`CAPTION_MAX`, `TAGS_MAX`, `PLATFORM_TAGS_MAX`, `SLIDES_MAX`, `ALT_MAX`,
   `SLIDE_SIZE`, `SLIDE_BYTES_MAX`), each with the figure in code, the figure Meta's developer
   documentation gives, the URL and the date read (2026-12-02). Sources read:
-  - IG User Media reference, https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+  - IG User Media reference, https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media
     (caption 2,200 characters, 30 hashtags, 20 @ tags; carousel up to 20; JPEG; 8 MB; 4:5 to 1.91:1;
     width 320 to 1440; alt text up to 1,000 characters).
-  - Content Publishing guide, https://developers.facebook.com/docs/instagram-platform/content-publishing
+  - Content Publishing guide, https://developers.facebook.com/documentation/instagram-platform/content-publishing
     (carousels limited to 20; JPEG only; 100 API-published posts per 24 hours, 50 in its carousel section).
   - The Instagram Help Center pages are script-rendered and could not be read from the session; none is cited.
 - New limit: `SLIDE_BYTES_MAX = 8_000_000` (the stricter reading of "8 MB maximum"). The `size` limit now
