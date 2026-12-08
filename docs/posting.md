@@ -74,16 +74,17 @@ Do not regenerate the public `site/` with the bare `python3 tools/build_public.p
 
 Before replacing `site/` in the public clone, `post_poem.py` reads the piece ids in that clone's
 current `site/data/j.json` and compares them with the completed new build. If any live piece would
-disappear, the command stops with exit code **2** and names the piece. This is a gate against an
-unrelated Edition post becoming a silent takedown; `--force` does not authorize a removal.
+disappear, the command stops with exit code **3** (a hard stop) and names the piece. This stops an
+unrelated Edition post from becoming a silent takedown; `--force` does not authorize a removal.
 
-Only when the author has approved a removal, name it explicitly with `--withdraw PIECE`. A
-successful posting run removes it from `release/public.json`'s current `pieces` and appends a
-dated `withdrawn` step to that file's `changes` history. A withdrawal already recorded there also
-satisfies the guard. A later successful post of that piece appends a dated `reposted` step, which
-ends the exemption; a subsequent omission of the live piece needs a fresh `--withdraw`. The usual
-write boundary remains: a dry run changes no release file, `--no-pr` prints the intended change,
-and the real run writes it only after the public branch is pushed and its pull request exists.
+Only when the author has approved a removal, name it explicitly with `--withdraw PIECE` or
+`--allow-remove PIECE` (the two flags are the same). A successful posting run removes it from
+`release/public.json`'s current `pieces` and appends a dated `withdrawn` step to that file's
+`changes` history. A withdrawal already recorded there also satisfies the guard. A later successful
+post of that piece appends a dated `reposted` step, which ends the exemption; a subsequent omission
+of the live piece needs a fresh `--withdraw` / `--allow-remove`. The usual write boundary remains: a
+dry run changes no release file, `--no-pr` prints the intended change, and the real run writes it
+only after the public branch is pushed and its pull request exists.
 
 For a read-only preview, compare any ordinary public build with the current public clone:
 
@@ -91,8 +92,10 @@ For a read-only preview, compare any ordinary public build with the current publ
 python3 tools/build_public.py OUT_DIR --against /path/to/versforms
 ```
 
-It prints `would drop live pieces: ...` (or `none`) but does not fail. The posting command is the
-enforcing boundary.
+It prints `would drop live pieces: ...` (or `none`) but does not fail. To refuse the same drop from
+`build_public.py` itself (exit 3), use `--no-drop-against` and name intentional removals with
+`--allow-remove PIECE_ID` (issue #720). The posting command remains the enforcing boundary for an
+Edition run.
 
 ## Does a dry run write nothing?
 

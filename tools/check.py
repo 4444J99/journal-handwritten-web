@@ -851,6 +851,22 @@ def run_tools_index(root: Path) -> int:
     return len(tools_problems)
 
 
+def run_asset_graph(root: Path) -> int:
+    # Asset graph of the public build (#691): the empty release and a fixture release are built to temporary
+    # directories; nothing dangles, nothing ships unasked. Minimal fixtures lack the tool or the builder: skip.
+    problems = 0
+    if (root / "tools" / "asset_graph_check.py").is_file() and (root / "tools" / "build_public.py").is_file():
+        _ensure_tools_path(root)
+        import asset_graph_check
+        try:
+            problems = asset_graph_check.run_fixture()
+        except (RuntimeError, OSError) as e:
+            print(f"ASSET-GRAPH could not run: {e}  (python3 tools/asset_graph_check.py --fixture)")
+            problems = 1
+    print(f"asset graph: {problems} problem(s)")
+    return problems
+
+
 def run_html_lint(root: Path) -> int:
     # HTML validity (#679): structure, unique ids, references and document accessibility metadata.
     # Minimal fixtures copy check.py alone; skip only where the tool file is absent.
@@ -1011,6 +1027,16 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("committee", run_committee, ("docs/committee/", "schemas/operator-profile.v1.schema.json", "tools/committee.py")),
     CheckSpec("tools-index", run_tools_index, ("tools/", "docs/")),
     CheckSpec("html", run_html_lint, ("site/", "studio/index.html", "tools/html_lint.py", "tools/build_public.py")),
+    CheckSpec(
+        "asset-graph",
+        run_asset_graph,
+        (
+            "site/", "release/public.json", "source/", "studio/data/", "images-manifest.json",
+            "tools/asset_graph_check.py", "tools/asset_graph_allow.json", "tools/build_public.py",
+            "tools/cite.py", "tools/feeds.py", "tools/share_cards.py", "tools/short_links.py", "tools/web_app.py",
+            "tests/fixtures/image-audit-release.json",
+        ),
+    ),
     CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
     CheckSpec("origin-audit-allow", run_origin_audit_allow, ("tools/origin_audit.py", "tools/origin-audit-allow.json")),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),

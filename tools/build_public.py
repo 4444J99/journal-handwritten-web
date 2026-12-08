@@ -2,6 +2,7 @@
 """Build the public site from the private one, carrying only released pieces.
 
     python3 tools/build_public.py OUT_DIR [--release release/public.json] [--against DIR]
+        [--no-drop-against DIR] [--allow-remove PIECE_ID]
 
 The release list (release/public.json) names the pieces that have been posted:
     {"pieces": ["p001", ...]}
@@ -429,12 +430,19 @@ def load_release(path):
     return json.loads(p.read_text()) if p.exists() else {"pieces": []}
 
 
-def piece_ids_from_site(directory):
-    """Read piece ids from a built site or from a repository containing ``site/``."""
+def piece_ids_from_site(directory, required=False):
+    """Read piece ids from a built site or from a repository containing ``site/``.
+
+    When ``required`` is true (``--no-drop-against``), a missing inventory raises
+    ValueError instead of returning an empty list, so a misspelled path cannot
+    look like an empty live site (#720).
+    """
     directory = Path(directory)
     candidates = (directory / "data" / "j.json", directory / "site" / "data" / "j.json")
     path = next((p for p in candidates if p.is_file()), None)
     if path is None:
+        if required:
+            raise ValueError(f"{directory} has no data/j.json or site/data/j.json")
         return []
     doc = json.loads(path.read_text(encoding="utf-8"))
     pieces = doc.get("pieces") if isinstance(doc, dict) else None
@@ -446,6 +454,11 @@ def piece_ids_from_site(directory):
 def live_drops(against, built):
     """Piece ids present in ``against`` but absent from the new ``built`` site."""
     return sorted(set(piece_ids_from_site(against)) - set(piece_ids_from_site(built)))
+
+
+def live_drops_from_ids(baseline_ids, built):
+    """Piece ids in a pre-build baseline snapshot that are absent from ``built``."""
+    return sorted(set(baseline_ids) - set(piece_ids_from_site(built)))
 
 
 # Reader modules copied beside index.html when present (the page or another module loads them).
@@ -933,6 +946,12 @@ def main():
     ap.add_argument("--release", default=str(ROOT / "release" / "public.json"))
     ap.add_argument("--against", metavar="DIR",
                     help="report live pieces in this built site (or clone containing site/) that the new build would drop; reporting never fails the build")
+    ap.add_argument("--no-drop-against", metavar="DIR",
+                    help="refuse (exit 3) if the new build would drop any live piece from this built site "
+                         "(or clone containing site/, or a directory that holds data/j.json); "
+                         "name intentional removals with --allow-remove (issue #720)")
+    ap.add_argument("--allow-remove", action="append", default=[], metavar="PIECE_ID",
+                    help="with --no-drop-against: piece id that may disappear from the new build (repeatable)")
     ap.add_argument("--pool-db", default=None, metavar="DIR",
                     help="studio database export directory (COLLECTION/DOCID.json); when given, every whitelisted piece must be in Series and shared scans are checked (issue #65)")
     ap.add_argument("--accept-shared-scan", action="append", default=[], metavar="IDS",
@@ -945,15 +964,43 @@ def main():
     a = ap.parse_args()
 
     want = list(dict.fromkeys(load_release(a.release).get("pieces", [])))
+    # Snapshot live ids before build(): rebuilding into the public clone (or any path that
+    # overlaps the baseline) would otherwise delete the baseline and compare the new build
+    # to itself (#720 Codex finding).
+    against_ids = None
+    against_err = None
+    if a.against:
+        try:
+            against_ids = piece_ids_from_site(a.against)
+        except (OSError, ValueError) as e:
+            against_err = e
+    no_drop_ids = None
+    if a.no_drop_against:
+        try:
+            no_drop_ids = piece_ids_from_site(a.no_drop_against, required=True)
+        except (OSError, ValueError) as e:
+            print(f"refused: cannot compare against {a.no_drop_against}: {e}")
+            sys.exit(3)
     res = build(a.out, want, pool_db=a.pool_db, accept_shared_scan=a.accept_shared_scan, webp=a.webp)
     print(f"released pieces: {len(want)}; pages: {len(res['pages'])}")
     if a.against:
-        try:
-            drops = live_drops(a.against, a.out)
-        except (OSError, ValueError) as e:
-            print(f"could not compare against {a.against}: {e}")
+        if against_err is not None:
+            print(f"could not compare against {a.against}: {against_err}")
         else:
+            drops = live_drops_from_ids(against_ids, a.out)
             print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
+    if a.no_drop_against:
+        drops = live_drops_from_ids(no_drop_ids, a.out)
+        allowed = list(dict.fromkeys(a.allow_remove))
+        unapproved = [p for p in drops if p not in allowed]
+        if unapproved:
+            print("refused: would drop live pieces: " + ", ".join(unapproved)
+                  + ". Name each intentional removal with --allow-remove PIECE_ID.")
+            sys.exit(3)
+        if drops:
+            print("allowed drop of live pieces: " + ", ".join(drops))
+        else:
+            print("no-drop-against: the new build keeps every live piece")
     scans = res.get("scans")
     if scans and scans.get("mapped"):
         print(f"  scans: {scans['mapped']} WebP files, {scans['jpg_bytes']} -> {scans['webp_bytes']} bytes (data/scans.json)")
