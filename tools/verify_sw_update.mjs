@@ -69,17 +69,42 @@ try {
     check(await page.evaluate(m => globalThis.__jhwRelease === undefined, MARK), 'release A must not carry the release marker');
 
     // Release B: a new cache name and a changed module. The browser fetches sw.js on the reload.
+    // Do not treat "B exists + some activated controller" as done: install opens B beside A while the
+    // old controller is still activated, and that old worker's in-flight store() can recreate A until
+    // activate finishes deletes and claim. Poll until only B remains and the registration is settled
+    // (no installing/waiting worker). controllerchange may already have fired during goto/update, so
+    // the poll is the source of truth; the event only wakes the loop early.
     overrides.set('/sw.js', swSource.replace(`CACHE_VERSION = '${versionA}'`, `CACHE_VERSION = '${versionB}'`));
     overrides.set(MODULE, moduleSource + `\n${MARK} = 'B';\n`);
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-    await page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r && r.update()));
-    await page.waitForFunction(async name => {
-      const keys = await caches.keys();
-      return keys.includes(name) && navigator.serviceWorker.controller && navigator.serviceWorker.controller.state === 'activated';
-    }, versionB, { timeout: 30000 });
-    const deadline = Date.now() + 30000;
-    while ((await page.evaluate(() => caches.keys())).includes(versionA) && Date.now() < deadline) await new Promise(r => setTimeout(r, 200));
-    keys = await page.evaluate(() => caches.keys());
+    keys = await page.evaluate(async (versionB) => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) throw new Error('no service worker registration after release A');
+      let changed = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { changed = true; }, { once: true });
+      await reg.update();
+      const deadline = Date.now() + 30000;
+      while (Date.now() < deadline) {
+        const current = await navigator.serviceWorker.getRegistration();
+        const names = await caches.keys();
+        if (
+          names.length === 1
+          && names[0] === versionB
+          && navigator.serviceWorker.controller
+          && current
+          && current.active
+          && current.active.state === 'activated'
+          && !current.installing
+          && !current.waiting
+        ) {
+          return names;
+        }
+        await new Promise(r => setTimeout(r, changed ? 50 : 200));
+        changed = false;
+      }
+      const names = await caches.keys();
+      throw new Error(`after the update only ${versionB} may remain, found ${names.join(', ')}`);
+    }, versionB);
     check(keys.length === 1 && keys[0] === versionB, `after the update only ${versionB} may remain, found ${keys.join(', ')}`);
 
     // The next navigation uses the new files, online and then offline.
@@ -92,7 +117,13 @@ try {
       check(stored > 0, `${versionB} holds no files`);
       console.log(`PASS sw update ${offline ? 'offline' : 'online'}`);
     }
-  } catch (error) { failures.push(String(error.message || error).split('\n')[0]); }
+  } catch (error) {
+    // Playwright prefixes page.evaluate failures as "page.evaluate: Error: …"; keep the inner check text
+    // so mutation tests can match /FAIL sw update after the update only/.
+    const raw = String(error.message || error).split('\n')[0];
+    const inner = raw.match(/after the update only .*$/);
+    failures.push(inner ? inner[0] : raw);
+  }
   await context.close();
 } finally {
   if (browser) await browser.close();

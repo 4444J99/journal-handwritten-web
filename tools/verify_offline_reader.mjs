@@ -69,6 +69,26 @@ try {
     try {
       await page.goto(base + PROBE_PATH);
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+      // Install resolves after the atomic core; optional precache keeps filling in the background (#735).
+      // Wait until that cache stops growing before going offline so a reload exercises the full set.
+      await page.waitForFunction(async () => {
+        const names = await caches.keys();
+        if (!names.length) return false;
+        const cache = await caches.open(names[0]);
+        const paths = (await cache.keys()).map((req) => new URL(req.url).pathname);
+        return paths.includes('/index.html') && paths.includes('/data/j.json');
+      }, null, { timeout: 30000 });
+      await page.evaluate(async () => {
+        const names = await caches.keys();
+        const cache = await caches.open(names[0]);
+        let previous = -1;
+        for (let i = 0; i < 60; i++) {
+          const count = (await cache.keys()).length;
+          if (count === previous && count > 2) return;
+          previous = count;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      });
       offline = true;
       serverOffline = true;
       await context.setOffline(true);

@@ -63,10 +63,14 @@ const PRECACHE_OPTIONAL = [
 const SHELL_URL = 'index.html';
 
 self.addEventListener('install', (event) => {
+  // Resolve install (and therefore activate + skipWaiting) after the atomic core only. Optional
+  // entries keep filling B in the background: waiting for them delayed activate long enough that a
+  // returning visitor could still see A beside B when the update check timed out (#734 / #735).
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE)
-      .then(() => Promise.all(PRECACHE_OPTIONAL.map((file) => cache.add(file).catch(() => undefined)))))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE).then(() => {
+      PRECACHE_OPTIONAL.forEach((file) => { cache.add(file).catch(() => undefined); });
+      return self.skipWaiting();
+    })),
   );
 });
 
@@ -80,9 +84,14 @@ self.addEventListener('activate', (event) => {
 
 // Clone before the response goes back to the page: once the page reads the body, a clone made later,
 // after caches.open() resolves, throws and the copy is never stored (review finding on #475).
+// If activate already deleted this worker's cache while a newer version sits beside it, skip the write:
+// an outgoing worker's in-flight fetch must not recreate the cache activate just removed (#735).
 function store(request, res) {
   const copy = res.clone();
-  caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+  caches.keys().then((keys) => {
+    if (keys.includes(CACHE_VERSION) === false && keys.some((key) => key !== CACHE_VERSION)) return;
+    return caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+  });
 }
 
 function isFont(request) {
