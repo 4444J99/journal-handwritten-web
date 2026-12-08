@@ -38,6 +38,7 @@
  "test_docs_links": 1,
  "test_docs_paths": 8,
  "test_ecosystem_doc": 1,
+ "test_edition_pipeline_drill": 2,
  "test_edition_queue_report": 1,
  "test_edition_readiness": 1,
  "test_export_round1_projection": 1,

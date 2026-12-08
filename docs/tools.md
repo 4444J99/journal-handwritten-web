@@ -41,6 +41,7 @@ The last column lists docs pages (not chat records) that mention the tool.
 | `discourse.py` | Discourse track: the labelled scaffold for machine-generated commentary (JHW #269). | `python3 tools/discourse.py validate check methods and every entry` | #269 | [asks.md](asks.md), [check.md](check.md), [discourse.md](discourse.md), [ecosystem.md](ecosystem.md), [lineage-and-precedents.md](lineage-and-precedents.md) |
 | `docs_links.py` | Check the documentation's links and the chat records (journal-handwritten-web #499). | `python3 tools/docs_links.py # report; exit 1 on any problem` | #499 | — |
 | `docs_paths.py` | Docs stay true to the repository (journal-handwritten-web #522). | `python3 tools/docs_paths.py # problems and a count, exit 1 on any problem` | #522 | — |
+| `edition_pipeline_drill.py` | Offline drill of the public-build and audit pipeline across incremental releases (JHW #738). | `python3 tools/edition_pipeline_drill.py [--json] [--keep DIR]` | #738 | [edition.md](edition.md) |
 | `edition_queue_report.py` | Edition readiness for the pages behind the facsimile queue. | `python3 tools/edition_queue_report.py --db EXPORT --pieces p001 p002 \` | — | [posting.md](posting.md) |
 | `edition_readiness.py` | Edition readiness for every piece, nearest to publishable first. | `python3 tools/edition_readiness.py # text report on stdout` | — | [asks.md](asks.md), [edition.md](edition.md), [plan.md](plan.md) |
 | `export_round1_projection.py` | Stage 3 Round 1 projection helper for journal-handwritten-web. | — | — | — |

@@ -113,6 +113,17 @@ the public site through it; `release/public.json` is unchanged. The reader reach
 its facsimile view (Menu → Pages → Facsimile → reading), from `site/data/cards.json`, which `--write`
 and `--check` also cover; see `docs/integration/reader-facsimile.md` (#251).
 
+## Pipeline drill
+
+`tools/edition_pipeline_drill.py` (#738) proves the public-build auditors compose across incremental
+releases, offline, on a synthetic repository in a temporary folder (no poem text; `release/public.json`
+and the public clone are never read or written). It builds one piece, then two, then tries a rebuild
+without the first against the second build with the no-drop guard (`--no-drop-against`, refused unless
+`--allow-remove` names it), checks the Coordinates module and that no private text ships, runs
+`asset_graph_check`, `origin_audit`, `feed_validate`, `image_metadata_audit`, `public_headers` and
+`third_party` over each build, and injects seven regressions that each auditor must catch. `--json`
+prints one deterministic report. Tests: `tests/test_edition_pipeline_drill.py`.
+
 ## Typeset post
 
 The typeset post is a separate post type with its own look (#253, decision 6); its look is the
