@@ -461,6 +461,13 @@ def live_drops_from_ids(baseline_ids, built):
     return sorted(set(baseline_ids) - set(piece_ids_from_site(built)))
 
 
+def no_drop_verdict(baseline_ids, built, allow_remove=()):
+    """The --no-drop-against decision: {"drops": every live piece the build lost, "unapproved": those not named in allow_remove}."""
+    drops = live_drops_from_ids(baseline_ids, built)
+    allowed = list(dict.fromkeys(allow_remove))
+    return {"drops": drops, "unapproved": [p for p in drops if p not in allowed]}
+
+
 # Reader modules copied beside index.html when present (the page or another module loads them).
 # Narrower copies of each page scan (JHW #274, tools/image_tiers.py sizes): the reader offers them by
 # srcset beside img/p/<page>.jpg, so a released page ships the copies its scan has.
@@ -990,9 +997,8 @@ def main():
             drops = live_drops_from_ids(against_ids, a.out)
             print("would drop live pieces: " + (", ".join(drops) if drops else "none"))
     if a.no_drop_against:
-        drops = live_drops_from_ids(no_drop_ids, a.out)
-        allowed = list(dict.fromkeys(a.allow_remove))
-        unapproved = [p for p in drops if p not in allowed]
+        verdict = no_drop_verdict(no_drop_ids, a.out, a.allow_remove)
+        drops, unapproved = verdict["drops"], verdict["unapproved"]
         if unapproved:
             print("refused: would drop live pieces: " + ", ".join(unapproved)
                   + ". Name each intentional removal with --allow-remove PIECE_ID.")

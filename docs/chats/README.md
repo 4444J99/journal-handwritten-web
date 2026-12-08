@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-08 | [Chat record: edition-pipeline-drill](2026-12-08-edition-pipeline-drill.md) | Work in progress. |
 | 2026-12-08 | [Chat record: lane-backdrop-options](2026-12-08-lane-backdrop-options.md) | Work in progress. |
 | 2026-12-08 | [Chat record: intake-check](2026-12-08-intake-check.md) | Work in progress. |
 | 2026-12-08 | [Chat record: sw-update-activate-wait](2026-12-08-sw-update-activate-wait.md) | Pull request ready for review. |
