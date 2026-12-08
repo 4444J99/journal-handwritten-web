@@ -18,8 +18,8 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-08 | [Chat record: intake-check](2026-12-08-intake-check.md) | Work in progress. |
 | 2026-12-08 | [Chat record: lane-backdrop-options](2026-12-08-lane-backdrop-options.md) | Work in progress. |
+| 2026-12-08 | [Chat record: intake-check](2026-12-08-intake-check.md) | Work in progress. |
 | 2026-12-07 | [Chat record: public-no-drop-guard](2026-12-07-public-no-drop-guard.md) | Work in progress. |
 | 2026-12-07 | [Chat record: offline-precache-red](2026-12-07-offline-precache-red.md) | Main red on node-tests: the offline verifier now cuts the test server off while offline, because `setOffline` does not reach service-worker fetches. |
 | 2026-12-07 | [Chat record: feed-validation-694](2026-12-07-feed-validation-694.md) | Ready for review. |
@@ -37,6 +37,7 @@ Conventions
 | 2026-12-07 | [Chat record: origin-audit](2026-12-07-origin-audit.md) | Ready for review. |
 | 2026-12-07 | [Chat record: rollback-drill](2026-12-07-rollback-drill.md) | Issue #696 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-07 | [Chat record: flake-ledger](2026-12-07-flake-ledger.md) | Complete. |
+| 2026-12-07 | [Chat record: reader-test-boot-races](2026-12-07-reader-test-boot-races.md) | Issue #728 fixed on a branch; pull request awaiting checks. |
 | 2026-12-06 | [Chat record: reader-data-failure](2026-12-06-reader-data-failure.md) | Issue #677 done on a branch; pull request awaiting cross-vendor review. |
 | 2026-12-06 | [Chat record: offline-verifier-673b](2026-12-06-offline-verifier-673b.md) | Work in progress. |
 | 2026-12-06 | [Chat record: main-red-673](2026-12-06-main-red-673.md) | Work in progress. |

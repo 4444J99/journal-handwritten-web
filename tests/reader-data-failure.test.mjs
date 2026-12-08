@@ -57,6 +57,9 @@ const notebookPages = data.pages.filter(p => !p.xv && !p.derivedRender);
 const failPage = notebookPages.find(p => Object.hasOwn(cardsIndex, p.id))?.id || notebookPages[0].id;
 const okPage = notebookPages.find(p => p.id !== failPage)?.id || notebookPages[1].id;
 const firstPiece = data.pieces?.[0] || null;
+// The last two notebook pages: from either, ArrowRight may have nowhere to go, so the test steps back with ArrowLeft.
+const lastPages = notebookPages.slice(-2).map(p => p.id);
+const stepKey = pid => (lastPages.includes(pid) ? 'ArrowLeft' : 'ArrowRight');
 
 let derivedVersion = null;
 for (const pc of data.pieces || []) {
@@ -256,10 +259,19 @@ test('reader module 404 leaves the work visible and usable at desktop and 390px'
         const box = await ev('(() => { const r = document.querySelector("#bstage .leaf[data-pid]").getBoundingClientRect(); return {w: r.width, h: r.height}; })()');
         assert.ok(box.w > 50 && box.h > 50, `${tag} core-404: leaf has positive frame`);
 
-        // Stepping to the next page still works without piece-nav.mjs or read-progress.mjs.
-        await ev('document.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}))');
-        await until(`window.__jc.book().pid !== ${JSON.stringify(firstPid)}`, `${tag} core-404: stepped to next page`);
+        // Stepping to another page still works without piece-nav.mjs or read-progress.mjs. The journal opens on the
+        // page nearest the middle of the drifting constellation, which can be the last one (issue #728).
+        await ev(`document.dispatchEvent(new KeyboardEvent("keydown", {key: ${JSON.stringify(stepKey(firstPid))}, bubbles: true}))`);
+        await until(`window.__jc.book().pid !== ${JSON.stringify(firstPid)}`, `${tag} core-404: stepped to another page`);
         assert.deepEqual(errors, [], `${tag} core-404: no runtime exceptions`);
+      });
+
+      // Subcase A2: the same, with the journal opened on the last page by its address, where only the left arrow can step.
+      await runPage(vp, '#read-' + lastPages[1], async ({ev, until, errors, tag}) => {
+        await until(`window.__jc && window.__jc.booted && window.__jc.book().pid === ${JSON.stringify(lastPages[1])} && document.querySelectorAll("#bstage .leaf[data-pid]").length > 0`, `${tag} core-404: journal opens on the last page`);
+        await ev(`document.dispatchEvent(new KeyboardEvent("keydown", {key: ${JSON.stringify(stepKey(lastPages[1]))}, bubbles: true}))`);
+        await until(`window.__jc.book().pid !== ${JSON.stringify(lastPages[1])}`, `${tag} core-404: stepped from the last page`);
+        assert.deepEqual(errors, [], `${tag} core-404 (last page): no runtime exceptions`);
       });
 
       // Subcase B: optional feature and layer modules return 404.

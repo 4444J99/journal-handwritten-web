@@ -49,6 +49,8 @@ function chromeBin() {
 const CHROME = chromeBin();
 const SKIP = existsSync(CHROME) ? false : `Chrome is not installed here (looked for ${CHROME}; set CHROME_BIN)`;
 
+// The reader's data answers this late, so a test that acts before boot has finished fails every run, not now and then.
+const BOOT_DELAY_MS = 300;
 const siteDir = fileURLToPath(new URL('../site/', import.meta.url));
 const data = JSON.parse(readFileSync(path.join(siteDir, 'data', 'j.json'), 'utf8'));
 const pages = Object.fromEntries(data.pages.map(p => [p.id, p]));
@@ -149,6 +151,8 @@ test('the reader on a phone: safe areas, tap targets, zoom, thumb reach, no side
   assert.ok(target, 'an addressable version with a line on a journal page exists in site/data/j.json');
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
+    // A phone on a slow network: the page is "complete" before its data has arrived (issue #728).
+    if (url.pathname === '/data/j.json') await new Promise(r => setTimeout(r, BOOT_DELAY_MS));
     if (url.pathname === '/data/notes.json') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(notesFixture())); return; }
     const file = path.normalize(path.join(siteDir, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
     if (!file.startsWith(siteDir)) { res.writeHead(403); res.end(); return; }
@@ -198,7 +202,7 @@ test('the reader on a phone: safe areas, tap targets, zoom, thumb reach, no side
         const open = async hash => {
           await send('Page.navigate', {url: 'about:blank'});
           await send('Page.navigate', {url: base + hash});
-          await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot' + where);
+          await until('window.__jc && window.__jc.book && window.__jc.booted && document.readyState === "complete"', 'reader boot' + where);
           await settle();
         };
         const audit = async (state, extra = {}) => {
