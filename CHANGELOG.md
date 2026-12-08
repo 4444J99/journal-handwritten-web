@@ -6,6 +6,9 @@
 
 ### Reader
 
+- 2026-12-07 Rollback drill: rebuild public site at release tags and document recovery (#696) (#706)
+- 2026-12-07 Public build asset graph: every referenced file exists, nothing ships unreferenced (#691) (#705)
+- 2026-12-07 Edition post safety: refuse silent live-piece drops (#720) (#726)
 - 2026-12-07 Same-origin audit of the built public site and document basics (#698) (#714)
 
 ### Facsimile
@@ -22,10 +25,14 @@
 
 ### Tests and gate
 
+- 2026-12-07 Add flaky test ledger tool and workflow (#709)
+- 2026-12-07 Fix main red: offline verifier cuts the test server off while offline (#725)
 - 2026-12-07 Add HTML linting tool and tests (#699)
 
 ### Other
 
+- 2026-12-07 Intake structure validator (#719) (#730)
+- 2026-12-07 Lane backdrop colour-system option sheet (#718) (#729)
 - 2026-12-07 Add archive bundle restore drill (#707)
 - 2026-12-07 Feed and sitemap validation of the built output (#694) (#704)
 - 2026-12-07 Third-party notices: registry, build audit, generated page (#693) (#702)
