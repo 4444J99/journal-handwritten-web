@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -47,19 +48,21 @@ import third_party  # noqa: E402
 RELEASE_1 = ["p001"]
 RELEASE_2 = ["p001", "p003"]
 RELEASE_3 = ["p003"]
-UNRELEASED = ("p002", "p004", "p006", "p007")
-PRIVATE_MARKERS = ("SENTINEL-note-",) + tuple(f"{t}-{pid}" for pid in UNRELEASED for t in ("SENTINEL", "mach"))
-# the fixture's page notes and the line text of pieces not in the release: nothing of it may ship
+FIXTURE_PIECES = ("p001", "p002", "p003", "p004", "p006", "p007")  # tests/test_post_poem.py ORDER
 SHELL = (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
     '<title>Fixture Title</title></head><body><canvas id="cv" aria-label="Fixture canvas"></canvas>'
     '<template id="page-img"><img alt="Page {label}"></template>'
+    '<script src="reader-coords.js"></script>'
     '<script>const FILES=["data/j.json","data/cards.json","data/cite.json","data/scans.json","data/search.json",'
-    '"reader-coords.js","img/a/t0.jpg","img/a/k0.jpg"];'
+    '"img/a/t0.jpg","img/a/k0.jpg"];'
     'const page=id=>`img/p/${id}.jpg`,mid=id=>`img/m/${id}.jpg`,small=id=>`img/i/${id}.jpg`;</script>'
     "</body></html>\n"
 )
+
+
+LOADER_RE = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']?(?:\./|/)?reader-coords\.js["'\s>]""", re.I)
 
 
 class DrillError(Exception):
@@ -100,14 +103,16 @@ def coordinates(out: Path, released: list[str]) -> list[str]:
     problems = []
     if not (out / "reader-coords.js").is_file():
         problems.append("reader-coords.js: missing from the build")
-    if "reader-coords.js" not in (out / "index.html").read_text(encoding="utf-8"):
-        problems.append("index.html: does not load reader-coords.js")
+    if not LOADER_RE.search((out / "index.html").read_text(encoding="utf-8")):
+        problems.append("index.html: no script element loads reader-coords.js")
     for name in ("notes.json", "notes-layer.mjs"):
         if (out / name).exists():
             problems.append(f"{name}: shipped, but the public build carries no Notes button")
     data = json.loads((out / "data" / "j.json").read_text(encoding="utf-8"))
     if "acceptedReadings" in data:
         problems.append("data/j.json: carries acceptedReadings")
+    unreleased = [pid for pid in FIXTURE_PIECES if pid not in released]
+    markers = ("SENTINEL-note-",) + tuple(f"{t}-{pid}" for pid in unreleased for t in ("SENTINEL", "mach"))
     ids = [p["id"] for p in data.get("pieces", [])]
     if ids != released:
         problems.append(f"data/j.json: pieces {ids}, the release names {released}")
@@ -117,10 +122,10 @@ def coordinates(out: Path, released: list[str]) -> list[str]:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        for marker in PRIVATE_MARKERS:
+        for marker in markers:
             if marker in text:
                 problems.append(f"{rel}: carries private text ({marker}...)")
-        for pid in UNRELEASED:
+        for pid in unreleased:
             if f'"{pid}"' in text or f"/{pid}/" in text or f"vf-{pid}" in text:
                 problems.append(f"{rel}: names unreleased piece {pid}")
     return problems
@@ -188,6 +193,13 @@ def inject(out: Path, kind: str) -> str:
     if kind == "header-stripped":
         (out / "_headers").write_text("/*\n  X-Frame-Options: DENY\n", encoding="utf-8")
         return "public_headers"
+    if kind == "coordinates-loader-removed":
+        page = out / "index.html"
+        page.write_text(page.read_text(encoding="utf-8").replace('<script src="reader-coords.js"></script>', ""), encoding="utf-8")
+        return "coordinates"
+    if kind == "unreleased-text":
+        (out / "data" / "extra.txt").write_text("SENTINEL-p003-0-0-0", encoding="utf-8")
+        return "coordinates"
     if kind == "undeclared-file":
         (out / "extra.woff2").write_bytes(b"not-from-this-repository")
         return "third_party"
@@ -195,7 +207,7 @@ def inject(out: Path, kind: str) -> str:
 
 
 INJECTIONS = ("dangling-asset", "orphan-file", "third-party-origin", "feed-unreleased-piece",
-              "image-metadata", "header-stripped", "undeclared-file")
+              "image-metadata", "header-stripped", "undeclared-file", "coordinates-loader-removed", "unreleased-text")
 
 
 def drill(tmp: Path) -> dict:
@@ -224,9 +236,11 @@ def drill(tmp: Path) -> dict:
     # injected regressions, each into its own copy of release 2
     for kind in INJECTIONS:
         bad = tmp / ("bad-" + kind)
-        shutil.copytree(outs["release-2"], bad)
+        shutil.copytree(outs["release-1" if kind == "unreleased-text" else "release-2"], bad)
         auditor = inject(bad, kind)
-        found = run_auditors(bad, root)[auditor]
+        # unreleased-text is judged against release 1, where p003 is not released
+        found = (coordinates(bad, RELEASE_1) if kind == "unreleased-text" else
+                 coordinates(bad, RELEASE_2) if auditor == "coordinates" else run_auditors(bad, root)[auditor])
         report["injections"][kind] = {"auditor": auditor, "caught": bool(found), "findings": len(found)}
     return report
 

@@ -121,7 +121,7 @@ and the public clone are never read or written). It builds one piece, then two, 
 without the first against the second build with the no-drop guard (`--no-drop-against`, refused unless
 `--allow-remove` names it), checks the Coordinates module and that no private text ships, runs
 `asset_graph_check`, `origin_audit`, `feed_validate`, `image_metadata_audit`, `public_headers` and
-`third_party` over each build, and injects seven regressions that each auditor must catch. `--json`
+`third_party` over each build, and injects nine regressions that each auditor must catch. `--json`
 prints one deterministic report. Tests: `tests/test_edition_pipeline_drill.py`.
 
 ## Typeset post
