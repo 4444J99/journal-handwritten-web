@@ -137,5 +137,24 @@ class StudioRoundtripDrillTests(unittest.TestCase):
         self.assertTrue(report["ok"])
 
 
+class FallbackTomlParserTests(unittest.TestCase):
+    def _identity(self, text, env=None):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "wrangler.toml"
+            f.write_text(text, encoding="utf-8")
+            with mock.patch.dict(sys.modules, {"tomllib": None}):
+                return bk.studio_identity(env, toml_path=f)
+
+    def test_key_order_independent(self):
+        got = self._identity('name = "s"\n[[d1_databases]]\ndatabase_id = "i"\ndatabase_name = "n"\nbinding = "DB"\n')
+        self.assertEqual(got, {"studio": "s", "database": "n", "databaseId": "i"})
+
+    def test_does_not_cross_into_other_tables(self):
+        text = ('name = "s"\n[[d1_databases]]\nbinding = "OTHER"\ndatabase_name = "a"\n'
+                '[vars]\nbinding = "DB"\ndatabase_name = "n"\ndatabase_id = "i"\n')
+        with self.assertRaises(bk.BackupError):
+            self._identity(text)
+
+
 if __name__ == "__main__":
     unittest.main()
