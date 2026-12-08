@@ -146,6 +146,8 @@ test('install skipWaiting runs after the core precache without waiting for optio
   const stores = new Map();
   let optionalStarted = false;
   let skipAt = null;
+  let release;
+  const gate = new Promise(r => { release = r; });
   const caches = {
     open: async name => ({
       add: async path => {
@@ -155,7 +157,7 @@ test('install skipWaiting runs after the core precache without waiting for optio
           return;
         }
         optionalStarted = true;
-        await new Promise(r => setTimeout(r, 50));
+        await gate;
         if (!stores.has(name)) stores.set(name, new Map());
         stores.get(name).set(ORIGIN + '/' + path, new Response('optional'));
       },
@@ -172,18 +174,18 @@ test('install skipWaiting runs after the core precache without waiting for optio
     location: {origin: ORIGIN},
     registration: {scope: ORIGIN + '/'},
     addEventListener: (t, f) => { handlers[t] = f; },
-    skipWaiting() { skipAt = Date.now(); },
+    skipWaiting() { skipAt = true; },
     clients: {claim() {}},
   };
   vm.runInNewContext(SW, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
   let pending;
   handlers.install({waitUntil: p => { pending = p; }});
-  const started = Date.now();
   await pending;
-  assert.ok(skipAt !== null, 'skipWaiting ran');
-  assert.ok(skipAt - started < 40, 'skipWaiting did not wait for the slow optional adds');
+  assert.ok(skipAt !== null, 'skipWaiting ran while the optional adds were still held');
   assert.equal(optionalStarted, true, 'optional precache was kicked off');
   assert.deepEqual([...stores.get('jhw-v3').keys()].map(k => new URL(k).pathname).sort(), ['/data/j.json', '/index.html']);
+  release();
+  await new Promise(r => setImmediate(r));
 });
 
 test('install is refused when the shell itself cannot be fetched', async () => {
