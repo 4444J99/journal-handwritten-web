@@ -29,6 +29,7 @@ function chromeBin(){
 }
 
 const siteDir = fileURLToPath(new URL('../site/', import.meta.url));
+const BOOT_DELAY_MS = 300;
 const index = JSON.parse(readFileSync(path.join(siteDir, 'data', 'search.json'), 'utf8'));
 const data = JSON.parse(readFileSync(path.join(siteDir, 'data', 'j.json'), 'utf8'));
 const prepared = S.prepare(index);
@@ -59,6 +60,8 @@ test('reader search: verified index only, keyboard, addresses, offline, missing 
     // step before) must not look like a fetch made while searching.
     if (state.offline) { res.writeHead(503); res.end(); return; }
     state.served++;
+    // A slow network: the page is "complete" before its data has arrived, so the test must wait for boot (issue #728).
+    if (url.pathname === '/data/search.json' && !state.noIndex) await new Promise(r => setTimeout(r, BOOT_DELAY_MS));
     if (state.noIndex && url.pathname === '/data/search.json') { res.writeHead(404); res.end(); return; }
     const file = path.normalize(path.join(siteDir, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
     if (!file.startsWith(siteDir)) { res.writeHead(403); res.end(); return; }
@@ -101,7 +104,7 @@ test('reader search: verified index only, keyboard, addresses, offline, missing 
         await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: width < 600});
         await send('Page.navigate', {url: 'about:blank'});
         await send('Page.navigate', {url: base});
-        await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot');
+        await until('window.__jc && window.__jc.book && window.__jc.booted && document.readyState === "complete"', 'reader boot');
       };
       const openSearch = async () => {
         if (await ev('document.querySelector("#searchp").hidden')) {
