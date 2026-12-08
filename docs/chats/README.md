@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-08 | [Chat record: intake-check](2026-12-08-intake-check.md) | Work in progress. |
 | 2026-12-08 | [Chat record: lane-backdrop-options](2026-12-08-lane-backdrop-options.md) | Work in progress. |
 | 2026-12-07 | [Chat record: public-no-drop-guard](2026-12-07-public-no-drop-guard.md) | Work in progress. |
 | 2026-12-07 | [Chat record: offline-precache-red](2026-12-07-offline-precache-red.md) | Main red on node-tests: the offline verifier now cuts the test server off while offline, because `setOffline` does not reach service-worker fetches. |

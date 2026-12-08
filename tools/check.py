@@ -931,6 +931,22 @@ def run_plan_sync(root: Path) -> int:
     return len(problems)
 
 
+def run_intake_check(root: Path) -> int:
+    # Intake tables against the registries (#719). Minimal manifest fixtures carry no intake
+    # folder and no checker; skip only there.
+    problems = []
+    if (root / "tools" / "intake_check.py").is_file():
+        _ensure_tools_path(root)
+        import intake_check
+        problems = intake_check.check(root)["problems"]
+    elif (root / "docs" / "intake").is_dir():
+        problems = ["tools/intake_check.py is missing"]
+    for problem in problems:
+        print(f"INTAKE {problem}")
+    print(f"intake: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_docs_paths(root: Path) -> int:
     # docs-paths (#522): only runs when docs_paths.py is in the checkout
     # (minimal fixtures and scratch copies don't carry it).
@@ -1040,6 +1056,12 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
     CheckSpec("origin-audit-allow", run_origin_audit_allow, ("tools/origin_audit.py", "tools/origin-audit-allow.json")),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
+    CheckSpec(
+        "intake",
+        run_intake_check,
+        ("docs/intake/", "tools/intake_check.py", "source/canonical.json", "site/data/ids.json",
+         "docs/sigla.md", "docs/witnesses.md"),
+    ),
     CheckSpec("docs-paths", run_docs_paths, ("docs/", "CLAUDE.md", "TEST_INFRA.md", "TEST_READY.md", "tools/")),
     CheckSpec(
         "profile",
