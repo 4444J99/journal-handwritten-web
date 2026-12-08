@@ -68,6 +68,7 @@
  "test_image_tiers": 1,
  "test_ingest_captures": 1,
  "test_key_sheet": 2,
+ "test_lane_backdrop_options": 1,
  "test_lineage_doc": 1,
  "test_linguistic_packet": 1,
  "test_lint": 9,
