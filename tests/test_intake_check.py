@@ -26,7 +26,7 @@ def make(root: Path, intake: str, extra=None):
     (root / "docs" / "intake").mkdir(parents=True)
     (root / "source" / "canonical.json").write_text(json.dumps({
         "pages": [{"id": "diary1"}, {"id": "diary2"}], "pieces": [{"id": "p001"}, {"id": "p002"}],
-        "lines": [{"originalText": "synthetic placeholder line"}, {"originalText": "short"}]}))
+        "lines": [{"originalText": "synthetic placeholder line"}, {"originalText": "short"}, {"originalText": None}]}))
     (root / "site" / "data" / "ids.json").write_text(json.dumps({"ids": {
         f"vf-{n:04d}": {"kind": "page", "native": f"d{n}"} for n in (1, 2, 3)} | {"vf-p001": {"kind": "piece"}}}))
     (root / "docs" / "sigla.md").write_text(SIGLA)
@@ -82,6 +82,13 @@ class IntakeCheck(unittest.TestCase):
         r = self.run_case("Quoted: Synthetic   Placeholder line.\nshort\n")
         self.assertEqual(len(r["problems"]), 1)
         self.assertIn("line of the poem", r["problems"][0])
+
+    def test_reference_style_media_links(self):
+        r = self.run_case("[scan][raw] and ![pic][raw2]\n\n[raw]: https://example.org/a.jpg\n[raw2]: <b.PNG> \"t\"\n[ok]: https://example.org/page\n")
+        self.assertEqual(len(r["problems"]), 2)
+
+    def test_untranscribed_line_does_not_crash(self):
+        self.assertEqual(self.run_case("# Intake\n")["problems"], [])
 
     def test_cli_json_and_exit_codes(self):
         with tempfile.TemporaryDirectory() as t:

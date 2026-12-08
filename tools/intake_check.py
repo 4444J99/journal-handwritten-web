@@ -43,7 +43,8 @@ PIECE = re.compile(r"\bp\d{3,}\b")
 LANE = re.compile(r"\blanes?\s+`([A-Za-z])`")
 KIND = re.compile(r"`kind`\s+`([a-z]+)`")
 RELATION = re.compile(r"`relation`\s+`([a-z]+)`")
-LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)")
+LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)")
+REFDEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)")
 REGISTERED = re.compile(r"^Status:\s*\*{0,2}registered", re.I | re.M)
 MIN_POEM_LINE = 12
 
@@ -87,7 +88,8 @@ def load_registry(root: Path) -> dict:
     return {"vf": pages, "diary": {p["id"] for p in canon["pages"]}, "pieces": {p["id"] for p in canon["pieces"]},
             "lanes": lanes, "kinds": words("kind"), "relations": words("link.relation"),
             "poem": sorted({norm(ln["originalText"]) for ln in canon["lines"]
-                            if len(norm(ln["originalText"])) >= MIN_POEM_LINE})}
+                            if isinstance(ln.get("originalText"), str)
+                            and len(norm(ln["originalText"])) >= MIN_POEM_LINE})}
 
 
 def check(root: Path = ROOT) -> dict:
@@ -155,7 +157,7 @@ def check(root: Path = ROOT) -> dict:
             for m in RELATION.finditer(line):
                 if m.group(1) not in reg["relations"]:
                     bad(f, n, f"witness relation `{m.group(1)}` is not defined in docs/witnesses.md")
-            for m in LINK.finditer(line):
+            for m in [*LINK.finditer(line), *REFDEF.finditer(line)]:
                 if m.group(1).split("#")[0].split("?")[0].lower().endswith(MEDIA):
                     bad(f, n, f"link to a raw image or video: {m.group(1)}")
         if any(p in low for p in reg["poem"]):
