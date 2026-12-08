@@ -60,6 +60,13 @@ class DrillTests(unittest.TestCase):
         self.assertTrue(any("stray.txt" in f and "SENTINEL-note-" in f for f in found))
         self.assertTrue(any("stray.txt" in f and "SENTINEL-p002" in f for f in found))
 
+    def test_classic_script_loading_of_the_module_is_rejected(self):
+        bad = self.tmp / "coords-classic"
+        shutil.copytree(self.tmp / "release-2", bad)
+        page = bad / "index.html"
+        page.write_text(page.read_text(encoding="utf-8").replace('type="module" ', ""), encoding="utf-8")
+        self.assertTrue(any("as a module" in f for f in drill.coordinates(bad, ["p001", "p003"])))
+
     def test_verdict_names_a_missed_injection_and_an_allowed_refusal(self):
         report = json.loads(json.dumps(self.report))
         report["injections"]["dangling-asset"]["caught"] = False
