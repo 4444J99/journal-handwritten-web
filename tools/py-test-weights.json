@@ -67,6 +67,7 @@
  "test_image_sizes": 1,
  "test_image_tiers": 1,
  "test_ingest_captures": 1,
+ "test_intake_check": 1,
  "test_key_sheet": 2,
  "test_lane_backdrop_options": 1,
  "test_lineage_doc": 1,
