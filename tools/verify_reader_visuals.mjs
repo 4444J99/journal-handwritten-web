@@ -27,7 +27,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
 const engine = arg('--engine') || 'chromium';
 if (!['chromium', 'webkit', 'firefox'].includes(engine)) throw new Error('Unknown browser engine.');
-const outDir = path.resolve(arg('--out') || path.join(root, 'reader-visual-evidence'));
+const outDir = path.resolve(arg('--out') || path.join(root, 'reader-visual-evidence', new Date().toISOString().replace(/[:.]/g, '-')));
 if (fs.existsSync(outDir) && fs.readdirSync(outDir).length) throw new Error('Evidence directory must be new or empty.');
 fs.mkdirSync(outDir, {recursive: true});
 const jsonOut = arg('--json-out');
@@ -61,6 +61,7 @@ async function run() {
       const raw = new URL(req.url, 'http://localhost').pathname;
       // The reader is served at /site/index.html, so its relative fetches arrive under /site/.
       const pathname = raw.startsWith('/site/') && /^\/site\/(data|img|fonts)\//.test(raw) ? raw.slice(5) : raw;
+      if (raw === '/site/index.html') { res.setHeader('content-type', types['.html']); res.end(htmlBytes); return; }
       if (pathname === '/data/j.json') {
         res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(FIXTURE)); return;
       }
@@ -96,6 +97,7 @@ async function run() {
       const page = activePage = await context.newPage();
       page.setDefaultTimeout(15000);
       page.on('pageerror', e => report.pageErrors.push({message: e.message}));
+      page.on('console', m => { if (m.type() === 'error') report.pageErrors.push({console: m.text()}); });
       page.on('response', r => { if (r.status() >= 400) report.assetErrors.push({status: r.status(), url: r.url().replace(base, '')}); });
       await page.goto(base + '/site/index.html');
       await page.waitForFunction(() => window.__jc && window.__jc.booted);

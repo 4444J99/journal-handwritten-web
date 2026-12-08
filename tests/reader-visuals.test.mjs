@@ -24,7 +24,7 @@ test('reader visual-state checks: unfold dimming, theme switch, version-strip la
   try {
     const out = join(dir, 'report.json');
     const run = spawnSync(process.execPath, [TOOL, '--engine', 'chromium', '--out', join(dir, 'evidence'), '--json-out', out], { encoding: 'utf8', timeout: 240000 });
-    if (run.status !== 0) t.fail('verifier exited ' + run.status + (run.stderr ? '\n' + run.stderr.slice(0, 1200) : ''));
+    if (run.status !== 0) assert.fail('verifier exited ' + run.status + (run.error ? ' (' + run.error.message + ')' : '') + (run.stderr ? '\n' + run.stderr.slice(0, 1200) : ''));
     const rep = JSON.parse(readFileSync(out, 'utf8'));
     if (rep.skipped) return t.skip(rep.skipped);
     assert.equal(rep.pass, true, rep.error || 'verifier did not pass');
