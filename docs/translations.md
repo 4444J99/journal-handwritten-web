@@ -77,6 +77,20 @@ target version's reader line is used. Missing versions or lines fail with the fu
 a chain that returns to a line fails as a transclusion cycle with that coordinate. Contributor
 files remain the source of the reference; generated output contains the resolved line only.
 
+A line that transcludes must still say which source line it answers: `source` may not be empty on a
+`transclude` line (it would be an unattributed copy), and that fails with the file id, the line and the
+reference. Written text (`text`) with `source: []` stays a creative translation's own added line.
+
+### Side-by-side comparison
+
+The Translation dialog (opened only on a tap) shows the original and up to two translations in one
+shared line grid, each column headed by its language, type (`literal` or `creative`), translator,
+role and date. With one or two translations the view is unchanged. With more, two choosers appear in
+the dialog toolbar (default: the first two; the same one chosen twice shows once), each option
+labelled with the same attribution. `selectTranslations` and `translationAttribution` in
+`site/translations-layer.mjs` do this; nothing is generated, and source text still comes from the
+reader's own lines. Tests: `tests/test_translations_layer.mjs`.
+
 ### Staleness
 
 A translation is bound to the source fingerprint of the reading it was made from. When a reading of

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   validateSidecar, indexSidecar, translationsFor, translationLabel, pairRows,
-  SIDECAR_FORMAT, SIDECAR_VERSION, alignedRows,
+  SIDECAR_FORMAT, SIDECAR_VERSION, alignedRows, selectTranslations, translationAttribution, COMPARE_MAX,
 } from '../site/translations-layer.mjs';
 
 // journal-handwritten-web #227: the reader half of the translations sidecar.
@@ -147,7 +147,40 @@ test('several translations share one coordinate grid and expose alignment drift'
 
 test('reader renders every available translation beside the original only after opening', () => {
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
-  assert.match(html, /alignedRows\(versionSourceLines\(version\),list\)/);
+  assert.match(html, /alignedRows\(versionSourceLines\(version\),shown\)/);
   assert.match(html, /translationButton.hidden=true/);
   assert.match(html, /gridTemplateColumns/);
+});
+
+test('zero, one and two translations show exactly as before; more compare two chosen ones', () => {
+  const t = (id, over = {}) => record({id, ...over});
+  const a = t('a'), b = t('b', {type: 'creative'}), c = t('c', {language: 'zzz'});
+  assert.equal(COMPARE_MAX, 2);
+  assert.deepEqual(selectTranslations([], ['a']), []);
+  assert.deepEqual(selectTranslations([a], ['zzz']), [a]);
+  assert.deepEqual(selectTranslations([a, b], ['b']), [a, b]);
+  assert.deepEqual(selectTranslations([a, b, c]), [a, b]);
+  assert.deepEqual(selectTranslations([a, b, c], ['c', 'a']), [a, c]);
+  assert.deepEqual(selectTranslations([a, b, c], ['c', 'c']), [c]);
+  assert.deepEqual(selectTranslations([a, b, c], ['nope']), [a, b]);
+});
+
+test('a chosen pair keeps its attribution, exact or creative, and the source grid', () => {
+  const a = record({id: 'a', translator: {name: 'Placeholder One', role: 'author'}});
+  const b = record({id: 'b', type: 'creative', translator: {name: 'Placeholder Two', role: 'collaborator'}});
+  const c = record({id: 'c', language: 'zzz'});
+  assert.equal(translationAttribution(a), 'zxx literal · Placeholder One · author');
+  assert.equal(translationAttribution(b), 'zxx creative · Placeholder Two · collaborator');
+  const shown = selectTranslations([a, b, c], ['a', 'b']);
+  const rows = alignedRows(SOURCE, shown);
+  assert.equal(rows.length, SOURCE.length);
+  assert.ok(rows.every(r => r.translations.length === 2));
+  assert.deepEqual(alignedRows(SOURCE, selectTranslations([a], ['a'])), alignedRows(SOURCE, [a]));
+});
+
+test('the reader offers two choosers only when more than two translations exist', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(html, /list\.length>TRANSLATIONS_LAYER\.COMPARE_MAX/);
+  assert.match(html, /TRANSLATIONS_LAYER\.selectTranslations\(list,chosen\)/);
+  assert.match(html, /translationAttribution\(t\)/);
 });

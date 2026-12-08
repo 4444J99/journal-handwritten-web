@@ -456,6 +456,21 @@ class TransclusionTest(unittest.TestCase):
         _, errors = T.resolve_transclusions([a, b], CANONICAL, READER, T.version_registry(ROOT))
         self.assertTrue(any("cycle" in e and "vf-p001.2/L01" in e for e in errors), errors)
 
+    def test_transclusion_without_a_source_line_is_unattributed(self):
+        rec = self.base()
+        rec["type"] = "creative"
+        rec["lines"][0]["source"] = []
+        _, errors = T.resolve_transclusions([rec], CANONICAL, READER, T.version_registry(ROOT))
+        self.assertTrue(any("names no source line" in e and "vf-p001.2/L01" in e for e in errors), errors)
+
+    def test_a_dangling_target_in_a_second_record_is_reported_once_per_line(self):
+        a, b = self.base(), self.base()
+        a["id"], b["id"] = "a", "b"
+        b["lines"][0]["transclude"] = "vf-p999.9/L09"
+        _, errors = T.resolve_transclusions([a, b], CANONICAL, READER, T.version_registry(ROOT))
+        self.assertEqual([e for e in errors if "vf-p999.9/L09" in e and e.startswith("b:")].__len__(), 1, errors)
+        self.assertFalse([e for e in errors if e.startswith("a:")], errors)
+
     def test_text_and_transclusion_are_mutually_exclusive(self):
         rec = self.base(); rec["lines"][0]["text"] = "[placeholder copied]"
         self.assertTrue(any("exactly one" in e for e in problems(rec)), problems(rec))

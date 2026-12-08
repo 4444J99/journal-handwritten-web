@@ -351,6 +351,12 @@ def resolve_transclusions(records, canonical, reader, registry):
             errors.append(f"{record['id']}: transclusion cycle at {ref}")
             return None
         visiting.append(key)
+        if not line.get("source"):
+            errors.append(f"{record['id']}: line {i} transcludes {ref} but names no source line; "
+                          "a reused line must say which source line it answers")
+            visiting.pop()
+            memo[key] = None
+            return None
         match = TRANSCLUSION_RE.match(ref)
         native = registry.get(match.group(1)) if match else None
         coord = match.group(2) if match else None
