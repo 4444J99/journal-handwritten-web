@@ -61,6 +61,9 @@ const PRECACHE_OPTIONAL = [
   FONT_URL,
 ];
 const SHELL_URL = 'index.html';
+// Settles when the background optional fills finish; activate waits on it (after cleanup and claim) so the
+// browser keeps the worker alive for them instead of abandoning them once install resolves.
+let optionalDone = Promise.resolve();
 
 self.addEventListener('install', (event) => {
   // Resolve install (and therefore activate + skipWaiting) after the atomic core only. Optional
@@ -68,7 +71,7 @@ self.addEventListener('install', (event) => {
   // returning visitor could still see A beside B when the update check timed out (#734 / #735).
   event.waitUntil(
     caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE).then(() => {
-      PRECACHE_OPTIONAL.forEach((file) => { cache.add(file).catch(() => undefined); });
+      optionalDone = Promise.all(PRECACHE_OPTIONAL.map((file) => cache.add(file).catch(() => undefined)));
       return self.skipWaiting();
     })),
   );
@@ -78,7 +81,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
       keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key)),
-    )).then(() => self.clients.claim()),
+    )).then(() => self.clients.claim()).then(() => optionalDone),
   );
 });
 

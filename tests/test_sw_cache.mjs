@@ -259,3 +259,25 @@ test('an update shows no text: the worker and the page registration have no prom
   const block = html.slice(start - 200, start + 300);
   assert.doesNotMatch(block, /controllerchange|updatefound|confirm\(|alert\(|prompt\(|innerHTML|textContent/);
 });
+
+test('activate holds the worker alive until the optional precache finishes', async () => {
+  const handlers = {};
+  let finished = 0;
+  const caches = {
+    open: async () => ({
+      add: async path => { if (path !== 'index.html' && path !== 'data/j.json') { await new Promise(r => setTimeout(r, 30)); finished++; } },
+      addAll: async () => {},
+    }),
+    match: async () => undefined,
+    keys: async () => [],
+    delete: async () => true,
+  };
+  const self = {location: {origin: ORIGIN}, registration: {scope: ORIGIN + '/'}, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: {claim() {}}};
+  vm.runInNewContext(SW, {self, caches, fetch: async () => new Response('net'), URL, Response, Request, Promise});
+  let install; handlers.install({waitUntil: p => { install = p; }});
+  await install;
+  assert.equal(finished, 0, 'install resolved before the optional adds');
+  let activate; handlers.activate({waitUntil: p => { activate = p; }});
+  await activate;
+  assert.ok(finished > 0, 'activate waited for the optional adds');
+});

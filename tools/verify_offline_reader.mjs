@@ -49,6 +49,12 @@ const server = http.createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const failures = [];
+// Every optional precache entry the build actually ships must be cached before going offline.
+const swSource = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8');
+const optionalBlock = (swSource.match(/PRECACHE_OPTIONAL = \[([\s\S]*?)\];/) || [, ''])[1];
+const fontUrl = (swSource.match(/FONT_URL = '([^']+)'/) || [, ''])[1];
+const EXPECTED_CACHED = [...optionalBlock.matchAll(/'([^']+)'|\bFONT_URL\b/g)]
+  .map(m => m[1] || fontUrl).filter(f => f && fs.existsSync(path.join(SITE, f))).map(f => '/' + f);
 let browser;
 try {
   browser = await silentLaunch(playwright.chromium, { args: ['--no-sandbox'] });
@@ -78,17 +84,13 @@ try {
         const paths = (await cache.keys()).map((req) => new URL(req.url).pathname);
         return paths.includes('/index.html') && paths.includes('/data/j.json');
       }, null, { timeout: 30000 });
-      await page.evaluate(async () => {
+      await page.waitForFunction(async (expected) => {
         const names = await caches.keys();
+        if (!names.length) return false;
         const cache = await caches.open(names[0]);
-        let previous = -1;
-        for (let i = 0; i < 60; i++) {
-          const count = (await cache.keys()).length;
-          if (count === previous && count > 2) return;
-          previous = count;
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      });
+        const have = new Set((await cache.keys()).map((req) => new URL(req.url).pathname));
+        return expected.every((p) => have.has(p));
+      }, EXPECTED_CACHED, { timeout: 60000 });
       offline = true;
       serverOffline = true;
       await context.setOffline(true);
