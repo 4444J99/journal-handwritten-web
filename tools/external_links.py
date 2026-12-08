@@ -4,7 +4,7 @@
     python3 tools/external_links.py [--json-out FILE] [--cache FILE] [--max-age HOURS]
 
 Collects unique HTTPS URLs from README.md and docs/**/*.md, excluding entries in
-docs/external-links-ignore.json. Requests are limited to one per host per second. A HEAD request
+docs/external-links-ignore.json (exact `url` or `prefix`, each with a reason and a class). Requests are limited to one per host per second. A HEAD request
 is tried first and a GET is used when HEAD does not establish success. Results are cached for 24
 hours by default. Output groups failures by the files that cite them and never includes page bodies.
 
@@ -92,16 +92,37 @@ def collect(root: Path) -> dict[str, list[str]]:
     return dict(sorted(by_url.items()))
 
 
-def load_ignore(path: Path) -> set[str]:
+CLASSES = ("auth_gated", "bot_walled", "unregistered_or_prelaunch", "other")
+
+
+def load_ignore(path: Path) -> list[dict]:
+    """Return allowlist entries. Each has a non-empty reason and exactly one of `url` (exact match)
+    or `prefix` (the URL starts with it), and optionally a `class` from CLASSES (default "other")."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read allowlist {path}: {exc}") from exc
-    if not isinstance(data, list) or any(not isinstance(x, dict) or not isinstance(x.get("url"), str)
-                                         or not isinstance(x.get("reason"), str) or not x["reason"].strip()
-                                         for x in data):
-        raise ValueError("allowlist must be a list of objects with url and non-empty reason")
-    return {x["url"] for x in data}
+    bad = ValueError("allowlist must be a list of objects with one of url/prefix, a non-empty reason "
+                     f"and an optional class in {CLASSES}")
+    if not isinstance(data, list):
+        raise bad
+    for x in data:
+        if not isinstance(x, dict) or not isinstance(x.get("reason"), str) or not x["reason"].strip():
+            raise bad
+        keys = [k for k in ("url", "prefix") if k in x]
+        if len(keys) != 1 or not isinstance(x[keys[0]], str) or not x[keys[0]]:
+            raise bad
+        if x.get("class", "other") not in CLASSES:
+            raise bad
+    return [{"match": "url" if "url" in x else "prefix", "value": x.get("url") or x["prefix"],
+             "class": x.get("class", "other"), "reason": x["reason"]} for x in data]
+
+
+def classify(url: str, entries: list[dict]) -> dict | None:
+    for entry in entries:
+        if url == entry["value"] if entry["match"] == "url" else url.startswith(entry["value"]):
+            return entry
+    return None
 
 
 def with_redirect(result: dict, redirects: RedirectRecorder) -> dict:
@@ -157,7 +178,8 @@ def run(root: Path, cache_path: Path, max_age_hours: float, timeout: float,
         delay: float = 1.0, now: float | None = None) -> dict:
     now = time.time() if now is None else now
     citations = collect(root)
-    ignored = load_ignore(root / "docs" / "external-links-ignore.json")
+    entries = load_ignore(root / "docs" / "external-links-ignore.json")
+    ignored_by_class: dict[str, int] = defaultdict(int)
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8"))
         if not isinstance(cache, dict):
@@ -168,7 +190,9 @@ def run(root: Path, cache_path: Path, max_age_hours: float, timeout: float,
     limiter = HostLimiter(delay)
     cache_hits = 0
     for url in citations:
-        if url in ignored:
+        entry = classify(url, entries)
+        if entry:
+            ignored_by_class[entry["class"]] += 1
             continue
         saved = cache.get(url, {})
         if (isinstance(saved, dict) and isinstance(saved.get("result"), dict)
@@ -187,7 +211,8 @@ def run(root: Path, cache_path: Path, max_age_hours: float, timeout: float,
         item = {"url": url, **result}
         for filename in citations[url]:
             failures_by_file[filename].append(item)
-    return {"checked": len(results), "ignored": len(set(citations) & ignored), "cache_hits": cache_hits,
+    return {"checked": len(results), "ignored": sum(ignored_by_class.values()),
+            "ignored_by_class": dict(sorted(ignored_by_class.items())), "cache_hits": cache_hits,
             "failures": sum(not result["ok"] for result in results.values()),
             "files": dict(sorted(failures_by_file.items()))}
 

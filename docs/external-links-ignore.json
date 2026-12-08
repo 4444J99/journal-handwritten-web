@@ -1,1 +1,62 @@
-[]
+[
+  {
+    "prefix": "https://claude.ai/chat/",
+    "class": "auth_gated",
+    "reason": "Private claude.ai chat provenance; needs the author's interactive sign-in, so automated requests always get 403."
+  },
+  {
+    "prefix": "https://claude.ai/code",
+    "class": "auth_gated",
+    "reason": "Private claude.ai Code session provenance; needs interactive sign-in."
+  },
+  {
+    "prefix": "https://claude.ai/project/",
+    "class": "auth_gated",
+    "reason": "Private claude.ai Project provenance; needs interactive sign-in."
+  },
+  {
+    "url": "https://api.github.com/repos/4444J99/versforms/git/trees/12f8ec44c80a9b2c7e0bd20350b099eb432499ad?recursive=1",
+    "class": "auth_gated",
+    "reason": "Tree probe of a repository that is private to unauthenticated clients; the probe is recorded as provenance and 404s without a token."
+  },
+  {
+    "url": "https://rdap.verisign.com/com/v1/domain/versforms.com",
+    "class": "unregistered_or_prelaunch",
+    "reason": "Domain-availability probe; a 404 is the recorded answer (domain unregistered), not a broken link."
+  },
+  {
+    "url": "https://versforms.pages.dev/links/",
+    "class": "unregistered_or_prelaunch",
+    "reason": "Link page not deployed until the Public Edition ships."
+  },
+  {
+    "url": "https://versforms.pages.dev/share/vf-p001/",
+    "class": "unregistered_or_prelaunch",
+    "reason": "Share page not deployed until the Public Edition ships."
+  },
+  {
+    "url": "https://versforms.pages.dev/p001/",
+    "class": "unregistered_or_prelaunch",
+    "reason": "Piece path not deployed until the Public Edition ships."
+  },
+  {
+    "url": "https://pen.org/2027-literary-grant-winners/",
+    "class": "bot_walled",
+    "reason": "Live in a browser; the site's WAF returns 403 to scripted requests (checked 2026-12-08)."
+  },
+  {
+    "url": "https://pen.org/literary-grants/",
+    "class": "bot_walled",
+    "reason": "Live in a browser; WAF 403 to scripted requests (checked 2026-12-08)."
+  },
+  {
+    "url": "https://pen.org/literary-grants/pen-heim-grants/",
+    "class": "bot_walled",
+    "reason": "Live in a browser; WAF 403 to scripted requests (checked 2026-12-08)."
+  },
+  {
+    "url": "https://www.asymptotejournal.com/submit/",
+    "class": "bot_walled",
+    "reason": "Live in a browser; WAF 403 to scripted requests (checked 2026-12-08)."
+  }
+]

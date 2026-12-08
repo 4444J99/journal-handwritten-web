@@ -647,9 +647,9 @@ Rebuilding the same page with the same inputs gives byte-identical files, `limit
 One row per limit constant in `tools/facsimile_gate.py`; `tests/test_facsimile_limits.py` fails when a
 constant has no row or its figure here differs from the code. Primary sources are Meta's own
 developer documentation: the IG User Media reference
-(<https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media>,
+(<https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media>,
 "media" below) and the Content Publishing guide
-(<https://developers.facebook.com/docs/instagram-platform/content-publishing>, "publishing" below).
+(<https://developers.facebook.com/documentation/instagram-platform/content-publishing>, "publishing" below).
 The Instagram Help Center pages (help.instagram.com) are rendered by script and could not be read
 from the cloud session on the date below, so none is cited. Where a primary figure is looser than the code,
 the code keeps its figure: nothing is loosened.
