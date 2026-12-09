@@ -216,6 +216,23 @@ class AuditTests(unittest.TestCase):
             pkgs, _ = da.collect(root)
             self.assertIn(("npm", "lodash", "4.17.20", "lowest allowed", "studio-cf/package.json"), pkgs)
 
+    def test_environment_marker_is_cannot_assess_not_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req='Pillow>=14; python_version >= "3.14"\n', build="Pillow==13.0.0\n")
+            self.assertEqual([], da.drift(root))
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual(3, rep["exit"])
+            self.assertIn("pillow", rep["cannot_assess"])
+
+    def test_required_peer_dependencies_are_collected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package.json").write_text(json.dumps({
+                "peerDependencies": {"lodash": "4.17.20", "react": "18.2.0"},
+                "peerDependenciesMeta": {"react": {"optional": True}}}))
+            pkgs, _ = da.collect(root)
+            self.assertEqual([("npm", "lodash", "4.17.20")], [p[:3] for p in pkgs if p[0] == "npm"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)
