@@ -11,7 +11,7 @@
 
 | Field | Value |
 |---|---|
-| Local path | `/Volumes/Archive4T/Projects/journal-handwritten-web` |
+| Local path | the local clone (path withheld; see the secret scan, `docs/check.md`) |
 | GitHub remote | `4444J99/journal-handwritten-web` |
 | Upstream archived | no |
 | Default branch (remote) | main |
