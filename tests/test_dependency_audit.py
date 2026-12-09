@@ -1,0 +1,144 @@
+"""dependency_audit and dependency_audit_issue: advisory, clean, unreachable, drift, issue plan; all offline (issue #757)."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import dependency_audit as da  # noqa: E402
+import dependency_audit_issue as di  # noqa: E402
+
+
+def tree(td, req="Pillow>=11\nfonttools>=4.69.1\n", build="Pillow==13.0.0\n", wf=None):
+    root = Path(td)
+    (root / "studio-cf").mkdir()
+    (root / ".github/workflows").mkdir(parents=True)
+    (root / "requirements.txt").write_text(req)
+    (root / "studio-cf/requirements-build.txt").write_text(build)
+    for name, text in (wf or {"a.yml": 'python-version: "3.12"\nnode-version: "22"\n'}).items():
+        (root / ".github/workflows" / name).write_text(text)
+    return root
+
+
+def osv(root, hits):
+    """Write a recorded OSV answer: hits maps 'name version' to advisory ids."""
+    pkgs, _ = da.collect(root)
+    path = Path(root) / "osv.json"
+    path.write_text(json.dumps({"results": [
+        {"vulns": [{"id": i} for i in hits.get(f"{n} {v}", [])]} if hits.get(f"{n} {v}") else {}
+        for _e, n, v, _h, _s in pkgs]}))
+    return path
+
+
+class AuditTests(unittest.TestCase):
+    def test_advisory_found(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            rep = da.audit(root, osv(root, {"pillow 13.0.0": ["GHSA-test-0001"]}))
+            self.assertEqual(2, rep["exit"])
+            self.assertTrue(any("pillow 13.0.0" in f and "GHSA-test-0001" in f for f in rep["findings"]))
+
+    def test_none_found(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual((0, []), (rep["exit"], rep["findings"]))
+
+    def test_unreachable_is_cannot_assess_never_green(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            rep = da.audit(root, Path(td) / "missing.json")
+            self.assertEqual(3, rep["exit"])
+            self.assertTrue(rep["cannot_assess"])
+            bad = Path(td) / "bad.json"
+            bad.write_text('{"results": []}')
+            self.assertEqual(3, da.audit(root, bad)["exit"])
+
+    def test_runtime_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, wf={"a.yml": 'python-version: "3.12"\nnode-version: "22"\n',
+                                "b.yml": 'python-version: "3.11"\nnode-version: "22"\n'})
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual(2, rep["exit"])
+            self.assertTrue(any("disagree on the python version" in f for f in rep["findings"]))
+            self.assertFalse(any("node" in f for f in rep["findings"]))
+
+    def test_pin_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow>=14\n", build="Pillow==13.0.0\n")
+            rep = da.audit(root, osv(root, {}))
+            self.assertTrue(any("pillow: studio-cf/requirements-build.txt pins 13.0.0" in f for f in rep["findings"]))
+
+    def test_lockfile_versions_are_checked(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package-lock.json").write_text(json.dumps(
+                {"packages": {"": {}, "node_modules/left-pad": {"version": "1.0.0"}}}))
+            pkgs, _ = da.collect(root)
+            self.assertIn(("npm", "left-pad", "1.0.0", "locked", "studio-cf/package-lock.json"), pkgs)
+
+    def test_main_writes_json_and_exit(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            out = Path(td) / "r.json"
+            code = da.main(["--root", str(root), "--osv-response", str(osv(root, {})), "--json", str(out)])
+            self.assertEqual(0, code)
+            self.assertEqual("dependency_audit", json.loads(out.read_text())["tool"])
+
+    def test_this_repository_has_no_pin_or_runtime_drift(self):
+        self.assertEqual([], da.drift(ROOT))
+
+
+class Fake:
+    def __init__(self, issues=()):
+        self.issues, self.calls = list(issues), []
+
+    def __call__(self, args, payload=None):
+        self.calls.append((args, payload))
+        return self.issues if "GET" in args else None
+
+
+class IssueTests(unittest.TestCase):
+    FIND = {"tool": "dependency_audit", "exit": 2, "findings": ["PyPI x 1 (pinned, f) has advisory: A"]}
+    CLEAN = {"tool": "dependency_audit", "exit": 0, "findings": []}
+
+    def test_open_update_close(self):
+        p = di.plan(self.FIND, None, 2, None, checked="t")
+        self.assertEqual("open", p["action"])
+        existing = {"number": 5, "body": p["body"]}
+        again = di.plan(self.FIND, None, 2, existing, checked="later")
+        self.assertIsNone(again["comment"])
+        self.assertEqual("close", di.plan(self.CLEAN, None, 0, existing)["action"])
+        self.assertEqual("none", di.plan(self.CLEAN, None, 0, None)["action"])
+
+    def test_cannot_assess_never_closes(self):
+        existing = {"number": 5, "body": "x"}
+        p = di.plan({}, "no report", 3, existing)
+        self.assertEqual("update", p["action"])
+        self.assertIn("cannot assess", p["body"])
+        self.assertEqual("open", di.plan({}, "no report", 3, None)["action"])
+
+    def test_main_dry_run_and_apply(self):
+        with tempfile.TemporaryDirectory() as td:
+            rep = Path(td) / "r.json"
+            rep.write_text(json.dumps(self.FIND))
+            fake = Fake()
+            self.assertEqual(0, di.main(["--report", str(rep), "--status", "2", "--repo", "o/r"], call=fake, now="t"))
+            self.assertTrue(any(c[1] and c[1].get("title") == di.TITLE for c in fake.calls))
+            self.assertEqual(64, di.main(["--status", "2"], call=fake))
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_workflow_is_least_privilege_and_weekly(self):
+        text = (ROOT / ".github/workflows/dependency-audit.yml").read_text()
+        self.assertIn("permissions:\n  contents: read\n  issues: write", text)
+        self.assertIn("schedule:", text)
+        self.assertIn("workflow_dispatch", text)
+        self.assertIn("tools/dependency_audit_issue.py --report report.json", text)
+        self.assertNotIn("secrets.", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

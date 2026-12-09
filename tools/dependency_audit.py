@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Report known advisories and version drift in the build dependencies (issue #757). Report only; changes nothing.
+
+    python3 tools/dependency_audit.py [--root DIR] [--osv-response FILE] [--json FILE]
+
+Reads requirements.txt, studio-cf/requirements-build.txt, studio-cf/package.json and any package-lock.json
+beside it, and the python-version / node-version every workflow sets. It reports:
+  1. a package version with an advisory in the OSV database (batch API, https://api.osv.dev/v1/querybatch).
+     A pinned version (==) is checked as pinned; a range (>=) is checked at its lowest allowed version,
+     the version a resolver may pick first. Lockfile entries are checked as locked.
+  2. workflows that set different Python or different Node versions.
+  3. a pin in studio-cf/requirements-build.txt that requirements.txt does not allow (see #584).
+--osv-response FILE reads a recorded batch response instead of the network (tests, offline runs).
+Exit codes: 0 nothing found; 2 findings; 3 cannot assess (OSV unreachable or its answer unreadable: never
+reported as clean). The issue text is kept by tools/dependency_audit_issue.py; see docs/check.md.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OSV_URL = "https://api.osv.dev/v1/querybatch"
+REQ_LINE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(==|>=|<=|~=|!=|>|<)?\s*([A-Za-z0-9.*+!-]+)?")
+
+
+def norm(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def vtuple(text):
+    parts = []
+    for p in re.split(r"[.]", text.split("+")[0]):
+        m = re.match(r"\d+", p)
+        parts.append(int(m.group()) if m else 0)
+    while parts and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def parse_requirements(text):
+    """-> {normalised name: (op, version)}; comments, blanks and option lines skipped."""
+    out = {}
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line or line.startswith("-"):
+            continue
+        m = REQ_LINE.match(line)
+        if m and m.group(2) and m.group(3):
+            out[norm(m.group(1))] = (m.group(2), m.group(3))
+        elif m:
+            out[norm(m.group(1))] = (None, None)
+    return out
+
+
+def allows(op, spec, version):
+    a, b = vtuple(version), vtuple(spec)
+    if op in (None, "!="):
+        return op is None or a != b
+    return {"==": a == b, ">=": a >= b, "<=": a <= b, ">": a > b, "<": a < b,
+            "~=": a >= b and a[:max(len(b) - 1, 1)] == b[:max(len(b) - 1, 1)]}[op]
+
+
+def lowest(op, version):
+    """The version a resolver may pick first, or None when the line names none."""
+    return version if op in ("==", ">=", "~=") and version else None
+
+
+def read(path):
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def collect(root):
+    """-> (packages [(ecosystem, name, version, how, source)], notes)."""
+    root = Path(root)
+    pkgs, notes = [], []
+    for rel in ("requirements.txt", "studio-cf/requirements-build.txt"):
+        text = read(root / rel)
+        if text is None:
+            notes.append(f"{rel}: not found")
+            continue
+        for name, (op, ver) in sorted(parse_requirements(text).items()):
+            v = lowest(op, ver)
+            if v:
+                pkgs.append(("PyPI", name, v, "pinned" if op == "==" else "lowest allowed", rel))
+    for lock in sorted(root.glob("**/package-lock.json")):
+        if "node_modules" in lock.parts:
+            continue
+        try:
+            doc = json.loads(lock.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            notes.append(f"{lock.relative_to(root)}: unreadable")
+            continue
+        for key, info in sorted((doc.get("packages") or {}).items()):
+            if key.startswith("node_modules/") and isinstance(info, dict) and info.get("version"):
+                pkgs.append(("npm", key.split("node_modules/")[-1], info["version"], "locked", str(lock.relative_to(root))))
+    for pj in sorted(root.glob("**/package.json")):
+        if "node_modules" in pj.parts or (pj.parent / "package-lock.json").exists():
+            continue
+        try:
+            doc = json.loads(pj.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            notes.append(f"{pj.relative_to(root)}: unreadable")
+            continue
+        for sect in ("dependencies", "devDependencies"):
+            for name, spec in sorted((doc.get(sect) or {}).items()):
+                m = re.match(r"^[\^~>=\s]*(\d+(?:\.\d+){0,2})\s*$", str(spec))
+                if m:
+                    pkgs.append(("npm", name, m.group(1), "lowest allowed", str(pj.relative_to(root))))
+    return pkgs, notes
+
+
+def runtime_versions(root):
+    """-> {'python': {version: [workflow, ...]}, 'node': {...}}."""
+    found = {"python": {}, "node": {}}
+    for wf in sorted((Path(root) / ".github/workflows").glob("*.yml")):
+        for key, kind in (("python-version", "python"), ("node-version", "node")):
+            for m in re.finditer(rf"^\s*{key}:\s*[\"']?([^\"'\s#]+)", wf.read_text(encoding="utf-8"), re.M):
+                files = found[kind].setdefault(m.group(1), [])
+                if wf.name not in files:
+                    files.append(wf.name)
+    return found
+
+
+def drift(root):
+    out = []
+    for kind, versions in runtime_versions(root).items():
+        if len(versions) > 1:
+            detail = "; ".join(f"{v} in {', '.join(f)}" for v, f in sorted(versions.items()))
+            out.append(f"workflows disagree on the {kind} version: {detail}")
+    a = parse_requirements(read(Path(root) / "requirements.txt") or "")
+    b = parse_requirements(read(Path(root) / "studio-cf/requirements-build.txt") or "")
+    for name, (op, ver) in sorted(b.items()):
+        if name in a and op == "==":
+            rop, rver = a[name]
+            if rop and not allows(rop, rver, ver):
+                out.append(f"{name}: studio-cf/requirements-build.txt pins {ver}, requirements.txt requires {rop}{rver}")
+    return out
+
+
+def query_osv(pkgs, fixture=None):
+    """-> (list of advisory-id lists parallel to pkgs, None) or (None, reason)."""
+    if not pkgs:
+        return [], None
+    try:
+        if fixture:
+            raw = Path(fixture).read_text(encoding="utf-8")
+        else:
+            body = json.dumps({"queries": [{"package": {"name": n, "ecosystem": e}, "version": v}
+                                           for e, n, v, _h, _s in pkgs]}).encode()
+            req = urllib.request.Request(OSV_URL, data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read().decode("utf-8")
+        results = json.loads(raw)["results"]
+        if not isinstance(results, list) or len(results) != len(pkgs):
+            return None, "the OSV answer does not match the queries"
+        return [[v["id"] for v in (r.get("vulns") or [])] for r in results], None
+    except Exception as e:  # network, HTTP, JSON, shape: all mean the same thing
+        return None, f"OSV could not be read ({type(e).__name__})"
+
+
+def audit(root, fixture=None):
+    """-> report dict: findings, cannot_assess (reason or None), exit."""
+    pkgs, notes = collect(root)
+    ids, reason = query_osv(pkgs, fixture)
+    findings = []
+    if ids is not None:
+        for (eco, name, ver, how, src), adv in zip(pkgs, ids):
+            if adv:
+                findings.append(f"{eco} {name} {ver} ({how}, {src}) has advisory: {', '.join(sorted(adv))}")
+    findings += drift(root)
+    if reason:
+        status = 3
+    else:
+        status = 2 if findings else 0
+    return {"tool": "dependency_audit", "exit": status, "cannot_assess": reason, "notes": notes,
+            "packages": len(pkgs), "findings": findings}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--osv-response")
+    ap.add_argument("--json")
+    a = ap.parse_args(argv)
+    rep = audit(a.root, a.osv_response)
+    if a.json:
+        Path(a.json).write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
+    for f in rep["findings"]:
+        print(f"DEPENDENCY-AUDIT {f}")
+    for n in rep["notes"]:
+        print(f"DEPENDENCY-AUDIT note: {n}")
+    if rep["cannot_assess"]:
+        print(f"DEPENDENCY-AUDIT cannot assess: {rep['cannot_assess']}")
+    print(f"dependency audit: {rep['packages']} package(s), {len(rep['findings'])} finding(s)"
+          + (", cannot assess" if rep["cannot_assess"] else ""))
+    return rep["exit"]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
