@@ -306,6 +306,10 @@ class WorkflowAuditTests(unittest.TestCase):
             self.assertTrue(workflow_audit.audit([wf], allow))
             self.assertEqual([], workflow_audit.audit([wf], allow, check_stale=False))
 
+    def test_multiline_string_text_is_not_an_assignment(self):
+        self.assertTrue(self.run_step('MESSAGE="start\nTOKEN=public\nend"\ncurl "$TOKEN"'))
+        self.assertTrue(self.run_step("cat <<EOF\nTOKEN=public\nEOF\ncurl \"$TOKEN\""))
+
 
 if __name__ == "__main__":
     unittest.main()
