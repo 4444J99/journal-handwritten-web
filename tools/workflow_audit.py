@@ -97,14 +97,29 @@ def check_permissions(path: Path, workflow: dict, jobs: dict) -> list[str]:
     return found
 
 
-def iter_steps(jobs: dict):
+def iter_steps(jobs: dict, workflow_env: dict | None = None):
     for job_name, job in jobs.items():
         if not isinstance(job, dict):
             continue
-        inherited = job.get("env", {}) if isinstance(job.get("env", {}), dict) else {}
+        inherited = dict(workflow_env or {})
+        if isinstance(job.get("env"), dict):
+            inherited.update(job["env"])
         for number, step in enumerate(job.get("steps", []) or [], 1):
             if isinstance(step, dict):
                 yield job_name, number, inherited, step
+
+
+def check_reference(where: str, uses: str, allowed: dict[str, str], used_allow: set[str], problems: list[str]) -> None:
+    if uses.startswith(("./", "docker://")):
+        return
+    action, sep, ref = uses.rpartition("@")
+    valid = bool(sep and ref and (SHA.fullmatch(ref) or (action.startswith("actions/") and MAJOR.fullmatch(ref))))
+    if valid:
+        return
+    if uses in allowed:
+        used_allow.add(uses)
+    else:
+        problems.append(f"{where} uses unpinned or unlisted action {uses!r}")
 
 
 def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]]:
@@ -126,17 +141,17 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
         isinstance(triggers, dict) and "pull_request_target" in triggers
     ) or (isinstance(triggers, list) and "pull_request_target" in triggers)
 
-    for job_name, number, inherited_env, step in iter_steps(jobs):
+    top_env = workflow.get("env") if isinstance(workflow.get("env"), dict) else {}
+    for job_name, job in jobs.items():
+        uses = job.get("uses") if isinstance(job, dict) else None
+        if isinstance(uses, str):
+            check_reference(f"{path}: job {job_name!r}", uses, allowed, used_allow, problems)
+
+    for job_name, number, inherited_env, step in iter_steps(jobs, top_env):
         where = f"{path}: job {job_name!r}, step {number}"
         uses = step.get("uses")
-        if isinstance(uses, str) and not uses.startswith(("./", "docker://")):
-            action, sep, ref = uses.rpartition("@")
-            valid = bool(sep and ref and (SHA.fullmatch(ref) or (action.startswith("actions/") and MAJOR.fullmatch(ref))))
-            if not valid:
-                if uses in allowed:
-                    used_allow.add(uses)
-                else:
-                    problems.append(f"{where} uses unpinned or unlisted action {uses!r}")
+        if isinstance(uses, str):
+            check_reference(where, uses, allowed, used_allow, problems)
         if pr_target and isinstance(uses, str) and uses.startswith("actions/checkout@"):
             ref = str((step.get("with") or {}).get("ref", ""))
             if re.search(r"pull_request|head\.sha|github\.event\.pull_request", ref, re.I):

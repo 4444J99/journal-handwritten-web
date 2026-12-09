@@ -63,6 +63,26 @@ class WorkflowAuditTests(unittest.TestCase):
                 )
                 self.assertTrue(any(expected in p for p in self.audit(source)))
 
+    def test_workflow_level_secret_env_is_checked(self):
+        source = GOOD.replace(
+            "jobs:", "env:\n  TOKEN: ${{ secrets.TOKEN }}\njobs:"
+        ).replace("- run: python3 tools/check.py", '- run: echo "$TOKEN"')
+        self.assertTrue(any("echoes secret" in p for p in self.audit(source)))
+
+    def test_reusable_workflow_reference_is_validated(self):
+        source = GOOD.replace(
+            "    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python3 tools/check.py\n",
+            "    uses: vendor/repo/.github/workflows/build.yml@main\n",
+        )
+        self.assertTrue(any("unpinned or unlisted action" in p for p in self.audit(source)))
+        pinned = source.replace("@main", "@" + "a" * 40)
+        self.assertEqual([], self.audit(pinned))
+
+    def test_ci_workflows_install_pyyaml(self):
+        root = Path(__file__).resolve().parent.parent / ".github/workflows"
+        for name in ("check.yml", "pages.yml"):
+            self.assertIn("PyYAML", (root / name).read_text(), name)
+
 
 if __name__ == "__main__":
     unittest.main()
