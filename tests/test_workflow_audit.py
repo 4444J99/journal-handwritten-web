@@ -157,6 +157,20 @@ class WorkflowAuditTests(unittest.TestCase):
         bad = GOOD.replace("- run: python3 tools/check.py", head + 'FOO="a b" curl $TOKEN')
         self.assertTrue(any("passes secret" in p for p in self.audit(bad)))
 
+    def test_assignment_shaped_arguments_and_presence_tests_do_not_hide_secrets(self):
+        head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          "
+        for cmd in ('curl --data token=$TOKEN https://example.invalid',
+                    'python3 tool.py --token="$TOKEN" --verbose',
+                    'curl -H "x=$TOKEN" https://example.invalid',
+                    '[ -n "$TOKEN" ] && curl -H "Authorization: $TOKEN" https://example.invalid',
+                    'curl -H "Authorization: ${TOKEN:-}" https://example.invalid',
+                    'curl --oauth2-bearer "$GH_TOKEN" https://example.invalid'):
+            with self.subTest(cmd=cmd):
+                src = GOOD.replace("- run: python3 tools/check.py", head + cmd)
+                self.assertTrue(any("passes secret" in p for p in self.audit(src)))
+        ok = GOOD.replace("- run: python3 tools/check.py", head + '[ -n "$TOKEN" ] || exit 1')
+        self.assertEqual([], self.audit(ok))
+
     def test_env_context_expressions_of_secret_variables_are_detected(self):
         head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
         echo = GOOD.replace("- run: python3 tools/check.py", head + 'echo "${{ env.TOKEN }}"')

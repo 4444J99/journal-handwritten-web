@@ -44,6 +44,7 @@ PR_HEAD = re.compile(
 # A checkout of PR code done from a shell step instead of actions/checkout.
 PR_RUN_CHECKOUT = re.compile(
     r"gh\s+pr\s+checkout|git\s+(?:fetch|pull|checkout|switch)\b[^\n]*(?:\bpull/|refs/pull/|head_ref|pull_request[.\w]*\.head)", re.I)
+PRESENCE_TEST = re.compile(r"(?:\[\[?|test)\s[^\]]*?\]?\]?\s*(?:&&|\|\||;)\s*")
 ASSIGN = re.compile(r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)+""")
 DOCKER_DIGEST = re.compile(r"docker://\S+@sha256:[0-9a-fA-F]{64}\Z")
 WORKFLOW_GLOBS = ("*.yml", "*.yaml")
@@ -207,16 +208,20 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
         env = dict(inherited_env)
         if isinstance(step.get("env"), dict):
             env.update(step["env"])
-        secret_vars = {name for name, value in env.items() if SECRET_EXPR.search(str(value))}
+        secret_vars = {name for name, value in env.items()
+                       if SECRET_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
         for line_no, line in enumerate(run.splitlines(), 1):
             stripped = line.strip()
-            body = ASSIGN.sub("", stripped, count=1)
-            if body != stripped:
-                stripped = body  # `FOO=1 curl ...`: inspect only the command after the assignments
-            if not stripped or re.match(r"(?:\[|test)\s|(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#", stripped):
+            lead = ASSIGN.match(stripped)
+            if lead:
+                stripped = stripped[lead.end():]  # `FOO=1 curl ...`: inspect only the command after the leading assignments
+            test = PRESENCE_TEST.match(stripped)
+            if test:
+                stripped = stripped[test.end():]  # `[ -n "$TOKEN" ] && curl ...`: inspect what follows the test
+            if not stripped or re.match(r"(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#", stripped):
                 continue
             mentioned = [name for name in sorted(secret_vars) if re.search(
-                rf"\$(?:\{{{re.escape(name)}\}}|{re.escape(name)}\b)|\$\{{\{{\s*env\.{re.escape(name)}\s*\}}\}}", stripped)]
+                rf"\$(?:\{{{re.escape(name)}(?:[:#%/^,+\-=?][^}}]*)?\}}|{re.escape(name)}\b)|\$\{{\{{\s*env\.{re.escape(name)}\s*\}}\}}", stripped)]
             if not mentioned:
                 continue
             if re.match(r"(?:echo|printf)\b", stripped):
