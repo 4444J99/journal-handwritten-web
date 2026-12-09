@@ -175,6 +175,16 @@ class WorkflowAuditTests(unittest.TestCase):
         ok = GOOD.replace("- run: python3 tools/check.py", head + '[ -n "$TOKEN" ] || exit 1')
         self.assertEqual([], self.audit(ok))
 
+    def test_standalone_and_conditional_presence_tests_are_not_command_arguments(self):
+        head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
+        for cmd in ('[ -n "$TOKEN" ]', 'test -n "$TOKEN"', '[[ -n "$TOKEN" ]]',
+                    'if [ -z "$TOKEN" ]; then exit 1; fi', 'echo "${TOKEN:+configured}"'):
+            with self.subTest(cmd=cmd):
+                self.assertEqual([], self.audit(GOOD.replace("- run: python3 tools/check.py", head + cmd)), cmd)
+        for cmd in ('if [ -n "$TOKEN" ]; then curl "$TOKEN"; fi', 'echo "${TOKEN:+$TOKEN}"', 'echo "${TOKEN:-configured}"'):
+            with self.subTest(cmd=cmd):
+                self.assertTrue(self.audit(GOOD.replace("- run: python3 tools/check.py", head + cmd)), cmd)
+
     def test_indexed_pr_head_expression_is_rejected(self):
         source = GOOD.replace("- uses: actions/checkout@v4", "- uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event['pull_request']['head']['sha'] }}")
         source = source.replace("on: push", "on: pull_request_target", 1)

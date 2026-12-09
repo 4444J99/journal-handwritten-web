@@ -45,7 +45,10 @@ PR_HEAD = re.compile(
 PR_RUN_CHECKOUT = re.compile(
     r"gh\s+pr\s+checkout|git\s+(?:fetch|pull|checkout|switch)\b[^\n]*(?:\bpull/|refs/pull/|head_ref|pull_request[.\w]*\.head)", re.I)
 GITHUB_TOKEN_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bgithub\s*(?:\.\s*token|\[\s*['\"]token['\"]\s*\])(?:(?!\}\}).)*\}\}", re.I | re.S)
-PRESENCE_TEST = re.compile(r"(?:\[\[?|test)\s[^\]]*?\]?\]?\s*(?:&&|\|\||;)\s*")
+# A shell presence test (builtin, so the value never reaches a process's argv): `[ -n "$T" ]`, `[[ ... ]]`,
+# `test -n "$T"`, optionally behind if/elif/while/until, standing alone or followed by `&&`, `||`, `;` and `then`.
+PRESENCE_TEST = re.compile(
+    r"(?:(?:if|elif|while|until)\s+)?(?:\[\[?\s[^\]]*\]\]?|test\s[^;&|]*?)\s*(?:(?:&&|\|\||;)\s*(?:then\b\s*)?|\Z)")
 ASSIGN = re.compile(r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)+""")
 DOCKER_DIGEST = re.compile(r"docker://\S+@sha256:[0-9a-fA-F]{64}\Z")
 WORKFLOW_GLOBS = ("*.yml", "*.yaml")
@@ -225,7 +228,7 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             if not stripped or re.match(r"(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#", stripped):
                 continue
             mentioned = [name for name in sorted(secret_vars) if re.search(
-                rf"\$(?:\{{{re.escape(name)}(?:[:#%/^,+\-=?][^}}]*)?\}}|{re.escape(name)}\b)|\$\{{\{{\s*env\.{re.escape(name)}\s*\}}\}}", stripped)]
+                rf"\$(?:\{{{re.escape(name)}(?::?[#%/^,\-=?][^}}]*|:?\+[^}}]*\$[^}}]*)?\}}|{re.escape(name)}\b)|\$\{{\{{\s*env\.{re.escape(name)}\s*\}}\}}", stripped)]
             if not mentioned:
                 continue
             if re.match(r"(?:echo|printf)\b", stripped):
