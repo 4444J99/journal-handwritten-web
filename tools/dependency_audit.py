@@ -113,6 +113,27 @@ def read(path):
         return None
 
 
+def covered_by_lockfile(root, pdir):
+    """True when a lockfile beside the manifest, or one in an ancestor that lists this directory as a workspace
+    member, covers it. A nested project the ancestor lockfile does not list is audited on its own."""
+    root = Path(root)
+    for d in [pdir, *pdir.parents]:
+        if d != root and root not in d.parents:
+            break
+        lock = d / "package-lock.json"
+        if not lock.exists():
+            continue
+        if d == pdir:
+            return True
+        try:
+            packages = json.loads(lock.read_text(encoding="utf-8")).get("packages") or {}
+        except (OSError, ValueError, AttributeError):
+            return False
+        if pdir.relative_to(d).as_posix() in packages:
+            return True
+    return False
+
+
 def collect(root):
     """-> (packages [(ecosystem, name, version, how, source)], notes)."""
     root = Path(root)
@@ -149,8 +170,7 @@ def collect(root):
     for pj in sorted(root.glob("**/package.json")):
         if "node_modules" in pj.parts:
             continue
-        # a lockfile beside the manifest or in any ancestor up to the root (npm workspaces) covers it
-        if any((d / "package-lock.json").exists() for d in [pj.parent, *pj.parent.parents] if d == root or root in d.parents):
+        if covered_by_lockfile(root, pj.parent):
             continue
         try:
             doc = json.loads(pj.read_text(encoding="utf-8"))

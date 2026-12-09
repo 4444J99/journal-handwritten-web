@@ -202,9 +202,19 @@ class AuditTests(unittest.TestCase):
             (root / "studio-cf/packages/app").mkdir(parents=True)
             (root / "studio-cf/packages/app/package.json").write_text(json.dumps({"dependencies": {"audit-demo": "^2.0.0"}}))
             (root / "studio-cf/package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {
+                "packages/app": {"version": "1.0.0"},
                 "packages/app/node_modules/audit-demo": {"version": "2.0.1"}}}))
             pkgs, _ = da.collect(root)
             self.assertEqual([("npm", "audit-demo", "2.0.1", "locked")], [p[:4] for p in pkgs if p[0] == "npm"])
+
+    def test_nested_project_not_listed_in_ancestor_lockfile_is_audited(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {
+                "node_modules/safe": {"version": "1.0.0"}}}))
+            (root / "studio-cf/package.json").write_text(json.dumps({"dependencies": {"lodash": "4.17.20"}}))
+            pkgs, _ = da.collect(root)
+            self.assertIn(("npm", "lodash", "4.17.20", "lowest allowed", "studio-cf/package.json"), pkgs)
 
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
