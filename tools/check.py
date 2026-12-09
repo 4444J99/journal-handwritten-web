@@ -934,6 +934,23 @@ def run_secret_scan(root: Path) -> int:
     return len(lines)
 
 
+def run_launch_status(root: Path) -> int:
+    # The generated launch page (#758): docs/launch-status.md is what its evidence generates for its own "As of" day.
+    if not (root / "tools" / "launch_status.py").is_file():
+        print("launch status: tools/launch_status.py absent, skipped")  # a synthetic tree (a test fixture)
+        return 0
+    _ensure_tools_path(root)
+    import launch_status
+    try:
+        problems = launch_status.run_check(root)
+    except Exception as e:  # a broken input file must fail the gate, with its name
+        problems = [f"cannot generate: {e.__class__.__name__}: {e}"]
+    for p in problems:
+        print(f"LAUNCH-STATUS {p}")
+    print(f"launch status: {len(problems)} problem(s)")
+    return len(problems)
+
+
 def run_plan_sync(root: Path) -> int:
     # Project-plan section drift (#556): every one-sided section needs a recorded reason.
     # Minimal manifest fixtures copy check.py alone and carry no plan files; skip only
@@ -1092,6 +1109,13 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
     CheckSpec("origin-audit-allow", run_origin_audit_allow, ("tools/origin_audit.py", "tools/origin-audit-allow.json")),
     CheckSpec("secret-scan", run_secret_scan, ("*",)),
+    CheckSpec(
+        "launch-status",
+        run_launch_status,
+        ("docs/launch-status.md", "docs/launch-status/", "docs/decisions.md", "docs/asks.md", "release/facsimile/",
+         "release/profile/", "release/press/", "tools/launch_status.py", "tools/posting_gap.py", "tools/release_list.py",
+         "tools/profile_check.py"),
+    ),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
     CheckSpec(
         "intake",

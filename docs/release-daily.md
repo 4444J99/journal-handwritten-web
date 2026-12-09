@@ -30,6 +30,8 @@ python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write --record  
 3. when step 1 changed `posted.json`: `build_edition.py`, `search_index.py` (the reader's search
    index of posted cards) and `notebook_map.py`, `--check` then `--write`. Otherwise all three are
    only checked, and a stale one is reported as failing;
+   After a run that changed `posted.json`, also run `python3 tools/launch_status.py --write` (the
+   launch status page, `docs/launch-status.md`, shows days since the last post and the gate compares it).
 4. the posting log check (`facsimile_post.py check --out-root POSTS --per-day N`);
 5. the hand-off batch check (`facsimile_batch.py check`) for each `POSTS/batch-*` folder;
 6. the queue runway (`queue_runway.py`, see [Runway](#runway)): how many days of ready posts are
@@ -305,6 +307,41 @@ recorded post, or after the threshold is exceeded, the workflow opens or updates
 named `Posting gap`; a newly recorded post that brings the gap within the threshold closes it.
 This is report-only: the workflow neither posts nor edits `posted.json`. Fixed-date offline
 coverage, including the recovery lifecycle, is in `tests/test_posting_gap.py`.
+
+## After a gap
+
+When `Posting gap` is open, or any days passed without a post, print the plan after the posted sweep
+(`facsimile_post.py posted --out-root POSTS`, step 1 below) and before the rest of the daily run (issue
+#759). A `POSTED` marker not yet swept into `posted.json` takes its page out of the queue but does not
+count toward the gap, so an early plan overstates it. The plan posts nothing, builds into a scratch folder only and never writes
+`release/facsimile/posted.json` or `release/public.json`:
+
+```
+python3 tools/catch_up.py --db EXPORT_DIR --out-root POSTS [--per-day N] [--days D] [--today D] [--json]
+python3 tools/release_day.py --catch-up --db EXPORT_DIR --out-root POSTS [--json PATH]   # the same plan
+```
+
+It reads `posted.json` and the gap threshold (`posting-gap-days.txt`, as `tools/posting_gap.py` does) and
+prints, in notebook order:
+
+- the gap: the newest recorded post, the whole days since it, GAP or OK against the threshold, and the days
+  missed (after the newest post, before today);
+- the packages ready that pass the lighter gate and the platform limits, placed one to two a day (`--per-day`,
+  default 2; the author's rule, #207) over the next `--days` days (default 7). A post already recorded
+  today takes one of today's places;
+- for each ready package two commands from this page: the one that builds it (`facsimile_post.py page`)
+  and the one that records it (`facsimile_post.py posted`), to be run only after the author says it went up,
+  with the day it went up. The plan runs neither;
+- every package held, with its reason: a flagged page, a copied passage not cleared, a failing gate check or
+  platform limit, a missing Studio verification, a refused build, or (at `--per-day 3`) a set of three
+  not finished (counting the day's posts already recorded, so a set begun today is finished by today's
+  remaining places or held whole), which waits until the set can be completed;
+- whether the runway is exhausted: fewer ready packages than places in the window.
+
+The record is required: a missing or malformed `posted.json`, or a newest post later than `--today`, is
+refused (exit 64) rather than guessed. Dates are America/New_York calendar dates. The output is a function
+of its inputs, so a rerun is identical; it names ids, pages, dates and reasons only. Tests:
+`tests/test_catch_up.py`.
 
 ## Holding or skipping a page
 

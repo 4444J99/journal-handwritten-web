@@ -102,6 +102,40 @@ class WorkflowAuditTests(unittest.TestCase):
         plain = base.replace("- uses: actions/checkout@v4", "- uses: actions/checkout@v4\n        with:\n          ref: main")
         self.assertEqual([], self.audit(plain))
 
+    def test_pr_target_base_checkout_is_allowed_and_pull_refs_rejected(self):
+        base = GOOD.replace("on: push", "on: pull_request_target")
+        for value in ("${{ github.event.pull_request.base.sha }}", "${{ github.event.pull_request.base.ref }}"):
+            src = base.replace("- uses: actions/checkout@v4", f"- uses: actions/checkout@v4\n        with:\n          ref: {value}")
+            self.assertEqual([], self.audit(src), value)
+        for value in ("refs/pull/${{ github.event.number }}/merge", "${{ github.event.pull_request.merge_commit_sha }}"):
+            src = base.replace("- uses: actions/checkout@v4", f"- uses: actions/checkout@v4\n        with:\n          ref: {value}")
+            self.assertTrue(any("checks out pull-request code" in p for p in self.audit(src)), value)
+        for cmd in ("gh pr checkout ${{ github.event.number }}", "git fetch origin pull/${{ github.event.number }}/head"):
+            src = base.replace("- run: python3 tools/check.py", f"- run: {cmd}")
+            self.assertTrue(any("checks out pull-request code" in p for p in self.audit(src)), cmd)
+
+    def test_docker_references_need_digest_or_allow_entry(self):
+        src = GOOD.replace("- run: python3 tools/check.py", "- uses: docker://vendor/action:latest")
+        self.assertTrue(any("unpinned or unlisted" in p for p in self.audit(src)))
+        digest = "docker://vendor/action@sha256:" + "a" * 64
+        self.assertEqual([], self.audit(src.replace("docker://vendor/action:latest", digest)))
+        self.assertEqual([], self.audit(src, {"docker://vendor/action:latest": "Vendor publishes no digests."}))
+
+    def test_assignment_prefixed_commands_are_inspected(self):
+        for cmd in ('MODE=ci echo "$TOKEN"', 'FOO=bar curl -H "Authorization: $TOKEN" https://example.invalid'):
+            src = GOOD.replace("- run: python3 tools/check.py",
+                               "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          " + cmd)
+            self.assertTrue(any("secret environment variable" in p for p in self.audit(src)), cmd)
+        ok = GOOD.replace("- run: python3 tools/check.py",
+                          "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          FOO=$TOKEN")
+        self.assertEqual([], self.audit(ok))
+
+    def test_unquoted_yaml_11_boolean_keys_do_not_crash(self):
+        src = GOOD.replace("- run: python3 tools/check.py",
+                           "- env:\n          ON: enabled\n          TOKEN: ${{ secrets.TOKEN }}\n        run: python3 tools/check.py")
+        self.assertEqual([], self.audit(src))
+        self.assertEqual([], self.audit(GOOD.replace("on: push", "on:\n  pull_request_target:\n").replace("pull_request_target:\n", "pull_request_target:\n")))
+
     def test_discovery_includes_yaml_extension(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

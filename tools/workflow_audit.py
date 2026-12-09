@@ -13,6 +13,22 @@ from pathlib import Path
 
 import yaml
 
+
+class WorkflowLoader(yaml.SafeLoader):
+    """Safe loader that keeps `on`/`off`/`yes`/`no` as strings.
+
+    GitHub reads workflow YAML with YAML 1.2 rules; PyYAML's 1.1 resolver would
+    turn unquoted keys such as `ON: enabled` into booleans and break sorting.
+    """
+
+
+WorkflowLoader.yaml_implicit_resolvers = {
+    key: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:bool"]
+    for key, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+WorkflowLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
 ALLOW = ROOT / "tools/workflow_audit_allow.json"
@@ -22,7 +38,14 @@ PERMISSION_VALUES = {"read", "write", "none"}
 # Any `${{ ... }}` expression that reads the secrets context, whatever surrounds the lookup:
 # `secrets.X`, `secrets['X']`, `secrets.X || ''`, `format(..., secrets.X)`.
 SECRET_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bsecrets\s*(?:\.|\[)(?:(?!\}\}).)*\}\}", re.I | re.S)
-PR_HEAD = re.compile(r"pull_request|head\.sha|head\.ref|head_ref|head\.repo", re.I)
+# Head-side (contributor) references only; base.sha / base.ref are the trusted side.
+PR_HEAD = re.compile(
+    r"pull_request[.\w]*\.head\b|\bhead\.(?:sha|ref|repo)|head_ref|merge_commit_sha|refs/pull/|\bpull/", re.I)
+# A checkout of PR code done from a shell step instead of actions/checkout.
+PR_RUN_CHECKOUT = re.compile(
+    r"gh\s+pr\s+checkout|git\s+(?:fetch|pull|checkout|switch)\b[^\n]*(?:\bpull/|refs/pull/|head_ref|pull_request[.\w]*\.head)", re.I)
+ASSIGN = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
+DOCKER_DIGEST = re.compile(r"docker://\S+@sha256:[0-9a-fA-F]{64}\Z")
 WORKFLOW_GLOBS = ("*.yml", "*.yaml")
 
 
@@ -114,7 +137,15 @@ def iter_steps(jobs: dict, workflow_env: dict | None = None):
 
 
 def check_reference(where: str, uses: str, allowed: dict[str, str], used_allow: set[str], problems: list[str]) -> None:
-    if uses.startswith(("./", "docker://")):
+    if uses.startswith("./"):
+        return
+    if uses.startswith("docker://"):
+        if DOCKER_DIGEST.match(uses):
+            return
+        if uses in allowed:
+            used_allow.add(uses)
+        else:
+            problems.append(f"{where} uses unpinned or unlisted action {uses!r} (container images need an @sha256 digest)")
         return
     action, sep, ref = uses.rpartition("@")
     valid = bool(sep and ref and (SHA.fullmatch(ref) or (action.startswith("actions/") and MAJOR.fullmatch(ref))))
@@ -128,7 +159,7 @@ def check_reference(where: str, uses: str, allowed: dict[str, str], used_allow: 
 
 def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]]:
     try:
-        workflow = yaml.safe_load(path.read_text())
+        workflow = yaml.load(path.read_text(), Loader=WorkflowLoader)
     except (OSError, yaml.YAMLError) as exc:
         return [f"{path}: invalid YAML: {exc}"], set()
     if not isinstance(workflow, dict):
@@ -164,6 +195,8 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
         run = step.get("run")
         if not isinstance(run, str):
             continue
+        if pr_target and PR_RUN_CHECKOUT.search(run):
+            problems.append(f"{where} checks out pull-request code under pull_request_target")
         if SECRET_EXPR.search(run):
             problems.append(f"{where} puts a secrets expression directly in a command")
         env = dict(inherited_env)
@@ -175,6 +208,9 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             if not mentioned:
                 continue
             stripped = line.strip()
+            body = ASSIGN.sub("", stripped, count=1)
+            if body != stripped and body:
+                stripped = body  # `FOO=1 curl ... $TOKEN`: inspect the command after the assignments
             if re.match(r"(?:echo|printf)\b", stripped):
                 problems.append(f"{where}, run line {line_no} echoes secret environment variable {mentioned[0]}")
             elif not re.match(r"(?:\[|test)\s|(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#|$", stripped):

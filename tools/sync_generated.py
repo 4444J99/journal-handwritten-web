@@ -21,7 +21,7 @@ content is itself in conflict) is reported as `file:line` and nothing is written
 checksum or index text that is still in conflict. Resolve those by hand, then run this again.
 
 The script never commits and never edits poem or source data: it writes only MANIFEST.sha256 (removed),
-manifest/, docs/tools.md, CHANGELOG.md, docs/asks.md and docs/chats/README.md. Generated paths that were
+manifest/, docs/tools.md, CHANGELOG.md, docs/asks.md, docs/launch-status.md and docs/chats/README.md. Generated paths that were
 unmerged are staged (or removed from the index) once regenerated, so `git merge --continue` or
 `git rebase --continue` can proceed; nothing else is staged.
 
@@ -40,7 +40,7 @@ CHATS_README = "docs/chats/README.md"
 LEGACY_MANIFEST = "MANIFEST.sha256"
 # Paths this tool may rewrite. A conflict in any of these is resolved by regenerating (or, for the
 # chat README, by union); a conflict anywhere else is reported.
-GENERATED_EXACT = {CHATS_README, LEGACY_MANIFEST, "docs/tools.md", "CHANGELOG.md", "docs/asks.md"}
+GENERATED_EXACT = {CHATS_README, LEGACY_MANIFEST, "docs/tools.md", "CHANGELOG.md", "docs/asks.md", "docs/launch-status.md"}
 GENERATED_PREFIX = ("manifest/",)
 
 OPEN = re.compile(r"^<{7}(?: .*)?$")
@@ -238,6 +238,8 @@ class Sync:
             self.run_tool("docs/asks.md", "asks.py", "build")
         else:
             print("skipped  docs/asks.md: no docs/asks/ledgers.json snapshot")
+        if (self.root / "docs" / "launch-status.md").is_file():
+            self.run_tool("docs/launch-status.md", "launch_status.py", "--write")
         self.run_tool("manifest/", "check.py", "--write")
 
         leftover = self.find_conflicts()

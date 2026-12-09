@@ -57,6 +57,7 @@ EXPECTED_CHECK_NAMES = (
     "test-inventory",
     "origin-audit-allow",
     "secret-scan",
+    "launch-status",
     "plan-sync",
     "intake",
     "docs-paths",

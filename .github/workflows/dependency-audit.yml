@@ -1,0 +1,56 @@
+name: dependency audit
+# Weekly run of tools/dependency_audit.py (OSV advisories and version drift); one issue, "Dependency audit findings",
+# is kept current by tools/dependency_audit_issue.py. See docs/check.md.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: dependency-audit
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Audit the dependencies
+        id: audit
+        shell: bash
+        run: |
+          set +e
+          rm -f report.json
+          python3 tools/dependency_audit.py --json report.json
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Upload the audit report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-audit-report
+          path: report.json
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Open, update or close the issue
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          AUDIT_STATUS: ${{ steps.audit.outputs.status }}
+        run: |
+          python3 tools/dependency_audit_issue.py --report report.json --status "${AUDIT_STATUS:-3}" \
+            --repo "$GITHUB_REPOSITORY" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Return the audit result
+        if: ${{ always() }}
+        shell: bash
+        env:
+          AUDIT_STATUS: ${{ steps.audit.outputs.status }}
+        run: exit "${AUDIT_STATUS:-3}"
