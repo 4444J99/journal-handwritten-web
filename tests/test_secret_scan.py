@@ -241,6 +241,48 @@ class AllowList(Repo):
         self.assertNotIn("private-path  " + ss.ALLOW, self.run_scan()[1])
 
 
+class Review(Repo):
+    def test_bare_secret_names_fire_like_prefixed_ones(self):
+        for name in ("PASS" + "WORD", "TO" + "KEN", "DB_PASS" + "WORD"):
+            with self.subTest(name=name):
+                line = f'{name}="' + "n0t-a-real-" + FILL[:10] + '"'
+                self.assertEqual([r for r, _ in ss.scan_line(line)], ["env-assignment"])
+        self.assertEqual(list(ss.scan_line("TO" + 'KEN="<your-token>"')), [])
+        self.assertEqual(list(ss.scan_line("PASS" + 'WORD="_timezone"')), [])
+
+    def test_lines_in_a_non_ascii_or_quoted_filename_are_scanned(self):
+        self.put("a.txt", "x\n")
+        self.commit("base")
+        git(self.root, "branch", "base")
+        for name in ("caf\u00e9.txt", 'q"uote.txt', "sp ace.txt"):
+            self.put(name, "fine\n" + SAMPLES["private-key"] + "\n")
+        self.commit("topic")
+        rc, out, _ = self.run_scan("--diff", "base")
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.count("private-key"), 3)
+        self.assertIn("private-key  caf\u00e9.txt:2", out)
+        self.assertIn('private-key  q"uote.txt:2', out)
+        self.assertIn("private-key  sp ace.txt:2", out)
+
+    def test_the_quoted_header_decoder(self):
+        self.assertEqual(ss._diff_path('"b/caf\\303\\251.txt"'), "b/caf\u00e9.txt"[2:])
+        self.assertIsNone(ss._diff_path("/dev/null"))
+
+    def test_the_gate_fails_on_a_broken_allow_list_and_skips_only_a_non_git_tree(self):
+        import check
+        (self.root / "tools").mkdir(exist_ok=True)
+        (self.root / "tools" / "secret_scan.py").write_text("")
+        self.put(ss.ALLOW, "{not json")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(check.run_secret_scan(self.root), 1)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "tools").mkdir()
+            (Path(d) / "tools" / "secret_scan.py").write_text("")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(check.run_secret_scan(Path(d)), 0)
+
+
 class Diff(Repo):
     def test_only_added_lines_since_the_merge_base_are_scanned(self):
         self.put("old.txt", SAMPLES["github-token"] + "\n")

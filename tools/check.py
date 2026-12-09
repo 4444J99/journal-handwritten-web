@@ -922,6 +922,9 @@ def run_secret_scan(root: Path) -> int:
     import secret_scan
     try:
         lines, total = secret_scan.run_check(root)
+    except secret_scan.ConfigError as e:  # a broken allow list is a fault in the gate's own config: fail
+        print(f"SECRET-SCAN cannot run: {e}")
+        return 1
     except secret_scan.Stop as e:
         print(f"note: secret scan skipped: {e}")  # not a git checkout: no tracked files to read
         return 0

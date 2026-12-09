@@ -69,7 +69,7 @@ LINE_RULES = (
     _rule("bearer-token", r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{24,}"),
     _rule("private-key", _PEM + r" (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----"),
     _rule("env-assignment",
-          r"""^\s*(?:export\s+)?[A-Za-z][A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)\s*=\s*"""
+          r"""^\s*(?:export\s+)?(?:[A-Za-z][A-Za-z0-9_]*)?(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)\s*=\s*"""
           r"""(?P<value>"[^"\s]{8,}"|'[^'\s]{8,}'|[^\s"'`$(){}\[\]<>#,;]{8,})\s*$"""),
     _rule("cloudflare-id",
           r"(?i)\b(?:account_id|database_id|zone_id|cloudflare_account_id)[\"']?\s*[=:]\s*[\"']?"
@@ -86,6 +86,10 @@ ENV_TEMPLATE = re.compile(r"\.(?:example|sample|template|dist)$")
 
 class Stop(Exception):
     """The scan could not run (not a git checkout, unreadable allow list)."""
+
+
+class ConfigError(Stop):
+    """The allow list is unreadable or malformed: a configuration fault, never a reason to pass."""
 
 
 def _git(root, *args):
@@ -160,15 +164,46 @@ def scan_tree(root):
     return hits
 
 
+def _diff_path(spec):
+    """The repository path named by a `+++` header's target, or None for /dev/null. Git wraps a name
+    holding a quote, backslash or control character in double quotes with C escapes (octal bytes)."""
+    spec = spec.rstrip("\t")
+    if spec.startswith('"'):
+        body = spec[1:-1] if spec.endswith('"') else spec[1:]
+        spec = _decode_quoted(body)
+    return spec[2:] if spec.startswith("b/") else None
+
+
+_ESC = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+
+
+def _decode_quoted(body):
+    out, i = bytearray(), 0
+    while i < len(body):
+        c = body[i]
+        if c == "\\" and i + 1 < len(body):
+            m = re.match(r"[0-7]{3}", body[i + 1:i + 4])
+            if m:
+                out.append(int(m.group(0), 8))
+                i += 4
+                continue
+            out.append(_ESC.get(body[i + 1], ord(body[i + 1]) & 0xFF))
+            i += 2
+            continue
+        out += c.encode("utf-8")
+        i += 1
+    return bytes(out).decode("utf-8", "replace")
+
+
 def changed_lines(root, ref):
     """{path: [(line_number, text)]} for the lines added since the merge base of HEAD and `ref`,
     committed or in the working tree."""
     base = _git(root, "merge-base", "HEAD", ref).decode().strip()
-    diff = _git(root, "diff", "--no-renames", "-U0", base).decode("utf-8", "replace")
+    diff = _git(root, "-c", "core.quotepath=false", "diff", "--no-renames", "-U0", base).decode("utf-8", "replace")
     out, rel, n = {}, None, 0
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            rel = line[6:] if line.startswith("+++ b/") else None
+            rel = _diff_path(line[4:])
         elif line.startswith("@@"):
             m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", line)
             n = int(m.group(1)) if m else 0
@@ -198,9 +233,9 @@ def load_allow(root):
     except FileNotFoundError:
         return [], 0, []
     except (OSError, ValueError) as e:
-        raise Stop(f"cannot read {ALLOW}: {e}")
+        raise ConfigError(f"cannot read {ALLOW}: {e}")
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
-        raise Stop(f"{ALLOW} must be an object with an `entries` list")
+        raise ConfigError(f"{ALLOW} must be an object with an `entries` list")
     entries, ceiling = data["entries"], data.get("ceiling")
     problems = []
     if not isinstance(ceiling, int) or isinstance(ceiling, bool) or ceiling < 0:
