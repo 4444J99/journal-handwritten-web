@@ -60,6 +60,10 @@ def parse_requirements(text):
 
 
 def allows(op, spec, version):
+    if spec.endswith(".*") and op in ("==", "!="):
+        prefix = vtuple(spec[:-2])
+        inside = _pad(vtuple(version), prefix)[0][:len(prefix)] == prefix
+        return inside if op == "==" else not inside
     raw_b = vtuple(spec)
     a, b = _pad(vtuple(version), raw_b)
     n = max(len(raw_b) - 1, 1)
@@ -70,7 +74,7 @@ def allows(op, spec, version):
 def lowest(clauses):
     """-> (version, op): the lowest version that satisfies every clause among those the lower bounds name.
     (None, None) when no clause names one; (None, "unsatisfiable") when no named version satisfies all clauses."""
-    pins = [v for op, v in clauses if op == "=="]
+    pins = [v for op, v in clauses if op == "==" and not v.endswith(".*")]
     lows = [v for op, v in clauses if op in (">=", "~=")]
     if pins:
         cand, op = pins[0], "=="
@@ -103,7 +107,9 @@ def collect(root):
             v, op = lowest(clauses)
             if op == "unsatisfiable":
                 notes.append(f"{rel}: {name} has no version that satisfies every clause")
-            elif v:
+            elif not v:
+                notes.append(f"{rel}: {name} names no version that can be checked ({', '.join(o + x for o, x in clauses) or 'unversioned'})")
+            else:
                 pkgs.append(("PyPI", name, v, "pinned" if op == "==" else "lowest allowed", rel))
     for lock in sorted(root.glob("**/package-lock.json")):
         if "node_modules" in lock.parts:

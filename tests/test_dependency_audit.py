@@ -94,6 +94,21 @@ class AuditTests(unittest.TestCase):
             root = tree(td, req="Pillow>=12,<11\n")
             self.assertEqual(3, da.audit(root, osv(root, {}))["exit"])
 
+    def test_wildcard_exclusion(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow>=12,!=13.*\n", build="Pillow==13.1.0\n")
+            self.assertTrue(any("requires !=13.*" in f for f in da.drift(root)))
+        self.assertTrue(da.allows("==", "13.*", "13.4"))
+        self.assertFalse(da.allows("==", "13.*", "14.0"))
+
+    def test_unversioned_or_open_requirement_is_cannot_assess(self):
+        for req in ("Pillow>11\n", "Pillow<13\n", "Pillow\n"):
+            with tempfile.TemporaryDirectory() as td:
+                root = tree(td, req=req, build="")
+                rep = da.audit(root, osv(root, {}))
+                self.assertEqual(3, rep["exit"], req)
+                self.assertIn("pillow", rep["cannot_assess"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)
