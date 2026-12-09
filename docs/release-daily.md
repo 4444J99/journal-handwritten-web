@@ -30,6 +30,8 @@ python3 tools/release_day.py --db EXPORT_DIR --out-root POSTS --write --record  
 3. when step 1 changed `posted.json`: `build_edition.py`, `search_index.py` (the reader's search
    index of posted cards) and `notebook_map.py`, `--check` then `--write`. Otherwise all three are
    only checked, and a stale one is reported as failing;
+   After a run that changed `posted.json`, also run `python3 tools/launch_status.py --write` (the
+   launch status page, `docs/launch-status.md`, shows days since the last post and the gate compares it).
 4. the posting log check (`facsimile_post.py check --out-root POSTS --per-day N`);
 5. the hand-off batch check (`facsimile_batch.py check`) for each `POSTS/batch-*` folder;
 6. the queue runway (`queue_runway.py`, see [Runway](#runway)): how many days of ready posts are
