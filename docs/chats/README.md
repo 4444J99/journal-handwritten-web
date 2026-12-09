@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-09 | [Chat record: catch-up-plan](2026-12-09-catch-up-plan.md) | Issue #759: catch-up plan after a posting gap; pull request awaiting review. |
 | 2026-12-09 | [Chat record: secret-scan](2026-12-09-secret-scan.md) | Issue #756: secret and private-path scan in the gate; pull request ready for review. |
 | 2026-12-09 | [Chat record: launch-status-page](2026-12-09-launch-status-page.md) | Issue #758: generated launch status page; pull request awaiting review. |
 | 2026-12-09 | [Chat record: main-red-752](2026-12-09-main-red-752.md) | Issue #752 fixed; local gates complete and pull request ready for review. |
