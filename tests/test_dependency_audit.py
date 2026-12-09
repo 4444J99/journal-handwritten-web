@@ -128,6 +128,24 @@ class AuditTests(unittest.TestCase):
                 self.assertEqual(3, rep["exit"], spec)
                 self.assertIn("left-pad", rep["cannot_assess"])
 
+    def test_strict_npm_lower_bound_is_cannot_assess(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package.json").write_text(json.dumps({"dependencies": {"a": ">1.0.0", "b": "^2.1.0"}}))
+            pkgs, notes = da.collect(root)
+            self.assertIn(("npm", "b", "2.1.0", "lowest allowed", "studio-cf/package.json"), pkgs)
+            self.assertFalse(any(p[1] == "a" for p in pkgs))
+            self.assertTrue(any("a" in n and "no checkable version" in n for n in notes))
+
+    def test_lockfile_version_1_is_cannot_assess(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package-lock.json").write_text(json.dumps(
+                {"lockfileVersion": 1, "dependencies": {"left-pad": {"version": "1.0.0"}}}))
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual(3, rep["exit"])
+            self.assertIn("lockfile layout not supported", rep["cannot_assess"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)

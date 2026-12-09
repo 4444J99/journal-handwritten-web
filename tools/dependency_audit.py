@@ -131,7 +131,11 @@ def collect(root):
         except (OSError, ValueError):
             notes.append(f"{lock.relative_to(root)}: unreadable")
             continue
-        for key, info in sorted((doc.get("packages") or {}).items()):
+        if not isinstance(doc.get("packages"), dict):
+            notes.append(f"{lock.relative_to(root)}: lockfile layout not supported (lockfileVersion {doc.get('lockfileVersion')!r}); "
+                         "regenerate it with npm 7 or later")
+            continue
+        for key, info in sorted(doc["packages"].items()):
             if key.startswith("node_modules/") and isinstance(info, dict) and info.get("version"):
                 pkgs.append(("npm", key.split("node_modules/")[-1], info["version"], "locked", str(lock.relative_to(root))))
     for pj in sorted(root.glob("**/package.json")):
@@ -144,7 +148,7 @@ def collect(root):
             continue
         for sect in ("dependencies", "devDependencies"):
             for name, spec in sorted((doc.get(sect) or {}).items()):
-                m = re.match(r"^[\^~>=\s]*(\d+(?:\.\d+){0,2})\s*$", str(spec))
+                m = re.match(r"^(?:\^|~|>=|=)?\s*(\d+(?:\.\d+){0,2})\s*$", str(spec))
                 if m:
                     pkgs.append(("npm", name, m.group(1), "lowest allowed", str(pj.relative_to(root))))
                 else:
