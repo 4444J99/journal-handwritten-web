@@ -363,9 +363,10 @@ def changelog_status(root, python, env, timeout=120):
 
 def suite_timing_problems(root, results, budget_data=None):
     """Suites over their tools/gate-time-budget.json budget, or with none (issue #760). `results` as in the receipt.
-    Without a budget file in the checkout (a synthetic tree) nothing is compared."""
+    A checkout without tools/gate_timing.py (a synthetic tree) is not compared; a real checkout that has lost
+    its budget file reports that as a problem."""
     if budget_data is None:
-        if not gate_timing.budget_path(root).exists():
+        if not (Path(root) / "tools" / "gate_timing.py").exists():
             return []
         try:
             budget_data = gate_timing.load(root)

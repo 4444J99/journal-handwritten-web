@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate timing budgets: compare each gate step's wall time with tools/gate-time-budget.json (issue #760).
 
-    python3 tools/gate_timing.py --check     # the budget file is well formed and names only steps that exist
+    python3 tools/gate_timing.py --check     # the budget file is well formed; every check.py step and ci_local suite has an entry and no entry is stale
     python3 tools/gate_timing.py --weights   # the heaviest py-tests shard (from tools/py-test-weights.json) is within its budget
 
 tools/check.py and tools/ci_local.py import this module: every check.py step and every ci_local suite
@@ -134,7 +134,7 @@ def write_measured(root, section, timings):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--check", action="store_true", help="the budget file is well formed")
+    g.add_argument("--check", action="store_true", help="the budget file is well formed and matches the real steps and suites")
     g.add_argument("--weights", action="store_true", help="the heaviest py-tests shard is within py_shards.budget_s")
     ap.add_argument("--root", type=Path, default=ROOT)
     a = ap.parse_args(argv)
@@ -144,6 +144,13 @@ def main(argv=None):
         print(f"GATE-TIMING {e}", file=sys.stderr)
         return 2
     found = validate(data)
+    if a.check and not found:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check
+        import ci_local
+        names = [c.name for c in check.CHECKS]
+        found = (assess("checks", [(n, 0) for n in names], data) + stale("checks", names, data)
+                 + assess("suites", [(n, 0) for n in ci_local.SUITES], data) + stale("suites", ci_local.SUITES, data))
     if a.weights and not found:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import py_test_weights

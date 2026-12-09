@@ -157,6 +157,20 @@ class RepositoryBudgetTest(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(gate_timing.main([flag]), 0, flag)
 
+    def test_cli_check_reports_a_stale_or_missing_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools").mkdir()
+            data = gate_timing.load(ROOT)
+            data["checks"].pop("lint")
+            data["suites"]["gone-suite"] = {"budget_s": 5, "measured_s": None}
+            gate_timing.budget_path(root).write_text(json.dumps(data), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(gate_timing.main(["--check", "--root", tmp]), 1)
+            self.assertIn("lint has no entry", out.getvalue())
+            self.assertIn("gone-suite is in", out.getvalue())
+
     def test_cli_reports_a_missing_file_with_exit_2(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(gate_timing.main(["--check", "--root", tmp]), 2)
@@ -238,9 +252,17 @@ class SuiteTimingTest(unittest.TestCase):
         self.assertTrue(any("check took 301.0s" in p for p in out))
         self.assertTrue(any("new-suite has no entry" in p for p in out))
 
-    def test_tree_without_a_budget_file_is_not_compared(self):
+    def test_synthetic_tree_without_the_module_is_not_compared(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(ci_local.suite_timing_problems(Path(tmp), [{"suite": "check", "seconds": 1e6}]), [])
+
+    def test_real_checkout_that_lost_its_budget_file_is_a_problem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "tools").mkdir()
+            (Path(tmp) / "tools" / "gate_timing.py").write_text("", encoding="utf-8")
+            out = ci_local.suite_timing_problems(Path(tmp), [{"suite": "check", "seconds": 1}])
+            self.assertEqual(len(out), 1)
+            self.assertIn("cannot read", out[0])
 
 
 if __name__ == "__main__":
