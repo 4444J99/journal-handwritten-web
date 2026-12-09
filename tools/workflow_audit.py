@@ -26,6 +26,10 @@ WorkflowLoader.yaml_implicit_resolvers = {
     key: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:bool"]
     for key, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
+WorkflowLoader.yaml_implicit_resolvers = {
+    key: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:timestamp"]
+    for key, resolvers in WorkflowLoader.yaml_implicit_resolvers.items()
+}
 WorkflowLoader.add_implicit_resolver(
     "tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
 
@@ -106,8 +110,13 @@ def _advance_shell_state(text: str, i: int, in_single: bool, stack: list[str]) -
 
 
 def split_shell_segments(line: str) -> list[str]:
-    """Split a shell line on top-level `&&`, `||`, and `;`, stopping at comments."""
-    segments: list[str] = []
+    """Split a shell line on top-level `&&`, `||`, `&` and `;`, stopping at comments."""
+    return [seg for seg, _ in split_shell_segments_ex(line)]
+
+
+def split_shell_segments_ex(line: str) -> list[tuple[str, str]]:
+    """Like split_shell_segments, but pair each segment with the separator that follows it."""
+    segments: list[tuple[str, str]] = []
     buf: list[str] = []
     in_single = False
     stack: list[str] = []
@@ -118,25 +127,25 @@ def split_shell_segments(line: str) -> list[str]:
             if line[i] == "#" and (i == 0 or line[i - 1].isspace()):
                 break
             if line.startswith("&&", i) or line.startswith("||", i):
-                segments.append("".join(buf))
+                segments.append(("".join(buf), line[i:i + 2]))
                 buf.clear()
                 i += 2
                 continue
             if line[i] == "&" and (i == 0 or line[i - 1] not in "<>&|") and line[i + 1:i + 2] not in (">", "&"):
                 # A lone `&` backgrounds the command before it; `>&`, `<&`, `&>` and `|&` are redirections.
-                segments.append("".join(buf))
+                segments.append(("".join(buf), "&"))
                 buf.clear()
                 i += 1
                 continue
             if line[i] == ";":
-                segments.append("".join(buf))
+                segments.append(("".join(buf), ";"))
                 buf.clear()
                 i += 1
                 continue
         nxt, in_single = _advance_shell_state(line, i, in_single, stack)
         buf.append(line[i:nxt])
         i = nxt
-    segments.append("".join(buf))
+    segments.append(("".join(buf), ""))
     return segments
 
 
@@ -183,7 +192,7 @@ def mask_literals(text: str) -> str:
     while i < n:
         ch = text[i]
         if ch == "\\" and i + 1 < n:
-            out.append(text[i:i + 2])
+            out.append("  " if text[i + 1] == "$" else text[i:i + 2])
             i += 2
         elif ch == '"':
             in_double = not in_double
@@ -203,16 +212,16 @@ def mask_literals(text: str) -> str:
     return "".join(out)
 
 
-def find_secret_refs(text: str, secret_vars: set[str]) -> list[str]:
+def find_secret_refs(text: str, secret_vars: set[str], expr_vars: frozenset[str] = frozenset()) -> list[str]:
     """Return sorted secret-backed variable names expanded in `text`."""
     refs: list[str] = []
     shell_text = mask_literals(text)
-    for name in sorted(secret_vars):
+    for name in sorted(secret_vars | set(expr_vars)):
         esc = re.escape(name)
         shell = rf"\$(?:\{{{esc}(?:\}}|:(?!\+)|[#%/^,\-=?@])|{esc}\b)"
         # GitHub expressions are evaluated before the shell, so quoting does not hide them.
         expr = rf"\$\{{\{{\s*env(?:\.\s*{esc}\b|\[\s*['\"]{esc}['\"]\s*\])\s*\}}\}}"
-        if re.search(shell, shell_text) or re.search(expr, text):
+        if (name in secret_vars and re.search(shell, shell_text)) or re.search(expr, text):
             refs.append(name)
     return refs
 
@@ -377,21 +386,22 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             env.update(step["env"])
         secret_vars = {name for name, value in env.items()
                        if SECRET_EXPR.search(str(value)) or GITHUB_TOKEN_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
+        expr_vars = frozenset(secret_vars)  # `${{ env.NAME }}` is expanded before the shell can overwrite it
         conditional = False  # once a compound command has started, later assignments may not run
         for line_no, line in enumerate(run.splitlines(), 1):
             if COMPOUND_START.match(line):
                 conditional = True
-            for seg_no, segment in enumerate(split_shell_segments(line)):
+            for seg_no, (segment, sep_after) in enumerate(split_shell_segments_ex(line)):
                 stripped = segment.strip()
                 seg = SHELL_LEAD_KW.sub("", stripped).strip()
-                definite = seg_no == 0 and seg == stripped and not conditional
+                definite = seg_no == 0 and seg == stripped and not conditional and sep_after != "&"
                 if not seg:
                     continue
                 if PRESENCE_TEST.match(seg) and not any(tok in seg for tok in CMD_SUBST):
                     continue
                 assignments, rest = split_assignments(seg)
                 for lhs, rhs in assignments:
-                    rhs_secrets = find_secret_refs(rhs, secret_vars)
+                    rhs_secrets = find_secret_refs(rhs, secret_vars, expr_vars)
                     if rhs_secrets and any(tok in rhs for tok in CMD_SUBST):
                         problems.append(f"{where}, run line {line_no} passes secret environment variable {rhs_secrets[0]} on a command line")
                     if not rest and rhs_secrets:
@@ -403,7 +413,7 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
                     continue
                 if PRESENCE_TEST.match(rest) and not any(tok in rest for tok in CMD_SUBST):
                     continue
-                mentioned = find_secret_refs(rest, secret_vars)
+                mentioned = find_secret_refs(rest, secret_vars, expr_vars)
                 if not mentioned:
                     continue
                 if re.match(r"(?:echo|printf)\b", rest):
@@ -418,14 +428,14 @@ def discover(directory: Path) -> list[Path]:
     return sorted(p for pattern in WORKFLOW_GLOBS for p in directory.glob(pattern))
 
 
-def audit(paths: list[Path], allow_path: Path = ALLOW) -> list[str]:
+def audit(paths: list[Path], allow_path: Path = ALLOW, check_stale: bool = True) -> list[str]:
     allowed, problems = load_allow(allow_path)
     used: set[str] = set()
     for path in paths:
         file_problems, file_used = audit_file(path, allowed)
         problems.extend(file_problems)
         used.update(file_used)
-    for ref in sorted(set(allowed) - used):
+    for ref in sorted(set(allowed) - used if check_stale else ()):
         problems.append(f"{allow_path}: stale action allow-list entry {ref!r}")
     return problems
 
@@ -436,7 +446,7 @@ def main(argv=None) -> int:
     parser.add_argument("--allow", type=Path, default=ALLOW)
     args = parser.parse_args(argv)
     paths = args.workflows or discover(WORKFLOWS)
-    problems = audit(paths, args.allow)
+    problems = audit(paths, args.allow, check_stale=not args.workflows)
     for problem in problems:
         print(f"WORKFLOW-AUDIT {problem}")
     print(f"workflow-audit: {len(paths)} workflow(s), {len(problems)} problem(s)")

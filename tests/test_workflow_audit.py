@@ -284,5 +284,28 @@ class WorkflowAuditTests(unittest.TestCase):
         self.assertTrue(self.run_step('COPY="$TOKEN"\nif [ -z "$X" ]; then\n  COPY=public\nfi\necho "$COPY"'))
 
 
+    def test_expression_provenance_survives_shell_overwrite_and_background(self):
+        self.assertTrue(self.run_step('TOKEN=public\necho "${{ env.TOKEN }}"'))
+        self.assertTrue(self.run_step('TOKEN=public &\necho "$TOKEN"'))
+        self.assertTrue(self.run_step('TOKEN=public & wait\necho "$TOKEN"'))
+
+    def test_escaped_dollar_is_literal(self):
+        self.assertEqual([], self.run_step('echo "\\$TOKEN"\nCOPY="\\$TOKEN"\necho "$COPY"'))
+
+    def test_date_like_values_stay_strings(self):
+        src = GOOD.replace("    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    env:\n      BUILD_DATE: 2026-12-09\n")
+        self.assertEqual([], self.audit(src))
+
+    def test_selected_workflows_skip_stale_check(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            wf = root / "f.yml"
+            wf.write_text(GOOD)
+            allow = root / "a.json"
+            allow.write_text(json.dumps({"vendor/x@v1": "reason"}))
+            self.assertTrue(workflow_audit.audit([wf], allow))
+            self.assertEqual([], workflow_audit.audit([wf], allow, check_stale=False))
+
+
 if __name__ == "__main__":
     unittest.main()
