@@ -54,6 +54,7 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 | `committee` | `docs/committee/`, `schemas/operator-profile.v1.schema.json`, `tools/committee.py` |
 | `tools-index` | `tools/`, `docs/` |
 | `test-inventory` | `tools/`, `tests/` |
+| `secret-scan` | `*` (every file; it reads the tracked files whatever changed) |
 | `profile` | `release/profile/`, `README.md`, `source/canonical.json`, `site/data/j.json`, `studio/data/review.json`, `release/public.json`, `release/facsimile/posted.json`, and its `tools/` modules |
 
 ## Lint (`tools/lint.py`, JHW #641)
@@ -143,3 +144,29 @@ References are read from HTML (`src`, `href`, every `srcset` candidate, `poster`
 - **Stale allow-list entry** fails: an entry that nothing in the builds needs. `--fixture` judges the list across both builds; for one directory pass `--stale`.
 
 `--fixture` builds the empty release (`release/public.json`) and `tests/fixtures/image-audit-release.json` into temporary directories and checks both; where the font venv is missing (the build exits 3, "the embedded font was not renamed") references under `fonts/` are not checked and the run says so. It is the `asset-graph` check of `tools/check.py` (declared inputs: the site, the release lists, the build and feed tools, the allow list). Exit 0 clean, 1 findings, 2 could not run. `tests/test_asset_graph_check.py` builds a small synthetic site with one fault at a time (dangling image, orphan, bad precache entry, `srcset` with several candidates, CSS `url()`, a stale allow-list entry) and runs both real builds.
+
+## Secret and private-path scan (`tools/secret_scan.py`, JHW #756)
+
+The repository is public by design and "safety comes from custody separation" ([plan.md](plan.md), 2026-11-25). `python3 tools/secret_scan.py` (check `secret-scan` of `tools/check.py`) reads every tracked text file (`git ls-files`; binary files and files over 8 MB are skipped) and fails when a line matches a rule:
+
+| Rule | Fires on |
+|---|---|
+| `github-token` | `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_` tokens |
+| `anthropic-key`, `openai-key` | `sk-ant-...` and `sk-...` / `sk-proj-...` API keys |
+| `aws-access-key`, `aws-secret-key` | `AKIA`/`ASIA` key ids, and an `aws_secret_access_key` assignment |
+| `cloudflare-token` | a Cloudflare API token or key assigned to a `cloudflare_*`/`cf_*` token or key name |
+| `bearer-token` | `Bearer` followed by a literal token (not a `${...}` or `<...>` placeholder) |
+| `private-key` | a PEM or OpenSSH private-key header |
+| `env-assignment` | `NAME_KEY=value` style lines for a name ending in `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD` or `CREDENTIAL(S)` with a literal value (placeholders, `$VAR`, calls and plain identifiers are not literals) |
+| `env-file` | a tracked `.env` or `.env.*` file (`.example`, `.sample`, `.template` and `.dist` are templates) |
+| `cloudflare-id` | an `account_id`, `zone_id` or D1 `database_id` assignment holding a 32-hex or UUID id |
+| `email` | an email address |
+| `private-path` | an absolute path into the Archive4T volume, or a path inside the private `tool-notes-docs-capture` repository (its name alone is fine) |
+
+Not findings, by rule: an address at a reserved domain (`.test`, `.invalid`, `.example`, `.localhost`, `example.com`, `.net`, `.org`), which cannot be a real mailbox; `git@github.com` in a remote URL; an `env-assignment` whose value is a placeholder or a plain lowercase identifier.
+
+**Output never prints a match.** Each finding is one line, `SECRET-SCAN rule  path:line`, so a finding in a CI log is not a second leak. The scan runs offline and writes nothing.
+
+**Allow list.** `tools/secret_scan_allow.json` is `{"ceiling": N, "entries": [...]}`; an entry is `{file, rule, match, reason}`. `file` is a path, a glob or a list of them; `match` is a substring of the matched text, required for `private-path` and `email` so an entry pins the exact path or domain accepted (only paths and domains go in `match`, never a secret); `reason` is required. An entry nothing uses is a finding (`stale allow-list entry`), and `ceiling` is the most entries the list may hold, so it can only shrink. The file itself is not scanned. Today it holds the documents that describe the custody areas, the operator defaults that name them, the Cloudflare ids `studio-cf/wrangler.toml` binds, and a few third-party or synthetic addresses.
+
+**A change in review.** `check.py` scans the whole tree of the pull request's head, so a credential added anywhere in the change fails the gate. `python3 tools/secret_scan.py --diff origin/main` scans only the lines the change adds since the merge base with that ref (committed or in the working tree); it needs the full history (`fetch-depth: 0` in a CI checkout). Exit 0 clean, 1 findings, 2 could not run (not a git checkout, no merge base, a broken allow list). `tests/test_secret_scan.py` proves each rule fires on a synthetic sample assembled at run time, that no match is printed, the allow-list rules, `--diff`, and that the repository scans clean.
