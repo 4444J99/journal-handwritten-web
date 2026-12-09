@@ -40,10 +40,11 @@ PERMISSION_VALUES = {"read", "write", "none"}
 SECRET_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bsecrets\s*(?:\.|\[)(?:(?!\}\}).)*\}\}", re.I | re.S)
 # Head-side (contributor) references only; base.sha / base.ref are the trusted side.
 PR_HEAD = re.compile(
-    r"pull_request[.\w]*\.head\b|\bhead\.(?:sha|ref|repo)|head_ref|merge_commit_sha|refs/pull/|\bpull/", re.I)
+    r"pull_request[.\w]*\.head\b|pull_request['\"\]\[\s]*head\b|\[\s*['\"]head['\"]\s*\]|\bhead\.(?:sha|ref|repo)|head_ref|merge_commit_sha|refs/pull/|\bpull/", re.I)
 # A checkout of PR code done from a shell step instead of actions/checkout.
 PR_RUN_CHECKOUT = re.compile(
     r"gh\s+pr\s+checkout|git\s+(?:fetch|pull|checkout|switch)\b[^\n]*(?:\bpull/|refs/pull/|head_ref|pull_request[.\w]*\.head)", re.I)
+GITHUB_TOKEN_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bgithub\s*(?:\.\s*token|\[\s*['\"]token['\"]\s*\])(?:(?!\}\}).)*\}\}", re.I | re.S)
 PRESENCE_TEST = re.compile(r"(?:\[\[?|test)\s[^\]]*?\]?\]?\s*(?:&&|\|\||;)\s*")
 ASSIGN = re.compile(r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)+""")
 DOCKER_DIGEST = re.compile(r"docker://\S+@sha256:[0-9a-fA-F]{64}\Z")
@@ -203,7 +204,7 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             continue
         if pr_target and PR_RUN_CHECKOUT.search(run):
             problems.append(f"{where} checks out pull-request code under pull_request_target")
-        if SECRET_EXPR.search(run):
+        if SECRET_EXPR.search(run) or GITHUB_TOKEN_EXPR.search(run):
             problems.append(f"{where} puts a secrets expression directly in a command")
         env = dict(inherited_env)
         if isinstance(step.get("env"), dict):
@@ -218,6 +219,9 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             test = PRESENCE_TEST.match(stripped)
             if test:
                 stripped = stripped[test.end():]  # `[ -n "$TOKEN" ] && curl ...`: inspect what follows the test
+                lead = ASSIGN.match(stripped)
+                if lead:
+                    stripped = stripped[lead.end():]
             if not stripped or re.match(r"(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#", stripped):
                 continue
             mentioned = [name for name in sorted(secret_vars) if re.search(

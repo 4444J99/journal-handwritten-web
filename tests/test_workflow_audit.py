@@ -168,8 +168,17 @@ class WorkflowAuditTests(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 src = GOOD.replace("- run: python3 tools/check.py", head + cmd)
                 self.assertTrue(any("passes secret" in p for p in self.audit(src)))
+        for cmd in ('[ -n "$TOKEN" ] && MODE=ci curl "$TOKEN"', 'echo "${{ github.token }}"'):
+            with self.subTest(cmd=cmd):
+                src = GOOD.replace("- run: python3 tools/check.py", head + cmd)
+                self.assertTrue(self.audit(src), cmd)
         ok = GOOD.replace("- run: python3 tools/check.py", head + '[ -n "$TOKEN" ] || exit 1')
         self.assertEqual([], self.audit(ok))
+
+    def test_indexed_pr_head_expression_is_rejected(self):
+        source = GOOD.replace("- uses: actions/checkout@v4", "- uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event['pull_request']['head']['sha'] }}")
+        source = source.replace("on: push", "on: pull_request_target", 1)
+        self.assertTrue(any("checks out pull-request code" in p for p in self.audit(source)), self.audit(source))
 
     def test_env_context_expressions_of_secret_variables_are_detected(self):
         head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
