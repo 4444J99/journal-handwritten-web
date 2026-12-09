@@ -141,6 +141,7 @@
  "test_schedule_publish": 2,
  "test_script_realizations": 1,
  "test_search_index": 3,
+ "test_secret_scan": 4,
  "test_settled_asks": 1,
  "test_share_cards": 3,
  "test_sharpness_options": 22,
