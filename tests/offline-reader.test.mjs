@@ -48,3 +48,14 @@ test('the browser check fails when a reader module is missing from the precache'
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /same-origin requests failed offline: .*piece-nav\.mjs/);
 });
+
+// The optional precache fills in the background (#735). When it is slow, the verifier must wait for it before it goes
+// offline; a wait that returns at once (an async predicate in page.waitForFunction, #744) reloads a half-filled cache.
+test('the browser check waits for a slow optional precache before it goes offline', async t => {
+  const result = await mutated(src => src.replace('(hit ? undefined : cache.add(file))',
+    '(hit ? undefined : new Promise((resolve) => setTimeout(resolve, 1500)).then(() => cache.add(file)))'), t);
+  if (!result) return;
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /PASS offline reader desktop/);
+  assert.match(result.stdout, /PASS offline reader phone-390/);
+});

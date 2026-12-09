@@ -55,6 +55,16 @@ const optionalBlock = (swSource.match(/PRECACHE_OPTIONAL = \[([\s\S]*?)\];/) || 
 const fontUrl = (swSource.match(/FONT_URL = '([^']+)'/) || [, ''])[1];
 const EXPECTED_CACHED = [...optionalBlock.matchAll(/'([^']+)'|\bFONT_URL\b/g)]
   .map(m => m[1] || fontUrl).filter(f => f && fs.existsSync(path.join(SITE, f))).map(f => '/' + f);
+// page.waitForFunction does not await an async predicate: the returned Promise is truthy, so the wait ends at once
+// (#744). Poll from here instead, so going offline really waits for the background precache to finish (#735).
+async function untilInPage(page, predicate, arg, timeout, what) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    if (await page.evaluate(predicate, arg)) return;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
 let browser;
 try {
   browser = await silentLaunch(playwright.chromium, { args: ['--no-sandbox'] });
@@ -77,20 +87,13 @@ try {
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
       // Install resolves after the atomic core; optional precache keeps filling in the background (#735).
       // Wait until that cache stops growing before going offline so a reload exercises the full set.
-      await page.waitForFunction(async () => {
-        const names = await caches.keys();
-        if (!names.length) return false;
-        const cache = await caches.open(names[0]);
-        const paths = (await cache.keys()).map((req) => new URL(req.url).pathname);
-        return paths.includes('/index.html') && paths.includes('/data/j.json');
-      }, null, { timeout: 30000 });
-      await page.waitForFunction(async (expected) => {
+      await untilInPage(page, async (expected) => {
         const names = await caches.keys();
         if (!names.length) return false;
         const cache = await caches.open(names[0]);
         const have = new Set((await cache.keys()).map((req) => new URL(req.url).pathname));
         return expected.every((p) => have.has(p));
-      }, EXPECTED_CACHED, { timeout: 60000 });
+      }, EXPECTED_CACHED, 60000, 'every optional precache entry in the cache');
       offline = true;
       serverOffline = true;
       await context.setOffline(true);

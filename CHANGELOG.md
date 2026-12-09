@@ -4,8 +4,15 @@
 
 ## Week of 2026-12-07 to 2026-12-13
 
+### Studio
+
+- 2026-12-08 [workforce] Studio Access + D1 backup round-trip offline drill (#747)
+
 ### Reader
 
+- 2026-12-08 Edition pipeline drill (#738) (#745)
+- 2026-12-08 Reader visual-state checks: unfold dimming, theme switch, version-strip labels, version-stack peel (#721) (#741)
+- 2026-12-07 Reader tests: wait for boot and step from the last page (#728) (#732)
 - 2026-12-07 Rollback drill: rebuild public site at release tags and document recovery (#696) (#706)
 - 2026-12-07 Public build asset graph: every referenced file exists, nothing ships unreferenced (#691) (#705)
 - 2026-12-07 Edition post safety: refuse silent live-piece drops (#720) (#726)
@@ -13,14 +20,18 @@
 
 ### Facsimile
 
+- 2026-12-08 Daily facsimile run 2026-12-08: session record (#743)
 - 2026-12-07 Daily facsimile run 2026-12-07: session record (#713)
 
 ### Variorum
 
+- 2026-12-08 Translations: side-by-side choice of two and unattributed-transclusion check (#739) (#746)
 - 2026-12-07 Intake: yellow notebook pages and 2013 photo witnesses (structure only) (#570)
 
 ### Docs
 
+- 2026-12-08 External links: canonical Instagram docs URLs, classified allowlist (#722) (#740)
+- 2026-12-07 Regenerate CHANGELOG after #718 and #719 (#731)
 - 2026-12-07 Changelog: regenerate for the six merges it lacked (#716)
 
 ### Tests and gate
@@ -31,6 +42,7 @@
 
 ### Other
 
+- 2026-12-08 Fix SW update cache cleanup race on main (#735) (#742)
 - 2026-12-07 Intake structure validator (#719) (#730)
 - 2026-12-07 Lane backdrop colour-system option sheet (#718) (#729)
 - 2026-12-07 Add archive bundle restore drill (#707)
