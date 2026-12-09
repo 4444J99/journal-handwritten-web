@@ -44,7 +44,7 @@ PR_HEAD = re.compile(
 # A checkout of PR code done from a shell step instead of actions/checkout.
 PR_RUN_CHECKOUT = re.compile(
     r"gh\s+pr\s+checkout|git\s+(?:fetch|pull|checkout|switch)\b[^\n]*(?:\bpull/|refs/pull/|head_ref|pull_request[.\w]*\.head)", re.I)
-ASSIGN = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
+ASSIGN = re.compile(r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)+""")
 DOCKER_DIGEST = re.compile(r"docker://\S+@sha256:[0-9a-fA-F]{64}\Z")
 WORKFLOW_GLOBS = ("*.yml", "*.yaml")
 
@@ -98,7 +98,8 @@ def effective_permissions(workflow: dict, job: dict):
     return job.get("permissions", workflow.get("permissions"))
 
 
-def check_permissions(path: Path, workflow: dict, jobs: dict) -> list[str]:
+def check_permissions(path: Path, workflow: dict, jobs: dict,
+                      allowed: dict[str, str], used_allow: set[str]) -> list[str]:
     found = []
     for name, job in jobs.items():
         if not isinstance(job, dict):
@@ -115,12 +116,16 @@ def check_permissions(path: Path, workflow: dict, jobs: dict) -> list[str]:
         for scope, level in perms.items():
             if level not in PERMISSION_VALUES:
                 found.append(f"{prefix} has invalid {scope} permission {level!r}")
-            # contents:write is the broad grant most easily added by habit.  It
-            # is justified only by a visible repository write.  Other write
-            # scopes can be consumed inside a repository helper, which static
-            # inspection of the workflow cannot see.
-            if scope == "contents" and level == "write" and needs.get(scope) != "write":
-                found.append(f"{prefix} grants unneeded write permission: {scope}")
+            # A write grant must be visible in the job (contents/pages/issues/... below) or be
+            # named in the allow-list with a reason, because a repository helper script can use a
+            # scope that static inspection cannot see.
+            if level == "write" and needs.get(scope) != "write":
+                key = f"permission:{path.name}:{name}:{scope}"
+                if key in allowed:
+                    used_allow.add(key)
+                else:
+                    found.append(f"{prefix} grants unneeded write permission: {scope} "
+                                 f"(justify it with allow-list entry {key!r})")
     return found
 
 
@@ -167,11 +172,11 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
     jobs = workflow.get("jobs", {})
     if not isinstance(jobs, dict):
         return [f"{path}: jobs must be a mapping"], set()
-    problems = check_permissions(path, workflow, jobs)
     used_allow: set[str] = set()
+    problems = check_permissions(path, workflow, jobs, allowed, used_allow)
 
-    # PyYAML 1.1 reads the unquoted key `on` as True.
-    triggers = workflow.get("on", workflow.get(True, {}))
+    # WorkflowLoader keeps the unquoted key `on` as a string.
+    triggers = workflow.get("on", {})
     pr_target = triggers == "pull_request_target" or (
         isinstance(triggers, dict) and "pull_request_target" in triggers
     ) or (isinstance(triggers, list) and "pull_request_target" in triggers)
@@ -204,16 +209,19 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             env.update(step["env"])
         secret_vars = {name for name, value in env.items() if SECRET_EXPR.search(str(value))}
         for line_no, line in enumerate(run.splitlines(), 1):
-            mentioned = [name for name in secret_vars if re.search(rf"\$(?:\{{{re.escape(name)}\}}|{re.escape(name)}\b)", line)]
-            if not mentioned:
-                continue
             stripped = line.strip()
             body = ASSIGN.sub("", stripped, count=1)
-            if body != stripped and body:
-                stripped = body  # `FOO=1 curl ... $TOKEN`: inspect the command after the assignments
+            if body != stripped:
+                stripped = body  # `FOO=1 curl ...`: inspect only the command after the assignments
+            if not stripped or re.match(r"(?:\[|test)\s|(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#", stripped):
+                continue
+            mentioned = [name for name in sorted(secret_vars) if re.search(
+                rf"\$(?:\{{{re.escape(name)}\}}|{re.escape(name)}\b)|\$\{{\{{\s*env\.{re.escape(name)}\s*\}}\}}", stripped)]
+            if not mentioned:
+                continue
             if re.match(r"(?:echo|printf)\b", stripped):
                 problems.append(f"{where}, run line {line_no} echoes secret environment variable {mentioned[0]}")
-            elif not re.match(r"(?:\[|test)\s|(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#|$", stripped):
+            else:
                 problems.append(f"{where}, run line {line_no} passes secret environment variable {mentioned[0]} on a command line")
     return problems, used_allow
 

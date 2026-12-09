@@ -134,7 +134,35 @@ class WorkflowAuditTests(unittest.TestCase):
         src = GOOD.replace("- run: python3 tools/check.py",
                            "- env:\n          ON: enabled\n          TOKEN: ${{ secrets.TOKEN }}\n        run: python3 tools/check.py")
         self.assertEqual([], self.audit(src))
-        self.assertEqual([], self.audit(GOOD.replace("on: push", "on:\n  pull_request_target:\n").replace("pull_request_target:\n", "pull_request_target:\n")))
+        pr_target = GOOD.replace("on: push", "on:\n  pull_request_target:\n").replace(
+            "- uses: actions/checkout@v4",
+            "- uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}")
+        self.assertTrue(any("checks out pull-request code" in p for p in self.audit(pr_target)))
+
+    def test_other_write_scopes_need_a_visible_use_or_allow_entry(self):
+        src = GOOD.replace("contents: read", "contents: read\n  issues: write\n  id-token: write")
+        problems = self.audit(src)
+        self.assertTrue(any("unneeded write permission: issues" in p for p in problems))
+        self.assertTrue(any("unneeded write permission: id-token" in p for p in problems))
+        allow = {"permission:fixture.yml:test:issues": "helper files issues",
+                 "permission:fixture.yml:test:id-token": "helper uses OIDC"}
+        self.assertEqual([], self.audit(src, allow))
+        self.assertTrue(any("stale" in p for p in self.audit(GOOD, allow)))
+
+    def test_env_assignments_are_not_command_arguments(self):
+        head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
+        for cmd in ('API_KEY="$TOKEN" python3 tool.py', 'FOO="a b" python3 tool.py', 'API_KEY=$TOKEN python3 tool.py'):
+            src = GOOD.replace("- run: python3 tools/check.py", head + cmd)
+            self.assertEqual([], self.audit(src), cmd)
+        bad = GOOD.replace("- run: python3 tools/check.py", head + 'FOO="a b" curl $TOKEN')
+        self.assertTrue(any("passes secret" in p for p in self.audit(bad)))
+
+    def test_env_context_expressions_of_secret_variables_are_detected(self):
+        head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
+        echo = GOOD.replace("- run: python3 tools/check.py", head + 'echo "${{ env.TOKEN }}"')
+        self.assertTrue(any("echoes secret" in p for p in self.audit(echo)))
+        arg = GOOD.replace("- run: python3 tools/check.py", head + "python3 tool.py ${{ env.TOKEN }}")
+        self.assertTrue(any("passes secret" in p for p in self.audit(arg)))
 
     def test_discovery_includes_yaml_extension(self):
         with tempfile.TemporaryDirectory() as td:

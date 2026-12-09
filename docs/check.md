@@ -68,8 +68,9 @@ Exceptions go in `tools/lint_allow.txt`, one per line, `path | rule | subject | 
 
 `python3 tools/workflow_audit.py` checks every `.github/workflows/*.yml` and `*.yaml`. Each job must receive an
 explicit permissions mapping, either at workflow or job scope; broad permission presets and an
-unnecessary `contents: write` grant fail. Rule 1 judges `contents` only: other write scopes can be
-used inside a repository helper that static inspection cannot see, so they are reviewed by hand.
+unneeded write grant fails. Any write scope (`contents`, `issues`, `statuses`, `id-token`, ...) must be
+visible in the job's own steps, or be named in `tools/workflow_audit_allow.json` as
+`permission:<file>:<job>:<scope>` with a reason (for example, a repository helper script uses it).
 A `pull_request_target` workflow may not check out the pull request's head (`head.*`, `head_ref`,
 `refs/pull/...`, `merge_commit_sha`, or `gh pr checkout` / `git fetch pull/...` in a `run` step);
 base-side references such as `base.sha` are allowed. Container actions (`docker://`) need an
