@@ -147,7 +147,10 @@ def collect(root):
             if "node_modules/" in key and isinstance(info, dict) and info.get("version") and not info.get("link"):
                 pkgs.append(("npm", info.get("name") or key.rsplit("node_modules/", 1)[-1], info["version"], "locked", str(lock.relative_to(root))))
     for pj in sorted(root.glob("**/package.json")):
-        if "node_modules" in pj.parts or (pj.parent / "package-lock.json").exists():
+        if "node_modules" in pj.parts:
+            continue
+        # a lockfile beside the manifest or in any ancestor up to the root (npm workspaces) covers it
+        if any((d / "package-lock.json").exists() for d in [pj.parent, *pj.parent.parents] if d == root or root in d.parents):
             continue
         try:
             doc = json.loads(pj.read_text(encoding="utf-8"))

@@ -196,6 +196,16 @@ class AuditTests(unittest.TestCase):
             pkgs, _ = da.collect(root)
             self.assertEqual([("npm", "lodash", "4.17.21")], [p[:3] for p in pkgs if p[0] == "npm"])
 
+    def test_manifest_covered_by_ancestor_lockfile_is_skipped(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/packages/app").mkdir(parents=True)
+            (root / "studio-cf/packages/app/package.json").write_text(json.dumps({"dependencies": {"audit-demo": "^2.0.0"}}))
+            (root / "studio-cf/package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {
+                "packages/app/node_modules/audit-demo": {"version": "2.0.1"}}}))
+            pkgs, _ = da.collect(root)
+            self.assertEqual([("npm", "audit-demo", "2.0.1", "locked")], [p[:4] for p in pkgs if p[0] == "npm"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)
