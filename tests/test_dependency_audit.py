@@ -173,6 +173,29 @@ class AuditTests(unittest.TestCase):
             pkgs, _ = da.collect(root)
             self.assertIn(("npm", "left-pad", "1.0.0", "lowest allowed", "studio-cf/package.json"), pkgs)
 
+    def test_requirement_includes_are_cannot_assess(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="-r extra.txt\nPillow>=11\n", build="")
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual(3, rep["exit"])
+            self.assertIn("-r extra.txt", rep["cannot_assess"])
+
+    def test_workspace_lock_paths_and_optional_override(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {
+                "packages/app/node_modules/audit-demo": {"version": "2.0.1"},
+                "node_modules/app": {"resolved": "packages/app", "link": True}}}))
+            pkgs, _ = da.collect(root)
+            self.assertIn(("npm", "audit-demo", "2.0.1", "locked", "studio-cf/package-lock.json"), pkgs)
+            self.assertFalse(any(p[1] == "app" for p in pkgs))
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package.json").write_text(json.dumps({
+                "dependencies": {"lodash": "4.17.20"}, "optionalDependencies": {"lodash": "4.17.21"}}))
+            pkgs, _ = da.collect(root)
+            self.assertEqual([("npm", "lodash", "4.17.21")], [p[:3] for p in pkgs if p[0] == "npm"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)

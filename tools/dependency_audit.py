@@ -56,7 +56,10 @@ def parse_requirements(text):
     out = {}
     for raw in text.splitlines():
         line = raw.split("#", 1)[0].split(";", 1)[0].strip()
-        if not line or line.startswith("-"):
+        if not line:
+            continue
+        if line.startswith("-"):
+            out[line] = [("?", line)]  # an include or option: its packages are not read, so the scan is incomplete
             continue
         m = REQ_NAME.match(line)
         if m:
@@ -141,8 +144,8 @@ def collect(root):
                          "regenerate it with npm 7 or later")
             continue
         for key, info in sorted(doc["packages"].items()):
-            if key.startswith("node_modules/") and isinstance(info, dict) and info.get("version"):
-                pkgs.append(("npm", info.get("name") or key.split("node_modules/")[-1], info["version"], "locked", str(lock.relative_to(root))))
+            if "node_modules/" in key and isinstance(info, dict) and info.get("version") and not info.get("link"):
+                pkgs.append(("npm", info.get("name") or key.rsplit("node_modules/", 1)[-1], info["version"], "locked", str(lock.relative_to(root))))
     for pj in sorted(root.glob("**/package.json")):
         if "node_modules" in pj.parts or (pj.parent / "package-lock.json").exists():
             continue
@@ -151,8 +154,11 @@ def collect(root):
         except (OSError, ValueError):
             notes.append(f"{pj.relative_to(root)}: unreadable")
             continue
-        for sect in ("dependencies", "devDependencies", "optionalDependencies"):
-            for name, spec in sorted((doc.get(sect) or {}).items()):
+        merged = {}
+        for sect in ("dependencies", "devDependencies", "optionalDependencies"):  # later sections override, as npm does
+            merged.update(doc.get(sect) or {})
+        if merged is not None:
+            for name, spec in sorted(merged.items()):
                 m = re.match(r"^(?:\^|~|>=|=)?\s*(\d+(?:\.\d+){0,2})\s*$", str(spec))
                 if m:
                     pkgs.append(("npm", name, m.group(1), "lowest allowed", str(pj.relative_to(root))))
