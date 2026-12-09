@@ -18,8 +18,9 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-09 | [Chat record: main-red-752](2026-12-09-main-red-752.md) | Issue #752 fixed; local gates complete and pull request ready for review. |
 | 2026-12-09 | [Chat record: secret-scan](2026-12-09-secret-scan.md) | Issue #756: secret and private-path scan in the gate; pull request ready for review. |
+| 2026-12-09 | [Chat record: launch-status-page](2026-12-09-launch-status-page.md) | Issue #758: generated launch status page; pull request awaiting review. |
+| 2026-12-09 | [Chat record: main-red-752](2026-12-09-main-red-752.md) | Issue #752 fixed; local gates complete and pull request ready for review. |
 | 2026-12-08 | [Chat record: main-red-750](2026-12-08-main-red-750.md) | Issue #750 fixed on branch `workforce/750-main-red-reader-visuals`; pull request ready for review. |
 | 2026-12-08 | [Chat record: main-red-744](2026-12-08-main-red-744.md) | Issue #744 fixed on a branch; pull request awaiting checks. |
 | 2026-12-08 | [Chat record: studio-roundtrip-drill](2026-12-08-studio-roundtrip-drill.md) | Work in progress. |
