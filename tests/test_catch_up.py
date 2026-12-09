@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -341,8 +342,9 @@ class AsciiCommands(unittest.TestCase):
             self.assertTrue(q.isascii(), q)
             out = subprocess.run(["bash", "-c", f"printf %s {q}"], capture_output=True, check=True).stdout
             self.assertEqual(out, arg.encode("utf-8"))
-            out = subprocess.run(["zsh", "-c", f"printf %s {q}"], capture_output=True, check=True).stdout
-            self.assertEqual(out, arg.encode("utf-8"))
+            if shutil.which("zsh"):  # not installed on every runner
+                out = subprocess.run(["zsh", "-c", f"printf %s {q}"], capture_output=True, check=True).stdout
+                self.assertEqual(out, arg.encode("utf-8"))
 
     def test_ascii_render_keeps_the_commands_executable(self):
         p = catch_up.plan(order=["p00", "p01"], vf=vf, classify=classifier({"p00": "posted"}),

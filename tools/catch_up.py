@@ -41,7 +41,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import os
 import shlex
 import sys
 import tempfile
@@ -98,7 +97,7 @@ def quote_ascii(arg: str) -> str:
         if ch.isascii() and ch.isprintable():
             out.append("\\" + ch if ch in "\\'" else ch)
         else:
-            out.append("".join(f"\\x{b:02x}" for b in os.fsencode(ch)))
+            out.append("".join(f"\\x{b:02x}" for b in ch.encode("utf-8", "surrogateescape")))
     return "$'" + "".join(out) + "'"
 
 
