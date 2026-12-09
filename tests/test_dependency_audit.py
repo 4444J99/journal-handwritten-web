@@ -154,6 +154,25 @@ class AuditTests(unittest.TestCase):
             self.assertIn("no checkable version", rep["cannot_assess"])
         self.assertEqual({"pillow": [(">=", "11"), ("<", "13")]}, da.parse_requirements("Pillow>=11, <13  # c\n"))
 
+    def test_repeated_requirement_lines_accumulate(self):
+        self.assertEqual({"pillow": [("<", "13"), (">=", "11")]}, da.parse_requirements("Pillow<13\nPillow>=11\n"))
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow<13\nPillow>=11\n", build="Pillow==13.0.0\n")
+            self.assertTrue(any("requires <13" in f for f in da.drift(root)))
+
+    def test_npm_alias_uses_registry_name_and_optional_dependencies_are_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {
+                "node_modules/lodash-alias": {"name": "lodash", "version": "4.17.20"}}}))
+            pkgs, _ = da.collect(root)
+            self.assertIn(("npm", "lodash", "4.17.20", "locked", "studio-cf/package-lock.json"), pkgs)
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package.json").write_text(json.dumps({"optionalDependencies": {"left-pad": "1.0.0"}}))
+            pkgs, _ = da.collect(root)
+            self.assertIn(("npm", "left-pad", "1.0.0", "lowest allowed", "studio-cf/package.json"), pkgs)
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)

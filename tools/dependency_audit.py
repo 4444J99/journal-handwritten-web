@@ -63,7 +63,7 @@ def parse_requirements(text):
             clauses = REQ_CLAUSE.findall(m.group(2))
             if re.sub(r"[\s,]", "", REQ_CLAUSE.sub("", m.group(2))):
                 clauses.append(("?", m.group(2).strip()))  # text not fully parsed: never audited as if it were
-            out[norm(m.group(1))] = clauses
+            out.setdefault(norm(m.group(1)), []).extend(clauses)
     return out
 
 
@@ -142,7 +142,7 @@ def collect(root):
             continue
         for key, info in sorted(doc["packages"].items()):
             if key.startswith("node_modules/") and isinstance(info, dict) and info.get("version"):
-                pkgs.append(("npm", key.split("node_modules/")[-1], info["version"], "locked", str(lock.relative_to(root))))
+                pkgs.append(("npm", info.get("name") or key.split("node_modules/")[-1], info["version"], "locked", str(lock.relative_to(root))))
     for pj in sorted(root.glob("**/package.json")):
         if "node_modules" in pj.parts or (pj.parent / "package-lock.json").exists():
             continue
@@ -151,7 +151,7 @@ def collect(root):
         except (OSError, ValueError):
             notes.append(f"{pj.relative_to(root)}: unreadable")
             continue
-        for sect in ("dependencies", "devDependencies"):
+        for sect in ("dependencies", "devDependencies", "optionalDependencies"):
             for name, spec in sorted((doc.get(sect) or {}).items()):
                 m = re.match(r"^(?:\^|~|>=|=)?\s*(\d+(?:\.\d+){0,2})\s*$", str(spec))
                 if m:
