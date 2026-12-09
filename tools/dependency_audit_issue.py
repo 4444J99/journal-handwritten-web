@@ -46,6 +46,9 @@ def body_for(kind, report, reason, status, run_url, checked):
         head = ("The weekly dependency audit could not assess the dependencies (cannot assess). "
                 "Nothing was judged; this is not a clean result.")
         lines = [f"- {reason or report.get('cannot_assess') or 'no reason recorded; see the workflow run log'}"]
+        confirmed = [str(f) for f in report.get("findings") or []][:MAX_FINDINGS]
+        if confirmed:
+            lines += ["", "Confirmed findings (the scan was incomplete, so more may exist):"] + [f"- {f}" for f in confirmed]
         result = f"cannot assess (exit {status})"
     out = [MARKER, head, "", f"Checked: {checked}", f"Result: {result}", "", "Summary:"] + lines
     if run_url:

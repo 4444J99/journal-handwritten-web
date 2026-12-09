@@ -109,6 +109,25 @@ class AuditTests(unittest.TestCase):
                 self.assertEqual(3, rep["exit"], req)
                 self.assertIn("pillow", rep["cannot_assess"])
 
+    def test_prerelease_forms_are_cannot_assess(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow>=13.0.0\n", build="Pillow==13.0.0rc1\n")
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual(3, rep["exit"])
+            self.assertIn("no checkable version", rep["cannot_assess"])
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow>=13.0rc2\n", build="")
+            self.assertEqual(3, da.audit(root, osv(root, {}))["exit"])
+
+    def test_unparseable_npm_range_is_cannot_assess(self):
+        for spec in ("1.0.0 || 1.1.0", "<2.0.0", ">=1.0.0 <2.0.0"):
+            with tempfile.TemporaryDirectory() as td:
+                root = tree(td)
+                (root / "studio-cf/package.json").write_text(json.dumps({"dependencies": {"left-pad": spec}}))
+                rep = da.audit(root, osv(root, {}))
+                self.assertEqual(3, rep["exit"], spec)
+                self.assertIn("left-pad", rep["cannot_assess"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)
@@ -167,6 +186,12 @@ class IssueTests(unittest.TestCase):
         self.assertEqual("update", p["action"])
         self.assertIn("cannot assess", p["body"])
         self.assertEqual("open", di.plan({}, "no report", 3, None)["action"])
+
+    def test_cannot_assess_keeps_confirmed_findings(self):
+        rep = {"tool": "dependency_audit", "exit": 3, "cannot_assess": "lock unreadable", "findings": ["PyPI x 1 has advisory: A"]}
+        p = di.plan(rep, None, 3, None)
+        self.assertIn("lock unreadable", p["body"])
+        self.assertIn("PyPI x 1 has advisory: A", p["body"])
 
     def test_main_dry_run_and_apply(self):
         with tempfile.TemporaryDirectory() as td:

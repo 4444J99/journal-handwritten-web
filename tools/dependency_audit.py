@@ -33,7 +33,12 @@ def norm(name):
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+PLAIN = re.compile(r"\d+(?:\.\d+)*(?:\.\*)?\Z")
+
+
 def vtuple(text):
+    if not PLAIN.match(text):
+        raise ValueError(f"unsupported version form {text!r} (pre-release, post-release, local or epoch)")
     parts = []
     for p in text.split("+")[0].split("."):
         m = re.match(r"\d+", p)
@@ -79,11 +84,17 @@ def lowest(clauses):
     if pins:
         cand, op = pins[0], "=="
     elif lows:
-        cand, op = max(lows, key=vtuple), ">="
+        try:
+            cand, op = max(lows, key=vtuple), ">="
+        except ValueError:
+            return None, "unsupported"
     else:
         return None, None
-    if not all(allows(o, v, cand) for o, v in clauses):
-        return None, "unsatisfiable"
+    try:
+        if not all(allows(o, v, cand) for o, v in clauses):
+            return None, "unsatisfiable"
+    except ValueError:
+        return None, "unsupported"
     return cand, op
 
 
@@ -105,8 +116,9 @@ def collect(root):
             continue
         for name, clauses in sorted(parse_requirements(text).items()):
             v, op = lowest(clauses)
-            if op == "unsatisfiable":
-                notes.append(f"{rel}: {name} has no version that satisfies every clause")
+            if op in ("unsatisfiable", "unsupported"):
+                notes.append(f"{rel}: {name} has no checkable version ({op}: "
+                             f"{', '.join(o + x for o, x in clauses)})")
             elif not v:
                 notes.append(f"{rel}: {name} names no version that can be checked ({', '.join(o + x for o, x in clauses) or 'unversioned'})")
             else:
@@ -135,6 +147,8 @@ def collect(root):
                 m = re.match(r"^[\^~>=\s]*(\d+(?:\.\d+){0,2})\s*$", str(spec))
                 if m:
                     pkgs.append(("npm", name, m.group(1), "lowest allowed", str(pj.relative_to(root))))
+                else:
+                    notes.append(f"{pj.relative_to(root)}: {name} {spec!r} has no checkable version")
     return pkgs, notes
 
 
@@ -150,8 +164,9 @@ def runtime_versions(root):
     return found
 
 
-def drift(root):
+def drift(root, notes=None):
     out = []
+    notes = [] if notes is None else notes
     for kind, versions in runtime_versions(root).items():
         if len(versions) > 1:
             detail = "; ".join(f"{v} in {', '.join(f)}" for v, f in sorted(versions.items()))
@@ -161,7 +176,11 @@ def drift(root):
     for name, clauses in sorted(b.items()):
         ver, op = lowest(clauses)
         if name in a and op == "==":
-            bad = [f"{rop}{rver}" for rop, rver in a[name] if not allows(rop, rver, ver)]
+            try:
+                bad = [f"{rop}{rver}" for rop, rver in a[name] if not allows(rop, rver, ver)]
+            except ValueError as e:
+                notes.append(f"{name}: pins cannot be compared: {e}")
+                continue
             if bad:
                 out.append(f"{name}: studio-cf/requirements-build.txt pins {ver}, requirements.txt requires {','.join(bad)}")
     return out
@@ -197,7 +216,7 @@ def audit(root, fixture=None):
         for (eco, name, ver, how, src), adv in zip(pkgs, ids):
             if adv:
                 findings.append(f"{eco} {name} {ver} ({how}, {src}) has advisory: {', '.join(sorted(adv))}")
-    findings += drift(root)
+    findings += drift(root, notes)
     if notes and not reason:
         reason = "a dependency input could not be read: " + "; ".join(notes)
     if reason:
