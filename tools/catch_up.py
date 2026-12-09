@@ -15,7 +15,10 @@ Reads release/facsimile/posted.json (or --posted), the gap threshold of tools/po
     today takes one of today's places;
   - for each ready package the operator's two commands from docs/release-daily.md: the one that
     builds it (`facsimile_post.py page`) and the one that records it once the author says it went
-    up (`facsimile_post.py posted`);
+    up (`facsimile_post.py posted`); when the page already has a live package under the package root
+    from before the gap, `retire` commands come first: they move it to POSTS/_superseded/<today>/<date>/
+    <id> (where `facsimile_post.py queue` archives a superseded package), so that exactly one live
+    package is left for the record command to fingerprint;
   - every package held, with its reason: a flagged page, a copied passage not cleared, a failing
     gate check or platform limit, a missing Studio verification, a refused build, or (at --per-day 3)
     a set of three not finished, whose packages wait until the set can be completed;
@@ -38,6 +41,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import shlex
 import sys
 import tempfile
@@ -84,6 +88,54 @@ def build_command(page: str, vf: str, day: str, db: str, out_root: str) -> str:
             + shlex.quote(db) + " --out " + shlex.quote(folder))
 
 
+def quote_ascii(arg: str) -> str:
+    r"""`arg` quoted for a shell, in ASCII only and losslessly: shlex quoting when the text is ASCII, else
+    $'...' with each non-ASCII byte of it as \xNN (bash, zsh and ksh decode that back to the same bytes)."""
+    if arg.isascii():
+        return shlex.quote(arg)
+    out = []
+    for ch in arg:
+        if ch.isascii() and ch.isprintable():
+            out.append("\\" + ch if ch in "\\'" else ch)
+        else:
+            out.append("".join(f"\\x{b:02x}" for b in os.fsencode(ch)))
+    return "$'" + "".join(out) + "'"
+
+
+def ascii_command(cmd: str) -> str:
+    """A printed command re-quoted so that it is ASCII yet runs on the same arguments."""
+    return " ".join(quote_ascii(t) for t in shlex.split(cmd))
+
+
+def retire_commands(out_root: str, src: str, dst: str) -> list[str]:
+    """The commands that move a superseded package (src, dst relative to the package root) where
+    `facsimile_post.py queue` archives one (retire_stale)."""
+    base = out_root.rstrip("/")
+
+    def full(rel: str) -> str:
+        return shlex.quote(f"{base}/{rel}")
+    return [f"mkdir -p {full(str(Path(dst).parent))}", f"mv {full(src)} {full(dst)}"]
+
+
+def live_packages(marked: Path, today: str, posted: dict) -> dict:
+    """{page: [{"from": rel, "to": rel}]}: the packages already built under `marked` for pages not posted,
+    each with the archive folder retire_stale would give it (never an existing one: a repeat gets -2, -3)."""
+    out: dict = {}
+    taken: set = set()
+    for d in fp._package_dirs(marked):
+        page = fp._manifest(d).get("page")
+        if not isinstance(page, str) or page in posted or (d / "POSTED").exists():
+            continue
+        target = Path("_superseded") / today / d.parent.name / d.name
+        n = 1
+        while (marked / target).exists() or target in taken:
+            n += 1
+            target = Path("_superseded") / today / d.parent.name / f"{d.name}-{n}"
+        taken.add(target)
+        out.setdefault(page, []).append({"from": d.relative_to(marked).as_posix(), "to": target.as_posix()})
+    return out
+
+
 def record_command(page: str, day: str, out_root: str = DEFAULT_OUT_ROOT) -> str:
     """The `posted` command; a package root other than the default is named, so it looks where `page` built."""
     cmd = "python3 tools/facsimile_post.py posted --page " + shlex.quote(page) + f" --date {day}"
@@ -122,10 +174,11 @@ def gap_summary(doc: dict, order, today: dt.date, threshold: int) -> dict:
 
 
 def plan(*, order, vf, classify, doc: dict, today: str, threshold: int, per_day: int, days: int,
-         db: str, out_root: str) -> dict:
+         db: str, out_root: str, live: dict | None = None) -> dict:
     """The catch-up plan as a JSON-ready dict. `classify(page)` returns ("ready"|"blocked"|"posted"|
     "withdrawn", blocker-or-None) as queue_runway.classify does; pages are taken in notebook order
-    and classified only until the window is full. Raises Unsound."""
+    and classified only until the window is full. `live` is live_packages(): the packages a page already
+    has, which the plan retires before it builds another. Raises Unsound."""
     if per_day not in posting_log.PACES:
         raise Unsound("--per-day is 1, 2 or 3 (the author's pace; 3 is one set of three)")
     if not 1 <= days <= MAX_DAYS:
@@ -172,7 +225,9 @@ def plan(*, order, vf, classify, doc: dict, today: str, threshold: int, per_day:
             if n >= len(ready):
                 break
             r, iso = ready[n], day.isoformat()
-            slots.append({"day": iso, "slot": slot, "id": r["id"], "page": r["page"],
+            retire = [c for o in (live or {}).get(r["page"], []) if o["from"] != f"{iso}/{r['id']}"
+                      for c in retire_commands(out_root, o["from"], o["to"])]   # the planned folder is rebuilt in place
+            slots.append({"day": iso, "slot": slot, "id": r["id"], "page": r["page"], "retire": retire,
                           "build": build_command(r["page"], r["id"], iso, db, out_root),
                           "record": record_command(r["page"], iso, out_root)})
             n += 1
@@ -182,7 +237,9 @@ def plan(*, order, vf, classify, doc: dict, today: str, threshold: int, per_day:
                        "exhausted": len(slots) < need}}
 
 
-def render(p: dict) -> list[str]:
+def render(p: dict, ascii_only: bool = False) -> list[str]:
+    """The text form; with `ascii_only` the printed commands are re-quoted in ASCII (the same arguments)."""
+    cmd = ascii_command if ascii_only else (lambda c: c)
     g, rw = p["gap"], p["runway"]
     out = [f"catch-up plan {p['today']}  pace {p['per_day']} a day  window {p['window_days']} days"
            "  (nothing is posted or recorded by this plan)"]
@@ -202,8 +259,10 @@ def render(p: dict) -> list[str]:
             day = s["day"]
             out.append(day)
         out.append(f"  slot {s['slot']}  {s['id']}  {s['page']}")
-        out.append(f"    build   {s['build']}")
-        out.append(f"    record  {s['record']}   (after the author says it went up, with the day it went up)")
+        for r in s["retire"]:
+            out.append(f"    retire  {cmd(r)}")
+        out.append(f"    build   {cmd(s['build'])}")
+        out.append(f"    record  {cmd(s['record'])}   (after the author says it went up, with the day it went up)")
     out.append(f"held            {len(p['held'])}")
     for h in p["held"]:
         out.append(f"  {h['id']}  {h['page']}  {h['kind']}: {h['reason']}")
@@ -238,20 +297,24 @@ def make_plan(*, db: Path, out_root: Path | None, posted: Path, threshold: Path,
         return plan(order=inp.order, vf=inp.vf,
                     classify=lambda pid: queue_runway.classify(inp, pid, today, marked, recorded, scratch),
                     doc=doc, today=today, threshold=limit, per_day=per_day, days=days,
-                    db=shown(db, "EXPORT_DIR"), out_root=shown(out_root, DEFAULT_OUT_ROOT))
+                    db=shown(db, "EXPORT_DIR"), out_root=shown(out_root, DEFAULT_OUT_ROOT),
+                    live=live_packages(marked, today, recorded))
 
 
-def plan_text(p: dict, as_json: bool) -> str:
-    return (json.dumps(p, indent=1, sort_keys=True) if as_json else "\n".join(render(p))) + "\n"
+def plan_text(p: dict, as_json: bool, ascii_only: bool = False) -> str:
+    return (json.dumps(p, indent=1, sort_keys=True) if as_json else "\n".join(render(p, ascii_only))) + "\n"
 
 
 def emit(p: dict, as_json: bool, stream=None) -> None:
     stream = stream or sys.stdout
     text = plan_text(p, as_json)
     try:
-        stream.write(text)
-    except UnicodeEncodeError:   # a locale that cannot show a non-ASCII path: escape, never fail
-        stream.write(text.encode("ascii", "backslashreplace").decode("ascii"))
+        text.encode(getattr(stream, "encoding", None) or "utf-8")
+    except UnicodeEncodeError:
+        # a locale that cannot show a non-ASCII path: the commands are re-quoted so they still address the
+        # same paths ($'\xNN'); only prose (never a command) is escaped. JSON escapes itself, losslessly.
+        text = plan_text(p, as_json, ascii_only=True).encode("ascii", "backslashreplace").decode("ascii")
+    stream.write(text)
     stream.flush()
 
 

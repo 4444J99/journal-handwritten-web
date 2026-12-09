@@ -294,6 +294,69 @@ class Runway(unittest.TestCase):
         self.assertEqual(p["held"], [])
 
 
+class Retire(unittest.TestCase):
+    """A ready page that already has a live package gets retire commands before its build (#768)."""
+
+    def test_old_package_is_retired_before_the_build(self):
+        live = {"p01": [{"from": "2026-11-20/vf-0001", "to": "_superseded/2026-12-08/2026-11-20/vf-0001"}]}
+        doc = {"posted": {"p00": "2026-11-30"}}
+        p = catch_up.plan(order=["p00"] + order_of(4), vf=vf, classify=classifier({"p00": "posted"}), doc=doc,
+                          today=TODAY, threshold=3, per_day=2, days=2, db="EXPORT_DIR", out_root="my posts",
+                          live=live)
+        first, second = p["ready"][0], p["ready"][1]
+        self.assertEqual([shlex.split(c)[0] for c in first["retire"]], ["mkdir", "mv"])
+        self.assertEqual(shlex.split(first["retire"][1])[1:],
+                         ["my posts/2026-11-20/vf-0001", "my posts/_superseded/2026-12-08/2026-11-20/vf-0001"])
+        self.assertEqual(second["retire"], [])
+        text = "\n".join(catch_up.render(p))
+        self.assertLess(text.index("retire  mv"), text.index("build   python3"))
+
+    def test_package_in_the_planned_folder_is_rebuilt_in_place(self):
+        live = {"p01": [{"from": f"{TODAY}/vf-0001", "to": f"_superseded/{TODAY}/{TODAY}/vf-0001"}]}
+        p = catch_up.plan(order=["p00"] + order_of(2), vf=vf, classify=classifier({"p00": "posted"}),
+                          doc={"posted": {"p00": "2026-11-30"}}, today=TODAY, threshold=3, per_day=2, days=1,
+                          db="E", out_root="POSTS", live=live)
+        self.assertEqual(p["ready"][0]["retire"], [])
+
+    def test_live_packages_reads_the_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for day, pid, marked in (("2026-11-20", "p01", False), ("2026-11-21", "p02", True),
+                                     ("2026-11-22", "p03", False)):
+                d = root / day / vf(pid)
+                d.mkdir(parents=True)
+                (d / "manifest.json").write_text(json.dumps({"tool": "facsimile-post/5", "page": pid, "date": day}))
+                if marked:
+                    (d / "POSTED").write_text(day)
+            (root / "_superseded" / TODAY / "2026-11-20" / "vf-0001").mkdir(parents=True)
+            found = catch_up.live_packages(root, TODAY, {"p03": "2026-11-23"})
+            self.assertEqual(found, {"p01": [{"from": "2026-11-20/vf-0001",
+                                              "to": f"_superseded/{TODAY}/2026-11-20/vf-0001-2"}]})
+
+
+class AsciiCommands(unittest.TestCase):
+    def test_non_ascii_arguments_round_trip_in_ascii(self):
+        for arg in ("export \xe9", "it's \\ \"q\" \u4e2d", "plain"):
+            q = catch_up.quote_ascii(arg)
+            self.assertTrue(q.isascii(), q)
+            out = subprocess.run(["bash", "-c", f"printf %s {q}"], capture_output=True, check=True).stdout
+            self.assertEqual(out, arg.encode("utf-8"))
+            out = subprocess.run(["zsh", "-c", f"printf %s {q}"], capture_output=True, check=True).stdout
+            self.assertEqual(out, arg.encode("utf-8"))
+
+    def test_ascii_render_keeps_the_commands_executable(self):
+        p = catch_up.plan(order=["p00", "p01"], vf=vf, classify=classifier({"p00": "posted"}),
+                          doc={"posted": {"p00": "2026-11-30"}}, today=TODAY, threshold=3, per_day=1, days=1,
+                          db="export \xe9", out_root="posts \xfc")
+        text = "\n".join(catch_up.render(p, ascii_only=True))
+        self.assertTrue(text.isascii())
+        line = next(ln for ln in text.splitlines() if ln.strip().startswith("build"))
+        out = subprocess.run(["bash", "-c", "printf '%s\\n' " + line.split("python3 tools/facsimile_post.py page ", 1)[1]
+                              .split("   ")[0]], capture_output=True, text=True, encoding="utf-8").stdout.split("\n")
+        self.assertIn("export \xe9", out)
+        self.assertIn(f"posts \xfc/{TODAY}/vf-0001", out)
+
+
 class Determinism(unittest.TestCase):
     def test_same_inputs_same_output(self):
         a, b = make(n=9), make(n=9)
@@ -477,6 +540,12 @@ class Command(unittest.TestCase):
             text = subprocess.run(cmd[:-1], capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT),
                                   env=dict(os.environ, PYTHONIOENCODING="ascii"))
             self.assertEqual(text.returncode, 0, text.stderr)
+            self.assertTrue(text.stdout.isascii())
+            line = next(ln for ln in text.stdout.splitlines() if ln.strip().startswith("build"))
+            cmdline = line.strip()[len("build"):].strip().split("   ")[0]
+            got = subprocess.run(["bash", "-c", "printf '%s\\n' " + cmdline.split(" page ", 1)[1]],
+                                 capture_output=True, text=True, encoding="utf-8").stdout.split("\n")
+            self.assertIn(str(db), got)
         self.assertEqual(digest(posted), digest(self.posted))
 
     def test_no_output_path_to_overwrite(self):
