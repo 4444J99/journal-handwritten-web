@@ -6,7 +6,8 @@ Date: 2026-12-09 (America/New_York).
 
 - Added the workflow security audit, its reasoned exception file, and regression fixtures for all four rules.
 - Wired the audit into the repository check and documented its contract.
-- Declared least-privilege permissions on the check, flake-ledger, live-check, and public-audit jobs without changing their steps.
+- Declared least-privilege permissions on the check workflow; the flake-ledger, live-check and public-audit workflows keep their existing top-level permissions, which the audit accepts.
+- Review fixes: PyYAML in the check and pages workflows, workflow-level `env` in the secret checks, reusable-workflow `uses` validated, compound and indexed `secrets` expressions detected, `github.head_ref` and the `repository` input rejected for `pull_request_target` checkouts, `.yaml` workflows discovered; each has a test.
 
 ## Author decisions
 

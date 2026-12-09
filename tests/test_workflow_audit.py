@@ -78,6 +78,43 @@ class WorkflowAuditTests(unittest.TestCase):
         pinned = source.replace("@main", "@" + "a" * 40)
         self.assertEqual([], self.audit(pinned))
 
+    def test_compound_and_indexed_secret_expressions_are_detected(self):
+        for expr in ("${{ secrets.TOKEN || '' }}", "${{ secrets['TOKEN'] }}", "${{ format('{0}', secrets.TOKEN) }}"):
+            with self.subTest(expr=expr):
+                env = GOOD.replace(
+                    "- run: python3 tools/check.py",
+                    "- env:\n          TOKEN: " + expr + "\n        run: |\n          curl -H \"Authorization: $TOKEN\" https://example.invalid",
+                )
+                self.assertTrue(any("passes secret" in p for p in self.audit(env)))
+                direct = GOOD.replace("- run: python3 tools/check.py", "- run: echo '" + expr + "'")
+                self.assertTrue(any("secrets expression directly" in p for p in self.audit(direct)))
+        self.assertEqual([], self.audit(GOOD.replace("- run: python3 tools/check.py", "- run: echo ${{ github.sha }}")))
+
+    def test_pr_target_head_ref_and_repository_checkouts_are_rejected(self):
+        base = GOOD.replace("on: push", "on: pull_request_target")
+        for key, value in (("ref", "${{ github.head_ref }}"),
+                           ("repository", "${{ github.event.pull_request.head.repo.full_name }}"),
+                           ("ref", "${{ github.event.pull_request.head.ref }}")):
+            with self.subTest(key=key, value=value):
+                source = base.replace("- uses: actions/checkout@v4",
+                                      f"- uses: actions/checkout@v4\n        with:\n          {key}: {value}")
+                self.assertTrue(any("checks out pull-request code" in p for p in self.audit(source)))
+        plain = base.replace("- uses: actions/checkout@v4", "- uses: actions/checkout@v4\n        with:\n          ref: main")
+        self.assertEqual([], self.audit(plain))
+
+    def test_discovery_includes_yaml_extension(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "a.yml").write_text(GOOD)
+            (root / "b.yaml").write_text(GOOD.replace("permissions:\n  contents: read\n", ""))
+            (root / "c.txt").write_text("x")
+            found = workflow_audit.discover(root)
+            self.assertEqual(["a.yml", "b.yaml"], [p.name for p in found])
+            allow = root / "allow.json"
+            allow.write_text("{}")
+            self.assertTrue(any("b.yaml" in p and "no top-level or per-job permissions" in p
+                                for p in workflow_audit.audit(found, allow)))
+
     def test_ci_workflows_install_pyyaml(self):
         root = Path(__file__).resolve().parent.parent / ".github/workflows"
         for name in ("check.yml", "pages.yml"):

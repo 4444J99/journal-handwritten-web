@@ -1005,7 +1005,7 @@ def run_workflow_audit(root: Path) -> int:
         return 0
     _ensure_tools_path(root)
     import workflow_audit
-    paths = sorted((root / ".github" / "workflows").glob("*.yml"))
+    paths = workflow_audit.discover(root / ".github" / "workflows")
     problems = workflow_audit.audit(paths, root / "tools" / "workflow_audit_allow.json")
     for problem in problems:
         print(f"WORKFLOW-AUDIT {problem}")

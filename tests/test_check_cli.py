@@ -35,6 +35,7 @@ EXPECTED_CHECK_NAMES = (
     "size-budget",
     "third-party",
     "lint",
+    "workflow-audit",
     "variorum-coordinates",
     "translations",
     "discourse",

@@ -19,7 +19,11 @@ ALLOW = ROOT / "tools/workflow_audit_allow.json"
 SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 MAJOR = re.compile(r"v[1-9][0-9]*\Z")
 PERMISSION_VALUES = {"read", "write", "none"}
-SECRET_EXPR = re.compile(r"\$\{\{\s*secrets\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}", re.I)
+# Any `${{ ... }}` expression that reads the secrets context, whatever surrounds the lookup:
+# `secrets.X`, `secrets['X']`, `secrets.X || ''`, `format(..., secrets.X)`.
+SECRET_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bsecrets\s*(?:\.|\[)(?:(?!\}\}).)*\}\}", re.I | re.S)
+PR_HEAD = re.compile(r"pull_request|head\.sha|head\.ref|head_ref|head\.repo", re.I)
+WORKFLOW_GLOBS = ("*.yml", "*.yaml")
 
 
 def load_allow(path: Path) -> tuple[dict[str, str], list[str]]:
@@ -153,8 +157,8 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
         if isinstance(uses, str):
             check_reference(where, uses, allowed, used_allow, problems)
         if pr_target and isinstance(uses, str) and uses.startswith("actions/checkout@"):
-            ref = str((step.get("with") or {}).get("ref", ""))
-            if re.search(r"pull_request|head\.sha|github\.event\.pull_request", ref, re.I):
+            with_ = step.get("with") or {}
+            if any(PR_HEAD.search(str(with_.get(key, ""))) for key in ("ref", "repository")):
                 problems.append(f"{where} checks out pull-request code under pull_request_target")
 
         run = step.get("run")
@@ -178,6 +182,11 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
     return problems, used_allow
 
 
+def discover(directory: Path) -> list[Path]:
+    """Every workflow GitHub runs from `directory`: both .yml and .yaml."""
+    return sorted(p for pattern in WORKFLOW_GLOBS for p in directory.glob(pattern))
+
+
 def audit(paths: list[Path], allow_path: Path = ALLOW) -> list[str]:
     allowed, problems = load_allow(allow_path)
     used: set[str] = set()
@@ -195,7 +204,7 @@ def main(argv=None) -> int:
     parser.add_argument("workflows", nargs="*", type=Path)
     parser.add_argument("--allow", type=Path, default=ALLOW)
     args = parser.parse_args(argv)
-    paths = args.workflows or sorted(WORKFLOWS.glob("*.yml"))
+    paths = args.workflows or discover(WORKFLOWS)
     problems = audit(paths, args.allow)
     for problem in problems:
         print(f"WORKFLOW-AUDIT {problem}")

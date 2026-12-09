@@ -5,14 +5,15 @@ on:
     - cron: "17 10 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+  issues: write
+
 env:
   PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://versforms.pages.dev' }}
 
 jobs:
   live-check:
-    permissions:
-      contents: read
-      issues: write
     runs-on: ubuntu-24.04
     concurrency:
       group: live-check
