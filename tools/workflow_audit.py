@@ -49,6 +49,7 @@ GITHUB_TOKEN_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bgithub\s*(?:\.\s*token|\
 # `test -n "$T"`. Command substitutions inside a test still execute and are never exempted.
 CMD_SUBST = ("$(", "`", "<(", ">(")
 PRESENCE_TEST = re.compile(r"^(?:\[\s.*\s\]|\[\[\s.*\s\]\]|test\s[^|]+)\Z")
+COMPOUND_START = re.compile(r"\s*(?:if|elif|else|case|while|until|for|select|then|do|\{|\(|function\b|[A-Za-z_]\w*\s*\(\))")
 SHELL_LEAD_KW = re.compile(r"^(?:(?:then|do|else|if|elif|while|until|!)\s+)+")
 DECL_PREFIX = re.compile(r"^(?:export|local|readonly|declare|typeset)\b(?:\s+-[A-Za-z-]+|\s+--)*(?:\s+|\Z)")
 ASSIGN_LHS = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
@@ -64,6 +65,12 @@ def _advance_shell_state(text: str, i: int, in_single: bool, stack: list[str]) -
         return i + 1, ch != "'"
     if ch == "\\" and i + 1 < len(text):
         return i + 2, False
+    if text.startswith("$'", i) and (not stack or stack[-1] in ("cmd", "bt", "bracket")):
+        # ANSI-C quoting: backslash escapes (including \') stay inside the string.
+        j = i + 2
+        while j < len(text) and text[j] != "'":
+            j += 2 if text[j] == "\\" else 1
+        return min(j + 1, len(text)), False
     if ch == "'" and (not stack or stack[-1] in ("cmd", "bt", "bracket")):
         return i + 1, True
     if ch == '"':
@@ -115,6 +122,12 @@ def split_shell_segments(line: str) -> list[str]:
                 buf.clear()
                 i += 2
                 continue
+            if line[i] == "&" and (i == 0 or line[i - 1] not in "<>&|") and line[i + 1:i + 2] not in (">", "&"):
+                # A lone `&` backgrounds the command before it; `>&`, `<&`, `&>` and `|&` are redirections.
+                segments.append("".join(buf))
+                buf.clear()
+                i += 1
+                continue
             if line[i] == ";":
                 segments.append("".join(buf))
                 buf.clear()
@@ -162,16 +175,44 @@ def split_assignments(segment: str) -> tuple[list[tuple[str, str]], str]:
     return assignments, seg[pos:].strip()
 
 
+def mask_literals(text: str) -> str:
+    """Blank out single-quoted and ANSI-C quoted text, where `$NAME` is not expanded."""
+    out: list[str] = []
+    in_double = False
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n:
+            out.append(text[i:i + 2])
+            i += 2
+        elif ch == '"':
+            in_double = not in_double
+            out.append(ch)
+            i += 1
+        elif not in_double and (ch == "'" or text.startswith("$'", i)):
+            ansi = ch == "$"
+            j = i + (2 if ansi else 1)
+            while j < n and text[j] != "'":
+                j += 2 if (ansi and text[j] == "\\") else 1
+            end = min(j + 1, n)
+            out.append(" " * (end - i))
+            i = end
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 def find_secret_refs(text: str, secret_vars: set[str]) -> list[str]:
     """Return sorted secret-backed variable names expanded in `text`."""
     refs: list[str] = []
+    shell_text = mask_literals(text)
     for name in sorted(secret_vars):
         esc = re.escape(name)
-        pattern = (
-            rf"\$(?:\{{{esc}(?:\}}|:(?!\+)|[#%/^,\-=?@])|{esc}\b)"
-            rf"|\$\{{\{{\s*env(?:\.\s*{esc}\b|\[\s*['\"]{esc}['\"]\s*\])\s*\}}\}}"
-        )
-        if re.search(pattern, text):
+        shell = rf"\$(?:\{{{esc}(?:\}}|:(?!\+)|[#%/^,\-=?@])|{esc}\b)"
+        # GitHub expressions are evaluated before the shell, so quoting does not hide them.
+        expr = rf"\$\{{\{{\s*env(?:\.\s*{esc}\b|\[\s*['\"]{esc}['\"]\s*\])\s*\}}\}}"
+        if re.search(shell, shell_text) or re.search(expr, text):
             refs.append(name)
     return refs
 
@@ -336,9 +377,14 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             env.update(step["env"])
         secret_vars = {name for name, value in env.items()
                        if SECRET_EXPR.search(str(value)) or GITHUB_TOKEN_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
+        conditional = False  # once a compound command has started, later assignments may not run
         for line_no, line in enumerate(run.splitlines(), 1):
-            for segment in split_shell_segments(line):
-                seg = SHELL_LEAD_KW.sub("", segment).strip()
+            if COMPOUND_START.match(line):
+                conditional = True
+            for seg_no, segment in enumerate(split_shell_segments(line)):
+                stripped = segment.strip()
+                seg = SHELL_LEAD_KW.sub("", stripped).strip()
+                definite = seg_no == 0 and seg == stripped and not conditional
                 if not seg:
                     continue
                 if PRESENCE_TEST.match(seg) and not any(tok in seg for tok in CMD_SUBST):
@@ -350,6 +396,9 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
                         problems.append(f"{where}, run line {line_no} passes secret environment variable {rhs_secrets[0]} on a command line")
                     if not rest and rhs_secrets:
                         secret_vars.add(lhs)
+                    elif (not rest and definite and not rhs_secrets and f"{lhs}+=" not in seg
+                          and not SECRET_EXPR.search(rhs) and not GITHUB_TOKEN_EXPR.search(rhs)):
+                        secret_vars.discard(lhs)
                 if not rest:
                     continue
                 if PRESENCE_TEST.match(rest) and not any(tok in rest for tok in CMD_SUBST):

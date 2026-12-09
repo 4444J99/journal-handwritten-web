@@ -258,5 +258,31 @@ class WorkflowAuditTests(unittest.TestCase):
             self.assertIn("PyYAML", (root / name).read_text(), name)
 
 
+    def run_step(self, script):
+        body = "\n".join("          " + l for l in script.splitlines())
+        return self.audit(GOOD.replace("      - run: python3 tools/check.py",
+            "      - env:\n          TOKEN: ${{ secrets.T }}\n        run: |\n" + body))
+
+    def test_background_separator_splits_presence_test(self):
+        self.assertTrue(self.run_step('test -n "$TOKEN" & curl --oauth2-bearer "$TOKEN" https://example.invalid'))
+        self.assertEqual([], self.run_step('curl https://example.invalid 2>&1 | tee out; [ -n "$TOKEN" ] &'))
+
+    def test_ansi_c_quotes_with_escaped_quote_do_not_hide_commands(self):
+        self.assertTrue(self.run_step("printf '%s\\n' $'it\\'s # text'; curl --oauth2-bearer \"$TOKEN\" https://example.invalid"))
+
+    def test_single_quoted_literal_is_not_secret_provenance(self):
+        self.assertEqual([], self.run_step("COPY='$TOKEN'\necho \"$COPY\""))
+        self.assertTrue(self.run_step('COPY="$TOKEN"\necho "$COPY"'))
+
+    def test_indented_presence_test_with_keyword(self):
+        self.assertEqual([], self.run_step('  if [ -z "$TOKEN" ]; then exit 1; fi'))
+
+    def test_definite_overwrite_clears_provenance(self):
+        self.assertEqual([], self.run_step('COPY="$TOKEN"\nCOPY=public\necho "$COPY"'))
+        self.assertTrue(self.run_step('COPY="$TOKEN"\nCOPY+=public\necho "$COPY"'))
+        self.assertTrue(self.run_step('COPY="$TOKEN"\n[ -z "$X" ] && COPY=public\necho "$COPY"'))
+        self.assertTrue(self.run_step('COPY="$TOKEN"\nif [ -z "$X" ]; then\n  COPY=public\nfi\necho "$COPY"'))
+
+
 if __name__ == "__main__":
     unittest.main()
