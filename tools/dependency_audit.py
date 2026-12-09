@@ -25,7 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OSV_URL = "https://api.osv.dev/v1/querybatch"
-REQ_LINE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(==|>=|<=|~=|!=|>|<)?\s*([A-Za-z0-9.*+!-]+)?")
+REQ_NAME = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$")
+REQ_CLAUSE = re.compile(r"(==|>=|<=|~=|!=|>|<)\s*([A-Za-z0-9.*+!-]+)")
 
 
 def norm(name):
@@ -43,31 +44,34 @@ def vtuple(text):
 
 
 def parse_requirements(text):
-    """-> {normalised name: (op, version)}; comments, blanks and option lines skipped."""
+    """-> {normalised name: [(op, version), ...]}; every clause of a compound specifier is kept."""
     out = {}
     for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip()
+        line = raw.split("#", 1)[0].split(";", 1)[0].strip()
         if not line or line.startswith("-"):
             continue
-        m = REQ_LINE.match(line)
-        if m and m.group(2) and m.group(3):
-            out[norm(m.group(1))] = (m.group(2), m.group(3))
-        elif m:
-            out[norm(m.group(1))] = (None, None)
+        m = REQ_NAME.match(line)
+        if m:
+            out[norm(m.group(1))] = REQ_CLAUSE.findall(m.group(2))
     return out
 
 
 def allows(op, spec, version):
     a, b = vtuple(version), vtuple(spec)
-    if op in (None, "!="):
-        return op is None or a != b
-    return {"==": a == b, ">=": a >= b, "<=": a <= b, ">": a > b, "<": a < b,
-            "~=": a >= b and a[:max(len(b) - 1, 1)] == b[:max(len(b) - 1, 1)]}[op]
+    n = max(len(b) - 1, 1)
+    return {"==": a == b, "!=": a != b, ">=": a >= b, "<=": a <= b, ">": a > b, "<": a < b,
+            "~=": a >= b and a[:n] == b[:n]}[op]
 
 
-def lowest(op, version):
-    """The version a resolver may pick first, or None when the line names none."""
-    return version if op in ("==", ">=", "~=") and version else None
+def lowest(clauses):
+    """-> (version, op) a resolver may pick first, or (None, None) when no clause names one."""
+    for op, ver in clauses:
+        if op == "==":
+            return ver, "=="
+    for op, ver in clauses:
+        if op in (">=", "~="):
+            return ver, op
+    return None, None
 
 
 def read(path):
@@ -86,8 +90,8 @@ def collect(root):
         if text is None:
             notes.append(f"{rel}: not found")
             continue
-        for name, (op, ver) in sorted(parse_requirements(text).items()):
-            v = lowest(op, ver)
+        for name, clauses in sorted(parse_requirements(text).items()):
+            v, op = lowest(clauses)
             if v:
                 pkgs.append(("PyPI", name, v, "pinned" if op == "==" else "lowest allowed", rel))
     for lock in sorted(root.glob("**/package-lock.json")):
@@ -137,11 +141,12 @@ def drift(root):
             out.append(f"workflows disagree on the {kind} version: {detail}")
     a = parse_requirements(read(Path(root) / "requirements.txt") or "")
     b = parse_requirements(read(Path(root) / "studio-cf/requirements-build.txt") or "")
-    for name, (op, ver) in sorted(b.items()):
+    for name, clauses in sorted(b.items()):
+        ver, op = lowest(clauses)
         if name in a and op == "==":
-            rop, rver = a[name]
-            if rop and not allows(rop, rver, ver):
-                out.append(f"{name}: studio-cf/requirements-build.txt pins {ver}, requirements.txt requires {rop}{rver}")
+            bad = [f"{rop}{rver}" for rop, rver in a[name] if not allows(rop, rver, ver)]
+            if bad:
+                out.append(f"{name}: studio-cf/requirements-build.txt pins {ver}, requirements.txt requires {','.join(bad)}")
     return out
 
 
@@ -176,6 +181,8 @@ def audit(root, fixture=None):
             if adv:
                 findings.append(f"{eco} {name} {ver} ({how}, {src}) has advisory: {', '.join(sorted(adv))}")
     findings += drift(root)
+    if notes and not reason:
+        reason = "a dependency input could not be read: " + "; ".join(notes)
     if reason:
         status = 3
     else:

@@ -71,6 +71,24 @@ class AuditTests(unittest.TestCase):
             rep = da.audit(root, osv(root, {}))
             self.assertTrue(any("pillow: studio-cf/requirements-build.txt pins 13.0.0" in f for f in rep["findings"]))
 
+    def test_compound_specifier_keeps_upper_bound(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow>=11,<13\n", build="Pillow==13.0.0\n")
+            self.assertTrue(any("requires <13" in f for f in da.drift(root)))
+        with tempfile.TemporaryDirectory() as td:
+            ok = tree(td, req="Pillow>=11,<14\n", build="Pillow==13.0.0\n")
+            self.assertEqual([], da.drift(ok))
+
+    def test_unreadable_input_is_cannot_assess(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package-lock.json").write_text("{not json")
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual(3, rep["exit"])
+            self.assertIn("package-lock.json", rep["cannot_assess"])
+            (root / "studio-cf/requirements-build.txt").unlink()
+            self.assertEqual(3, da.audit(root, osv(root, {}))["exit"])
+
     def test_lockfile_versions_are_checked(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)
