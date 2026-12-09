@@ -233,6 +233,14 @@ class AuditTests(unittest.TestCase):
             pkgs, _ = da.collect(root)
             self.assertEqual([("npm", "lodash", "4.17.20")], [p[:3] for p in pkgs if p[0] == "npm"])
 
+    def test_dev_dependency_wins_over_optional(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td)
+            (root / "studio-cf/package.json").write_text(json.dumps({
+                "devDependencies": {"lodash": "4.17.20"}, "optionalDependencies": {"lodash": "4.17.21"}}))
+            pkgs, _ = da.collect(root)
+            self.assertEqual([("npm", "lodash", "4.17.20")], [p[:3] for p in pkgs if p[0] == "npm"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)

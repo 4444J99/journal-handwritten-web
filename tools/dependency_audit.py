@@ -185,7 +185,7 @@ def collect(root):
         optional_peers = {n for n, m in (doc.get("peerDependenciesMeta") or {}).items()
                           if isinstance(m, dict) and m.get("optional")}
         merged.update({n: v for n, v in (doc.get("peerDependencies") or {}).items() if n not in optional_peers})
-        for sect in ("dependencies", "devDependencies", "optionalDependencies"):  # later sections override, as npm does
+        for sect in ("dependencies", "optionalDependencies", "devDependencies"):  # later sections override, as npm does
             merged.update(doc.get(sect) or {})
         if merged is not None:
             for name, spec in sorted(merged.items()):
