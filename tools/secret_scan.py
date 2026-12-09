@@ -33,6 +33,7 @@ Exit status: 0 clean; 1 findings; 2 could not run.
 import argparse
 import fnmatch
 import json
+import os
 import re
 import subprocess
 import sys
@@ -70,7 +71,7 @@ LINE_RULES = (
     _rule("private-key", _PEM + r" (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----"),
     _rule("env-assignment",
           r"""^\s*(?:export\s+)?(?:[A-Za-z][A-Za-z0-9_]*)?(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)\s*=\s*"""
-          r"""(?P<value>"[^"\s]{8,}"|'[^'\s]{8,}'|[^\s"'`$(){}\[\]<>#,;]{8,})\s*$"""),
+          r"""(?P<value>"[^"\s]{8,}"|'[^'\s]{8,}'|[^\s"'`$(){}\[\]<>#,;]{8,})(?:\s+#.*)?\s*$"""),
     _rule("cloudflare-id",
           r"(?i)\b(?:account_id|database_id|zone_id|cloudflare_account_id)[\"']?\s*[=:]\s*[\"']?"
           r"(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b"),
@@ -156,6 +157,12 @@ def scan_tree(root):
         if ENV_FILE.search(rel) and not ENV_TEMPLATE.search(rel):
             hits.append(("env-file", rel, 0, rel))
         path = root / rel
+        if path.is_symlink():  # git publishes the target string itself: scan it, never follow it
+            try:
+                hits += scan_text(rel, os.readlink(path))
+            except OSError:
+                pass
+            continue
         if not path.is_file():
             continue
         text = read_text(path)
@@ -200,11 +207,14 @@ def changed_lines(root, ref):
     committed or in the working tree."""
     base = _git(root, "merge-base", "HEAD", ref).decode().strip()
     diff = _git(root, "-c", "core.quotepath=false", "diff", "--no-renames", "-U0", base).decode("utf-8", "replace")
-    out, rel, n = {}, None, 0
+    out, rel, n, in_hunk = {}, None, 0, False
     for line in diff.splitlines():
-        if line.startswith("+++ "):
+        if line.startswith("diff --git "):
+            rel, in_hunk = None, False
+        elif line.startswith("+++ ") and not in_hunk:  # inside a hunk a `+++ ` line is added content
             rel = _diff_path(line[4:])
         elif line.startswith("@@"):
+            in_hunk = True
             m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", line)
             n = int(m.group(1)) if m else 0
         elif line.startswith("+") and rel:

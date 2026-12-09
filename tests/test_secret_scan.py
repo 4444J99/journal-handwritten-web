@@ -164,6 +164,28 @@ class Output(Repo):
         self.assertIn("could not run", err.getvalue())
 
 
+class RoundTwo(Repo):
+    def test_a_trailing_comment_does_not_hide_a_literal_secret(self):
+        self.assertTrue(ss.scan_line('TOKEN="A1b2C3d4E5f6G7h8" # production'))
+        self.assertTrue(ss.scan_line("export DB_PASSWORD=n0t-A-real-pass  # prod"))
+
+    def test_an_added_line_starting_plus_plus_does_not_hide_the_rest_of_the_diff(self):
+        self.put("docs/a.txt", "x\n")
+        self.commit()
+        git(self.root, "branch", "base")
+        self.put("docs/a.txt", "x\n++ note\n" + SAMPLES["github-token"] + "\n")
+        rc, out, _ = self.run_scan("--diff", "base")
+        self.assertEqual(rc, 1)
+        self.assertIn("github-token  docs/a.txt:3", out)
+
+    def test_a_tracked_symlink_target_is_scanned(self):
+        (self.root / "capture").symlink_to(ss._ARCHIVE + "/Media/intake/private-export")
+        git(self.root, "add", "-f", "capture")
+        rc, out, _ = self.run_scan()
+        self.assertEqual(rc, 1)
+        self.assertIn("private-path  capture:1", out)
+
+
 class AllowList(Repo):
     def entry(self, **kw):
         base = {"file": "docs/a.txt", "rule": "private-path", "match": "/Media/intake", "reason": "describes the custody area"}
