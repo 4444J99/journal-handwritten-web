@@ -74,6 +74,7 @@ import sys
 import time
 from pathlib import Path
 
+import gate_timing
 import skip_budget
 
 SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "speed-budget", "reader-a11y", "webkit", "studio-cf-py", "studio-cf-node", "release-gate", "fresh-build", "image-metadata", "origin-audit", "feed-validate"]
@@ -360,6 +361,19 @@ def changelog_status(root, python, env, timeout=120):
     return False, f"warning (not a failure): changelog --check exit {code}: {last}"
 
 
+def suite_timing_problems(root, results, budget_data=None):
+    """Suites over their tools/gate-time-budget.json budget, or with none (issue #760). `results` as in the receipt.
+    Without a budget file in the checkout (a synthetic tree) nothing is compared."""
+    if budget_data is None:
+        if not gate_timing.budget_path(root).exists():
+            return []
+        try:
+            budget_data = gate_timing.load(root)
+        except ValueError as e:
+            return [str(e)]
+    return gate_timing.assess("suites", [(r["suite"], r["seconds"]) for r in results], budget_data)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent), help="checkout or worktree to test")
@@ -487,7 +501,8 @@ def main():
     changelog_failed, changelog_note = changelog_status(root, python, env)
     if changelog_note:
         notes.append(changelog_note)
-    passed = all(r["ok"] for r in results) and not changelog_failed
+    timing_problems = suite_timing_problems(root, results)
+    passed = all(r["ok"] for r in results) and not changelog_failed and not timing_problems
 
     print(f"local-ci  {branch}@{sha[:8]}  root={root}  tree={'dirty' if dirty else 'clean'}")
     for r in results:
@@ -505,11 +520,13 @@ def main():
             listed = sum(r["skip_reasons"].values())
             if listed < r["skipped"]:
                 print(f"    {r['skipped'] - listed:>4} x (reason not printed by the runner)")
+    for line in timing_problems:
+        print("  GATE-TIMING " + line)
     for note in notes:
         print("  note: " + note)
     print("RESULT:", ("PASS" if passed else "FAIL") + (f" ({total_skipped} skipped)" if total_skipped else ""))
 
-    receipt = {"sha": sha, "branch": branch, "tree": "dirty" if dirty else "clean", "passed": passed, "notes": notes, "suites": results}
+    receipt = {"sha": sha, "branch": branch, "tree": "dirty" if dirty else "clean", "passed": passed, "notes": notes, "timing_problems": timing_problems, "suites": results}
     if a.json_out:
         Path(a.json_out).write_text(json.dumps(receipt, indent=2) + "\n")
 

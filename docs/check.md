@@ -63,6 +63,18 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 
 Exceptions go in `tools/lint_allow.txt`, one per line, `path | rule | subject | reason` (`subject` is the name, or `*`); the reason is required, and an entry that no longer matches anything is reported as `stale-allow`.
 
+## Gate timing budgets (`tools/gate_timing.py`, JHW #760)
+
+Every `tools/check.py` step and every `tools/ci_local.py` suite is timed and compared with `tools/gate-time-budget.json`. The file has three sections: `checks` (one entry per check.py step), `suites` (one per ci_local suite; a sharded `py-tests` run is one suite per shard) and `py_shards` (the heaviest of the six py-tests shards, from the measured weights in `tools/py-test-weights.json`, so the 900 s runner limit of #585 and #626 is watched). Each step entry has `budget_s`, a deliberately generous ceiling, and `measured_s`, the last measured time (null when never measured).
+
+- A step over its budget fails and names the step, the seconds it took and its budget. A step at exactly its budget passes.
+- A step with no entry fails, naming the step. A full `check.py` run also fails on an entry for a step that no longer exists.
+- `python3 tools/check.py --timings` prints the existing table and then the ten steps that use the largest share of their budget.
+- `python3 tools/check.py --write-timings` (author-run, after a normal run) refreshes `measured_s` for steps that already have an entry. It never changes a `budget_s` and never adds an entry.
+- `python3 tools/gate_timing.py --check` validates the file; `--weights` checks the heaviest shard against `py_shards.budget_s`.
+
+To raise a budget, edit `budget_s` by hand and give the reason in the pull request that does it (what grew, and why a faster step is not the fix); add a new step's entry the same way. Budgets sit at roughly ten times the measured time so a slow runner does not turn the gate red; lower one deliberately when a step has become much faster. `tests/test_gate_timing.py` covers under, at and over budget with a fake clock, a step missing from the file, and the committed file itself.
+
 ## Skipped-test budget (`tools/skip_budget.py`, JHW #647)
 
 `python3 tools/skip_budget.py` runs verbose Python unittest discovery, lists every skipped test and
