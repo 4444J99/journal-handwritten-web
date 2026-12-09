@@ -1,0 +1,214 @@
+{
+ "checks": {
+  "lint": {
+   "budget_s": 63,
+   "measured_s": 5.3
+  },
+  "silent-launches": {
+   "budget_s": 60,
+   "measured_s": 4.0
+  },
+  "secret-scan": {
+   "budget_s": 60,
+   "measured_s": 3.2
+  },
+  "docs-paths": {
+   "budget_s": 60,
+   "measured_s": 3.1
+  },
+  "variorum-coordinates": {
+   "budget_s": 30,
+   "measured_s": 2.7
+  },
+  "asset-graph": {
+   "budget_s": 30,
+   "measured_s": 2.0
+  },
+  "docs-links": {
+   "budget_s": 30,
+   "measured_s": 0.9
+  },
+  "tools-index": {
+   "budget_s": 30,
+   "measured_s": 0.5
+  },
+  "test-inventory": {
+   "budget_s": 30,
+   "measured_s": 0.1
+  },
+  "checksums": {
+   "budget_s": 30,
+   "measured_s": 0.1
+  },
+  "notebook-map": {
+   "budget_s": 30,
+   "measured_s": 0.1
+  },
+  "prosody": {
+   "budget_s": 30,
+   "measured_s": 0.1
+  },
+  "pronunciation": {
+   "budget_s": 30,
+   "measured_s": 0.1
+  },
+  "translations": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "uncertain-readings": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "size-tier": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "size-budget": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "crop-tier": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "intake": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "html": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "image-tiers": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "date-ranges": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "reader-judgements": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "corrections": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "discourse": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "posting-log": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "references": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "committee": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "witnesses": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "origin-audit-allow": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "third-party": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "launch-status": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "cadence": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "plan-sync": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  },
+  "profile": {
+   "budget_s": 30,
+   "measured_s": 0.0
+  }
+ },
+ "suites": {
+  "check": {
+   "budget_s": 300,
+   "measured_s": null
+  },
+  "public-guard": {
+   "budget_s": 300,
+   "measured_s": null
+  },
+  "site-addresses": {
+   "budget_s": 300,
+   "measured_s": null
+  },
+  "py-tests": {
+   "budget_s": 850,
+   "measured_s": null
+  },
+  "node-tests": {
+   "budget_s": 850,
+   "measured_s": null
+  },
+  "phone-viewports": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "speed-budget": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "reader-a11y": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "webkit": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "studio-cf-py": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "studio-cf-node": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "release-gate": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "fresh-build": {
+   "budget_s": 600,
+   "measured_s": null
+  },
+  "image-metadata": {
+   "budget_s": 300,
+   "measured_s": null
+  },
+  "origin-audit": {
+   "budget_s": 300,
+   "measured_s": null
+  },
+  "feed-validate": {
+   "budget_s": 300,
+   "measured_s": null
+  }
+ },
+ "py_shards": {
+  "budget_s": 600,
+  "measured_s": 223.0
+ }
+}

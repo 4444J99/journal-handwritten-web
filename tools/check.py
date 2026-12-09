@@ -1233,6 +1233,45 @@ def changed_files_against_merge_base(root: Path, base_ref: str | None = None) ->
         return None, f"git unavailable ({e})"
 
 
+def timed(fn, *args, clock=time.monotonic):
+    """Call fn(*args); return (its result, seconds elapsed by `clock`). A test passes a fake clock (issue #760)."""
+    t0 = clock()
+    result = fn(*args)
+    return result, clock() - t0
+
+
+def run_gate_timing(root: Path, timings, full_run: bool, show: bool = False, write: bool = False) -> int:
+    """Compare the elapsed seconds of each step that ran (timings: [(seconds, name)]) with tools/gate-time-budget.json
+    (issue #760). Prints the table with --timings, and with --write-timings refreshes measured_s. Returns the problem count."""
+    if not (root / "tools" / "gate_timing.py").exists():
+        return 0  # a synthetic tree (a test fixture) without the budget module; the repository itself always has it
+    _ensure_tools_path(root)
+    import gate_timing
+    steps = [(name, secs) for secs, name in timings]
+    try:
+        data = gate_timing.load(root)
+    except ValueError as e:
+        print(f"gate timing: {e}")
+        return 1
+    found = gate_timing.validate(data) + gate_timing.assess("checks", steps, data)
+    if full_run:
+        found += gate_timing.stale("checks", [c.name for c in CHECKS], data)
+    if show:
+        print("timings (slowest first):")
+        for secs, name in sorted(timings, key=lambda item: (-item[0], item[1])):
+            print(f"  {secs:7.3f}s  {name}")
+        print(f"total: {sum(s for _, s in steps):.3f}s ({len(steps)} check(s))")
+        print("budget use (largest share first):")
+        for line in gate_timing.table("checks", steps, data)[:10]:
+            print(line)
+    if write:
+        print(f"gate timing: refreshed measured_s for {gate_timing.write_measured(root, 'checks', steps)} step(s)")
+    for p in found:
+        print(f"GATE-TIMING {p}")
+    print(f"gate timing: {len(found)} problem(s)")
+    return len(found)
+
+
 def _parse_only_names(values: list[str]) -> list[str]:
     names = []
     for raw in values:
@@ -1255,6 +1294,8 @@ def main(argv=None) -> int:
     ap.add_argument("--only", action="append", default=[], metavar="NAME[,NAME]",
                     help="run only the named check(s) (comma-separated or repeatable)")
     ap.add_argument("--timings", action="store_true", help="print elapsed seconds per check, slowest first")
+    ap.add_argument("--write-timings", action="store_true",
+                    help="author-run: after the run, refresh measured_s in tools/gate-time-budget.json (budgets are never rewritten)")
     ap.add_argument("--changed", action="store_true",
                     help="run only checks whose declared inputs changed since the git merge base")
     ap.add_argument("--base", default=None, metavar="REF",
@@ -1264,11 +1305,11 @@ def main(argv=None) -> int:
     except SystemExit as e:
         return 0 if e.code == 0 else 2
 
-    if args.write and (args.list or args.only or args.changed or args.timings or args.base is not None):
-        print("--write cannot be combined with --list, --only, --changed, --timings or --base", file=sys.stderr)
+    if args.write and (args.list or args.only or args.changed or args.timings or args.write_timings or args.base is not None):
+        print("--write cannot be combined with --list, --only, --changed, --timings, --write-timings or --base", file=sys.stderr)
         return 2
-    if args.list and (args.only or args.changed or args.timings or args.base is not None):
-        print("--list cannot be combined with --only, --changed, --timings or --base", file=sys.stderr)
+    if args.list and (args.only or args.changed or args.timings or args.write_timings or args.base is not None):
+        print("--list cannot be combined with --only, --changed, --timings, --write-timings or --base", file=sys.stderr)
         return 2
     if args.base is not None and not args.changed:
         print("--base requires --changed", file=sys.stderr)
@@ -1320,15 +1361,12 @@ def main(argv=None) -> int:
     problems = 0
     timings = []
     for spec in selected:
-        t0 = time.monotonic()
-        problems += spec.run(ROOT)
-        timings.append((time.monotonic() - t0, spec.name))
+        found, secs = timed(spec.run, ROOT)
+        problems += found
+        timings.append((secs, spec.name))
 
-    if args.timings:
-        print("timings (slowest first):")
-        for secs, name in sorted(timings, key=lambda item: (-item[0], item[1])):
-            print(f"  {secs:7.3f}s  {name}")
-        print(f"total: {sum(s for s, _ in timings):.3f}s ({len(timings)} check(s))")
+    problems += run_gate_timing(ROOT, timings, full_run=only_names is None and not args.changed,
+                                show=args.timings, write=args.write_timings)
 
     print("OK" if problems == 0 else f"{problems} problem(s)")
     return 1 if problems else 0
