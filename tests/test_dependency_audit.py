@@ -146,6 +146,14 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(3, rep["exit"])
             self.assertIn("lockfile layout not supported", rep["cannot_assess"])
 
+    def test_partially_parsed_requirement_is_cannot_assess(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow==13.0_rc1\n", build="")
+            rep = da.audit(root, osv(root, {}))
+            self.assertEqual(3, rep["exit"])
+            self.assertIn("no checkable version", rep["cannot_assess"])
+        self.assertEqual({"pillow": [(">=", "11"), ("<", "13")]}, da.parse_requirements("Pillow>=11, <13  # c\n"))
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)

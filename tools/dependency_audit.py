@@ -60,7 +60,10 @@ def parse_requirements(text):
             continue
         m = REQ_NAME.match(line)
         if m:
-            out[norm(m.group(1))] = REQ_CLAUSE.findall(m.group(2))
+            clauses = REQ_CLAUSE.findall(m.group(2))
+            if re.sub(r"[\s,]", "", REQ_CLAUSE.sub("", m.group(2))):
+                clauses.append(("?", m.group(2).strip()))  # text not fully parsed: never audited as if it were
+            out[norm(m.group(1))] = clauses
     return out
 
 
@@ -79,6 +82,8 @@ def allows(op, spec, version):
 def lowest(clauses):
     """-> (version, op): the lowest version that satisfies every clause among those the lower bounds name.
     (None, None) when no clause names one; (None, "unsatisfiable") when no named version satisfies all clauses."""
+    if any(op == "?" for op, _v in clauses):
+        return None, "unsupported"
     pins = [v for op, v in clauses if op == "==" and not v.endswith(".*")]
     lows = [v for op, v in clauses if op in (">=", "~=")]
     if pins:
