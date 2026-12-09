@@ -109,6 +109,11 @@ def _advance_shell_state(text: str, i: int, in_single: bool, stack: list[str]) -
     return i + 1, False
 
 
+# A line ending in one of these makes the next line part of a block or an and/or list, so an
+# assignment there may never run.
+CONTINUES = re.compile(r"(?:\{|\(|&&|\|\||\|)\s*(?:#.*)?$")
+
+
 def _ends_open(line: str) -> bool:
     """True when `line` ends inside a quote or substitution, so later lines may be string text."""
     in_single, stack, i = False, [], 0
@@ -397,7 +402,7 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
         expr_vars = frozenset(secret_vars)  # `${{ env.NAME }}` is expanded before the shell can overwrite it
         conditional = False  # once a compound command has started, later assignments may not run
         for line_no, line in enumerate(run.splitlines(), 1):
-            if COMPOUND_START.match(line) or "<<" in line or line.rstrip().endswith("\\") or _ends_open(line):
+            if COMPOUND_START.match(line) or "<<" in line or line.rstrip().endswith("\\") or _ends_open(line) or CONTINUES.search(line):
                 conditional = True
             for seg_no, (segment, sep_after) in enumerate(split_shell_segments_ex(line)):
                 stripped = segment.strip()

@@ -283,6 +283,13 @@ class WorkflowAuditTests(unittest.TestCase):
         self.assertTrue(self.run_step('COPY="$TOKEN"\n[ -z "$X" ] && COPY=public\necho "$COPY"'))
         self.assertTrue(self.run_step('COPY="$TOKEN"\nif [ -z "$X" ]; then\n  COPY=public\nfi\necho "$COPY"'))
 
+    def test_assignment_after_line_ending_in_operator_or_brace_is_conditional(self):
+        self.assertTrue(self.run_step('[ -n "$TOKEN" ] || {\n  TOKEN="$OTHER"\n}\ncurl -H "Authorization: $TOKEN" https://example.invalid'))
+        self.assertTrue(self.run_step('[ "$CI" = true ] &&\n  TOKEN="$OTHER"\ncurl -d "$TOKEN" https://example.invalid'))
+        self.assertTrue(self.run_step('false ||\n  TOKEN=x\ncurl -d "$TOKEN" https://example.invalid'))
+        self.assertTrue(self.run_step('true |\n  TOKEN=x\ncurl -d "$TOKEN" https://example.invalid'))
+        self.assertEqual([], self.run_step('TOKEN=x\ncurl -d "$TOKEN" https://example.invalid'))
+
 
     def test_expression_provenance_survives_shell_overwrite_and_background(self):
         self.assertTrue(self.run_step('TOKEN=public\necho "${{ env.TOKEN }}"'))
