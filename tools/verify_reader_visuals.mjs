@@ -166,7 +166,17 @@ async function run() {
       assert.ok(multi, 'the fixture must contain a multi-version piece');
       assert.ok(multi.n >= 2, 'fixture piece must carry at least two versions');
       await page.evaluate(pid => __jc.focusOn(__jc.pieceItem(pid, 's')), multi.id);
-      await page.waitForFunction(() => { const s = window.__jc.stack(); return s && s.n >= 2; });
+      // focusOn exposes the stack before drawBook has necessarily committed the version strip. On a
+      // loaded CI runner, reading the buttons as soon as stack() became non-null raced that render and
+      // intermittently observed no labels. Wait for the UI state this check actually needs instead.
+      await page.waitForFunction(() => {
+        const stack = window.__jc.stack();
+        if (!stack || stack.n < 2) return false;
+        const buttons = [...document.querySelectorAll('#vdots button.chip')];
+        return buttons.length === stack.n
+          && buttons.every(button => button.querySelector('.vn')?.textContent.trim())
+          && buttons.filter(button => button.getAttribute('aria-current') === 'true').length === 1;
+      });
       assert.ok(await page.evaluate(() => __jc.stack().front), 'the stack exposes its front version');
       const labels = await page.locator('#vdots button.chip .vn').evaluateAll(els => els.map(e => e.textContent.trim()));
       assert.ok(labels.length >= 2, 'version-strip labels render for every version, got ' + labels.length);
@@ -178,14 +188,22 @@ async function run() {
       const cur0 = await currentOf();
       assert.ok(cur0 !== null, 'the version strip marks its current version');
       await page.keyboard.press('[');
-      await page.waitForFunction(pt => { const s = window.__jc.stack(); return s && s.pt !== pt; }, pt0);
+      await page.waitForFunction(pt => {
+        const s = window.__jc.stack();
+        const current = document.querySelector('#vdots button[aria-current="true"]');
+        return s && s.pt !== pt && current?.dataset.vi === String(Math.round(s.pt));
+      }, pt0);
       const pt1 = await page.evaluate(() => __jc.stack().pt);
       assert.ok(pt1 > pt0, 'peel later moves the stack target');
       assert.equal(await currentOf(), String(Math.round(pt1)), 'the version-strip current mark follows the peel target');
       pass('version-stack peel moves the stack and the strip mark', {pt0, pt1});
 
       await page.keyboard.press(']');
-      await page.waitForFunction(pt => { const s = window.__jc.stack(); return s && s.pt === pt; }, pt0);
+      await page.waitForFunction(pt => {
+        const s = window.__jc.stack();
+        const current = document.querySelector('#vdots button[aria-current="true"]');
+        return s && s.pt === pt && current?.dataset.vi === String(Math.round(s.pt));
+      }, pt0);
       assert.equal(await page.evaluate(() => __jc.stack().pt), pt0);
       assert.equal(await currentOf(), cur0);
       pass('version-stack peel returns to the front version', {pt: pt0});
