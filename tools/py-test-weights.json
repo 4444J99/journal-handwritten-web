@@ -33,6 +33,7 @@
  "test_corrections": 1,
  "test_cut_up": 1,
  "test_date_range": 1,
+ "test_dependency_audit": 1,
  "test_deposit": 1,
  "test_discourse": 1,
  "test_docs_links": 1,
