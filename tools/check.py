@@ -913,6 +913,24 @@ def run_origin_audit_allow(root: Path) -> int:
     return len(problems)
 
 
+def run_secret_scan(root: Path) -> int:
+    # credentials, private keys and custody-separated paths in tracked files (#756); matches are never printed.
+    if not (root / "tools" / "secret_scan.py").is_file():
+        print("secret scan: tools/secret_scan.py absent, skipped")  # a synthetic tree (a test fixture)
+        return 0
+    _ensure_tools_path(root)
+    import secret_scan
+    try:
+        lines, total = secret_scan.run_check(root)
+    except secret_scan.Stop as e:
+        print(f"note: secret scan skipped: {e}")  # not a git checkout: no tracked files to read
+        return 0
+    for line in lines:
+        print(f"SECRET-SCAN {line}  (allow-list: tools/secret_scan_allow.json, with a reason)")
+    print(f"secret scan: {total} match(es), {len(lines)} problem(s)")
+    return len(lines)
+
+
 def run_plan_sync(root: Path) -> int:
     # Project-plan section drift (#556): every one-sided section needs a recorded reason.
     # Minimal manifest fixtures copy check.py alone and carry no plan files; skip only
@@ -1055,6 +1073,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     ),
     CheckSpec("test-inventory", run_test_inventory, ("tools/", "tests/")),
     CheckSpec("origin-audit-allow", run_origin_audit_allow, ("tools/origin_audit.py", "tools/origin-audit-allow.json")),
+    CheckSpec("secret-scan", run_secret_scan, ("*",)),
     CheckSpec("plan-sync", run_plan_sync, ("docs/plan.md", "claude/plan.md", "tools/plan_sync.py", "tools/plan_sync_allow.json")),
     CheckSpec(
         "intake",
