@@ -186,6 +186,34 @@ class RoundTwo(Repo):
         self.assertIn("private-path  capture:1", out)
 
 
+class RoundThree(Repo):
+    def test_aws_secret_key_lowercase_and_non_word_endings(self):
+        key = "aws_secret_" + "access_key"
+        for tail in (FILL[:40], FILL[:39] + "+", FILL[:39] + "/", FILL[:39] + "="):
+            for line in (key + " = " + tail, key + ": '" + tail + "'", key.upper() + "=" + tail):
+                with self.subTest(line=line[:24] + "..." + line[-3:]):
+                    self.assertIn("aws-secret-key", {r for r, _ in ss.scan_line(line)})
+        self.assertNotIn("aws-secret-key", {r for r, _ in ss.scan_line(key + " = " + FILL[:41])})
+
+    def test_a_quoted_password_with_spaces_fires(self):
+        for line in ('DB_PASS' + 'WORD = "correct horse battery"', "API_" + "SECRET = 'two words here'"):
+            with self.subTest(line=line[:12]):
+                self.assertIn("env-assignment", {r for r, _ in ss.scan_line(line)})
+        self.assertEqual(list(ss.scan_line("API_" + 'TOKEN = "your token here"')), [])
+
+    def test_diff_parsing_ignores_color_and_external_diff_config(self):
+        self.put("docs/a.txt", "x\n")
+        self.commit()
+        git(self.root, "branch", "base")
+        self.put("docs/a.txt", "x\n" + SAMPLES["github-token"] + "\n")
+        for key, val in (("color.ui", "always"), ("color.diff", "always"), ("diff.noprefix", "true"),
+                         ("diff.mnemonicPrefix", "true"), ("diff.external", "false")):
+            git(self.root, "config", key, val)
+        rc, out, _ = self.run_scan("--diff", "base")
+        self.assertEqual(rc, 1)
+        self.assertIn("github-token  docs/a.txt:2", out)
+
+
 class AllowList(Repo):
     def entry(self, **kw):
         base = {"file": "docs/a.txt", "rule": "private-path", "match": "/Media/intake", "reason": "describes the custody area"}

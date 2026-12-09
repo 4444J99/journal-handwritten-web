@@ -64,14 +64,14 @@ LINE_RULES = (
     _rule("anthropic-key", r"\bsk-ant-[A-Za-z0-9_-]{20,}"),
     _rule("openai-key", r"\bsk-(?!ant-)(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{32,}"),
     _rule("aws-access-key", r"\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[0-9A-Z]{16}\b"),
-    _rule("aws-secret-key", r"(?i)aws_?secret_?access_?key[\"']?\s*[=:]\s*[\"']?[A-Za-z0-9/+=]{40}\b"),
+    _rule("aws-secret-key", r"(?i)aws_?secret_?access_?key[\"']?\s*[=:]\s*[\"']?[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])"),
     _rule("cloudflare-token",
           r"(?i)\b(?:cloudflare|cf)[_-]?(?:api[_-]?)?(?:token|key)[\"']?\s*[=:]\s*[\"']?[A-Za-z0-9_-]{37,}\b"),
     _rule("bearer-token", r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{24,}"),
     _rule("private-key", _PEM + r" (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----"),
     _rule("env-assignment",
           r"""^\s*(?:export\s+)?(?:[A-Za-z][A-Za-z0-9_]*)?(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)\s*=\s*"""
-          r"""(?P<value>"[^"\s]{8,}"|'[^'\s]{8,}'|[^\s"'`$(){}\[\]<>#,;]{8,})(?:\s+#.*)?\s*$"""),
+          r"""(?P<value>"[^"]{8,}"|'[^']{8,}'|[^\s"'`$(){}\[\]<>#,;]{8,})(?:\s+#.*)?\s*$"""),
     _rule("cloudflare-id",
           r"(?i)\b(?:account_id|database_id|zone_id|cloudflare_account_id)[\"']?\s*[=:]\s*[\"']?"
           r"(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b"),
@@ -206,7 +206,9 @@ def changed_lines(root, ref):
     """{path: [(line_number, text)]} for the lines added since the merge base of HEAD and `ref`,
     committed or in the working tree."""
     base = _git(root, "merge-base", "HEAD", ref).decode().strip()
-    diff = _git(root, "-c", "core.quotepath=false", "diff", "--no-renames", "-U0", base).decode("utf-8", "replace")
+    diff = _git(root, "-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "color.diff=false",
+                "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
+                "--no-renames", "-U0", base).decode("utf-8", "replace")
     out, rel, n, in_hunk = {}, None, 0, False
     for line in diff.splitlines():
         if line.startswith("diff --git "):
