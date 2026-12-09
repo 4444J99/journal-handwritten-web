@@ -23,19 +23,8 @@ const {silentLaunch} = silentBrowser;
 const require = createRequire(import.meta.url);
 const crypto = require('node:crypto');
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
-const engine = arg('--engine') || 'chromium';
-if (!['chromium', 'webkit', 'firefox'].includes(engine)) throw new Error('Unknown browser engine.');
-const outDir = path.resolve(arg('--out') || path.join(root, 'reader-visual-evidence', new Date().toISOString().replace(/[:.]/g, '-')));
-if (fs.existsSync(outDir) && fs.readdirSync(outDir).length) throw new Error('Evidence directory must be new or empty.');
-fs.mkdirSync(outDir, {recursive: true});
-const jsonOut = arg('--json-out');
-const html = arg('--html') ? path.resolve(arg('--html')) : path.join(root, 'site/index.html');
-const FIXTURE = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 'reader-visuals-data.json'), 'utf8'));
-const htmlBytes = fs.readFileSync(html);
+const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
-const report = {engine, reader: path.relative(root, html), readerSha256: sha(htmlBytes), fixture: 'tests/fixtures/reader-visuals-data.json', checks: [], pageErrors: [], assetErrors: [], skipped: null, pass: false};
 // Synthetic atlas: a solid light-grey PNG of the fixture's declared size (zero real media), so line sprites can load and draw.
 function solidPng(w, h) {
   const crc = buf => { let c, n, t = []; for (n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xffffffff; for (const b of buf) x = t[(x ^ b) & 255] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
@@ -45,37 +34,62 @@ function solidPng(w, h) {
   const raw = Buffer.concat(Array.from({length: h}, () => row));
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', head), chunk('IDAT', require('node:zlib').deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
-const ATLAS_PNG = solidPng(FIXTURE.atlas[0][0], FIXTURE.atlas[0][1]);
 const types = {'.html':'text/html; charset=utf-8', '.json':'application/json', '.js':'text/javascript', '.mjs':'text/javascript', '.cjs':'text/javascript', '.css':'text/css', '.woff2':'font/woff2', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.svg':'image/svg+xml'};
-const pass = (name, details) => { report.checks.push({name, pass: true, ...(details ? {details} : {})}); console.log('PASS ' + name); };
 
-function writeReport() {
-  const target = jsonOut ? path.resolve(jsonOut) : path.join(outDir, 'results.json');
-  fs.writeFileSync(target, JSON.stringify(report, null, 2) + '\n');
+export function createVisualsServer({
+  root = DEFAULT_ROOT,
+  htmlBytes = fs.readFileSync(path.join(root, 'site/index.html')),
+  fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 'reader-visuals-data.json'), 'utf8')),
+  atlasPng = solidPng(fixture.atlas[0][0], fixture.atlas[0][1]),
+} = {}) {
+  return http.createServer((req, res) => {
+    const raw = new URL(req.url, 'http://localhost').pathname;
+    // Chromium's automatic /favicon.ico probe logs a console 404 error not seen by page.on('response');
+    // answer 204 so console and response error checks stay strict for all reader assets.
+    if (raw === '/favicon.ico') { res.writeHead(204); res.end(); return; }
+    // The reader is served at /site/index.html, so its relative fetches arrive under /site/.
+    const pathname = raw.startsWith('/site/') && /^\/site\/(data|img|fonts)\//.test(raw) ? raw.slice(5) : raw;
+    if (raw === '/site/index.html') { res.setHeader('content-type', types['.html']); res.end(htmlBytes); return; }
+    if (pathname === '/data/j.json') {
+      res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(fixture)); return;
+    }
+    if (/^\/img\/a\/[^/]+\.jpg$/.test(pathname)) { res.writeHead(200, {'content-type': 'image/png'}); res.end(atlasPng); return; }
+    if (pathname.startsWith('/data/') || pathname.startsWith('/img/') || pathname.startsWith('/fonts/')) {
+      // The fixture carries every datum the reader needs; scans, atlases, sidecars
+      // and the font are synthetic-by-omission here: no real text, no real media.
+      res.writeHead(204); res.end(); return;
+    }
+    const file = path.resolve(root, '.' + pathname);
+    if (!file.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
+    try { res.setHeader('content-type', types[path.extname(file)] || 'application/octet-stream'); res.end(fs.readFileSync(file)); }
+    catch { res.writeHead(404); res.end(); }
+  });
 }
 
 async function run() {
+  const root = DEFAULT_ROOT;
+  const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
+  const engine = arg('--engine') || 'chromium';
+  if (!['chromium', 'webkit', 'firefox'].includes(engine)) throw new Error('Unknown browser engine.');
+  const outDir = path.resolve(arg('--out') || path.join(root, 'reader-visual-evidence', new Date().toISOString().replace(/[:.]/g, '-')));
+  if (fs.existsSync(outDir) && fs.readdirSync(outDir).length) throw new Error('Evidence directory must be new or empty.');
+  fs.mkdirSync(outDir, {recursive: true});
+  const jsonOut = arg('--json-out');
+  const html = arg('--html') ? path.resolve(arg('--html')) : path.join(root, 'site/index.html');
+  const fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 'reader-visuals-data.json'), 'utf8'));
+  const htmlBytes = fs.readFileSync(html);
+  const atlasPng = solidPng(fixture.atlas[0][0], fixture.atlas[0][1]);
+  const report = {engine, reader: path.relative(root, html), readerSha256: sha(htmlBytes), fixture: 'tests/fixtures/reader-visuals-data.json', checks: [], pageErrors: [], assetErrors: [], skipped: null, pass: false};
+  const pass = (name, details) => { report.checks.push({name, pass: true, ...(details ? {details} : {})}); console.log('PASS ' + name); };
+
+  function writeReport() {
+    const target = jsonOut ? path.resolve(jsonOut) : path.join(outDir, 'results.json');
+    fs.writeFileSync(target, JSON.stringify(report, null, 2) + '\n');
+  }
+
   let server;
   try {
-    server = http.createServer((req, res) => {
-      const raw = new URL(req.url, 'http://localhost').pathname;
-      // The reader is served at /site/index.html, so its relative fetches arrive under /site/.
-      const pathname = raw.startsWith('/site/') && /^\/site\/(data|img|fonts)\//.test(raw) ? raw.slice(5) : raw;
-      if (raw === '/site/index.html') { res.setHeader('content-type', types['.html']); res.end(htmlBytes); return; }
-      if (pathname === '/data/j.json') {
-        res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(FIXTURE)); return;
-      }
-      if (/^\/img\/a\/[^/]+\.jpg$/.test(pathname)) { res.writeHead(200, {'content-type': 'image/png'}); res.end(ATLAS_PNG); return; }
-      if (pathname.startsWith('/data/') || pathname.startsWith('/img/') || pathname.startsWith('/fonts/')) {
-        // The fixture carries every datum the reader needs; scans, atlases, sidecars
-        // and the font are synthetic-by-omission here: no real text, no real media.
-        res.writeHead(204); res.end(); return;
-      }
-      const file = path.resolve(root, '.' + pathname);
-      if (!file.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
-      try { res.setHeader('content-type', types[path.extname(file)] || 'application/octet-stream'); res.end(fs.readFileSync(file)); }
-      catch { res.writeHead(404); res.end(); }
-    });
+    server = createVisualsServer({ root, htmlBytes, fixture, atlasPng });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = 'http://127.0.0.1:' + server.address().port;
 
@@ -92,7 +106,7 @@ async function run() {
 
     let browser, activePage;
     try {
-      browser = await silentLaunch(browserEngine, {headless: true});
+      browser = await silentLaunch(browserEngine, {headless: true, ...(engine === 'chromium' ? {args: ['--no-sandbox']} : {})});
       const context = await browser.newContext({viewport:{width:1280, height:900}, hasTouch:false, isMobile:false, reducedMotion:'reduce', colorScheme:'light'});
       const page = activePage = await context.newPage();
       page.setDefaultTimeout(15000);
@@ -201,4 +215,4 @@ async function run() {
   }
 }
 
-run();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run();
