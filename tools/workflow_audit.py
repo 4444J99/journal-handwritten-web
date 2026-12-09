@@ -46,12 +46,134 @@ PR_RUN_CHECKOUT = re.compile(
     r"gh\s+pr\s+checkout|git\s+(?:fetch|pull|checkout|switch)\b[^\n]*(?:\bpull/|refs/pull/|head_ref|pull_request[.\w]*\.head)", re.I)
 GITHUB_TOKEN_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bgithub\s*(?:\.\s*token|\[\s*['\"]token['\"]\s*\])(?:(?!\}\}).)*\}\}", re.I | re.S)
 # A shell presence test (builtin, so the value never reaches a process's argv): `[ -n "$T" ]`, `[[ ... ]]`,
-# `test -n "$T"`, optionally behind if/elif/while/until, standing alone or followed by `&&`, `||`, `;` and `then`.
-PRESENCE_TEST = re.compile(
-    r"(?:(?:if|elif|while|until)\s+)?(?:\[\[?\s[^\]]*\]\]?|test\s[^;&|]*?)\s*(?:(?:&&|\|\||;)\s*(?:then\b\s*)?|\Z)")
-ASSIGN = re.compile(r"""(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)+""")
+# `test -n "$T"`. Command substitutions inside a test still execute and are never exempted.
+CMD_SUBST = ("$(", "`", "<(", ">(")
+PRESENCE_TEST = re.compile(r"^(?:\[\s.*\s\]|\[\[\s.*\s\]\]|test\s[^|]+)\Z")
+SHELL_LEAD_KW = re.compile(r"^(?:(?:then|do|else|if|elif|while|until|!)\s+)+")
+DECL_PREFIX = re.compile(r"^(?:export|local|readonly|declare|typeset)\b(?:\s+-[A-Za-z-]+|\s+--)*(?:\s+|\Z)")
+ASSIGN_LHS = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
+BARE_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?=\s|\Z)")
 DOCKER_DIGEST = re.compile(r"docker://\S+@sha256:[0-9a-fA-F]{64}\Z")
 WORKFLOW_GLOBS = ("*.yml", "*.yaml")
+
+
+def _advance_shell_state(text: str, i: int, in_single: bool, stack: list[str]) -> tuple[int, bool]:
+    """Advance one shell token at index `i`, updating quote and substitution state."""
+    ch = text[i]
+    if in_single:
+        return i + 1, ch != "'"
+    if ch == "\\" and i + 1 < len(text):
+        return i + 2, False
+    if ch == "'" and (not stack or stack[-1] in ("cmd", "bt", "bracket")):
+        return i + 1, True
+    if ch == '"':
+        if stack and stack[-1] == "dq":
+            stack.pop()
+        else:
+            stack.append("dq")
+        return i + 1, False
+    if ch == "`":
+        if stack and stack[-1] == "bt":
+            stack.pop()
+        else:
+            stack.append("bt")
+        return i + 1, False
+    if text.startswith("$(", i):
+        stack.append("cmd")
+        return i + 2, False
+    if ch == "(" and stack and stack[-1] in ("cmd", "paren"):
+        stack.append("paren")
+        return i + 1, False
+    if ch == ")" and stack and stack[-1] in ("cmd", "paren"):
+        stack.pop()
+        return i + 1, False
+    if text.startswith("[[", i) and (not stack or stack[-1] in ("cmd", "bt")) and (
+        i == 0 or text[i - 1].isspace() or text[i - 1] in ";|&("
+    ):
+        stack.append("bracket")
+        return i + 2, False
+    if text.startswith("]]", i) and stack and stack[-1] == "bracket":
+        stack.pop()
+        return i + 2, False
+    return i + 1, False
+
+
+def split_shell_segments(line: str) -> list[str]:
+    """Split a shell line on top-level `&&`, `||`, and `;`, stopping at comments."""
+    segments: list[str] = []
+    buf: list[str] = []
+    in_single = False
+    stack: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if not in_single and not stack:
+            if line[i] == "#" and (i == 0 or line[i - 1].isspace()):
+                break
+            if line.startswith("&&", i) or line.startswith("||", i):
+                segments.append("".join(buf))
+                buf.clear()
+                i += 2
+                continue
+            if line[i] == ";":
+                segments.append("".join(buf))
+                buf.clear()
+                i += 1
+                continue
+        nxt, in_single = _advance_shell_state(line, i, in_single, stack)
+        buf.append(line[i:nxt])
+        i = nxt
+    segments.append("".join(buf))
+    return segments
+
+
+def split_assignments(segment: str) -> tuple[list[tuple[str, str]], str]:
+    """Extract leading shell variable assignments from `segment` and return the rest."""
+    seg = segment.lstrip()
+    decl = DECL_PREFIX.match(seg)
+    is_decl = bool(decl)
+    pos = decl.end() if decl else 0
+    assignments: list[tuple[str, str]] = []
+    n = len(seg)
+    while pos < n:
+        while pos < n and seg[pos].isspace():
+            pos += 1
+        if pos >= n:
+            break
+        m = ASSIGN_LHS.match(seg, pos)
+        if m:
+            lhs = m.group(1)
+            j = m.end()
+            in_single = False
+            stack: list[str] = []
+            while j < n:
+                if not in_single and not stack and seg[j].isspace():
+                    break
+                j, in_single = _advance_shell_state(seg, j, in_single, stack)
+            assignments.append((lhs, seg[m.end():j]))
+            pos = j
+            continue
+        if is_decl:
+            bm = BARE_IDENT.match(seg, pos)
+            if bm:
+                pos = bm.end()
+                continue
+        break
+    return assignments, seg[pos:].strip()
+
+
+def find_secret_refs(text: str, secret_vars: set[str]) -> list[str]:
+    """Return sorted secret-backed variable names expanded in `text`."""
+    refs: list[str] = []
+    for name in sorted(secret_vars):
+        esc = re.escape(name)
+        pattern = (
+            rf"\$(?:\{{{esc}(?:\}}|:(?!\+)|[#%/^,\-=?@])|{esc}\b)"
+            rf"|\$\{{\{{\s*env(?:\.\s*{esc}\b|\[\s*['\"]{esc}['\"]\s*\])\s*\}}\}}"
+        )
+        if re.search(pattern, text):
+            refs.append(name)
+    return refs
 
 
 def load_allow(path: Path) -> tuple[dict[str, str], list[str]]:
@@ -213,28 +335,32 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
         if isinstance(step.get("env"), dict):
             env.update(step["env"])
         secret_vars = {name for name, value in env.items()
-                       if SECRET_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
+                       if SECRET_EXPR.search(str(value)) or GITHUB_TOKEN_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
         for line_no, line in enumerate(run.splitlines(), 1):
-            stripped = line.strip()
-            lead = ASSIGN.match(stripped)
-            if lead:
-                stripped = stripped[lead.end():]  # `FOO=1 curl ...`: inspect only the command after the leading assignments
-            test = PRESENCE_TEST.match(stripped)
-            if test:
-                stripped = stripped[test.end():]  # `[ -n "$TOKEN" ] && curl ...`: inspect what follows the test
-                lead = ASSIGN.match(stripped)
-                if lead:
-                    stripped = stripped[lead.end():]
-            if not stripped or re.match(r"(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#", stripped):
-                continue
-            mentioned = [name for name in sorted(secret_vars) if re.search(
-                rf"\$(?:\{{{re.escape(name)}(?::?[#%/^,\-=?][^}}]*|:?\+[^}}]*\$[^}}]*)?\}}|{re.escape(name)}\b)|\$\{{\{{\s*env\.{re.escape(name)}\s*\}}\}}", stripped)]
-            if not mentioned:
-                continue
-            if re.match(r"(?:echo|printf)\b", stripped):
-                problems.append(f"{where}, run line {line_no} echoes secret environment variable {mentioned[0]}")
-            else:
-                problems.append(f"{where}, run line {line_no} passes secret environment variable {mentioned[0]} on a command line")
+            for segment in split_shell_segments(line):
+                seg = SHELL_LEAD_KW.sub("", segment).strip()
+                if not seg:
+                    continue
+                if PRESENCE_TEST.match(seg) and not any(tok in seg for tok in CMD_SUBST):
+                    continue
+                assignments, rest = split_assignments(seg)
+                for lhs, rhs in assignments:
+                    rhs_secrets = find_secret_refs(rhs, secret_vars)
+                    if rhs_secrets and any(tok in rhs for tok in CMD_SUBST):
+                        problems.append(f"{where}, run line {line_no} passes secret environment variable {rhs_secrets[0]} on a command line")
+                    if not rest and rhs_secrets:
+                        secret_vars.add(lhs)
+                if not rest:
+                    continue
+                if PRESENCE_TEST.match(rest) and not any(tok in rest for tok in CMD_SUBST):
+                    continue
+                mentioned = find_secret_refs(rest, secret_vars)
+                if not mentioned:
+                    continue
+                if re.match(r"(?:echo|printf)\b", rest):
+                    problems.append(f"{where}, run line {line_no} echoes secret environment variable {mentioned[0]}")
+                else:
+                    problems.append(f"{where}, run line {line_no} passes secret environment variable {mentioned[0]} on a command line")
     return problems, used_allow
 
 
