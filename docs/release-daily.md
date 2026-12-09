@@ -334,7 +334,8 @@ prints, in notebook order:
   with the day it went up. The plan runs neither;
 - every package held, with its reason: a flagged page, a copied passage not cleared, a failing gate check or
   platform limit, a missing Studio verification, a refused build, or (at `--per-day 3`) a set of three
-  not finished, which waits until the set can be completed;
+  not finished (counting the day's posts already recorded, so a set begun today is finished by today's
+  remaining places or held whole), which waits until the set can be completed;
 - whether the runway is exhausted: fewer ready packages than places in the window.
 
 The record is required: a missing or malformed `posted.json`, or a newest post later than `--today`, is

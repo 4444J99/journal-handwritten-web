@@ -84,8 +84,12 @@ def build_command(page: str, vf: str, day: str, db: str, out_root: str) -> str:
             + shlex.quote(db) + " --out " + shlex.quote(folder))
 
 
-def record_command(page: str, day: str) -> str:
-    return "python3 tools/facsimile_post.py posted --page " + shlex.quote(page) + f" --date {day}"
+def record_command(page: str, day: str, out_root: str = DEFAULT_OUT_ROOT) -> str:
+    """The `posted` command; a package root other than the default is named, so it looks where `page` built."""
+    cmd = "python3 tools/facsimile_post.py posted --page " + shlex.quote(page) + f" --date {day}"
+    if out_root.rstrip("/") != DEFAULT_OUT_ROOT:
+        cmd += " --out-root " + shlex.quote(out_root.rstrip("/"))
+    return cmd
 
 
 def public_reason(reason: str) -> str:
@@ -149,14 +153,16 @@ def plan(*, order, vf, classify, doc: dict, today: str, threshold: int, per_day:
     # an unfinished set of three is not slated (the last day, when the queue ran out part way through it)
     if per_day == SET_SIZE and exhausted:
         filled = 0
-        for cap in capacity:
+        for i, cap in enumerate(capacity):
             if len(ready) - filled >= cap:
                 filled += cap
                 continue
             rest = ready[filled:]
-            if rest and cap == SET_SIZE:
+            if rest:
+                # the day's set counts what is already recorded for it: today's remaining places finish a started set
+                have = len(rest) + (gap["posted_today"] if i == 0 else 0)
                 held.extend({"id": r["id"], "page": r["page"], "kind": "set",
-                             "reason": f"set not finished: {len(rest)} of {SET_SIZE} ready"} for r in rest)
+                             "reason": f"set not finished: {have} of {SET_SIZE} ready"} for r in rest)
                 ready = ready[:filled]
             break
 
@@ -168,7 +174,7 @@ def plan(*, order, vf, classify, doc: dict, today: str, threshold: int, per_day:
             r, iso = ready[n], day.isoformat()
             slots.append({"day": iso, "slot": slot, "id": r["id"], "page": r["page"],
                           "build": build_command(r["page"], r["id"], iso, db, out_root),
-                          "record": record_command(r["page"], iso)})
+                          "record": record_command(r["page"], iso, out_root)})
             n += 1
     return {"schema": SCHEMA, "today": today, "per_day": per_day, "window_days": days,
             "gap": gap, "ready": slots, "held": held,

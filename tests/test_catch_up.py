@@ -187,7 +187,17 @@ class Window(unittest.TestCase):
         s = make()["ready"][0]
         self.assertEqual(s["build"], "python3 tools/facsimile_post.py page p01 --date 2026-12-08 --db EXPORT_DIR "
                                      "--out POSTS/2026-12-08/vf-0001")
-        self.assertEqual(s["record"], "python3 tools/facsimile_post.py posted --page p01 --date 2026-12-08")
+        self.assertEqual(s["record"], "python3 tools/facsimile_post.py posted --page p01 --date 2026-12-08 "
+                                      "--out-root POSTS")
+
+    def test_record_command_names_a_custom_out_root(self):
+        p = catch_up.plan(order=["p00"] + order_of(3), vf=vf, classify=classifier({"p00": "posted"}),
+                          doc={"posted": {"p00": "2026-11-30"}}, today=TODAY, threshold=3, per_day=2, days=2,
+                          db="EXPORT_DIR", out_root="my posts/x")
+        s = p["ready"][0]
+        argv = shlex.split(s["record"])
+        self.assertEqual(argv[argv.index("--out-root") + 1], "my posts/x")
+        self.assertEqual(shlex.split(s["build"])[-1], f"my posts/x/{s['day']}/{s['id']}")
 
 
 class Held(unittest.TestCase):
@@ -269,6 +279,11 @@ class Runway(unittest.TestCase):
         p = make(n=2, per_day=3)
         self.assertEqual(p["ready"], [])
         self.assertEqual([h["reason"] for h in p["held"]], ["set not finished: 2 of 3 ready"] * 2)
+
+    def test_a_started_set_with_one_place_filled_is_held(self):
+        p = make(n=1, per_day=3, posted={"p00": TODAY}, states={})
+        self.assertEqual(p["ready"], [])
+        self.assertEqual([(h["page"], h["kind"]) for h in p["held"]], [("p01", "set")])
 
     def test_pace_two_has_no_sets(self):
         self.assertEqual(make(n=7, per_day=2)["held"], [])
