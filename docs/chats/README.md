@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-08 | [Chat record: main-red-744](2026-12-08-main-red-744.md) | Issue #744 fixed on a branch; pull request awaiting checks. |
 | 2026-12-08 | [Chat record: studio-roundtrip-drill](2026-12-08-studio-roundtrip-drill.md) | Work in progress. |
 | 2026-12-08 | [Chat record: translations-compare-transclusion](2026-12-08-translations-compare-transclusion.md) | Work in progress. |
 | 2026-12-08 | [Chat record: edition-pipeline-drill](2026-12-08-edition-pipeline-drill.md) | Work in progress. |
