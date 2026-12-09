@@ -52,6 +52,12 @@ stdout and then the printed text goes to stderr instead; the printed text is oth
 error (exit 64 before the run starts) writes no JSON; a file that cannot be written after the run
 finished exits 64 with the run done (with --write, its files are written).
 
+--catch-up (#759) runs tools/catch_up.py instead of the steps: after a posting gap it prints the days
+missed, the ready packages placed in the next 7 days at --per-day a day, each package's operator
+commands and the packages held with their reasons. It needs --db, reads posted.json and writes nothing
+(it cannot be combined with --preflight, --write or --record); --json PATH writes the plan as JSON
+('-': stdout, the text then goes to stderr).
+
 Exit codes: 0 every step passed; 2 a step failed or the run had no Studio export (so nothing
 was slated); 64 usage. --preflight (#590) is a read-only run before step 1. It checks the clean
 checkout, posted.json and POSTED markers, the gate and platform limits of the first page, the posting
@@ -76,6 +82,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
+import catch_up  # noqa: E402
 import facsimile_post as fp  # noqa: E402
 import posting_log  # noqa: E402
 import queue_runway  # noqa: E402
@@ -577,6 +584,37 @@ def save_record(chats: Path, run: dict, out_root: Path, write: bool) -> dict:
             "carried": [f for f in prior["files"] if f not in run["to_add"]]}
 
 
+# ------------------------------------------------------------------ the catch-up plan (#759)
+
+def catch_up_command(a, today: str) -> int:
+    """--catch-up: tools/catch_up.py's plan for the next days. Read only: it cannot be combined with
+    a flag that writes. --json PATH writes the plan as JSON ('-': stdout, then the text goes to stderr)."""
+    if a.write or a.record or a.preflight:
+        print("--catch-up cannot be combined with --preflight, --write or --record", file=sys.stderr)
+        return 64
+    if a.db is None:
+        print("--catch-up requires --db: without the Studio export the lighter gate cannot pass", file=sys.stderr)
+        return 64
+    to_stdout = a.json is not None and str(a.json) == "-"
+    inputs = (ROOT / POSTED_REL, catch_up.posting_gap.THRESHOLD)
+    if a.json is not None and not to_stdout and any(a.json.resolve() == i.resolve() for i in inputs):
+        print("--json must not be an input of the plan (posted.json or the gap threshold)", file=sys.stderr)
+        return 64
+    out_root = None if a.out_root.resolve() == (ROOT / "release" / "posts").resolve() else a.out_root
+    p, code = catch_up.try_plan(a.db, out_root, ROOT / POSTED_REL, catch_up.posting_gap.THRESHOLD, today,
+                                a.per_day, catch_up.DEFAULT_DAYS)
+    if p is None:
+        return code
+    if a.json is not None and not to_stdout:
+        a.json.write_text(catch_up.plan_text(p, True), encoding="utf-8")
+    if to_stdout:
+        catch_up.emit(p, True, sys.stdout)
+        catch_up.emit(p, False, sys.stderr)
+    else:
+        catch_up.emit(p, False, sys.stdout)
+    return 0
+
+
 # ------------------------------------------------------------------ the run
 
 def main(argv=None) -> int:
@@ -591,6 +629,8 @@ def main(argv=None) -> int:
                     help=f"also write the day's session record {CHATS_REL}/D-release-day-run.md and its README row")
     ap.add_argument("--json", type=Path, metavar="PATH",
                     help="also write the summary as JSON to PATH ('-': stdout, the printed text then goes to stderr)")
+    ap.add_argument("--catch-up", action="store_true",
+                    help="print the catch-up plan after a posting gap (tools/catch_up.py); posts and writes nothing")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -611,6 +651,8 @@ def main(argv=None) -> int:
     if a.preflight and (a.write or a.record or a.json is not None):
         print("--preflight cannot be combined with --write, --record or --json", file=sys.stderr)
         return 64
+    if a.catch_up:
+        return catch_up_command(a, today)
     global _OUT
     _OUT = sys.stderr if a.json is not None and str(a.json) == "-" else None
     out_root = a.out_root.resolve()
