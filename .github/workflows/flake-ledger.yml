@@ -5,17 +5,16 @@ on:
     - cron: "43 10 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  actions: read
-  issues: write
-
 concurrency:
   group: flake-ledger
   cancel-in-progress: false
 
 jobs:
   ledger:
+    permissions:
+      contents: read
+      actions: read
+      issues: write
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

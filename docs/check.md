@@ -38,6 +38,7 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 | `silent-launches` | `*.py`, `*.js`, `*.mjs`, `*.cjs`, `*.ts` |
 | `third-party` | `release/third-party.json`, `docs/third-party.md`, `tools/third_party.py` |
 | `lint` | `tools/`, `tests/`, `studio/`, `studio-cf/`, `site/*.js`, `site/*.mjs`, `site/*.cjs` |
+| `workflow-audit` | `.github/workflows/`, `tools/workflow_audit.py`, `tools/workflow_audit_allow.json` |
 | `variorum-coordinates` | `source/canonical.json`, `tools/variorum_ast.py`, `tools/validate_coord.py` |
 | `translations` | `source/canonical.json`, `site/data/j.json`, `source/translations/`, `site/data/translations.json`, `tools/translations.py` |
 | `discourse` | `source/canonical.json`, `source/discourse/`, `site/discourse/`, `site/index.html`, `site/edition/`, `tools/discourse.py` |
@@ -61,6 +62,20 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 `python3 tools/lint.py` (or `check.py --only lint`) uses only the standard library. For every `tools/**/*.py`, `tests/**/*.py` and `studio*/**/*.py` it reports `syntax`, `unused-import`, `undefined-name`, `duplicate-def` (top-level, `@overload` excepted) and `bare-except` (not when the handler re-raises). Imports in a `try` that catches `ImportError` and lines marked `# noqa` / `# noqa: F401` count as declared, and `__init__.py` is not checked for unused imports. Every `.mjs`/`.js`/`.cjs` under `tools/`, `tests/`, `site/`, `studio/`, `studio-cf/` goes through `node --check` (`js-syntax`); without `node` the run prints a note and skips them.
 
 Exceptions go in `tools/lint_allow.txt`, one per line, `path | rule | subject | reason` (`subject` is the name, or `*`); the reason is required, and an entry that no longer matches anything is reported as `stale-allow`.
+
+## GitHub Actions workflow audit (`tools/workflow_audit.py`, JHW #755)
+
+`python3 tools/workflow_audit.py` checks every `.github/workflows/*.yml`. Each job must receive an
+explicit permissions mapping, either at workflow or job scope; broad permission presets and an
+unnecessary `contents: write` grant fail. A `pull_request_target` workflow may not check out the
+pull request's head. First-party `actions/*` references use a major tag and every other action is
+pinned to a 40-character commit SHA, unless its exact reference and a reason appear in
+`tools/workflow_audit_allow.json`. Unused allow-list entries fail so exceptions cannot linger.
+
+The audit also rejects a secret expression embedded in a `run` command and rejects secret-backed
+environment variables that are echoed or supplied as process arguments. Secrets may instead be
+passed through a step's `env` mapping for a tool to read from its environment. The audit runs as
+the `workflow-audit` check in `tools/check.py`.
 
 ## Skipped-test budget (`tools/skip_budget.py`, JHW #647)
 

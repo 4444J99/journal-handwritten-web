@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-09 | [Chat record: workflow-audit-755](2026-12-09-workflow-audit-755.md) | Work in progress. |
 | 2026-12-08 | [Chat record: main-red-750](2026-12-08-main-red-750.md) | Issue #750 fixed on branch `workforce/750-main-red-reader-visuals`; pull request ready for review. |
 | 2026-12-08 | [Chat record: main-red-744](2026-12-08-main-red-744.md) | Issue #744 fixed on a branch; pull request awaiting checks. |
 | 2026-12-08 | [Chat record: studio-roundtrip-drill](2026-12-08-studio-roundtrip-drill.md) | Work in progress. |

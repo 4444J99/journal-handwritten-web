@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Audit GitHub Actions workflows for least privilege and safe action use (issue #755).
+
+Usage: python3 tools/workflow_audit.py [WORKFLOW ...]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = ROOT / ".github/workflows"
+ALLOW = ROOT / "tools/workflow_audit_allow.json"
+SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
+MAJOR = re.compile(r"v[1-9][0-9]*\Z")
+PERMISSION_VALUES = {"read", "write", "none"}
+SECRET_EXPR = re.compile(r"\$\{\{\s*secrets\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}", re.I)
+
+
+def load_allow(path: Path) -> tuple[dict[str, str], list[str]]:
+    problems: list[str] = []
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        return {}, [f"{path}: allow-list cannot be read: {exc}"]
+    if not isinstance(raw, dict):
+        return {}, [f"{path}: allow-list must be an object mapping action references to reasons"]
+    clean = {}
+    for ref, reason in raw.items():
+        if not isinstance(ref, str) or not isinstance(reason, str) or not reason.strip():
+            problems.append(f"{path}: every allow-list entry needs a reference and a non-empty reason")
+        else:
+            clean[ref] = reason
+    return clean, problems
+
+
+def permission_needs(job: dict) -> dict[str, str]:
+    """Return the conservative minimum permissions visible in one job."""
+    text = json.dumps(job, sort_keys=True)
+    needs: dict[str, str] = {}
+
+    def need(name: str, level: str = "read") -> None:
+        if level == "write" or name not in needs:
+            needs[name] = level
+
+    if "actions/checkout@" in text:
+        need("contents")
+    if "actions/deploy-pages@" in text or "actions/configure-pages@" in text:
+        need("pages", "write")
+        need("id-token", "write")
+    if re.search(r"git push|repos/.*/pulls|pulls\.create|pullRequests", text, re.I):
+        need("contents", "write")
+        need("pull-requests", "write")
+    if re.search(r"issues\.(?:create|update|createComment|updateComment|deleteComment)|/issues", text, re.I):
+        need("issues", "write")
+    if re.search(r"issues\.(?:list|search)|search\.issuesAndPullRequests", text, re.I):
+        need("issues")
+    if re.search(r"/actions/runs|actions\.list", text, re.I):
+        need("actions")
+    if re.search(r"checks\.|/check-runs", text, re.I):
+        need("checks")
+    return needs
+
+
+def effective_permissions(workflow: dict, job: dict):
+    return job.get("permissions", workflow.get("permissions"))
+
+
+def check_permissions(path: Path, workflow: dict, jobs: dict) -> list[str]:
+    found = []
+    for name, job in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        perms = effective_permissions(workflow, job)
+        prefix = f"{path}: job {name!r}"
+        if perms is None:
+            found.append(f"{prefix} has no top-level or per-job permissions block")
+            continue
+        if not isinstance(perms, dict):
+            found.append(f"{prefix} permissions must be an explicit mapping, not {perms!r}")
+            continue
+        needs = permission_needs(job)
+        for scope, level in perms.items():
+            if level not in PERMISSION_VALUES:
+                found.append(f"{prefix} has invalid {scope} permission {level!r}")
+            # contents:write is the broad grant most easily added by habit.  It
+            # is justified only by a visible repository write.  Other write
+            # scopes can be consumed inside a repository helper, which static
+            # inspection of the workflow cannot see.
+            if scope == "contents" and level == "write" and needs.get(scope) != "write":
+                found.append(f"{prefix} grants unneeded write permission: {scope}")
+    return found
+
+
+def iter_steps(jobs: dict):
+    for job_name, job in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        inherited = job.get("env", {}) if isinstance(job.get("env", {}), dict) else {}
+        for number, step in enumerate(job.get("steps", []) or [], 1):
+            if isinstance(step, dict):
+                yield job_name, number, inherited, step
+
+
+def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]]:
+    try:
+        workflow = yaml.safe_load(path.read_text())
+    except (OSError, yaml.YAMLError) as exc:
+        return [f"{path}: invalid YAML: {exc}"], set()
+    if not isinstance(workflow, dict):
+        return [f"{path}: workflow must be a mapping"], set()
+    jobs = workflow.get("jobs", {})
+    if not isinstance(jobs, dict):
+        return [f"{path}: jobs must be a mapping"], set()
+    problems = check_permissions(path, workflow, jobs)
+    used_allow: set[str] = set()
+
+    # PyYAML 1.1 reads the unquoted key `on` as True.
+    triggers = workflow.get("on", workflow.get(True, {}))
+    pr_target = triggers == "pull_request_target" or (
+        isinstance(triggers, dict) and "pull_request_target" in triggers
+    ) or (isinstance(triggers, list) and "pull_request_target" in triggers)
+
+    for job_name, number, inherited_env, step in iter_steps(jobs):
+        where = f"{path}: job {job_name!r}, step {number}"
+        uses = step.get("uses")
+        if isinstance(uses, str) and not uses.startswith(("./", "docker://")):
+            action, sep, ref = uses.rpartition("@")
+            valid = bool(sep and ref and (SHA.fullmatch(ref) or (action.startswith("actions/") and MAJOR.fullmatch(ref))))
+            if not valid:
+                if uses in allowed:
+                    used_allow.add(uses)
+                else:
+                    problems.append(f"{where} uses unpinned or unlisted action {uses!r}")
+        if pr_target and isinstance(uses, str) and uses.startswith("actions/checkout@"):
+            ref = str((step.get("with") or {}).get("ref", ""))
+            if re.search(r"pull_request|head\.sha|github\.event\.pull_request", ref, re.I):
+                problems.append(f"{where} checks out pull-request code under pull_request_target")
+
+        run = step.get("run")
+        if not isinstance(run, str):
+            continue
+        if SECRET_EXPR.search(run):
+            problems.append(f"{where} puts a secrets expression directly in a command")
+        env = dict(inherited_env)
+        if isinstance(step.get("env"), dict):
+            env.update(step["env"])
+        secret_vars = {name for name, value in env.items() if SECRET_EXPR.search(str(value))}
+        for line_no, line in enumerate(run.splitlines(), 1):
+            mentioned = [name for name in secret_vars if re.search(rf"\$(?:\{{{re.escape(name)}\}}|{re.escape(name)}\b)", line)]
+            if not mentioned:
+                continue
+            stripped = line.strip()
+            if re.match(r"(?:echo|printf)\b", stripped):
+                problems.append(f"{where}, run line {line_no} echoes secret environment variable {mentioned[0]}")
+            elif not re.match(r"(?:\[|test)\s|(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=|#|$", stripped):
+                problems.append(f"{where}, run line {line_no} passes secret environment variable {mentioned[0]} on a command line")
+    return problems, used_allow
+
+
+def audit(paths: list[Path], allow_path: Path = ALLOW) -> list[str]:
+    allowed, problems = load_allow(allow_path)
+    used: set[str] = set()
+    for path in paths:
+        file_problems, file_used = audit_file(path, allowed)
+        problems.extend(file_problems)
+        used.update(file_used)
+    for ref in sorted(set(allowed) - used):
+        problems.append(f"{allow_path}: stale action allow-list entry {ref!r}")
+    return problems
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workflows", nargs="*", type=Path)
+    parser.add_argument("--allow", type=Path, default=ALLOW)
+    args = parser.parse_args(argv)
+    paths = args.workflows or sorted(WORKFLOWS.glob("*.yml"))
+    problems = audit(paths, args.allow)
+    for problem in problems:
+        print(f"WORKFLOW-AUDIT {problem}")
+    print(f"workflow-audit: {len(paths)} workflow(s), {len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

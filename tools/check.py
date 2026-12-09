@@ -978,6 +978,20 @@ def run_profile(root: Path) -> int:
     return len(profile_problems)
 
 
+def run_workflow_audit(root: Path) -> int:
+    # Workflow permissions, action pins and secret handling (#755).
+    if not (root / "tools" / "workflow_audit.py").is_file():
+        return 0
+    _ensure_tools_path(root)
+    import workflow_audit
+    paths = sorted((root / ".github" / "workflows").glob("*.yml"))
+    problems = workflow_audit.audit(paths, root / "tools" / "workflow_audit_allow.json")
+    for problem in problems:
+        print(f"WORKFLOW-AUDIT {problem}")
+    print(f"workflow audit: {len(paths)} workflow(s), {len(problems)} problem(s)")
+    return len(problems)
+
+
 @dataclass(frozen=True)
 class CheckSpec:
     name: str
@@ -997,6 +1011,7 @@ CHECKS: tuple[CheckSpec, ...] = (
     CheckSpec("size-budget", run_size_budget, ("*",)),
     CheckSpec("third-party", run_third_party, ("release/third-party.json", "docs/third-party.md", "tools/third_party.py")),
     CheckSpec("lint", run_lint, ("tools/", "tests/", "studio/", "studio-cf/", "site/*.js", "site/*.mjs", "site/*.cjs")),
+    CheckSpec("workflow-audit", run_workflow_audit, (".github/workflows/", "tools/workflow_audit.py", "tools/workflow_audit_allow.json")),
     CheckSpec("variorum-coordinates", run_variorum_coordinates, ("source/canonical.json", "tools/variorum_ast.py", "tools/validate_coord.py")),
     CheckSpec("translations", run_translations, ("source/canonical.json", "site/data/j.json", "source/translations/", "site/data/translations.json", "tools/translations.py")),
     CheckSpec("discourse", run_discourse, ("source/canonical.json", "source/discourse/", "site/discourse/", "site/index.html", "site/edition/", "tools/discourse.py")),
