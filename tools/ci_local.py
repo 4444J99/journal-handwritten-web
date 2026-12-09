@@ -9,6 +9,7 @@ so a pull request shows a real result instead of a failed, step-less job.
     python3 tools/bootstrap_env.py                 # once per checkout: .venv with the Python packages (needs Node and wrangler too)
     python3 tools/ci_local.py                      # run everything, print the receipt
     python3 tools/ci_local.py --status             # also post the status (clean tree, pushed HEAD)
+    python3 tools/ci_local.py --timings            # also print each suite's time against its budget (tools/gate-time-budget.json)
     python3 tools/ci_local.py --root PATH          # run against another checkout or worktree
     python3 tools/ci_local.py --skip studio-cf-node --json receipt.json
 
@@ -387,6 +388,7 @@ def main():
     ap.add_argument("--tmpdir", help="directory for TMPDIR while tests run (keeps scratch off the system disk)")
     ap.add_argument("--json", dest="json_out", help="write the receipt as JSON to this path")
     ap.add_argument("--suite-output", help="directory in which to save each suite's complete output")
+    ap.add_argument("--timings", action="store_true", help="print each suite's seconds and its share of tools/gate-time-budget.json after the receipt")
     ap.add_argument("--status", action="store_true", help='post one commit status, context "local-ci", on HEAD')
     a = ap.parse_args()
 
@@ -521,6 +523,14 @@ def main():
             listed = sum(r["skip_reasons"].values())
             if listed < r["skipped"]:
                 print(f"    {r['skipped'] - listed:>4} x (reason not printed by the runner)")
+    if a.timings:
+        print("  timings (largest share of budget first):")
+        try:
+            budget = gate_timing.load(root)
+        except ValueError:
+            budget = {}
+        for line in gate_timing.table("suites", [(r["suite"], r["seconds"]) for r in results], budget):
+            print("  " + line)
     for line in timing_problems:
         print("  GATE-TIMING " + line)
     for note in notes:

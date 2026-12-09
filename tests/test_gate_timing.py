@@ -265,5 +265,14 @@ class SuiteTimingTest(unittest.TestCase):
             self.assertIn("cannot read", out[0])
 
 
+class CiLocalTimingsFlagTest(unittest.TestCase):
+    def test_timings_flag_is_accepted_and_prints_budget_share(self):
+        import subprocess
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "ci_local.py"), "--only", "site-addresses", "--timings", "--no-preflight"],
+                           capture_output=True, text=True, cwd=ROOT)
+        self.assertIn("timings (largest share of budget first):", r.stdout, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"% of 300s\s+site-addresses")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -70,6 +70,7 @@ Every `tools/check.py` step and every `tools/ci_local.py` suite is timed and com
 - A step over its budget fails and names the step, the seconds it took and its budget. A step at exactly its budget passes.
 - A step with no entry fails, naming the step. A full `check.py` run also fails on an entry for a step that no longer exists.
 - `python3 tools/check.py --timings` prints the existing table and then the ten steps that use the largest share of their budget.
+- `python3 tools/ci_local.py --timings` prints each suite's seconds and share of its budget after the receipt.
 - `python3 tools/check.py --write-timings` (author-run, after a normal run) refreshes `measured_s` for steps that already have an entry. It never changes a `budget_s` and never adds an entry.
 - `python3 tools/gate_timing.py --check` validates the file and that its entries match the real check.py steps and ci_local suites; `--weights` checks the heaviest shard against `py_shards.budget_s`.
 
