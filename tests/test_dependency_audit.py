@@ -79,6 +79,21 @@ class AuditTests(unittest.TestCase):
             ok = tree(td, req="Pillow>=11,<14\n", build="Pillow==13.0.0\n")
             self.assertEqual([], da.drift(ok))
 
+    def test_compatible_release_keeps_precision(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow~=13.0.0\n", build="Pillow==13.1.0\n")
+            self.assertTrue(any("requires ~=13.0.0" in f for f in da.drift(root)))
+        self.assertEqual("13.0", da.lowest([("~=", "13.0")])[0])
+        self.assertTrue(da.allows("~=", "13.0", "13.4"))
+
+    def test_lowest_satisfies_every_clause(self):
+        self.assertEqual(("12", ">="), da.lowest([(">=", "11"), (">=", "12")]))
+        self.assertEqual(("12", ">="), da.lowest([(">=", "12"), (">=", "11")]))
+        self.assertEqual((None, "unsatisfiable"), da.lowest([(">=", "12"), ("<", "11")]))
+        with tempfile.TemporaryDirectory() as td:
+            root = tree(td, req="Pillow>=12,<11\n")
+            self.assertEqual(3, da.audit(root, osv(root, {}))["exit"])
+
     def test_unreadable_input_is_cannot_assess(self):
         with tempfile.TemporaryDirectory() as td:
             root = tree(td)

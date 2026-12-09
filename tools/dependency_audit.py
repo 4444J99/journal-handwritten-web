@@ -35,12 +35,15 @@ def norm(name):
 
 def vtuple(text):
     parts = []
-    for p in re.split(r"[.]", text.split("+")[0]):
+    for p in text.split("+")[0].split("."):
         m = re.match(r"\d+", p)
         parts.append(int(m.group()) if m else 0)
-    while parts and parts[-1] == 0:
-        parts.pop()
     return tuple(parts)
+
+
+def _pad(a, b):
+    n = max(len(a), len(b))
+    return a + (0,) * (n - len(a)), b + (0,) * (n - len(b))
 
 
 def parse_requirements(text):
@@ -57,21 +60,27 @@ def parse_requirements(text):
 
 
 def allows(op, spec, version):
-    a, b = vtuple(version), vtuple(spec)
-    n = max(len(b) - 1, 1)
+    raw_b = vtuple(spec)
+    a, b = _pad(vtuple(version), raw_b)
+    n = max(len(raw_b) - 1, 1)
     return {"==": a == b, "!=": a != b, ">=": a >= b, "<=": a <= b, ">": a > b, "<": a < b,
             "~=": a >= b and a[:n] == b[:n]}[op]
 
 
 def lowest(clauses):
-    """-> (version, op) a resolver may pick first, or (None, None) when no clause names one."""
-    for op, ver in clauses:
-        if op == "==":
-            return ver, "=="
-    for op, ver in clauses:
-        if op in (">=", "~="):
-            return ver, op
-    return None, None
+    """-> (version, op): the lowest version that satisfies every clause among those the lower bounds name.
+    (None, None) when no clause names one; (None, "unsatisfiable") when no named version satisfies all clauses."""
+    pins = [v for op, v in clauses if op == "=="]
+    lows = [v for op, v in clauses if op in (">=", "~=")]
+    if pins:
+        cand, op = pins[0], "=="
+    elif lows:
+        cand, op = max(lows, key=vtuple), ">="
+    else:
+        return None, None
+    if not all(allows(o, v, cand) for o, v in clauses):
+        return None, "unsatisfiable"
+    return cand, op
 
 
 def read(path):
@@ -92,7 +101,9 @@ def collect(root):
             continue
         for name, clauses in sorted(parse_requirements(text).items()):
             v, op = lowest(clauses)
-            if v:
+            if op == "unsatisfiable":
+                notes.append(f"{rel}: {name} has no version that satisfies every clause")
+            elif v:
                 pkgs.append(("PyPI", name, v, "pinned" if op == "==" else "lowest allowed", rel))
     for lock in sorted(root.glob("**/package-lock.json")):
         if "node_modules" in lock.parts:
