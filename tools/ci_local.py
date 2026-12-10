@@ -36,9 +36,9 @@ Suites (each runs only if its files exist):
     studio-cf-py    python3 -m unittest discover -s studio-cf/tests -p "test_*.py"
     studio-cf-node  node --test --test-concurrency=1 studio-cf/tests/*.test.mjs   (starts wrangler dev)
 
-After the suites, `tools/changelog.py --check` runs when present (issue #425). A CHANGELOG.md that
-lacks a merged subject older than the newest CHANGELOG_LAG merges, or whose hand-written sections were
-altered, fails the run (issue #552): run `python3 tools/changelog.py --write`. The newest merges are
+After the suites, `tools/changelog.py --check` runs when present (issue #425). A CHANGELOG.md whose
+hand-written sections were altered fails the run (issue #552); one that only lacks merged subjects older than
+the newest CHANGELOG_LAG merges is a warning (issue #784): run `python3 tools/changelog.py --write`. The newest merges are
 tolerated, because every merge to main adds a subject the changelog cannot hold yet and that must not
 break the next worker's gate. When the history cannot be read (a shallow clone, exit 2) the check cannot
 judge and the receipt carries a warning note instead.
@@ -348,7 +348,9 @@ CHANGELOG_LAG = 5
 
 def changelog_status(root, python, env, timeout=120):
     """(failed, note) for `tools/changelog.py --check --lag CHANGELOG_LAG`; (False, None) when it passes or
-    the tool is absent. Exit 1 is a failure (issue #552); a refusal (exit 2) is only a note."""
+    the tool is absent. Exit 1 with an altered hand-written section is a failure (issue #552); a behind generated
+    block (only `missing:` problems; the file is generated from git history, so nothing is lost) is a warning
+    (issue #784), as is a refusal (exit 2)."""
     tool = root / "tools" / "changelog.py"
     if not tool.exists():
         return False, None
@@ -358,7 +360,11 @@ def changelog_status(root, python, env, timeout=120):
         return False, None
     last = out.strip().splitlines()[-1] if out.strip() else f"exit {code}"
     if code == 1:
-        return True, f"FAIL changelog --check exit 1: {last}"
+        if any("hand-written sections" in line for line in out.splitlines()):
+            return True, f"FAIL changelog --check exit 1: {last}"
+        missing = sum(1 for line in out.splitlines() if line.startswith("missing:"))
+        return False, (f"warning (not a failure): CHANGELOG.md is behind main by {missing} subject(s); "
+                       "run python3 tools/changelog.py --write")
     return False, f"warning (not a failure): changelog --check exit {code}: {last}"
 
 

@@ -22,6 +22,14 @@ red (release-gate, webkit, phone-viewports, speed-budget, studio-cf) though they
    or the owner turns the setting on. Until then main's own changelog check fails once more than 5 subjects
    are missing.
 
+## A behind changelog is a warning (issue #784)
+
+`CHANGELOG.md` is generated from git history, so a file that is behind loses nothing. `tools/ci_local.py`
+therefore treats a `--check` run whose only problems are `missing:` subjects as a visible warning
+("CHANGELOG.md is behind main by N subject(s)"), not a failure. An altered hand-written section (from
+`## v2026.11.05` on) still fails the gate. The workflow keeps pushing `changelog/regenerate`. This replaces the
+failing rule from #552 for the generated block; the reviewer decides on it.
+
 ## Tests
 
 `tests/test_changelog.py` builds fixture histories: a branch cut before main moves (red against the tip,
