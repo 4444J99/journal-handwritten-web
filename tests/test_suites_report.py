@@ -110,7 +110,7 @@ class Redaction(unittest.TestCase):
     def test_log_secret_does_not_reach_the_body(self):
         gh = FakeGh({"1": fixture("node_fail.log")}, jobs())
         body = sr.build("o/r", "abc123", "900", RUN, "push", needs(**{"node-tests": "failure"}), gh.call, gh.text)
-        self.assertNotIn("ghp_abcdefghijkl", body)
+        self.assertNotIn("hunter2valueabcdef", body)
         self.assertIn("[redacted]", body)
 
 

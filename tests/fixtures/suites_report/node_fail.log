@@ -14,7 +14,7 @@
 2026-12-08T09:20:05.0000007Z   ...
 2026-12-08T09:20:05.0000008Z not ok 3 - flaky thing # SKIP not on this runner
 2026-12-08T09:20:05.0000009Z not ok 4 - overlay [31mred[0m
-2026-12-08T09:20:06.0000000Z export TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789AB
+2026-12-08T09:20:06.0000000Z export DEPLOY_TOKEN=hunter2valueabcdef
 2026-12-08T09:20:07.0000000Z ##[error]Process completed with exit code 1.
 2026-12-08T09:20:08.0000000Z ##[group]Post job cleanup.
 2026-12-08T09:20:08.0000001Z Post step output that is not the failure
