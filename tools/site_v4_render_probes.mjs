@@ -140,7 +140,13 @@ export function themeFrameArm() {
     const tick = () => {
       const v = document.querySelector("#veil");
       rec.samples.push({ t: performance.now(), veil: !!v, op: v ? Number(getComputedStyle(v).opacity) : null, pending: e.tilePending, dark: e.TH.dark, px: v && !rec.veilPx ? (rec.veilPx = sm(v), null) : null });
-      if (rec.samples.length < 400 && !(rec.samples.length > 12 && !v && rec.samples.some(s => s.veil))) requestAnimationFrame(tick); else rec.done = true;
+      // The sampler is armed before the tap, and on a loaded runner the tap can land many frames later. Count the
+      // sampling budget from the first frame that shows the switch (a veil, or a changed theme), not from arming,
+      // so the window cannot close before the tap; if the switch never comes, give up after a long idle wait.
+      if (rec.triggered === undefined && (v || e.TH.dark !== rec.before.dark)) rec.triggered = rec.samples.length;
+      const sinceTrigger = rec.triggered === undefined ? 0 : rec.samples.length - rec.triggered;
+      const lifted = rec.samples.length > 12 && !v && rec.samples.some(s => s.veil);
+      if (sinceTrigger < 400 && rec.samples.length < 6000 && !lifted) requestAnimationFrame(tick); else rec.done = true;
     };
     requestAnimationFrame(tick);
   } catch (e) { rec.error = String(e && e.message || e); }
@@ -148,7 +154,7 @@ export function themeFrameArm() {
 }
 export async function themeFrameRead() {
   const rec = window.__themeRec; const sleep = ms => new Promise(r => setTimeout(r, ms));
-  for (let i = 0; i < 120 && !rec.done; i++) await sleep(50);
+  for (let i = 0; i < 400 && !rec.done; i++) await sleep(50);
   const diff = (a, b) => { if (!a || !b) return null; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
   const after = rec.sm(window.__jc.probeEnv().cv);
   return { error: rec.error, before: { dark: rec.before.dark, side: rec.before.side, motion: rec.before.motion }, n: rec.samples.length,
