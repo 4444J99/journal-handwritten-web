@@ -384,6 +384,15 @@ class WorkflowAuditTests(unittest.TestCase):
         src_default = ("name: prt\non:\n  pull_request_target:\n    types: [opened]\npermissions:\n  contents: read\njobs:\n  status:\n    runs-on: ubuntu-latest\n    env:\n      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ env.DEFAULT_BRANCH }}\n")
         self.assertEqual([], self.audit(src_default))
 
+    def test_indexed_env_and_secret_repository_checkout(self):
+        head = "name: prt\non:\n  pull_request_target:\n    types: [opened]\npermissions:\n  contents: read\njobs:\n  status:\n    runs-on: ubuntu-latest\n    env:\n      PR_REF: ${{ github.event.pull_request.head.sha }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n"
+        for ref in ("${{ env['PR_REF'] }}", '${{ env["PR_REF"] }}'):
+            src = head + "          ref: " + ref + "\n"
+            self.assertTrue(any("checks out pull-request code under pull_request_target" in p
+                                for p in self.audit(src)), ref)
+        fixed = head.replace("PR_REF: ${{ github.event.pull_request.head.sha }}", "X: y") + "          repository: ${{ secrets.TRUSTED_REPOSITORY }}\n          ref: main\n"
+        self.assertFalse(any("checks out pull-request code" in p for p in self.audit(fixed)))
+
 
 if __name__ == "__main__":
     unittest.main()

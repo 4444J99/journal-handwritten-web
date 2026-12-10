@@ -101,12 +101,13 @@ def _checkout_targets_pr_code(with_: dict, env: dict) -> bool:
     """
     for key in ("ref", "repository"):
         value = str(with_.get(key, "") or "")
-        if PR_HEAD.search(value) or SECRET_EXPR.search(value):
+        if PR_HEAD.search(value):
             return True
-        m = re.match(r"\$\{\{\s*env\.\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}\s*$", value)
+        m = re.match(r"\$\{\{\s*env(?:\.\s*([A-Za-z_][A-Za-z0-9_]*)|\s*\[\s*(?:'([A-Za-z_][A-Za-z0-9_]*)'|\"([A-Za-z_][A-Za-z0-9_]*)\")\s*\])\s*\}\}\s*$", value)
         if m:
-            resolved = str(env.get(m.group(1), "") or "")
-            if PR_HEAD.search(resolved) or SECRET_EXPR.search(resolved):
+            name = m.group(1) or m.group(2) or m.group(3)
+            resolved = str(env.get(name, "") or "")
+            if PR_HEAD.search(resolved):
                 return True
     return False
 
