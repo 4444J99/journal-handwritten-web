@@ -114,8 +114,17 @@ test('cite: released versions only, both formats, copy and its fallback, coordin
       };
       const open = async (hash, width = 1280, height = 900) => {
         await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: width < 600});
-        await send('Page.navigate', {url: 'about:blank'});
-        await send('Page.navigate', {url: base + hash});
+        // A loaded runner can leave one Page.navigate unanswered (seen once: "no answer from Chrome within 30000 ms").
+        // Navigation is idempotent, so wait a shorter time per try and ask again, then fail with the last error.
+        const navigate = async url => {
+          let last;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try { return await cdp.send('Page.navigate', {url}, sessionId, 15000); } catch (e) { last = e; if (!/no answer from Chrome/.test(e.message)) throw e; }
+          }
+          throw last;
+        };
+        await navigate('about:blank');
+        await navigate(base + hash);
         await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot');
       };
       const shown = '(() => { const b = document.querySelector("#v-cite-btn"); return !!b && !b.hidden; })()';
