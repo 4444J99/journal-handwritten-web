@@ -2,6 +2,18 @@
 
 Technical checklist for issue #113. It tells whoever performs the first post what must be true, how to check it, what to do, and how to undo it. It posts nothing and decides nothing: what goes public, and when, is the author's call. Written 2026-11-28 from the repository state at that date; re-verify every "state" line below before acting, because each is a snapshot.
 
+## Which runbook applies
+
+This runbook covers the **Edition** path only: a piece released from the Studio Release tab, with the gates in Part 1 (Series, fully verified, GRUW filed or skipped, shared scans, author clearance). It does not describe a facsimile post, and a reader doing one does not hold those gates.
+
+| Kind of post | Use |
+|---|---|
+| Daily facsimile, single-image launch format (#253), under the lighter facsimile gate (#207) | [release-daily.md](release-daily.md) (operator page) and [facsimile.md](facsimile.md) (commands and gate). Do not apply the Part 1 gates to it. |
+| Edition piece released from the Studio | This runbook. |
+| Pull-request fallback via `tools/post_poem.py` | [posting.md](posting.md). |
+
+Every line below that starts with "State of", "Written" or a dated snapshot is **historical**: it records the repository as of its date and is not a current status. Re-check it before acting.
+
 ## Which path
 
 Two posting paths exist. Use the first.
@@ -11,7 +23,7 @@ Two posting paths exist. Use the first.
 | **Studio** (private Studio at `versforms-studio.pages.dev`: Release tab, publish to staging, then production) | The path in use. `p001` was released this way by the author on 2026-11-07 ([launch ledger](launch-ledger-2026-11-10.md) section 2). Recommended by the 2026-11-16 orchestrator status on #113. |
 | `tools/post_poem.py` (opens a pull request in `4444J99/versforms`) | Not used. `release/public.json` is still `{"pieces": []}`. Documented in [posting.md](posting.md); keep it as a fallback only if the author asks for it. |
 
-**State of p001 on 2026-11-10 (ledger):** already live on production at snapshot `2df98fb5...`, version `p001-diary1-0`, pool `series`. So for `p001` this runbook doubles as a *re-verification and re-post* checklist (for example after a correction or a second version). For the next pieces use the same steps with their ids; the open gates for p002 to p005 are in the [ledger](launch-ledger-2026-11-10.md) section 5.
+**State of p001 on 2026-11-10 (ledger; historical):** already live on production at snapshot `2df98fb5...`, version `p001-diary1-0`, pool `series`. So for `p001` this runbook doubles as a *re-verification and re-post* checklist (for example after a correction or a second version). For the next pieces use the same steps with their ids; the open gates for p002 to p005 are in the [ledger](launch-ledger-2026-11-10.md) section 5.
 
 **Do not use `--force`, `--accept-shared-scan` or "Mark posted" as a substitute for a gate or for the author's clearance** ([clearance contract](releases/release-clearance-contract.md), "Consumer rule").
 
