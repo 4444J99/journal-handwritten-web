@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-09 | [Chat record: workforce-771-workflow-audit-assign](2026-12-09-workforce-771-workflow-audit-assign.md) | Issue #771: prefix-assignment and unquoted `on:` regression tests; check passed, pull request ready for review. |
 | 2026-12-09 | [Chat record: secret-scan](2026-12-09-secret-scan.md) | Issue #756: secret and private-path scan in the gate; pull request ready for review. |
 | 2026-12-09 | [Chat record: main-red-752](2026-12-09-main-red-752.md) | Issue #752 fixed; local gates complete and pull request ready for review. |
 | 2026-12-09 | [Chat record: dependency-audit](2026-12-09-dependency-audit.md) | Work in progress. |
