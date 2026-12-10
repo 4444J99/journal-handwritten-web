@@ -48,7 +48,7 @@ _REDACT = [
 _USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@")
 _ASSIGN = re.compile(
     r"(?i)\b([A-Za-z0-9_.-]*(?:secret|token|passw(?:or)?d|api[_-]?key|private[_-]?key|credential|auth)[A-Za-z0-9_.-]*)"
-    r"(\s*[=:]\s*)(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s\"']+)")
+    r"([\"']?\s*[=:]\s*)(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s\"']+)")
 _MASK = re.compile(r"::add-mask::\S*")
 
 
@@ -127,8 +127,10 @@ def _fence(text):
     return text.replace("```", "'''")
 
 
-def job_section(job_id, job, log, previous, count=TAIL_LINES):
-    """Markdown for one failed job. `job` is the API job (or None), `log` the raw log text (or None)."""
+def job_section(job_id, job, log, previous, count=TAIL_LINES, limit=None):
+    """Markdown for one failed job. `job` is the API job (or None), `log` the raw log text (or None).
+    With a `limit` (characters) the test list and the excerpt shrink, line by line, until the section fits,
+    so the code fence is never cut open."""
     name = (job or {}).get("name") or job_id
     out = [f"### {name}", ""]
     url = (job or {}).get("html_url")
@@ -141,14 +143,27 @@ def job_section(job_id, job, log, previous, count=TAIL_LINES):
     # redact the whole log first: a multi-line secret (a private key) must go before the log is split or cut
     lines = redact("\n".join(clean_log(log))).split("\n")
     names = parse_failures(lines)
-    out += ["", f"Failing tests ({len(names)}):" if names else "Failing tests: none found in the log (the job failed outside a test)."]
-    for n in names[:MAX_TESTS]:
-        out.append(f"- `{redact(n)[:MAX_LINE].replace('`', chr(39))}`")
-    if len(names) > MAX_TESTS:
-        out.append(f"- ... and {len(names) - MAX_TESTS} more")
-    tail = [redact(l)[:MAX_LINE] for l in failing_step_tail(lines, count)]
-    out += ["", f"Last {len(tail)} lines of the failing step:", "", "```", _fence("\n".join(tail)), "```"]
-    return "\n".join(out)
+
+    def render(show, rows):
+        o = list(out)
+        o += ["", f"Failing tests ({len(names)}):" if names else "Failing tests: none found in the log (the job failed outside a test)."]
+        for n in names[:show]:
+            o.append(f"- `{n[:MAX_LINE].replace('`', chr(39))}`")
+        if len(names) > show:
+            o.append(f"- ... and {len(names) - show} more")
+        tail = [l[:MAX_LINE] for l in failing_step_tail(lines, rows)] if rows else []
+        if tail:
+            o += ["", f"Last {len(tail)} lines of the failing step:", "", "```", _fence("\n".join(tail)), "```"]
+        else:
+            o += ["", "The log excerpt was left out to keep the issue under GitHub's size limit; see the run link."]
+        return "\n".join(o)
+
+    text = render(MAX_TESTS, count)
+    for show, rows in ((MAX_TESTS, 20), (20, 10), (10, 5), (5, 2), (0, 0)):
+        if limit is None or len(text) <= limit:
+            break
+        text = render(show, rows)
+    return text
 
 
 def cut(text, limit=BODY_LIMIT):
@@ -159,14 +174,17 @@ def cut(text, limit=BODY_LIMIT):
 
 
 def body_for(sha, event, run_url, who, pr, sections, links):
+    """`sections` are strings or functions of a character limit (see job_section)."""
     head = [MARKER, f"Failed jobs on main ({event}, commit {sha}):", ""]
     head += [f"- {j}" for j in links] + [""]
     head += [f"Commit author: {who or 'unknown'}", f"Merged pull request: {('#' + str(pr)) if pr else 'none found'}", ""]
     tail = ["", f"Run: {run_url}"]
-    fixed = len("\n".join(head + tail))
-    share = max(2000, (BODY_LIMIT - fixed) // max(1, len(sections)))
-    parts = [cut(s, share) for s in sections]
-    return cut("\n".join(head) + "\n" + "\n\n".join(parts) + "\n".join(tail) + "\n")
+    top, bottom = "\n".join(head) + "\n", "\n".join(tail) + "\n"
+    room = BODY_LIMIT - len(top) - len(bottom) - 2 * len(sections)
+    share = max(300, room // max(1, len(sections)))
+    parts = [x(share) if callable(x) else x for x in sections]
+    # the run link stays: only the middle is cut, and only when the shrunken sections still do not fit
+    return top + cut("\n\n".join(parts), max(room, 0)) + bottom
 
 
 def failed_jobs(needs):
@@ -258,7 +276,7 @@ def build(repo, sha, run_id, run_url, event, needs, call=gh_json, text=gh_text):
                     log = text(f"repos/{repo}/actions/jobs/{job['id']}/logs")
                 except RuntimeError:
                     log = None
-            sections.append(job_section(job_id, job, log, was))
+            sections.append(lambda lim, a=(job_id, job, log, was): job_section(*a, limit=lim))
     return body_for(sha, event, run_url, who, pr, sections, links)
 
 

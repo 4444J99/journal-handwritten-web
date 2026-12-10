@@ -104,13 +104,13 @@ class Redaction(unittest.TestCase):
         samples = [
             "ghp_" + "a" * 36, "github_pat_" + "B" * 30, "sk-ant-" + "c" * 30, "AKIA" + "D" * 16,
             "Authorization: Bearer " + "e" * 30, "https://user:hunter2@example.com/x",
-            "API_KEY=abcdef", 'PASSWORD: "pa ss"', "::add-mask::sekrit",
+            "API_KEY=abcdef", '{"password": "json-pass-word", "api_key": "json-key-value"}', 'PASSWORD: "pa ss"', "::add-mask::sekrit",
             "-----" + "BEGIN PRIVATE KEY-----\nMIIE\n-----" + "END PRIVATE KEY-----",
         ]
         for s in samples:
             out = sr.redact(s)
             self.assertIn("[redacted]", out, s)
-            for leak in ("hunter2", "abcdef", "pa ss", "sekrit", "MIIE", "a" * 20, "e" * 20):
+            for leak in ("hunter2", "abcdef", "json-pass-word", "json-key-value", "pa ss", "sekrit", "MIIE", "a" * 20, "e" * 20):
                 self.assertNotIn(leak, out, s)
 
     def test_multiline_key_is_removed_even_when_its_header_is_outside_the_tail(self):
@@ -181,6 +181,16 @@ class Body(unittest.TestCase):
         small = sr.cut("y" * 70000)
         self.assertLessEqual(len(small), sr.BODY_LIMIT)
         self.assertIn("Body cut at", small)
+
+    def test_two_long_jobs_keep_fences_and_the_run_link(self):
+        huge = "\n".join(f"not ok {i} - test number {i} " + "x" * 300 for i in range(2000)) + "\n##[error]boom\n"
+        gh = FakeGh({"1": huge, "2": huge}, jobs())
+        body = self.build(needs(**{"node-tests": "failure", "py-tests": "failure"}), gh)
+        self.assertLessEqual(len(body), 65536)
+        self.assertEqual(body.count("```") % 2, 0)
+        self.assertTrue(body.rstrip().endswith(f"Run: {RUN}"))
+        self.assertIn("### node-tests", body)
+        self.assertIn("### py-tests (3/6)", body)
 
     def test_backticks_in_a_log_do_not_close_the_block(self):
         log = "##[group]Run x\n```\nnot ok 1 - a`b\n##[error]x\n"
