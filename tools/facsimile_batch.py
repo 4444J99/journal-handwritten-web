@@ -65,10 +65,12 @@ import datetime as dt
 import html
 import io
 import json
+import os
 import re
 import shlex
 import shutil
 import sys
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -437,6 +439,10 @@ def _pkg_id(p: dict, d: Path) -> str:
     return pid
 
 
+# Files only a built package carries (facsimile_post.py writes them; POSTED marks one released).
+LIVE_MARKS = ("manifest.json", "card.json", "gate.txt", "limits.txt", "POSTED")
+
+
 def fixture_packages(root: Path) -> list[dict]:
     """Test packages: a folder with one image and the three text files. Not the live queue."""
     root = Path(root)
@@ -449,6 +455,8 @@ def fixture_packages(root: Path) -> list[dict]:
         slides = [p for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".jpg"]
         if len(slides) != 1:
             continue
+        if any((d / name).exists() for name in LIVE_MARKS):
+            raise Refused("--fixtures refuses a live package")
         found.append({"dir": d, "id": d.name, "page": d.name, "rel": d.relative_to(root).as_posix()})
     return found
 
@@ -497,7 +505,7 @@ def sheet_html(out: Path, posts: list[dict], start: str) -> str:
         folder = Path(out) / p["folder"]
         caption = (folder / "caption.txt").read_text(encoding="utf-8")
         alt = (folder / "alt.txt").read_text(encoding="utf-8").strip()
-        src = f"{p['folder']}/{p['image']}"
+        src = urllib.parse.quote(f"{p['folder']}/{p['image']}")
         parts.append(
             f"<article id=\"{html.escape(p['n'] + '-' + p['id'])}\">"
             f"<h3>{html.escape(p['n'])} · {html.escape(p['id'])}</h3>"
@@ -579,9 +587,12 @@ def _read_plan(out: Path) -> tuple[str, int, list[dict]]:
         r"\[Caption\]\((posts/\d+-[A-Za-z0-9][A-Za-z0-9._-]*)/caption\.txt\) \|"
     )
     for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("|") or line.startswith(("| Post |", "| --- |")):
+            continue
         m = row_re.fullmatch(line)
         if not m:
-            continue
+            raise Refused(f"{out}/plan.md has a post row that cannot be read")
         n, day, pid, folder = m.groups()
         slides = [p for p in (out / folder).iterdir() if p.is_file() and p.suffix.lower() == ".jpg"]
         if len(slides) != 1:
@@ -609,6 +620,26 @@ def _verify_digests(out: Path) -> bytes:
     return path.read_bytes()
 
 
+def _replace_together(files: dict[Path, str]) -> None:
+    """Replace every file or none: stage first, and put the old text back if a replace fails."""
+    before = {path: path.read_bytes() for path in files}
+    staged = {path: path.with_name(path.name + ".new") for path in files}
+    done = []
+    try:
+        for path, text in files.items():
+            staged[path].write_text(text, encoding="utf-8")
+        for path, tmp in staged.items():
+            os.replace(tmp, path)
+            done.append(path)
+    except OSError as e:
+        for path in done:
+            path.write_bytes(before[path])
+        raise Refused(f"the dates were not moved: {e}")
+    finally:
+        for tmp in staged.values():
+            tmp.unlink(missing_ok=True)
+
+
 def shift_season(out: Path, start: str) -> dict:
     """Move every scheduled date by the same number of days. Copied files stay byte for byte."""
     if not _iso_date(start):
@@ -619,12 +650,18 @@ def shift_season(out: Path, start: str) -> dict:
             raise Refused(f"{out} is not a season folder")
     digest_bytes = _verify_digests(out)
     old, per_day, posts = _read_plan(out)
+    planned = sorted(post["folder"] for post in posts)
+    stored = sorted({rel.rsplit("/", 1)[0] for rel in json.loads(digest_bytes)})
+    if planned != stored:
+        raise Refused(f"{out}/plan.md does not list every post once")
     copied = {rel: (out / rel).read_bytes() for rel in json.loads(digest_bytes)}
     delta = dt.date.fromisoformat(start) - dt.date.fromisoformat(old)
     for post in posts:
         post["day"] = (dt.date.fromisoformat(post["day"]) + delta).isoformat()
-    (out / "plan.md").write_text(plan_text(posts, start, per_day), encoding="utf-8")
-    (out / "sheet.html").write_text(sheet_html(out, posts, start), encoding="utf-8")
+    _replace_together({
+        out / "plan.md": plan_text(posts, start, per_day),
+        out / "sheet.html": sheet_html(out, posts, start),
+    })
     if (out / "digests.json").read_bytes() != digest_bytes:
         raise Refused("digests.json changed")
     for rel, blob in copied.items():
@@ -640,9 +677,6 @@ def season(root: Path, out: Path, start: str, per_day: int, count: int,
         raise Refused("--count must be at least 1")
     if fixtures is not None:
         pkgs = fixture_packages(fixtures)
-        live = {Path(p["dir"]).resolve() for p in posting_log.packages(Path(root) / "release" / "posts")}
-        if any(Path(p["dir"]).resolve() in live for p in pkgs):
-            raise Refused("--fixtures refuses a live package")
     else:
         pkgs = ready_packages(root, Path(out_root) if out_root is not None else Path(root) / "release" / "posts", db)
     if len(pkgs) < count:

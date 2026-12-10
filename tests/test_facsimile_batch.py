@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from PIL import Image
@@ -426,6 +427,56 @@ class Season(unittest.TestCase):
         digests = json.loads(before)
         for rel, digest in digests.items():
             self.assertEqual(fb.posting_log.sha256_file(self.out / rel), digest)
+
+    def test_fixtures_refuse_a_built_package_anywhere(self):
+        for mark in fb.LIVE_MARKS:
+            marker = self.fix / "fx-0002" / mark
+            marker.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(fb.Refused, "live package"):
+                fb.season(ROOT, self.out, "2026-12-18", 2, 4, out_root=self.fix, fixtures=self.fix)
+            self.assertFalse(self.out.exists())
+            marker.unlink()
+
+    def test_shift_never_drops_a_post(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        plan = self.out / "plan.md"
+        good = plan.read_text(encoding="utf-8")
+        second = next(line for line in good.splitlines() if line.startswith("| 02 |"))
+        plan.write_text(good.replace(second, second + "  "), encoding="utf-8")
+        fb.shift_season(self.out, "2026-12-25")
+        self.assertIn("| 02 | 2026-12-25 | fx-0002 |", plan.read_text(encoding="utf-8"))
+        good = plan.read_text(encoding="utf-8")
+        second = next(line for line in good.splitlines() if line.startswith("| 02 |"))
+        for broken in (good.replace(second, second.replace(" | ", "  |  ")), good.replace(second + "\n", "")):
+            plan.write_text(broken, encoding="utf-8")
+            sheet = (self.out / "sheet.html").read_bytes()
+            with self.assertRaises(fb.Refused):
+                fb.shift_season(self.out, "2027-01-01")
+            self.assertEqual(plan.read_text(encoding="utf-8"), broken)
+            self.assertEqual((self.out / "sheet.html").read_bytes(), sheet)
+
+    def test_sheet_encodes_an_image_name(self):
+        folder = self.fix / "fx-0001"
+        (folder / "fx-0001_01.jpg").rename(folder / "card#1.jpg")
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        self.assertIn('src="posts/01-fx-0001/card%231.jpg"', (self.out / "sheet.html").read_text(encoding="utf-8"))
+
+    def test_shift_restores_the_plan_when_the_sheet_cannot_be_replaced(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        before = {name: (self.out / name).read_bytes() for name in ("plan.md", "sheet.html")}
+        real = fb.os.replace
+
+        def fail_on_sheet(src, dst):
+            if Path(dst).name == "sheet.html":
+                raise PermissionError("denied")
+            real(src, dst)
+
+        with mock.patch.object(fb.os, "replace", fail_on_sheet):
+            with self.assertRaisesRegex(fb.Refused, "not moved"):
+                fb.shift_season(self.out, "2026-12-25")
+        for name, blob in before.items():
+            self.assertEqual((self.out / name).read_bytes(), blob)
+        self.assertEqual(list(self.out.glob("*.new")), [])
 
     def test_refusals(self):
         with self.assertRaisesRegex(fb.Refused, "inside the repository"):

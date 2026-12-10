@@ -388,7 +388,9 @@ date. `sheet.html` shows those files in order and loads nothing but them. `diges
 sha256 of each copied file. The tool writes no caption and no title. `shift` moves every scheduled
 date onto the new start by the same number of days and rewrites only `plan.md` and `sheet.html`.
 The copied files and `digests.json` stay byte for byte, including a date that is part of a caption.
-`--fixtures DIR` is for tests and refuses a live package. Tests: `tests/test_facsimile_batch.py`.
+`shift` refuses a plan that does not list every post once, and replaces the plan and the sheet together or not at all.
+`--fixtures DIR` is for tests and refuses a built package (one holding `manifest.json`, `card.json`, `gate.txt`,
+`limits.txt` or `POSTED`) wherever it sits. Tests: `tests/test_facsimile_batch.py`.
 
 ## Cadence options (`tools/cadence_options.py`, #420)
 
