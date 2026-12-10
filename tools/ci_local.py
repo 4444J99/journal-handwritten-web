@@ -9,6 +9,7 @@ so a pull request shows a real result instead of a failed, step-less job.
     python3 tools/bootstrap_env.py                 # once per checkout: .venv with the Python packages (needs Node and wrangler too)
     python3 tools/ci_local.py                      # run everything, print the receipt
     python3 tools/ci_local.py --status             # also post the status (clean tree, pushed HEAD)
+    python3 tools/ci_local.py --timings            # also print each suite's time against its budget (tools/gate-time-budget.json)
     python3 tools/ci_local.py --root PATH          # run against another checkout or worktree
     python3 tools/ci_local.py --skip studio-cf-node --json receipt.json
 
@@ -35,9 +36,9 @@ Suites (each runs only if its files exist):
     studio-cf-py    python3 -m unittest discover -s studio-cf/tests -p "test_*.py"
     studio-cf-node  node --test --test-concurrency=1 studio-cf/tests/*.test.mjs   (starts wrangler dev)
 
-After the suites, `tools/changelog.py --check` runs when present (issue #425). A CHANGELOG.md that
-lacks a merged subject older than the newest CHANGELOG_LAG merges, or whose hand-written sections were
-altered, fails the run (issue #552): run `python3 tools/changelog.py --write`. The newest merges are
+After the suites, `tools/changelog.py --check` runs when present (issue #425). A CHANGELOG.md whose
+hand-written sections were altered fails the run (issue #552); one that only lacks merged subjects older than
+the newest CHANGELOG_LAG merges is a warning (issue #784): run `python3 tools/changelog.py --write`. The newest merges are
 tolerated, because every merge to main adds a subject the changelog cannot hold yet and that must not
 break the next worker's gate. When the history cannot be read (a shallow clone, exit 2) the check cannot
 judge and the receipt carries a warning note instead.
@@ -74,6 +75,7 @@ import sys
 import time
 from pathlib import Path
 
+import gate_timing
 import skip_budget
 
 SUITES = ["check", "public-guard", "site-addresses", "py-tests", "node-tests", "phone-viewports", "speed-budget", "reader-a11y", "webkit", "studio-cf-py", "studio-cf-node", "release-gate", "fresh-build", "image-metadata", "origin-audit", "feed-validate"]
@@ -346,7 +348,9 @@ CHANGELOG_LAG = 5
 
 def changelog_status(root, python, env, timeout=120):
     """(failed, note) for `tools/changelog.py --check --lag CHANGELOG_LAG`; (False, None) when it passes or
-    the tool is absent. Exit 1 is a failure (issue #552); a refusal (exit 2) is only a note."""
+    the tool is absent. Exit 1 with an altered hand-written section is a failure (issue #552); a behind generated
+    block (only `missing:` problems; the file is generated from git history, so nothing is lost) is a warning
+    (issue #784), as is a refusal (exit 2)."""
     tool = root / "tools" / "changelog.py"
     if not tool.exists():
         return False, None
@@ -356,8 +360,26 @@ def changelog_status(root, python, env, timeout=120):
         return False, None
     last = out.strip().splitlines()[-1] if out.strip() else f"exit {code}"
     if code == 1:
-        return True, f"FAIL changelog --check exit 1: {last}"
+        if any("hand-written sections" in line for line in out.splitlines()):
+            return True, f"FAIL changelog --check exit 1: {last}"
+        missing = sum(1 for line in out.splitlines() if line.startswith("missing:"))
+        return False, (f"warning (not a failure): CHANGELOG.md is behind main by {missing} subject(s); "
+                       "run python3 tools/changelog.py --write")
     return False, f"warning (not a failure): changelog --check exit {code}: {last}"
+
+
+def suite_timing_problems(root, results, budget_data=None):
+    """Suites over their tools/gate-time-budget.json budget, or with none (issue #760). `results` as in the receipt.
+    A checkout without tools/gate_timing.py (a synthetic tree) is not compared; a real checkout that has lost
+    its budget file reports that as a problem."""
+    if budget_data is None:
+        if not (Path(root) / "tools" / "gate_timing.py").exists():
+            return []
+        try:
+            budget_data = gate_timing.load(root)
+        except ValueError as e:
+            return [str(e)]
+    return gate_timing.assess("suites", [(r["suite"], r["seconds"]) for r in results], budget_data)
 
 
 def main():
@@ -372,6 +394,7 @@ def main():
     ap.add_argument("--tmpdir", help="directory for TMPDIR while tests run (keeps scratch off the system disk)")
     ap.add_argument("--json", dest="json_out", help="write the receipt as JSON to this path")
     ap.add_argument("--suite-output", help="directory in which to save each suite's complete output")
+    ap.add_argument("--timings", action="store_true", help="print each suite's seconds and its share of tools/gate-time-budget.json after the receipt")
     ap.add_argument("--status", action="store_true", help='post one commit status, context "local-ci", on HEAD')
     a = ap.parse_args()
 
@@ -487,7 +510,8 @@ def main():
     changelog_failed, changelog_note = changelog_status(root, python, env)
     if changelog_note:
         notes.append(changelog_note)
-    passed = all(r["ok"] for r in results) and not changelog_failed
+    timing_problems = suite_timing_problems(root, results)
+    passed = all(r["ok"] for r in results) and not changelog_failed and not timing_problems
 
     print(f"local-ci  {branch}@{sha[:8]}  root={root}  tree={'dirty' if dirty else 'clean'}")
     for r in results:
@@ -505,11 +529,21 @@ def main():
             listed = sum(r["skip_reasons"].values())
             if listed < r["skipped"]:
                 print(f"    {r['skipped'] - listed:>4} x (reason not printed by the runner)")
+    if a.timings:
+        print("  timings (largest share of budget first):")
+        try:
+            budget = gate_timing.load(root)
+        except ValueError:
+            budget = {}
+        for line in gate_timing.table("suites", [(r["suite"], r["seconds"]) for r in results], budget):
+            print("  " + line)
+    for line in timing_problems:
+        print("  GATE-TIMING " + line)
     for note in notes:
         print("  note: " + note)
     print("RESULT:", ("PASS" if passed else "FAIL") + (f" ({total_skipped} skipped)" if total_skipped else ""))
 
-    receipt = {"sha": sha, "branch": branch, "tree": "dirty" if dirty else "clean", "passed": passed, "notes": notes, "suites": results}
+    receipt = {"sha": sha, "branch": branch, "tree": "dirty" if dirty else "clean", "passed": passed, "notes": notes, "timing_problems": timing_problems, "suites": results}
     if a.json_out:
         Path(a.json_out).write_text(json.dumps(receipt, indent=2) + "\n")
 

@@ -323,6 +323,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       issues: write
     env:
@@ -330,20 +331,7 @@ jobs:
       NEEDS_JSON: ${{ toJSON(needs) }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - uses: actions/checkout@v7
       - name: Open, update or close the red-main issue
-        run: |
-          title="Main is red: suites"
-          failed="$(jq -r 'to_entries[] | select(.value.result == "failure") | .key' <<<"$NEEDS_JSON")"
-          number="$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f per_page=100 --paginate \
-            --jq "[.[] | select(.pull_request | not) | select(.title == \"$title\")][0].number // empty" | head -n 1)"
-          if [ -n "$failed" ]; then
-            body="$(printf 'Failed jobs on main (%s, commit %s):\n\n%s\n\nRun: %s\n' "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$(sed 's/^/- /' <<<"$failed")" "$RUN_URL")"
-            if [ -n "$number" ]; then
-              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f body="$body" >/dev/null
-            else
-              gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" >/dev/null
-            fi
-          elif [ -n "$number" ] && ! jq -e 'to_entries[] | select(.value.result == "cancelled")' <<<"$NEEDS_JSON" >/dev/null; then
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="Main is green again: $RUN_URL" >/dev/null
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f state=closed >/dev/null
-          fi
+        # tools/suites_report.py adds the failing tests, the log excerpt, the author and the previous-push state
+        run: python3 tools/suites_report.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --run-url "$RUN_URL" --event "$GITHUB_EVENT_NAME"

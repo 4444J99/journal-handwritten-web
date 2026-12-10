@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -258,6 +259,28 @@ class ChangelogTest(unittest.TestCase):
         self.assertFalse(failed)
         self.assertTrue(note.startswith("warning (not a failure): changelog --check exit 2"), note)
         self.assertNotIn("changelog", ci_local.SUITES)
+
+    def _status_with(self, out):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "tools").mkdir()
+            (Path(d) / "tools" / "changelog.py").write_text("")
+            with mock.patch.object(ci_local, "run", return_value=(1, out, "")):
+                return ci_local.changelog_status(Path(d), sys.executable, {})
+
+    def test_ci_local_warns_when_the_generated_block_is_behind(self):
+        # Six merges ahead of CHANGELOG.md (issue #784): a visible warning, not a failure.
+        out = "\n".join(f"missing: subject {i}" for i in range(6)) + "\nchangelog: 11 merged subjects; 6 problem(s)"
+        failed, note = self._status_with(out)
+        self.assertFalse(failed)
+        self.assertIn("warning (not a failure)", note)
+        self.assertIn("6 subject(s)", note)
+
+    def test_ci_local_still_fails_an_edited_hand_written_section(self):
+        out = ("the hand-written sections from `## v2026.11.05` on have changed\n"
+               "missing: subject\nchangelog: 11 merged subjects; 2 problem(s)")
+        failed, note = self._status_with(out)
+        self.assertTrue(failed)
+        self.assertTrue(note.startswith("FAIL changelog --check exit 1"), note)
 
 
 class RepositoryChangelogTest(unittest.TestCase):

@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from PIL import Image
@@ -356,6 +357,141 @@ class Cadence(unittest.TestCase):
         code, text, _ = quiet(fb.main, ["cadence", "--cadence", str(self.fixture)])
         self.assertEqual(code, 0)
         self.assertIn("09:00, 12:00, 15:00", text)
+
+
+class Season(unittest.TestCase):
+    """A whole season folder, and a shift of its dates that leaves the package files alone (#785)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.fix = self.root / "fixtures"
+        self.caption = "fixture label <kept>\n2014-01-01\n" + ("Z" * 80) + "\n"
+        for name in ("fx-0001", "fx-0002", "fx-0003", "fx-0004"):
+            d = self.fix / name
+            d.mkdir(parents=True)
+            Image.new("RGB", (4, 5), (10, 20, 30)).save(d / f"{name}_01.jpg", "JPEG")
+            (d / "caption.txt").write_text(self.caption, encoding="utf-8")
+            (d / "alt.txt").write_text(f"alt {name}\n", encoding="utf-8")
+            (d / "tags.txt").write_text("a b c d e\n", encoding="utf-8")
+        self.out = self.root / "season"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_season_copies_files_and_dates_two_per_day(self):
+        code, text, err = quiet(fb.main, [
+            "season", "--fixtures", str(self.fix), "--start", "2026-12-18",
+            "--per-day", "2", "--count", "4", "--out", str(self.out)])
+        self.assertEqual((code, err), (0, ""), err)
+        self.assertIn("4 post(s)", text)
+        days = ["2026-12-18", "2026-12-18", "2026-12-19", "2026-12-19"]
+        digests = json.loads((self.out / "digests.json").read_text())
+        for i, name in enumerate(("fx-0001", "fx-0002", "fx-0003", "fx-0004")):
+            n = f"{i + 1:02d}"
+            folder = self.out / "posts" / f"{n}-{name}"
+            src = self.fix / name
+            for file in (f"{name}_01.jpg", "caption.txt", "alt.txt", "tags.txt"):
+                self.assertEqual((folder / file).read_bytes(), (src / file).read_bytes())
+                rel = f"posts/{n}-{name}/{file}"
+                self.assertEqual(digests[rel], fb.posting_log.sha256_file(folder / file))
+            self.assertIn(f"| {n} | {days[i]} | {name} |", (self.out / "plan.md").read_text())
+        sheet = (self.out / "sheet.html").read_text()
+        self.assertEqual(sheet.count("2014-01-01"), 4)
+        self.assertIn("&lt;kept&gt;", sheet)
+        self.assertNotIn("http://", sheet)
+        self.assertNotIn("https://", sheet)
+        self.assertIn("width: min(390px, 100%)", sheet)
+        self.assertIn("overflow-wrap: anywhere", sheet)
+        self.assertIn("img-src 'self'", sheet)
+
+    def test_shift_keeps_digests_and_caption_dates(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        before = (self.out / "digests.json").read_bytes()
+        files = {p: p.read_bytes() for p in (self.out / "posts").rglob("*") if p.is_file()}
+        code, text, err = quiet(fb.main, ["shift", str(self.out), "--start", "2026-12-25"])
+        self.assertEqual((code, err), (0, ""), err)
+        self.assertIn("+7 days", text)
+        self.assertEqual((self.out / "digests.json").read_bytes(), before)
+        for path, blob in files.items():
+            self.assertEqual(path.read_bytes(), blob, path.name)
+        plan = (self.out / "plan.md").read_text()
+        self.assertIn("start: 2026-12-25", plan)
+        self.assertIn("| 01 | 2026-12-25 | fx-0001 |", plan)
+        self.assertIn("| 03 | 2026-12-26 | fx-0003 |", plan)
+        self.assertNotIn("2026-12-18", plan)
+        sheet = (self.out / "sheet.html").read_text()
+        self.assertEqual(sheet.count("2014-01-01"), 4)
+        self.assertNotIn("2026-12-18", sheet)
+        self.assertIn("2026-12-25", sheet)
+        digests = json.loads(before)
+        for rel, digest in digests.items():
+            self.assertEqual(fb.posting_log.sha256_file(self.out / rel), digest)
+
+    def test_fixtures_refuse_a_built_package_anywhere(self):
+        for mark in fb.LIVE_MARKS:
+            marker = self.fix / "fx-0002" / mark
+            marker.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(fb.Refused, "live package"):
+                fb.season(ROOT, self.out, "2026-12-18", 2, 4, out_root=self.fix, fixtures=self.fix)
+            self.assertFalse(self.out.exists())
+            marker.unlink()
+
+    def test_shift_never_drops_a_post(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        plan = self.out / "plan.md"
+        good = plan.read_text(encoding="utf-8")
+        second = next(line for line in good.splitlines() if line.startswith("| 02 |"))
+        plan.write_text(good.replace(second, second + "  "), encoding="utf-8")
+        fb.shift_season(self.out, "2026-12-25")
+        self.assertIn("| 02 | 2026-12-25 | fx-0002 |", plan.read_text(encoding="utf-8"))
+        good = plan.read_text(encoding="utf-8")
+        second = next(line for line in good.splitlines() if line.startswith("| 02 |"))
+        for broken in (good.replace(second, second.replace(" | ", "  |  ")), good.replace(second + "\n", "")):
+            plan.write_text(broken, encoding="utf-8")
+            sheet = (self.out / "sheet.html").read_bytes()
+            with self.assertRaises(fb.Refused):
+                fb.shift_season(self.out, "2027-01-01")
+            self.assertEqual(plan.read_text(encoding="utf-8"), broken)
+            self.assertEqual((self.out / "sheet.html").read_bytes(), sheet)
+
+    def test_sheet_encodes_an_image_name(self):
+        folder = self.fix / "fx-0001"
+        (folder / "fx-0001_01.jpg").rename(folder / "card#1.jpg")
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        self.assertIn('src="posts/01-fx-0001/card%231.jpg"', (self.out / "sheet.html").read_text(encoding="utf-8"))
+
+    def test_shift_restores_the_plan_when_the_sheet_cannot_be_replaced(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        before = {name: (self.out / name).read_bytes() for name in ("plan.md", "sheet.html")}
+        real = fb.os.replace
+
+        def fail_on_sheet(src, dst):
+            if Path(dst).name == "sheet.html":
+                raise PermissionError("denied")
+            real(src, dst)
+
+        with mock.patch.object(fb.os, "replace", fail_on_sheet):
+            with self.assertRaisesRegex(fb.Refused, "not moved"):
+                fb.shift_season(self.out, "2026-12-25")
+        for name, blob in before.items():
+            self.assertEqual((self.out / name).read_bytes(), blob)
+        self.assertEqual(list(self.out.glob("*.new")), [])
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(fb.Refused, "inside the repository"):
+            fb.write_season(fb.fixture_packages(self.fix), ROOT / "not-a-season", "2026-12-18", 2, ROOT)
+        self.assertFalse((ROOT / "not-a-season").exists())
+        with self.assertRaisesRegex(fb.Refused, "site/"):
+            fb.write_season(fb.fixture_packages(self.fix)[:1], ROOT / "site" / "not-a-season", "2026-12-18", 1, ROOT)
+        code, _, err = quiet(fb.main, [
+            "season", "--fixtures", str(self.fix), "--start", "2026-12-18",
+            "--per-day", "2", "--count", "5", "--out", str(self.out)])
+        self.assertEqual(code, 2)
+        self.assertIn("4 package(s) ready", err)
+        self.assertFalse(self.out.exists())
+        self.assertEqual(quiet(fb.main, ["season", "--start", "yesterday", "--per-day", "2", "--count", "1",
+                                         "--out", str(self.out), "--fixtures", str(self.fix)])[0], 64)
 
 
 if __name__ == "__main__":

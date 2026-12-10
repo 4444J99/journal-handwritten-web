@@ -9,7 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
 sys.path.insert(0, str(ROOT / "tools"))
-from sync_workflow_requirements import ci_requirements, synchronized  # noqa: E402
+from sync_workflow_requirements import ci_requirements, drift_report, synchronized  # noqa: E402
 
 
 def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
@@ -96,7 +96,7 @@ def workflow_errors(files: dict[str, str], requirements: str) -> list[str]:
     if actual != expected:
         errors.append(
             "suites.yml PIP_PACKAGES differs from requirements.txt: "
-            f"{actual!r} != {expected!r}; fix: python3 tools/sync_workflow_requirements.py --write"
+            f"{actual!r} != {expected!r}; changed: {'; '.join(x.strip() for x in drift_report(files.get('suites.yml', ''), requirements))}; fix: python3 tools/sync_workflow_requirements.py --write"
         )
     return errors
 
@@ -199,6 +199,17 @@ class WorkflowPins(unittest.TestCase):
         errors = workflow_errors(self.fixture(packages="A>=1"), "A>=1\nB>=2\n")
         self.assertTrue(any("PIP_PACKAGES differs" in error for error in errors), errors)
         self.assertTrue(any("python3 tools/sync_workflow_requirements.py --write" in error for error in errors), errors)
+
+    def test_drift_names_the_bumped_pin_and_the_fix(self):
+        workflow = self.fixture(packages="A>=1 B>=2")["suites.yml"]
+        report = drift_report(workflow, "A>=1\nB>=3\n")
+        self.assertEqual(report, ["  b: requirements.txt has B>=3, suites.yml has B>=2"])
+        errors = workflow_errors({"suites.yml": workflow}, "A>=1\nB>=3\n")
+        self.assertTrue(any("B>=3" in e and "sync_workflow_requirements.py --write" in e for e in errors), errors)
+
+    def test_drift_report_tolerates_a_trailing_comment(self):
+        workflow = "env:\n  PIP_PACKAGES: 'A>=1 B>=2'  # CI packages\n"
+        self.assertEqual(drift_report(workflow, "A>=1\nB>=3\n"), ["  b: requirements.txt has B>=3, suites.yml has B>=2"])
 
     def test_workflow_requirement_synchronizer_fixes_drift(self):
         workflow = self.fixture(packages="old>=1")["suites.yml"]

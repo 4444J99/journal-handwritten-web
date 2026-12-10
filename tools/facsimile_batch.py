@@ -8,6 +8,8 @@ built packages that are ready (tools/facsimile_post.py queue) into one folder:
     python3 tools/facsimile_batch.py write [--out-root POSTS] [--count N] [--out DIR] [--cadence FILE] [--db EXPORT]
     python3 tools/facsimile_batch.py check DIR [--cadence FILE] [--db EXPORT]
     python3 tools/facsimile_batch.py cadence [--cadence FILE]
+    python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--out-root POSTS] [--fixtures DIR] [--db EXPORT]
+    python3 tools/facsimile_batch.py shift DIR --start YYYY-MM-DD
 
 `write` takes every live package under --out-root (default release/posts) that is not posted (no
 POSTED marker, its page not in release/facsimile/posted.json), passed the lighter gate and the
@@ -42,20 +44,33 @@ not match the cadence's slot for the row; a row whose page holds a copied passag
 cleared (checked against the repository's transcription and, with --db, his quoted-<page> decisions;
 without --db every such row fails). `cadence` validates the record's shape (exit 2 if not).
 
-The folder is private (it is never written under site/, studio/ or studio-cf/). Nothing is posted
-by this tool. Exit codes: 0 done, 2 the check found problems (or nothing was ready), 64 usage.
+`season` (issue #785) writes one season folder outside this repository. It takes the same ready,
+unheld, unposted packages as `write` (`--fixtures` is only for a test tree, and refuses a live
+package). The folder holds `posts/NN-<id>/` (the package image, caption, alt text and tags, copied
+byte for byte), `plan.md` (one date per post), `sheet.html` (those files in order, local assets
+only) and `digests.json` (the sha256 of each copied file). No caption or title is written: the
+sheet's words are the package files. `shift` moves every scheduled date onto a new start together.
+It rewrites `plan.md` and `sheet.html` only. The image, caption, alt text, tags and `digests.json`
+stay byte for byte, so a date that appears inside a caption is left as the package wrote it.
+
+The folder is private (it is never written under site/, studio/ or studio-cf/, and a season is
+never written inside the repository). Nothing is posted by this tool. Exit codes: 0 done, 2 the
+check found problems (or nothing was ready), 64 usage.
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import datetime as dt
+import html
 import io
 import json
+import os
 import re
 import shlex
 import shutil
 import sys
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -398,6 +413,277 @@ def check(out: Path, cadence_path: Path | None = None, db: Path | None = None, r
     return problems
 
 
+def _outside_repo(out: Path, root: Path) -> None:
+    """A season is private and lives outside the repository."""
+    try:
+        posting_log.refuse_public_path(out, root)
+    except ValueError as e:
+        raise Refused(str(e).replace("the dashboard is private", "a season is private"))
+    resolved = Path(out).resolve()
+    root_r = Path(root).resolve()
+    if resolved == root_r or root_r in resolved.parents:
+        raise Refused(f"{out} is inside the repository; a season is written outside it")
+
+
+def _one_slide(d: Path) -> Path:
+    slides = [p for p in Path(d).iterdir() if p.is_file() and p.suffix.lower() == ".jpg"]
+    if len(slides) != 1:
+        raise Refused(f"{d}: {len(slides)} images; a post is one image")
+    return slides[0]
+
+
+def _pkg_id(p: dict, d: Path) -> str:
+    pid = p.get("id") or d.name
+    if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,40}", pid):
+        raise Refused(f"{d}: id is not a package id")
+    return pid
+
+
+# Files only a built package carries (facsimile_post.py writes them; POSTED marks one released).
+LIVE_MARKS = ("manifest.json", "card.json", "gate.txt", "limits.txt", "POSTED")
+
+
+def fixture_packages(root: Path) -> list[dict]:
+    """Test packages: a folder with one image and the three text files. Not the live queue."""
+    root = Path(root)
+    found = []
+    if not root.is_dir():
+        return found
+    for d in sorted(p for p in root.rglob("*") if p.is_dir()):
+        if not all((d / name).is_file() for name in ("caption.txt", "alt.txt", "tags.txt")):
+            continue
+        slides = [p for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".jpg"]
+        if len(slides) != 1:
+            continue
+        if any((d / name).exists() for name in LIVE_MARKS):
+            raise Refused("--fixtures refuses a live package")
+        found.append({"dir": d, "id": d.name, "page": d.name, "rel": d.relative_to(root).as_posix()})
+    return found
+
+
+def plan_text(posts: list[dict], start: str, per_day: int) -> str:
+    lines = [
+        f"start: {start}",
+        f"per_day: {per_day}",
+        "",
+        "| Post | Date | Package | Caption |",
+        "| --- | --- | --- | --- |",
+    ]
+    for p in posts:
+        lines.append(f"| {p['n']} | {p['day']} | {p['id']} | [Caption]({p['folder']}/caption.txt) |")
+    lines.append("")
+    return "\n".join(lines)
+
+
+SHEET_STYLE = """
+* { box-sizing: border-box; }
+html, body { margin: 0; max-width: 100%; }
+body { font-family: system-ui, sans-serif; }
+main { width: min(390px, 100%); margin: 0 auto; padding: 12px; }
+article, section { min-width: 0; max-width: 100%; }
+img { display: block; width: 100%; max-width: 100%; height: auto; }
+h2, h3, p, pre { overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+pre { white-space: pre-wrap; margin: 0; }
+"""
+
+
+def sheet_html(out: Path, posts: list[dict], start: str) -> str:
+    """Contact sheet. Every word on a post comes from that post's own files."""
+    parts = [
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'\">",
+        f"<title>{html.escape(start)}</title><style>{SHEET_STYLE}</style></head><body><main>",
+    ]
+    current = None
+    for p in posts:
+        if p["day"] != current:
+            if current is not None:
+                parts.append("</section>")
+            current = p["day"]
+            parts.append(f"<section class=\"day\"><h2><time datetime=\"{p['day']}\">{p['day']}</time></h2>")
+        folder = Path(out) / p["folder"]
+        caption = (folder / "caption.txt").read_text(encoding="utf-8")
+        alt = (folder / "alt.txt").read_text(encoding="utf-8").strip()
+        src = urllib.parse.quote(f"{p['folder']}/{p['image']}")
+        parts.append(
+            f"<article id=\"{html.escape(p['n'] + '-' + p['id'])}\">"
+            f"<h3>{html.escape(p['n'])} · {html.escape(p['id'])}</h3>"
+            f"<img src=\"{html.escape(src, quote=True)}\" alt=\"{html.escape(alt, quote=True)}\">"
+            f"<pre>{html.escape(caption)}</pre></article>"
+        )
+    if current is not None:
+        parts.append("</section>")
+    parts.append("</main></body></html>\n")
+    return "".join(parts)
+
+
+def _season_rows(pkgs: list[dict], start: str, per_day: int) -> list[dict]:
+    start_d = dt.date.fromisoformat(start)
+    width = max(2, len(str(len(pkgs))))
+    rows = []
+    for i, p in enumerate(pkgs):
+        d = Path(p["dir"])
+        slide = _one_slide(d)
+        for name in ("caption.txt", "alt.txt", "tags.txt"):
+            if not (d / name).is_file():
+                raise Refused(f"{d}: {name} missing")
+        pid = _pkg_id(p, d)
+        n = f"{i + 1:0{width}d}"
+        rows.append({
+            "n": n, "id": pid, "dir": d, "image_src": slide,
+            "day": (start_d + dt.timedelta(days=i // per_day)).isoformat(),
+            "folder": f"posts/{n}-{pid}", "image": slide.name,
+        })
+    return rows
+
+
+def write_season(pkgs: list[dict], out: Path, start: str, per_day: int, root: Path = ROOT) -> dict:
+    """Write a season folder from packages already chosen. Copies four files per post, unchanged."""
+    if not _iso_date(start):
+        raise Refused("--start is not a date (YYYY-MM-DD)")
+    if not isinstance(per_day, int) or isinstance(per_day, bool) or per_day < 1:
+        raise Refused("--per-day must be at least 1")
+    if not pkgs:
+        raise Refused("no package is ready")
+    out = Path(out)
+    _outside_repo(out, root)
+    if out.exists():
+        raise Refused(f"{out} exists; refusing to overwrite a season")
+    rows = _season_rows(pkgs, start, per_day)
+    out.mkdir(parents=True)
+    try:
+        (out / "posts").mkdir()
+        digests = {}
+        for row in rows:
+            folder = out / row["folder"]
+            folder.mkdir()
+            shutil.copyfile(row["image_src"], folder / row["image"])
+            for name in ("caption.txt", "alt.txt", "tags.txt"):
+                shutil.copyfile(row["dir"] / name, folder / name)
+            for name in (row["image"], "caption.txt", "alt.txt", "tags.txt"):
+                rel = f"{row['folder']}/{name}"
+                digests[rel] = posting_log.sha256_file(folder / name)
+        (out / "digests.json").write_text(
+            json.dumps(digests, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        kept = [{k: row[k] for k in ("n", "id", "day", "folder", "image")} for row in rows]
+        (out / "plan.md").write_text(plan_text(kept, start, per_day), encoding="utf-8")
+        (out / "sheet.html").write_text(sheet_html(out, kept, start), encoding="utf-8")
+    except Exception:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
+    return {"dir": str(out), "count": len(rows)}
+
+
+def _read_plan(out: Path) -> tuple[str, int, list[dict]]:
+    text = (out / "plan.md").read_text(encoding="utf-8")
+    start_m = re.search(r"^start: (\d{4}-\d{2}-\d{2})$", text, re.M)
+    per_m = re.search(r"^per_day: ([1-9]\d*)$", text, re.M)
+    if not start_m or not per_m:
+        raise Refused(f"{out}/plan.md is not a season plan")
+    posts = []
+    row_re = re.compile(
+        r"\| (\d+) \| (\d{4}-\d{2}-\d{2}) \| ([A-Za-z0-9][A-Za-z0-9._-]*) \| "
+        r"\[Caption\]\((posts/\d+-[A-Za-z0-9][A-Za-z0-9._-]*)/caption\.txt\) \|"
+    )
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("|") or line.startswith(("| Post |", "| --- |")):
+            continue
+        m = row_re.fullmatch(line)
+        if not m:
+            raise Refused(f"{out}/plan.md has a post row that cannot be read")
+        n, day, pid, folder = m.groups()
+        slides = [p for p in (out / folder).iterdir() if p.is_file() and p.suffix.lower() == ".jpg"]
+        if len(slides) != 1:
+            raise Refused(f"{folder}: {len(slides)} images")
+        posts.append({"n": n, "id": pid, "day": day, "folder": folder, "image": slides[0].name})
+    if not posts:
+        raise Refused(f"{out}/plan.md has no posts")
+    if posts[0]["day"] != start_m.group(1):
+        raise Refused("the first post's date is not the season start")
+    return start_m.group(1), int(per_m.group(1)), posts
+
+
+def _verify_digests(out: Path) -> bytes:
+    path = out / "digests.json"
+    try:
+        digests = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Refused(f"{out} is not a season folder: {e}")
+    if not isinstance(digests, dict) or not digests:
+        raise Refused(f"{out}/digests.json has no files")
+    for rel, digest in digests.items():
+        file = out / rel
+        if not file.is_file() or posting_log.sha256_file(file) != digest:
+            raise Refused(f"{rel} does not match its digest")
+    return path.read_bytes()
+
+
+def _replace_together(files: dict[Path, str]) -> None:
+    """Replace every file or none: stage first, and put the old text back if a replace fails."""
+    before = {path: path.read_bytes() for path in files}
+    staged = {path: path.with_name(path.name + ".new") for path in files}
+    done = []
+    try:
+        for path, text in files.items():
+            staged[path].write_text(text, encoding="utf-8")
+        for path, tmp in staged.items():
+            os.replace(tmp, path)
+            done.append(path)
+    except OSError as e:
+        for path in done:
+            path.write_bytes(before[path])
+        raise Refused(f"the dates were not moved: {e}")
+    finally:
+        for tmp in staged.values():
+            tmp.unlink(missing_ok=True)
+
+
+def shift_season(out: Path, start: str) -> dict:
+    """Move every scheduled date by the same number of days. Copied files stay byte for byte."""
+    if not _iso_date(start):
+        raise Refused("--start is not a date (YYYY-MM-DD)")
+    out = Path(out)
+    for name in ("plan.md", "sheet.html", "digests.json"):
+        if not (out / name).is_file():
+            raise Refused(f"{out} is not a season folder")
+    digest_bytes = _verify_digests(out)
+    old, per_day, posts = _read_plan(out)
+    planned = sorted(post["folder"] for post in posts)
+    stored = sorted({rel.rsplit("/", 1)[0] for rel in json.loads(digest_bytes)})
+    if planned != stored:
+        raise Refused(f"{out}/plan.md does not list every post once")
+    copied = {rel: (out / rel).read_bytes() for rel in json.loads(digest_bytes)}
+    delta = dt.date.fromisoformat(start) - dt.date.fromisoformat(old)
+    for post in posts:
+        post["day"] = (dt.date.fromisoformat(post["day"]) + delta).isoformat()
+    _replace_together({
+        out / "plan.md": plan_text(posts, start, per_day),
+        out / "sheet.html": sheet_html(out, posts, start),
+    })
+    if (out / "digests.json").read_bytes() != digest_bytes:
+        raise Refused("digests.json changed")
+    for rel, blob in copied.items():
+        if (out / rel).read_bytes() != blob:
+            raise Refused(f"{rel} changed")
+    return {"dir": str(out), "start": start, "days": delta.days}
+
+
+def season(root: Path, out: Path, start: str, per_day: int, count: int,
+           out_root: Path | None = None, fixtures: Path | None = None, db: Path | None = None) -> dict:
+    """Choose `count` packages and write the season. Fixtures never stand in for a live package."""
+    if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+        raise Refused("--count must be at least 1")
+    if fixtures is not None:
+        pkgs = fixture_packages(fixtures)
+    else:
+        pkgs = ready_packages(root, Path(out_root) if out_root is not None else Path(root) / "release" / "posts", db)
+    if len(pkgs) < count:
+        raise Refused(f"{len(pkgs)} package(s) ready; --count asked for {count}")
+    return write_season(pkgs[:count], out, start, per_day, root)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -413,6 +699,17 @@ def main(argv=None) -> int:
     c.add_argument("--cadence", type=Path, default=CADENCE, help="the cadence record (default %(default)s)")
     k = sub.add_parser("cadence", help="validate the cadence record and say whether it is set (exit 2 if malformed)")
     k.add_argument("--cadence", type=Path, default=CADENCE, help="the cadence record (default %(default)s)")
+    s = sub.add_parser("season", help="write one season folder outside the repository (#785)")
+    s.add_argument("--start", required=True, help="first post's date (YYYY-MM-DD)")
+    s.add_argument("--per-day", type=int, required=True, help="posts on each date")
+    s.add_argument("--count", type=int, required=True, help="how many posts")
+    s.add_argument("--out", type=Path, required=True, help="the season folder, outside the repository")
+    s.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
+    s.add_argument("--fixtures", type=Path, help="a test tree of packages; refuses a live package")
+    s.add_argument("--db", type=Path, help="Studio export, for the author's quoted-<page> decisions (#409)")
+    sh = sub.add_parser("shift", help="move every season date onto a new start, together (#785)")
+    sh.add_argument("dir", type=Path)
+    sh.add_argument("--start", required=True, help="the new first date (YYYY-MM-DD)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
@@ -435,6 +732,22 @@ def main(argv=None) -> int:
             print(p)
         print("OK" if not problems else f"{len(problems)} problem(s)")
         return 2 if problems else 0
+    if args.cmd == "shift":
+        try:
+            res = shift_season(args.dir, args.start)
+        except Refused as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 64
+        print(f"shifted to {res['start']} ({res['days']:+d} days) in {res['dir']}")
+        return 0
+    if args.cmd == "season":
+        try:
+            res = season(ROOT, args.out, args.start, args.per_day, args.count, args.out_root, args.fixtures, args.db)
+        except Refused as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 2 if "ready" in str(e) else 64
+        print(f"{res['count']} post(s) in {res['dir']}")
+        return 0
     try:
         res = write(ROOT, args.out_root, args.out, args.count, args.cadence, args.db)
     except Refused as e:

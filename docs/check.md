@@ -38,6 +38,7 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 | `silent-launches` | `*.py`, `*.js`, `*.mjs`, `*.cjs`, `*.ts` |
 | `third-party` | `release/third-party.json`, `docs/third-party.md`, `tools/third_party.py` |
 | `lint` | `tools/`, `tests/`, `studio/`, `studio-cf/`, `site/*.js`, `site/*.mjs`, `site/*.cjs` |
+| `workflow-audit` | `.github/workflows/`, `tools/workflow_audit.py`, `tools/workflow_audit_allow.json` |
 | `variorum-coordinates` | `source/canonical.json`, `tools/variorum_ast.py`, `tools/validate_coord.py` |
 | `translations` | `source/canonical.json`, `site/data/j.json`, `source/translations/`, `site/data/translations.json`, `tools/translations.py` |
 | `discourse` | `source/canonical.json`, `source/discourse/`, `site/discourse/`, `site/index.html`, `site/edition/`, `tools/discourse.py` |
@@ -62,6 +63,38 @@ The `node-tests` browser job also runs `tests/offline-reader.test.mjs`: Chromium
 `python3 tools/lint.py` (or `check.py --only lint`) uses only the standard library. For every `tools/**/*.py`, `tests/**/*.py` and `studio*/**/*.py` it reports `syntax`, `unused-import`, `undefined-name`, `duplicate-def` (top-level, `@overload` excepted) and `bare-except` (not when the handler re-raises). Imports in a `try` that catches `ImportError` and lines marked `# noqa` / `# noqa: F401` count as declared, and `__init__.py` is not checked for unused imports. Every `.mjs`/`.js`/`.cjs` under `tools/`, `tests/`, `site/`, `studio/`, `studio-cf/` goes through `node --check` (`js-syntax`); without `node` the run prints a note and skips them.
 
 Exceptions go in `tools/lint_allow.txt`, one per line, `path | rule | subject | reason` (`subject` is the name, or `*`); the reason is required, and an entry that no longer matches anything is reported as `stale-allow`.
+
+## GitHub Actions workflow audit (`tools/workflow_audit.py`, JHW #755)
+
+`python3 tools/workflow_audit.py` checks every `.github/workflows/*.yml` and `*.yaml`. Each job must receive an
+explicit permissions mapping, either at workflow or job scope; broad permission presets and an
+unneeded write grant fails. Any write scope (`contents`, `issues`, `statuses`, `id-token`, ...) must be
+visible in the job's own steps, or be named in `tools/workflow_audit_allow.json` as
+`permission:<file>:<job>:<scope>` with a reason (for example, a repository helper script uses it).
+A `pull_request_target` workflow may not check out the pull request's head (`head.*`, `head_ref`,
+`refs/pull/...`, `merge_commit_sha`, or `gh pr checkout` / `git fetch pull/...` in a `run` step);
+base-side references such as `base.sha` are allowed. Container actions (`docker://`) need an
+`@sha256` digest or an allow-list entry. First-party `actions/*` references use a major tag and every other action is
+pinned to a 40-character commit SHA, unless its exact reference and a reason appear in
+`tools/workflow_audit_allow.json`. Unused allow-list entries fail so exceptions cannot linger.
+
+The audit also rejects a secret expression embedded in a `run` command and rejects secret-backed
+environment variables that are echoed or supplied as process arguments. Secrets may instead be
+passed through a step's `env` mapping for a tool to read from its environment. The audit runs as
+the `workflow-audit` check in `tools/check.py`.
+
+## Gate timing budgets (`tools/gate_timing.py`, JHW #760)
+
+Every `tools/check.py` step and every `tools/ci_local.py` suite is timed and compared with `tools/gate-time-budget.json`. The file has three sections: `checks` (one entry per check.py step), `suites` (one per ci_local suite; every `py-tests` shard shares the single `suites.py-tests` entry, so changing it changes the ceiling for all six shards) and `py_shards` (the heaviest of the six py-tests shards, from the measured weights in `tools/py-test-weights.json`, so the 900 s runner limit of #585 and #626 is watched). Each step entry has `budget_s`, a deliberately generous ceiling, and `measured_s`, the last measured time (null when never measured).
+
+- A step over its budget fails and names the step, the seconds it took and its budget. A step at exactly its budget passes.
+- A step with no entry fails, naming the step. A full `check.py` run also fails on an entry for a step that no longer exists.
+- `python3 tools/check.py --timings` prints the existing table and then the ten steps that use the largest share of their budget.
+- `python3 tools/ci_local.py --timings` prints each suite's seconds and share of its budget after the receipt.
+- `python3 tools/check.py --write-timings` (author-run, after a normal run) refreshes `measured_s` for steps that already have an entry. It never changes a `budget_s` and never adds an entry.
+- `python3 tools/gate_timing.py --check` validates the file and that its entries match the real check.py steps and ci_local suites; `--weights` checks the heaviest shard against `py_shards.budget_s`.
+
+To raise a budget, edit `budget_s` by hand and give the reason in the pull request that does it (what grew, and why a faster step is not the fix); add a new step's entry the same way. Budgets sit at roughly ten times the measured time so a slow runner does not turn the gate red; lower one deliberately when a step has become much faster. `tests/test_gate_timing.py` covers under, at and over budget with a fake clock, a step missing from the file, and the committed file itself.
 
 ## Skipped-test budget (`tools/skip_budget.py`, JHW #647)
 

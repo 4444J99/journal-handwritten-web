@@ -18,11 +18,21 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-09 | [Chat record: catch-up-plan](2026-12-09-catch-up-plan.md) | Issue #759: catch-up plan after a posting gap; pull request awaiting review. |
+| 2026-12-10 | [Chat record: first-post-runbook-787](2026-12-10-first-post-runbook-787.md) | Work in progress. |
+| 2026-12-10 | [Chat record: bump-floor-drift-report](2026-12-10-bump-floor-drift-report.md) | Done. |
+| 2026-12-10 | [Chat record: season-folder-785](2026-12-10-season-folder-785.md) | Work in progress. |
+| 2026-12-10 | [Chat record: changelog-behind-warning](2026-12-10-changelog-behind-warning.md) | Work in progress. |
+| 2026-12-10 | [Chat record: 2026-12-10-workforce-772-workflow-audit](2026-12-10-2026-12-10-workforce-772-workflow-audit.md) | Work in progress. |
+| 2026-12-10 | [Chat record: suites-red-main-report](2026-12-10-suites-red-main-report.md) | Work in progress. |
 | 2026-12-09 | [Chat record: secret-scan](2026-12-09-secret-scan.md) | Issue #756: secret and private-path scan in the gate; pull request ready for review. |
 | 2026-12-09 | [Chat record: main-red-752](2026-12-09-main-red-752.md) | Issue #752 fixed; local gates complete and pull request ready for review. |
 | 2026-12-09 | [Chat record: dependency-audit](2026-12-09-dependency-audit.md) | Work in progress. |
 | 2026-12-09 | [Chat record: launch-status-page](2026-12-09-launch-status-page.md) | Issue #758: generated launch status page; pull request awaiting review. |
+| 2026-12-09 | [Workflow hardening gate](2026-12-09-workflow-audit-755.md) | Issue #755: `tools/workflow_audit.py` checks least-privilege permissions, pull_request_target checkouts, pinned third-party actions and secret handling; wired into `tools/check.py`. |
+| 2026-12-09 | [Chat record: catch-up-plan](2026-12-09-catch-up-plan.md) | Issue #759: catch-up plan after a posting gap; pull request awaiting review. |
+| 2026-12-09 | [Chat record: gate-timing-budget](2026-12-09-gate-timing-budget.md) | Issue #760: gate timing budgets; pull request awaiting review. |
+| 2026-12-09 | [Chat record: workforce-771-workflow-audit-assign](2026-12-09-workforce-771-workflow-audit-assign.md) | Issue #771: prefix-assignment and unquoted `on:` regression tests; check passed, pull request ready for review. |
+| 2026-12-09 | [Chat record: workforce-767-workflow-audit-base-ref](2026-12-09-workforce-767-workflow-audit-base-ref.md) | Work in progress. |
 | 2026-12-08 | [Chat record: main-red-750](2026-12-08-main-red-750.md) | Issue #750 fixed on branch `workforce/750-main-red-reader-visuals`; pull request ready for review. |
 | 2026-12-08 | [Chat record: main-red-744](2026-12-08-main-red-744.md) | Issue #744 fixed on a branch; pull request awaiting checks. |
 | 2026-12-08 | [Chat record: studio-roundtrip-drill](2026-12-08-studio-roundtrip-drill.md) | Work in progress. |

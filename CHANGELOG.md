@@ -10,6 +10,7 @@
 
 ### Reader
 
+- 2026-12-08 Fix main-red #750: serve 204 for /favicon.ico in verify_reader_visuals (#751)
 - 2026-12-08 Edition pipeline drill (#738) (#745)
 - 2026-12-08 Reader visual-state checks: unfold dimming, theme switch, version-strip labels, version-stack peel (#721) (#741)
 - 2026-12-07 Reader tests: wait for boot and step from the last page (#728) (#732)
@@ -20,6 +21,7 @@
 
 ### Facsimile
 
+- 2026-12-09 Posting catch-up plan after a gap (Closes #759) (#768)
 - 2026-12-08 Daily facsimile run 2026-12-08: session record (#743)
 - 2026-12-07 Daily facsimile run 2026-12-07: session record (#713)
 
@@ -30,18 +32,29 @@
 
 ### Docs
 
+- 2026-12-09 Session record: workforce #767 workflow-audit base-ref false positive already fixed on main (#779)
+- 2026-12-08 Main red: offline verifier waits for the precache, regenerate asks page and changelog (#744) (#748)
 - 2026-12-08 External links: canonical Instagram docs URLs, classified allowlist (#722) (#740)
 - 2026-12-07 Regenerate CHANGELOG after #718 and #719 (#731)
 - 2026-12-07 Changelog: regenerate for the six merges it lacked (#716)
 
 ### Tests and gate
 
+- 2026-12-10 workflow_audit: presence-test false positives and leftover hardening (#772) (#781)
+- 2026-12-09 Main-red issue carries failing tests, log excerpt, author and previous-push state (#777)
+- 2026-12-09 Gate timing budgets: per-step and per-suite time against a committed budget (#776)
+- 2026-12-09 Main is red: fix node-tests on main (#752) (#754) (#763)
+- 2026-12-09 Secret and private-path scan in the gate (Closes #756) (#762)
 - 2026-12-07 Add flaky test ledger tool and workflow (#709)
 - 2026-12-07 Fix main red: offline verifier cuts the test server off while offline (#725)
 - 2026-12-07 Add HTML linting tool and tests (#699)
 
 ### Other
 
+- 2026-12-09 Lock workflow-audit prefix assignments and the unquoted on: key (#771). (#780)
+- 2026-12-09 Add workflow audit for security hardening (#764)
+- 2026-12-09 Weekly dependency audit: OSV advisories and version drift (#765)
+- 2026-12-09 Launch status: one generated page of where launch stands (Closes #758) (#766)
 - 2026-12-08 Fix SW update cache cleanup race on main (#735) (#742)
 - 2026-12-07 Intake structure validator (#719) (#730)
 - 2026-12-07 Lane backdrop colour-system option sheet (#718) (#729)
