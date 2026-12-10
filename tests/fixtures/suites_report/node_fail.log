@@ -1,0 +1,21 @@
+2026-12-08T09:20:01.1234567Z ##[group]Run python3 tools/ci_local.py --only node-tests
+2026-12-08T09:20:01.1234999Z python3 tools/ci_local.py --only node-tests
+2026-12-08T09:20:01.2000000Z shell: /usr/bin/bash -e {0}
+2026-12-08T09:20:01.2000001Z env:
+2026-12-08T09:20:01.2000002Z   GH_TOKEN: ***
+2026-12-08T09:20:01.2000003Z ##[endgroup]
+2026-12-08T09:20:05.0000000Z TAP version 13
+2026-12-08T09:20:05.0000001Z # Subtest: reader keeps the page still
+2026-12-08T09:20:05.0000002Z ok 1 - opens the first piece
+2026-12-08T09:20:05.0000003Z not ok 2 - menu stays hidden until tapped
+2026-12-08T09:20:05.0000004Z   ---
+2026-12-08T09:20:05.0000005Z   duration_ms: 12.5
+2026-12-08T09:20:05.0000006Z   error: 'expected hidden'
+2026-12-08T09:20:05.0000007Z   ...
+2026-12-08T09:20:05.0000008Z not ok 3 - flaky thing # SKIP not on this runner
+2026-12-08T09:20:05.0000009Z not ok 4 - overlay [31mred[0m
+2026-12-08T09:20:06.0000000Z export DEPLOY_TOKEN=hunter2valueabcdef
+2026-12-08T09:20:07.0000000Z ##[error]Process completed with exit code 1.
+2026-12-08T09:20:08.0000000Z ##[group]Post job cleanup.
+2026-12-08T09:20:08.0000001Z Post step output that is not the failure
+2026-12-08T09:20:08.0000002Z ##[endgroup]
