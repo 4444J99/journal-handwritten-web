@@ -1,0 +1,6 @@
+{
+  "permission:dependency-audit.yml:dependency-audit:issues": "tools/dependency_audit_issue.py opens and updates the weekly audit issue from inside the repository helper.",
+  "permission:flake-ledger.yml:ledger:issues": "tools/flake_ledger.py files and updates flake-ledger issues through the API.",
+  "permission:public-audit.yml:public-audit:issues": "tools/public_audit_issue.py opens and updates the public-audit issue from inside the repository helper.",
+  "permission:review-gate.yml:status:statuses": "The step posts the cross-vendor review verdict with `gh api -X POST .../statuses/$sha`."
+}

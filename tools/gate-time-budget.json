@@ -139,6 +139,10 @@
   "profile": {
    "budget_s": 30,
    "measured_s": 0.0
+  },
+  "workflow-audit": {
+   "budget_s": 30,
+   "measured_s": null
   }
  },
  "suites": {

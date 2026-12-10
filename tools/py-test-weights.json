@@ -28,6 +28,7 @@
  "test_check_manifest": 3,
  "test_check_site_addresses": 1,
  "test_check_workflows": 1,
+ "test_workflow_audit": 1,
  "test_ci_local": 4,
  "test_cite": 1,
  "test_committee": 1,
