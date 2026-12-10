@@ -40,11 +40,10 @@ def synchronized(workflow: str, requirements: str) -> str:
 
 def drift_report(workflow: str, requirements: str) -> list[str]:
     """One line per package whose pin differs between suites.yml and requirements.txt (#786)."""
-    match = ENV_LINE.search(workflow)
+    match = re.search(r'^  PIP_PACKAGES: ["\'](.*?)["\']', workflow, re.MULTILINE)
     actual = {}
     if match:
-        value = match.group(0).split(":", 1)[1].strip().strip("\"'")
-        for item in value.split():
+        for item in match.group(1).split():
             actual[re.split(r"[<>=!~]", item, maxsplit=1)[0].lower()] = item
     wanted = {re.split(r"[<>=!~]", item, maxsplit=1)[0].lower(): item for item in ci_requirements(requirements)}
     lines = []
