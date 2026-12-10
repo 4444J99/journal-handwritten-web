@@ -120,6 +120,12 @@ class Redaction(unittest.TestCase):
         self.assertNotIn("SECRETBODY", section)
         self.assertNotIn("MIIEvQ", section)
 
+    def test_escaped_quotes_inside_a_secret_value_are_consumed(self):
+        log = "##[group]Run x\n" + json.dumps({"password": 'prefix"still-secret-suffix', "k": 1}) + "\n##[error]x\n"
+        section = sr.job_section("node-tests", None, log, "no")
+        self.assertNotIn("still-secret-suffix", section)
+        self.assertNotIn("prefix", section)
+
     def test_plain_text_is_unchanged(self):
         self.assertEqual(sr.redact("not ok 2 - menu stays hidden"), "not ok 2 - menu stays hidden")
 
