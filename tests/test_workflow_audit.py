@@ -138,6 +138,15 @@ class WorkflowAuditTests(unittest.TestCase):
             "- uses: actions/checkout@v4",
             "- uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}")
         self.assertTrue(any("checks out pull-request code" in p for p in self.audit(pr_target)))
+        # Unquoted `on` stays a string. A boolean key would hide pull_request_target,
+        # and the checkout above would not be flagged.
+        loaded = workflow_audit.yaml.load(
+            "on:\n  pull_request_target:\n    types: [opened]\n",
+            Loader=workflow_audit.WorkflowLoader,
+        )
+        self.assertEqual(["on"], list(loaded))
+        self.assertNotIn(True, loaded)
+        self.assertIn("pull_request_target", loaded["on"])
 
     def test_other_write_scopes_need_a_visible_use_or_allow_entry(self):
         src = GOOD.replace("contents: read", "contents: read\n  issues: write\n  id-token: write")
@@ -156,6 +165,19 @@ class WorkflowAuditTests(unittest.TestCase):
             self.assertEqual([], self.audit(src), cmd)
         bad = GOOD.replace("- run: python3 tools/check.py", head + 'FOO="a b" curl $TOKEN')
         self.assertTrue(any("passes secret" in p for p in self.audit(bad)))
+
+    def test_prefix_assignment_is_environment_and_quoted_values_stay_whole(self):
+        # Issue #771. FOO=$TOKEN cmd puts the secret in the command's environment.
+        # A space inside quotes must not split the value, or the line is flagged
+        # because the cut left $TOKEN in the command text.
+        head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
+        for cmd in ('FOO=$TOKEN some-command', 'FOO="a $TOKEN" python3 tool.py'):
+            src = GOOD.replace("- run: python3 tools/check.py", head + cmd)
+            self.assertEqual([], self.audit(src), cmd)
+        quoted = 'FOO="a b" curl $TOKEN'
+        self.assertEqual(([("FOO", '"a b"')], "curl $TOKEN"), workflow_audit.split_assignments(quoted))
+        flagged = self.audit(GOOD.replace("- run: python3 tools/check.py", head + quoted))
+        self.assertTrue(any("passes secret environment variable TOKEN on a command line" in p for p in flagged), flagged)
 
     def test_assignment_shaped_arguments_and_presence_tests_do_not_hide_secrets(self):
         head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          "
