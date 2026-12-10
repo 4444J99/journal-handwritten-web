@@ -146,6 +146,7 @@ The last column lists docs pages (not chat records) that mention the tool.
 | `studio_files.py` | Print the file map for republishing the review studio as a Claude artifact. | `python3 tools/studio_files.py > /tmp/studio_files.json` | — | — |
 | `studio_roundtrip_auth_probe.mjs` | Offline Access gate probe for tools/studio_roundtrip_drill.py (#737). | `node tools/studio_roundtrip_auth_probe.mjs` | #737 | — |
 | `studio_roundtrip_drill.py` | Offline Studio Access + D1 backup/restore round-trip drill (#737). | `python3 tools/studio_roundtrip_drill.py [--json]` | #737 | — |
+| `suites_report.py` | Keep one `Main is red: suites` issue current, with what failed (issue #761). | `python3 tools/suites_report.py --repo OWNER/NAME --sha SHA --run-id N --run-url URL` | #761 | — |
 | `switch_probe.js` | Arrangement-switch probe for the reader (issue #13). | — | #13 | [asks.md](asks.md), [switch-stutter.md](switch-stutter.md) |
 | `sync_generated.py` | Regenerate every generated file after a merge or rebase (issue #519). | `python3 tools/sync_generated.py # after 'git merge origin/main' or 'git rebase'` | #519 | — |
 | `sync_workflow_requirements.py` | Keep the suites workflow's required Python packages synchronized (#584). | `python3 tools/sync_workflow_requirements.py # check for drift` | #584 | — |

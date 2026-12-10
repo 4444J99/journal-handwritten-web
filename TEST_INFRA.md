@@ -105,10 +105,17 @@ Tier 1 (70), Tier 2 (68), Tier 3 (16), Tier 4 (8), Negative Controls (7):
 `suites.yml` also runs on every push to `main` and daily at 09:17 UTC, so a red main is seen the day
 it happens. Concurrency is per ref; only pull-request runs are cancelled when superseded, runs on main
 always finish. The final job `report-main` runs on main (push, schedule, manual) after the suite jobs.
-When any suite job failed it opens one issue titled exactly `Main is red: suites`, listing the failed
-job names and the run link, or edits the open issue when there is one (no duplicates). When every suite
-job passed it comments and closes that issue. Only this job has `issues: write`; the workflow and the
-other jobs keep `contents: read`. `tests/test_suites_workflow.py` asserts the triggers and permissions.
+When any suite job failed it opens one issue titled exactly `Main is red: suites`, or edits the open
+issue when there is one (no duplicates), by running `tools/suites_report.py`. The body gives, per failed job,
+the names of the failing tests parsed from the job log (node `not ok` lines, pytest `FAILED` lines, unittest
+`FAIL:`/`ERROR:` lines), the last 40 lines of the failing step, the commit's author login and merged pull
+request number, and whether the same job failed on the previous push to main, then the run link. When a log
+cannot be fetched the body says so and still links the run. Every log line passes through the tool's
+`redact` (tokens, keys, URL credentials, secret-named assignments, `::add-mask::`) and the body is cut under
+GitHub's limit with a note. When every suite job passed it comments and closes that issue. Only this job has
+`issues: write` (and `actions: read` to fetch the job logs); the workflow and the other jobs keep
+`contents: read`. `tests/test_suites_workflow.py` asserts the triggers and permissions;
+`tests/test_suites_report.py` covers the parsing with fixtures in `tests/fixtures/suites_report/`.
 
 ## Pull-request suites (`.github/workflows/suites.yml`)
 
