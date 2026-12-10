@@ -708,6 +708,13 @@ def season_check(out: Path) -> list[str]:
         for d in sorted(post_dirs.iterdir()):
             if d.is_dir() and f"posts/{d.name}" not in folders:
                 problems.append(f"posts/{d.name}: folder is not in plan.md")
+    for post in posts:
+        for name in (post["image"], "caption.txt", "alt.txt", "tags.txt"):
+            if f"{post['folder']}/{name}" not in digests:
+                problems.append(f"{post['folder']}/{name}: has no digest")
+    if not _iso_date(start):
+        problems.append("plan.md: start is not a calendar date")
+        return problems
     start_d = dt.date.fromisoformat(start)
     for i, post in enumerate(posts):
         want = (start_d + dt.timedelta(days=i // per_day)).isoformat()
