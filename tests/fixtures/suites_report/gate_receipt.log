@@ -1,0 +1,10 @@
+2026-12-08T10:00:01.0000000Z ##[group]Run python3 tools/ci_local.py --only py-tests --shard 2/6 --suite-output test-output
+2026-12-08T10:00:01.0000001Z ##[endgroup]
+2026-12-08T10:03:00.0000000Z local-ci  main@abcdef12  root=/home/runner/work/r/r  tree=clean
+2026-12-08T10:03:00.0000001Z   FAIL  py-tests        2 failed                       90.0s
+2026-12-08T10:03:00.0000002Z         failed: FAIL: test_rule_one (test_workflow_audit.Rules.test_rule_one)
+2026-12-08T10:03:00.0000003Z         failed: ERROR: test_loads (test_gate_timing.Budget.test_loads) -- ValueError: bad
+2026-12-08T10:03:00.0000004Z         failed: menu stays hidden until tapped -- expected hidden
+2026-12-08T10:03:00.0000005Z         Ran 120 tests in 18.0s
+2026-12-08T10:03:00.0000006Z         FAILED (failures=2, errors=1)
+2026-12-08T10:03:01.0000000Z ##[error]Process completed with exit code 1.

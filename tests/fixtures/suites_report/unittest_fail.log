@@ -1,0 +1,9 @@
+2026-12-08T09:40:01.0000000Z ##[group]Run python3 tools/ci_local.py --only py-tests --shard 3/6 --suite-output test-output
+2026-12-08T09:40:01.0000001Z ##[endgroup]
+2026-12-08T09:40:20.0000000Z ======================================================================
+2026-12-08T09:40:20.0000001Z FAIL: test_rule_one (test_workflow_audit.Rules.test_rule_one)
+2026-12-08T09:40:20.0000002Z ERROR: test_loads (test_gate_timing.Budget.test_loads)
+2026-12-08T09:40:20.0000003Z FAIL: test_rule_one (test_workflow_audit.Rules.test_rule_one)
+2026-12-08T09:40:21.0000000Z Ran 120 tests in 18.0s
+2026-12-08T09:40:21.0000001Z FAILED (failures=2, errors=1)
+2026-12-08T09:40:21.0000002Z ##[error]Process completed with exit code 1.
