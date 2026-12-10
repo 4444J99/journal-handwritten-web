@@ -9,6 +9,7 @@ built packages that are ready (tools/facsimile_post.py queue) into one folder:
     python3 tools/facsimile_batch.py check DIR [--cadence FILE] [--db EXPORT]
     python3 tools/facsimile_batch.py cadence [--cadence FILE]
     python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--out-root POSTS] [--fixtures DIR] [--db EXPORT]
+    python3 tools/facsimile_batch.py season-check DIR
     python3 tools/facsimile_batch.py shift DIR --start YYYY-MM-DD
 
 `write` takes every live package under --out-root (default release/posts) that is not posted (no
@@ -670,6 +671,56 @@ def shift_season(out: Path, start: str) -> dict:
     return {"dir": str(out), "start": start, "days": delta.days}
 
 
+def season_check(out: Path) -> list[str]:
+    """Read a season folder and list what is wrong with it. Writes nothing; no package text is returned."""
+    out = Path(out)
+    for name in ("plan.md", "sheet.html", "digests.json"):
+        if not (out / name).is_file():
+            raise Refused(f"{out} is not a season folder: {name} missing")
+    problems: list[str] = []
+    try:
+        digests = json.loads((out / "digests.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Refused(f"{out}/digests.json cannot be read")
+    if not isinstance(digests, dict) or not digests:
+        raise Refused(f"{out}/digests.json has no files")
+    for rel, digest in sorted(digests.items()):
+        file = out / rel
+        if not file.is_file():
+            problems.append(f"{rel}: missing")
+        elif posting_log.sha256_file(file) != digest:
+            problems.append(f"{rel}: does not match its digest")
+    try:
+        start, per_day, posts = _read_plan(out)
+    except (Refused, OSError) as e:
+        problems.append(f"plan.md: {e}")
+        return problems
+    folders = [p["folder"] for p in posts]
+    for f in sorted({f for f in folders if folders.count(f) > 1}):
+        problems.append(f"plan.md: {f} is listed more than once")
+    stored = {rel.rsplit("/", 1)[0] for rel in digests}
+    for f in sorted(stored - set(folders)):
+        problems.append(f"plan.md: {f} is not listed")
+    for f in sorted(set(folders) - stored):
+        problems.append(f"plan.md: {f} has no digests")
+    post_dirs = (out / "posts")
+    if post_dirs.is_dir():
+        for d in sorted(post_dirs.iterdir()):
+            if d.is_dir() and f"posts/{d.name}" not in folders:
+                problems.append(f"posts/{d.name}: folder is not in plan.md")
+    start_d = dt.date.fromisoformat(start)
+    for i, post in enumerate(posts):
+        want = (start_d + dt.timedelta(days=i // per_day)).isoformat()
+        if post["day"] != want:
+            problems.append(f"plan.md: post {post['n']} is dated {post['day']}, expected {want}")
+    try:
+        if (out / "sheet.html").read_text(encoding="utf-8") != sheet_html(out, posts, start):
+            problems.append("sheet.html: differs from a fresh render")
+    except (OSError, ValueError):
+        problems.append("sheet.html: cannot be re-rendered")
+    return problems
+
+
 def season(root: Path, out: Path, start: str, per_day: int, count: int,
            out_root: Path | None = None, fixtures: Path | None = None, db: Path | None = None) -> dict:
     """Choose `count` packages and write the season. Fixtures never stand in for a live package."""
@@ -710,6 +761,8 @@ def main(argv=None) -> int:
     sh = sub.add_parser("shift", help="move every season date onto a new start, together (#785)")
     sh.add_argument("dir", type=Path)
     sh.add_argument("--start", required=True, help="the new first date (YYYY-MM-DD)")
+    sc = sub.add_parser("season-check", help="verify a season folder's digests, plan and sheet; reads only (exit 2 on a problem)")
+    sc.add_argument("dir", type=Path)
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
@@ -731,6 +784,15 @@ def main(argv=None) -> int:
         for p in problems:
             print(p)
         print("OK" if not problems else f"{len(problems)} problem(s)")
+        return 2 if problems else 0
+    if args.cmd == "season-check":
+        try:
+            problems = season_check(args.dir)
+        except Refused as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 64
+        for p in problems:
+            print(p)
         return 2 if problems else 0
     if args.cmd == "shift":
         try:
