@@ -380,6 +380,7 @@ A season is one folder the author can approve as a whole. It is written outside 
 ```
 python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--out-root POSTS] [--db EXPORT]
 python3 tools/facsimile_batch.py shift DIR --start YYYY-MM-DD
+python3 tools/facsimile_batch.py season-check DIR
 ```
 
 `season` takes the same ready, unheld, unposted packages as `write`. `posts/NN-<id>/` holds that
@@ -389,6 +390,11 @@ sha256 of each copied file. The tool writes no caption and no title. `shift` mov
 date onto the new start by the same number of days and rewrites only `plan.md` and `sheet.html`.
 The copied files and `digests.json` stay byte for byte, including a date that is part of a caption.
 `shift` refuses a plan that does not list every post once, and replaces the plan and the sheet together or not at all.
+
+`season-check` (#793) reads a season folder and changes nothing. It exits 0 only when every file matches
+`digests.json`, `plan.md` lists every post folder exactly once, the dates run from `start` at `per_day`,
+and `sheet.html` equals a fresh render. Otherwise it prints one line per problem (a path and what is
+wrong, never package text) and exits 2; a folder that is not a season exits 64. Run it before approval or posting.
 `--fixtures DIR` is for tests and refuses a built package (one holding `manifest.json`, `card.json`, `gate.txt`,
 `limits.txt` or `POSTED`) wherever it sits. Tests: `tests/test_facsimile_batch.py`.
 

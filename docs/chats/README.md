@@ -18,7 +18,6 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-10 | [Chat record: fix-flaky-reader-theme-tap](2026-12-10-fix-flaky-reader-theme-tap.md) | Work in progress. |
 | 2026-12-10 | [Chat record: pages-build-pyyaml-791](2026-12-10-pages-build-pyyaml-791.md) | Work in progress. |
 | 2026-12-10 | [Chat record: first-post-runbook-787](2026-12-10-first-post-runbook-787.md) | Work in progress. |
 | 2026-12-10 | [Chat record: bump-floor-drift-report](2026-12-10-bump-floor-drift-report.md) | Done. |
@@ -26,6 +25,8 @@ Conventions
 | 2026-12-10 | [Chat record: changelog-behind-warning](2026-12-10-changelog-behind-warning.md) | Work in progress. |
 | 2026-12-10 | [Chat record: 2026-12-10-workforce-772-workflow-audit](2026-12-10-2026-12-10-workforce-772-workflow-audit.md) | Work in progress. |
 | 2026-12-10 | [Chat record: suites-red-main-report](2026-12-10-suites-red-main-report.md) | Work in progress. |
+| 2026-12-10 | [Chat record: season-check-793](2026-12-10-season-check-793.md) | Work in progress. |
+| 2026-12-10 | [Chat record: fix-flaky-reader-theme-tap](2026-12-10-fix-flaky-reader-theme-tap.md) | Work in progress. |
 | 2026-12-09 | [Chat record: secret-scan](2026-12-09-secret-scan.md) | Issue #756: secret and private-path scan in the gate; pull request ready for review. |
 | 2026-12-09 | [Chat record: main-red-752](2026-12-09-main-red-752.md) | Issue #752 fixed; local gates complete and pull request ready for review. |
 | 2026-12-09 | [Chat record: dependency-audit](2026-12-09-dependency-audit.md) | Work in progress. |

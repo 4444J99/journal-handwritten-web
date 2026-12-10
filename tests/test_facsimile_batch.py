@@ -478,6 +478,91 @@ class Season(unittest.TestCase):
             self.assertEqual((self.out / name).read_bytes(), blob)
         self.assertEqual(list(self.out.glob("*.new")), [])
 
+    def test_season_check_passes_a_fresh_season_and_writes_nothing(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        before = {p: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        code, text, err = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual((code, text, err), (0, "", ""))
+        self.assertEqual({p: p.read_bytes() for p in self.out.rglob("*") if p.is_file()}, before)
+        fb.shift_season(self.out, "2026-12-25")
+        self.assertEqual(quiet(fb.main, ["season-check", str(self.out)])[0], 0)
+
+    def test_season_check_names_each_problem_without_package_text(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        (self.out / "posts" / "01-fx-0001" / "caption.txt").write_text("SECRETWORDS\n", encoding="utf-8")
+        (self.out / "posts" / "02-fx-0002" / "alt.txt").unlink()
+        plan = self.out / "plan.md"
+        text = plan.read_text(encoding="utf-8")
+        line3 = next(x for x in text.splitlines() if x.startswith("| 03 |"))
+        line4 = next(x for x in text.splitlines() if x.startswith("| 04 |"))
+        plan.write_text(text.replace(line3, line3.replace("2026-12-19", "2026-12-20")).replace(line4 + "\n", line3 + "\n"),
+                        encoding="utf-8")
+        code, out, err = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual((code, err), (2, ""))
+        self.assertNotIn("SECRETWORDS", out)
+        for want in ("posts/01-fx-0001/caption.txt: does not match its digest",
+                     "posts/02-fx-0002/alt.txt: missing",
+                     "posts/04-fx-0004 is not listed",
+                     "is dated 2026-12-20, expected 2026-12-19",
+                     "sheet.html: cannot be re-rendered"):
+            self.assertIn(want, out)
+        self.assertTrue(all(len(x.splitlines()) == 1 for x in out.splitlines()))
+
+    def test_season_check_catches_an_edited_sheet_and_a_stray_folder(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        sheet = self.out / "sheet.html"
+        sheet.write_text(sheet.read_text(encoding="utf-8").replace("2026-12-18", "2026-12-17"), encoding="utf-8")
+        (self.out / "posts" / "99-stray").mkdir()
+        code, out, _ = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual(code, 2)
+        self.assertIn("sheet.html: differs from a fresh render", out)
+        self.assertIn("posts/99-stray: folder is not in plan.md", out)
+
+    def test_season_check_needs_a_digest_for_every_file_and_a_real_start(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        digests = self.out / "digests.json"
+        doc = json.loads(digests.read_text())
+        del doc["posts/01-fx-0001/tags.txt"]
+        digests.write_text(json.dumps(doc), encoding="utf-8")
+        (self.out / "posts" / "01-fx-0001" / "tags.txt").unlink()
+        code, out, _ = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual(code, 2)
+        self.assertIn("posts/01-fx-0001/tags.txt: has no digest", out)
+        shutil.rmtree(self.out)
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        plan = self.out / "plan.md"
+        text = plan.read_text(encoding="utf-8").replace("2026-12-18", "2026-13-18")
+        plan.write_text(text, encoding="utf-8")
+        code, out, err = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual((code, err), (2, ""))
+        self.assertIn("not a calendar date", out)
+
+    def test_season_check_extra_file_unreadable_file_and_bad_plan_bytes(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        (self.out / "posts" / "01-fx-0001" / "notes.txt").write_text("x", encoding="utf-8")
+        real = fb.posting_log.sha256_file
+
+        def deny(path):
+            if Path(path).name == "alt.txt":
+                raise PermissionError("denied")
+            return real(path)
+
+        with mock.patch.object(fb.posting_log, "sha256_file", deny):
+            code, out, _ = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual(code, 2)
+        self.assertIn("posts/01-fx-0001/notes.txt: has no digest", out)
+        self.assertIn("posts/01-fx-0001/alt.txt: cannot be read", out)
+        (self.out / "plan.md").write_bytes(b"\xff\xfe")
+        code, out, err = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual((code, err), (2, ""))
+        self.assertIn("plan.md: cannot be read", out)
+
+    def test_season_check_refuses_a_folder_that_is_not_a_season(self):
+        self.out.mkdir()
+        code, _, err = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual(code, 64)
+        self.assertIn("not a season folder", err)
+
     def test_refusals(self):
         with self.assertRaisesRegex(fb.Refused, "inside the repository"):
             fb.write_season(fb.fixture_packages(self.fix), ROOT / "not-a-season", "2026-12-18", 2, ROOT)
