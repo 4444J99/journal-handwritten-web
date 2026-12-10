@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-10 | [Chat record: 2026-12-10-workforce-772-workflow-audit](2026-12-10-2026-12-10-workforce-772-workflow-audit.md) | Work in progress. |
 | 2026-12-10 | [Chat record: suites-red-main-report](2026-12-10-suites-red-main-report.md) | Work in progress. |
 | 2026-12-09 | [Chat record: secret-scan](2026-12-09-secret-scan.md) | Issue #756: secret and private-path scan in the gate; pull request ready for review. |
 | 2026-12-09 | [Chat record: main-red-752](2026-12-09-main-red-752.md) | Issue #752 fixed; local gates complete and pull request ready for review. |
