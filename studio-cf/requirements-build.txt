@@ -3,3 +3,4 @@ Pillow==13.0.0
 fonttools==4.69.1
 brotli==1.2.1
 Markdown==3.11.4
+PyYAML==6.0.4

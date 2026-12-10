@@ -16,6 +16,7 @@
  "test_build_chronology": 1,
  "test_build_edition": 10,
  "test_build_public": 1,
+ "test_build_requirements": 1,
  "test_build_t08_combination_fixture": 1,
  "test_cadence_options": 1,
  "test_caption_options": 1,
