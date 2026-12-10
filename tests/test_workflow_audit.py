@@ -339,6 +339,60 @@ class WorkflowAuditTests(unittest.TestCase):
         self.assertTrue(self.run_step('MESSAGE="start\nTOKEN=public\nend"\ncurl "$TOKEN"'))
         self.assertTrue(self.run_step("cat <<EOF\nTOKEN=public\nEOF\ncurl \"$TOKEN\""))
 
+    def test_powershell_env_var_is_secret_provenance(self):
+        head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
+        # $env:TOKEN passed on a command line is secret provenance.
+        cmd = 'curl -H "Authorization: $env:TOKEN" https://example.invalid'
+        self.assertTrue(any("passes secret environment variable TOKEN on a command line" in p
+                            for p in self.audit(GOOD.replace("- run: python3 tools/check.py", head + cmd))), cmd)
+        # echo $env:TOKEN writes it to the step log.
+        self.assertTrue(any("echoes secret environment variable TOKEN" in p
+                            for p in self.audit(GOOD.replace("- run: python3 tools/check.py", head + "echo $env:TOKEN"))))
+
+    def test_echoing_secret_text_to_a_file_is_a_secret_write(self):
+        head = "- env:\n          TOKEN: ${{ secrets.TOKEN }}\n        run: |\n          "
+        for cmd in ('echo "$TOKEN" > /tmp/tok', 'printf "%s" "$TOKEN" > /tmp/tok', 'echo "$TOKEN" >> /tmp/tok'):
+            with self.subTest(cmd=cmd):
+                src = GOOD.replace("- run: python3 tools/check.py", head + cmd)
+                self.assertTrue(any("writes secret environment variable TOKEN to a file" in p
+                                    for p in self.audit(src)), cmd)
+        # A plain echo (no redirect) is still just an echo; an fd duplicate is not a file write.
+        self.assertTrue(any("echoes secret environment variable TOKEN" in p
+                            for p in self.audit(GOOD.replace("- run: python3 tools/check.py", head + 'echo "$TOKEN"'))))
+        self.assertTrue(any("echoes secret environment variable TOKEN" in p
+                            for p in self.audit(GOOD.replace("- run: python3 tools/check.py", head + 'echo "$TOKEN" 2>&1'))))
+
+    def test_stale_entry_scoped_to_all_workflows_not_single_file(self):
+        # An allow entry used by workflow A is not stale when only workflow B is audited.
+        allow = {"vendor/x@v1": "used by workflow A"}
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            wf_a = root / "a.yml"
+            wf_b = root / "b.yml"
+            wf_a.write_text(GOOD.replace("actions/checkout@v4", "vendor/x@v1"))
+            wf_b.write_text(GOOD)
+            allow_path = root / "allow.json"
+            allow_path.write_text(json.dumps(allow))
+            problems = workflow_audit.audit([wf_b], allow_path, check_stale=True, all_paths=[wf_a, wf_b])
+            self.assertFalse(any("stale action allow-list entry" in p for p in problems), problems)
+
+    def test_env_resolved_checkout_input_under_pull_request_target(self):
+        src = ("name: prt\non:\n  pull_request_target:\n    types: [opened]\npermissions:\n  contents: read\njobs:\n  status:\n    runs-on: ubuntu-latest\n    env:\n      PR_REF: ${{ github.event.pull_request.head.sha }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ env.PR_REF }}\n")
+        self.assertTrue(any("checks out pull-request code under pull_request_target" in p
+                            for p in self.audit(src)))
+        # Resolving to the default branch is base-side and is allowed.
+        src_default = ("name: prt\non:\n  pull_request_target:\n    types: [opened]\npermissions:\n  contents: read\njobs:\n  status:\n    runs-on: ubuntu-latest\n    env:\n      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ env.DEFAULT_BRANCH }}\n")
+        self.assertEqual([], self.audit(src_default))
+
+    def test_indexed_env_and_secret_repository_checkout(self):
+        head = "name: prt\non:\n  pull_request_target:\n    types: [opened]\npermissions:\n  contents: read\njobs:\n  status:\n    runs-on: ubuntu-latest\n    env:\n      PR_REF: ${{ github.event.pull_request.head.sha }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n"
+        for ref in ("${{ env['PR_REF'] }}", '${{ env["PR_REF"] }}'):
+            src = head + "          ref: " + ref + "\n"
+            self.assertTrue(any("checks out pull-request code under pull_request_target" in p
+                                for p in self.audit(src)), ref)
+        fixed = head.replace("PR_REF: ${{ github.event.pull_request.head.sha }}", "X: y") + "          repository: ${{ secrets.TRUSTED_REPOSITORY }}\n          ref: main\n"
+        self.assertFalse(any("checks out pull-request code" in p for p in self.audit(fixed)))
+
 
 if __name__ == "__main__":
     unittest.main()
