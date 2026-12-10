@@ -537,6 +537,26 @@ class Season(unittest.TestCase):
         self.assertEqual((code, err), (2, ""))
         self.assertIn("not a calendar date", out)
 
+    def test_season_check_extra_file_unreadable_file_and_bad_plan_bytes(self):
+        fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
+        (self.out / "posts" / "01-fx-0001" / "notes.txt").write_text("x", encoding="utf-8")
+        real = fb.posting_log.sha256_file
+
+        def deny(path):
+            if Path(path).name == "alt.txt":
+                raise PermissionError("denied")
+            return real(path)
+
+        with mock.patch.object(fb.posting_log, "sha256_file", deny):
+            code, out, _ = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual(code, 2)
+        self.assertIn("posts/01-fx-0001/notes.txt: has no digest", out)
+        self.assertIn("posts/01-fx-0001/alt.txt: cannot be read", out)
+        (self.out / "plan.md").write_bytes(b"\xff\xfe")
+        code, out, err = quiet(fb.main, ["season-check", str(self.out)])
+        self.assertEqual((code, err), (2, ""))
+        self.assertIn("plan.md: cannot be read", out)
+
     def test_season_check_refuses_a_folder_that_is_not_a_season(self):
         self.out.mkdir()
         code, _, err = quiet(fb.main, ["season-check", str(self.out)])

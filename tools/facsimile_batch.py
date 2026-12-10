@@ -688,13 +688,25 @@ def season_check(out: Path) -> list[str]:
         file = out / rel
         if not file.is_file():
             problems.append(f"{rel}: missing")
-        elif posting_log.sha256_file(file) != digest:
-            problems.append(f"{rel}: does not match its digest")
+        else:
+            try:
+                ok = posting_log.sha256_file(file) == digest
+            except OSError:
+                problems.append(f"{rel}: cannot be read")
+                continue
+            if not ok:
+                problems.append(f"{rel}: does not match its digest")
+    for f in sorted((out / "posts").rglob("*")) if (out / "posts").is_dir() else []:
+        if f.is_file() and f.relative_to(out).as_posix() not in digests:
+            problems.append(f"{f.relative_to(out).as_posix()}: has no digest")
     try:
         start, per_day, posts = _read_plan(out)
     except (Refused, OSError) as e:
         problems.append(f"plan.md: {e}")
-        return problems
+        return list(dict.fromkeys(problems))
+    except ValueError:
+        problems.append("plan.md: cannot be read")
+        return list(dict.fromkeys(problems))
     folders = [p["folder"] for p in posts]
     for f in sorted({f for f in folders if folders.count(f) > 1}):
         problems.append(f"plan.md: {f} is listed more than once")
@@ -714,7 +726,7 @@ def season_check(out: Path) -> list[str]:
                 problems.append(f"{post['folder']}/{name}: has no digest")
     if not _iso_date(start):
         problems.append("plan.md: start is not a calendar date")
-        return problems
+        return list(dict.fromkeys(problems))
     start_d = dt.date.fromisoformat(start)
     for i, post in enumerate(posts):
         want = (start_d + dt.timedelta(days=i // per_day)).isoformat()
@@ -725,7 +737,7 @@ def season_check(out: Path) -> list[str]:
             problems.append("sheet.html: differs from a fresh render")
     except (OSError, ValueError):
         problems.append("sheet.html: cannot be re-rendered")
-    return problems
+    return list(dict.fromkeys(problems))
 
 
 def season(root: Path, out: Path, start: str, per_day: int, count: int,
