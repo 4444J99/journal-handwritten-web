@@ -62,6 +62,55 @@ DOCKER_DIGEST = re.compile(r"docker://\S+@sha256:[0-9a-fA-F]{64}\Z")
 WORKFLOW_GLOBS = ("*.yml", "*.yaml")
 
 
+def _redirects_to_file(text: str) -> bool:
+    """True when `text` redirects stdout to a file (`> path` or `>> path`) outside quotes.
+
+    Used to distinguish writing secret text to a file from merely echoing it to the
+    step's stdout log. Quoted spans are blanked so a `>` inside quoted text is not
+    mistaken for a redirect, and `>&` / `2>&1` style fd duplicates are not file writes.
+    """
+    out: list[str] = []
+    in_double = False
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n:
+            out.append(ch)
+            i += 2
+            continue
+        if ch == '"':
+            in_double = not in_double
+            i += 1
+            continue
+        if in_double:
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    flat = "".join(out)
+    return bool(re.search(r">>\s*\S+|>\s*(?!&)\S+", flat))
+
+
+def _checkout_targets_pr_code(with_: dict, env: dict) -> bool:
+    """True when a `actions/checkout` under `pull_request_target` resolves to PR code.
+
+    A literal `ref`/`repository` that names the head branch/sha is caught directly.
+    An input of the form `${{ env.X }}` is resolved one level against the workflow,
+    job and step environment, and the resolved value is checked the same way.
+    """
+    for key in ("ref", "repository"):
+        value = str(with_.get(key, "") or "")
+        if PR_HEAD.search(value) or SECRET_EXPR.search(value):
+            return True
+        m = re.match(r"\$\{\{\s*env\.\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}\s*$", value)
+        if m:
+            resolved = str(env.get(m.group(1), "") or "")
+            if PR_HEAD.search(resolved) or SECRET_EXPR.search(resolved):
+                return True
+    return False
+
+
 def _advance_shell_state(text: str, i: int, in_single: bool, stack: list[str]) -> tuple[int, bool]:
     """Advance one shell token at index `i`, updating quote and substitution state."""
     ch = text[i]
@@ -231,7 +280,7 @@ def find_secret_refs(text: str, secret_vars: set[str], expr_vars: frozenset[str]
     shell_text = mask_literals(text)
     for name in sorted(secret_vars | set(expr_vars)):
         esc = re.escape(name)
-        shell = rf"\$(?:\{{{esc}(?:\}}|:(?!\+)|[#%/^,\-=?@])|{esc}\b)"
+        shell = rf"\$(?:env:{esc}\b|\{{{esc}(?:\}}|:(?!\+)|[#%/^,\-=?@])|{esc}\b)"
         # GitHub expressions are evaluated before the shell, so quoting does not hide them.
         expr = rf"\$\{{\{{\s*env(?:\.\s*{esc}\b|\[\s*['\"]{esc}['\"]\s*\])\s*\}}\}}"
         if (name in secret_vars and re.search(shell, shell_text)) or re.search(expr, text):
@@ -379,12 +428,15 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
 
     for job_name, number, inherited_env, step in iter_steps(jobs, top_env):
         where = f"{path}: job {job_name!r}, step {number}"
+        env = dict(inherited_env)
+        if isinstance(step.get("env"), dict):
+            env.update(step["env"])
         uses = step.get("uses")
         if isinstance(uses, str):
             check_reference(where, uses, allowed, used_allow, problems)
         if pr_target and isinstance(uses, str) and uses.startswith("actions/checkout@"):
             with_ = step.get("with") or {}
-            if any(PR_HEAD.search(str(with_.get(key, ""))) for key in ("ref", "repository")):
+            if _checkout_targets_pr_code(with_, env):
                 problems.append(f"{where} checks out pull-request code under pull_request_target")
 
         run = step.get("run")
@@ -394,9 +446,6 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             problems.append(f"{where} checks out pull-request code under pull_request_target")
         if SECRET_EXPR.search(run) or GITHUB_TOKEN_EXPR.search(run):
             problems.append(f"{where} puts a secrets expression directly in a command")
-        env = dict(inherited_env)
-        if isinstance(step.get("env"), dict):
-            env.update(step["env"])
         secret_vars = {name for name, value in env.items()
                        if SECRET_EXPR.search(str(value)) or GITHUB_TOKEN_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
         expr_vars = frozenset(secret_vars)  # `${{ env.NAME }}` is expanded before the shell can overwrite it
@@ -430,7 +479,10 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
                 if not mentioned:
                     continue
                 if re.match(r"(?:echo|printf)\b", rest):
-                    problems.append(f"{where}, run line {line_no} echoes secret environment variable {mentioned[0]}")
+                    if _redirects_to_file(rest):
+                        problems.append(f"{where}, run line {line_no} writes secret environment variable {mentioned[0]} to a file")
+                    else:
+                        problems.append(f"{where}, run line {line_no} echoes secret environment variable {mentioned[0]}")
                 else:
                     problems.append(f"{where}, run line {line_no} passes secret environment variable {mentioned[0]} on a command line")
     return problems, used_allow
@@ -441,15 +493,30 @@ def discover(directory: Path) -> list[Path]:
     return sorted(p for pattern in WORKFLOW_GLOBS for p in directory.glob(pattern))
 
 
-def audit(paths: list[Path], allow_path: Path = ALLOW, check_stale: bool = True) -> list[str]:
+def audit(paths: list[Path], allow_path: Path = ALLOW, check_stale: bool = True,
+          all_paths: list[Path] | None = None) -> list[str]:
+    """Audit `paths`; `all_paths` scopes the stale allow-list check.
+
+    When only a subset of workflows is audited, an allow-list entry used in another
+    workflow must not be reported as stale. `all_paths` defaults to every workflow
+    in `.github/workflows`, so a full-repo audit is unchanged.
+    """
     allowed, problems = load_allow(allow_path)
     used: set[str] = set()
     for path in paths:
         file_problems, file_used = audit_file(path, allowed)
         problems.extend(file_problems)
         used.update(file_used)
-    for ref in sorted(set(allowed) - used if check_stale else ()):
-        problems.append(f"{allow_path}: stale action allow-list entry {ref!r}")
+    if check_stale:
+        scope = all_paths if all_paths is not None else discover(WORKFLOWS)
+        all_used: set[str] = set(used)
+        for path in scope:
+            if path in paths:
+                continue
+            _, file_used = audit_file(path, allowed)
+            all_used.update(file_used)
+        for ref in sorted(set(allowed) - all_used):
+            problems.append(f"{allow_path}: stale action allow-list entry {ref!r}")
     return problems
 
 
