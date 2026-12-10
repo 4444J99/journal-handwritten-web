@@ -9,6 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import ci_local  # noqa: E402
+import suites_report  # noqa: E402
 
 WORKFLOW = ROOT / ".github" / "workflows" / "suites.yml"
 # Suites the `check` workflow already covers (check.py) or that tools/check.py runs itself.
@@ -36,7 +37,7 @@ class SuitesWorkflow(unittest.TestCase):
 
     def test_report_job_has_issues_write_only_on_itself(self):
         job = self.wf["jobs"]["report-main"]
-        self.assertEqual(job["permissions"], {"contents": "read", "issues": "write"})
+        self.assertEqual(job["permissions"], {"actions": "read", "contents": "read", "issues": "write"})
         self.assertEqual(self.wf["permissions"], {"contents": "read"})
         for name, other in self.wf["jobs"].items():
             if name != "report-main":
@@ -46,10 +47,12 @@ class SuitesWorkflow(unittest.TestCase):
         self.assertIn("!= 'pull_request'", job["if"])
         self.assertEqual(sorted(job["needs"]), sorted(n for n in self.wf["jobs"] if n != "report-main"))
         run = self._job_runs(job)
-        self.assertIn("Main is red: suites", run)
-        self.assertIn("-X PATCH", run)  # edits the open issue instead of opening a duplicate
-        self.assertIn("state=closed", run)
+        # the issue text, the single-issue rule and the close are in tools/suites_report.py (tests/test_suites_report.py)
+        self.assertIn("tools/suites_report.py", run)
         self.assertIn("RUN_URL", run)
+        self.assertEqual(job["env"]["NEEDS_JSON"], "${{ toJSON(needs) }}")
+        self.assertIn("actions/checkout@", " ".join(s.get("uses", "") for s in job["steps"]))
+        self.assertEqual(suites_report.TITLE, "Main is red: suites")
 
     def _job_runs(self, job):
         return "\n".join(s.get("run", "") for s in job["steps"])
