@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-10 | [Chat record: first-post-runbook-787](2026-12-10-first-post-runbook-787.md) | Work in progress. |
 | 2026-12-10 | [Chat record: bump-floor-drift-report](2026-12-10-bump-floor-drift-report.md) | Done. |
 | 2026-12-10 | [Chat record: season-folder-785](2026-12-10-season-folder-785.md) | Work in progress. |
 | 2026-12-10 | [Chat record: changelog-behind-warning](2026-12-10-changelog-behind-warning.md) | Work in progress. |
