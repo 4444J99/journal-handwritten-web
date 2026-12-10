@@ -207,6 +207,10 @@ class WorkflowPins(unittest.TestCase):
         errors = workflow_errors({"suites.yml": workflow}, "A>=1\nB>=3\n")
         self.assertTrue(any("B>=3" in e and "sync_workflow_requirements.py --write" in e for e in errors), errors)
 
+    def test_drift_report_tolerates_a_trailing_comment(self):
+        workflow = "env:\n  PIP_PACKAGES: 'A>=1 B>=2'  # CI packages\n"
+        self.assertEqual(drift_report(workflow, "A>=1\nB>=3\n"), ["  b: requirements.txt has B>=3, suites.yml has B>=2"])
+
     def test_workflow_requirement_synchronizer_fixes_drift(self):
         workflow = self.fixture(packages="old>=1")["suites.yml"]
         updated = synchronized(workflow, "A>=1\nB>=2\n")

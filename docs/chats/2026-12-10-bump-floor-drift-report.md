@@ -16,4 +16,4 @@ None stated in this session.
 
 ## Status
 
-Done; pull request open.
+Done.
