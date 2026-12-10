@@ -32,6 +32,7 @@
 
 ### Docs
 
+- 2026-12-09 Session record: workforce #767 workflow-audit base-ref false positive already fixed on main (#779)
 - 2026-12-08 Main red: offline verifier waits for the precache, regenerate asks page and changelog (#744) (#748)
 - 2026-12-08 External links: canonical Instagram docs URLs, classified allowlist (#722) (#740)
 - 2026-12-07 Regenerate CHANGELOG after #718 and #719 (#731)
@@ -39,6 +40,9 @@
 
 ### Tests and gate
 
+- 2026-12-10 workflow_audit: presence-test false positives and leftover hardening (#772) (#781)
+- 2026-12-09 Main-red issue carries failing tests, log excerpt, author and previous-push state (#777)
+- 2026-12-09 Gate timing budgets: per-step and per-suite time against a committed budget (#776)
 - 2026-12-09 Main is red: fix node-tests on main (#752) (#754) (#763)
 - 2026-12-09 Secret and private-path scan in the gate (Closes #756) (#762)
 - 2026-12-07 Add flaky test ledger tool and workflow (#709)
@@ -47,6 +51,8 @@
 
 ### Other
 
+- 2026-12-09 Lock workflow-audit prefix assignments and the unquoted on: key (#771). (#780)
+- 2026-12-09 Add workflow audit for security hardening (#764)
 - 2026-12-09 Weekly dependency audit: OSV advisories and version drift (#765)
 - 2026-12-09 Launch status: one generated page of where launch stands (Closes #758) (#766)
 - 2026-12-08 Fix SW update cache cleanup race on main (#735) (#742)
