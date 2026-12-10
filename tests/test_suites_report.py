@@ -78,6 +78,15 @@ class Parsing(unittest.TestCase):
         self.assertEqual(names, ["unittest: test_rule_one (test_workflow_audit.Rules.test_rule_one)",
                                  "unittest: test_loads (test_gate_timing.Budget.test_loads)"])
 
+    def test_gate_receipt_lines_are_parsed(self):
+        names = sr.parse_failures(sr.clean_log(fixture("gate_receipt.log")))
+        self.assertEqual(names, ["unittest: test_rule_one (test_workflow_audit.Rules.test_rule_one)",
+                                 "unittest: test_loads (test_gate_timing.Budget.test_loads)",
+                                 "node: menu stays hidden until tapped"])
+        # the same failure seen both as a raw header and in the receipt is listed once
+        both = sr.clean_log("FAIL: test_a (m.C.test_a)\n    failed: FAIL: test_a (m.C.test_a)")
+        self.assertEqual(sr.parse_failures(both), ["unittest: test_a (m.C.test_a)"])
+
     def test_tail_is_the_failing_step_not_the_post_step(self):
         tail = sr.failing_step_tail(sr.clean_log(fixture("node_fail.log")))
         self.assertTrue(tail[-1].startswith("##[error]"))
@@ -103,6 +112,13 @@ class Redaction(unittest.TestCase):
             self.assertIn("[redacted]", out, s)
             for leak in ("hunter2", "abcdef", "pa ss", "sekrit", "MIIE", "a" * 20, "e" * 20):
                 self.assertNotIn(leak, out, s)
+
+    def test_multiline_key_is_removed_even_when_its_header_is_outside_the_tail(self):
+        key = ["-----" + "BEGIN PRIVATE KEY-----"] + [f"MIIEvQIBADANBgkq{i:04d}SECRETBODY" for i in range(60)] + ["-----" + "END PRIVATE KEY-----"]
+        log = "##[group]Run x\n" + "\n".join(key) + "\nnot ok 1 - t\n##[error]boom\n"
+        section = sr.job_section("node-tests", None, log, "no")
+        self.assertNotIn("SECRETBODY", section)
+        self.assertNotIn("MIIEvQ", section)
 
     def test_plain_text_is_unchanged(self):
         self.assertEqual(sr.redact("not ok 2 - menu stays hidden"), "not ok 2 - menu stays hidden")
@@ -181,6 +197,27 @@ class Body(unittest.TestCase):
             return orig(args, payload)
         body = sr.build("o/r", "abc", "900", RUN, "push", needs(**{"node-tests": "failure"}), call, gh.text)
         self.assertIn("unknown (the previous push run could not be read)", body)
+
+
+class RealWrapper(unittest.TestCase):
+    def test_gh_json_sends_the_payload_on_stdin(self):
+        seen = {}
+
+        class P:
+            returncode, stdout, stderr = 0, "{}", ""
+
+        def fake_run(cmd, **kw):
+            seen["cmd"], seen["input"] = cmd, kw.get("input")
+            return P()
+        orig = sr.subprocess.run
+        sr.subprocess.run = fake_run
+        try:
+            sr.apply("o/r", {"action": "open", "body": "b", "comment": None}, None)  # the production wrapper by default
+        finally:
+            sr.subprocess.run = orig
+        self.assertEqual(seen["cmd"][:2], ["gh", "api"])
+        self.assertIn("--input", seen["cmd"])
+        self.assertEqual(json.loads(seen["input"]), {"title": sr.TITLE, "body": "b"})
 
 
 class Issue(unittest.TestCase):

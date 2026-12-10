@@ -73,6 +73,9 @@ _NODE = re.compile(r"^\s*not ok \d+ - (.+?)\s*(?:#.*)?$")
 _NODE_SKIP = re.compile(r"#\s*(?:SKIP|TODO)\b", re.I)
 _PYTEST = re.compile(r"^\s*FAILED ((?=\S*(?:::|\.py))\S.*?)(?: - .*)?$")
 _UNITTEST = re.compile(r"^(?:FAIL|ERROR): (\S.*)$")
+# the receipt tools/ci_local.py prints for a failed suite: `failed: NAME -- first error line`
+_GATE = re.compile(r"^\s*failed: (\S.*?)(?: -- .*)?$")
+_GATE_UNITTEST = re.compile(r"^(?:FAIL|ERROR): (\S.*)$")
 
 
 def parse_failures(lines):
@@ -81,6 +84,14 @@ def parse_failures(lines):
     for line in lines:
         m = None
         if " # " in line and _NODE_SKIP.search(line):
+            continue
+        g = _GATE.match(line)
+        if g:
+            u = _GATE_UNITTEST.match(g.group(1))
+            name = f"unittest: {u.group(1).strip()}" if u else f"node: {g.group(1).strip()}"
+            if name not in seen:
+                seen.add(name)
+                names.append(name)
             continue
         for rx, kind in ((_NODE, "node"), (_PYTEST, "pytest"), (_UNITTEST, "unittest")):
             m = rx.match(line)
@@ -127,7 +138,8 @@ def job_section(job_id, job, log, previous, count=TAIL_LINES):
     if log is None:
         out += ["", "The log of this job could not be fetched (expired, or the API refused); see the run link below."]
         return "\n".join(out)
-    lines = clean_log(log)
+    # redact the whole log first: a multi-line secret (a private key) must go before the log is split or cut
+    lines = redact("\n".join(clean_log(log))).split("\n")
     names = parse_failures(lines)
     out += ["", f"Failing tests ({len(names)}):" if names else "Failing tests: none found in the log (the job failed outside a test)."]
     for n in names[:MAX_TESTS]:
@@ -171,8 +183,10 @@ def match_jobs(job_id, api_jobs):
             and j.get("conclusion") == "failure"]
 
 
-def gh_json(args):
-    p = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+def gh_json(args, payload=None):
+    """`gh api ARGS`; a payload is sent as JSON on stdin (the write calls pass `--input -`)."""
+    p = subprocess.run(["gh", "api", *args], capture_output=True, text=True,
+                       input=json.dumps(payload) if payload is not None else None)
     if p.returncode:
         raise RuntimeError(f"gh api {' '.join(args)} failed: {redact(p.stderr.strip())[:300]}")
     return json.loads(p.stdout) if p.stdout.strip() else None
