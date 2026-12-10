@@ -38,6 +38,22 @@ def synchronized(workflow: str, requirements: str) -> str:
     return updated
 
 
+def drift_report(workflow: str, requirements: str) -> list[str]:
+    """One line per package whose pin differs between suites.yml and requirements.txt (#786)."""
+    match = ENV_LINE.search(workflow)
+    actual = {}
+    if match:
+        value = match.group(0).split(":", 1)[1].strip().strip("\"'")
+        for item in value.split():
+            actual[re.split(r"[<>=!~]", item, maxsplit=1)[0].lower()] = item
+    wanted = {re.split(r"[<>=!~]", item, maxsplit=1)[0].lower(): item for item in ci_requirements(requirements)}
+    lines = []
+    for name in sorted(set(actual) | set(wanted)):
+        if actual.get(name) != wanted.get(name):
+            lines.append(f"  {name}: requirements.txt has {wanted.get(name, '(absent)')}, suites.yml has {actual.get(name, '(absent)')}")
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="rewrite suites.yml from requirements.txt")
@@ -52,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"updated {WORKFLOW.relative_to(ROOT)}")
         return 0
     print("suites.yml PIP_PACKAGES differs from requirements.txt")
+    for line in drift_report(current, REQUIREMENTS.read_text(encoding="utf-8")):
+        print(line)
     print("fix: python3 tools/sync_workflow_requirements.py --write")
     return 1
 
