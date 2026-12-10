@@ -373,6 +373,23 @@ the manifest carries the record under `cadence` and HANDOFF.md names its source.
 time set while the record is null and a set, day or time that differs from the record's slot for
 its row. The 09:00 / 12:00 / 15:00 schedule floated in #253 is not confirmed and is not entered.
 
+## Season folder (`tools/facsimile_batch.py season`, #785)
+
+A season is one folder the author can approve as a whole. It is written outside the repository.
+
+```
+python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--out-root POSTS] [--db EXPORT]
+python3 tools/facsimile_batch.py shift DIR --start YYYY-MM-DD
+```
+
+`season` takes the same ready, unheld, unposted packages as `write`. `posts/NN-<id>/` holds that
+package's image, caption, alt text and tags, copied byte for byte. `plan.md` names each post's
+date. `sheet.html` shows those files in order and loads nothing but them. `digests.json` is the
+sha256 of each copied file. The tool writes no caption and no title. `shift` moves every scheduled
+date onto the new start by the same number of days and rewrites only `plan.md` and `sheet.html`.
+The copied files and `digests.json` stay byte for byte, including a date that is part of a caption.
+`--fixtures DIR` is for tests and refuses a live package. Tests: `tests/test_facsimile_batch.py`.
+
 ## Cadence options (`tools/cadence_options.py`, #420)
 
 The cadence and the start are the author's and undecided (`docs/decisions.md`, Left open 7). This
