@@ -11,7 +11,7 @@ How to read it
 - "(suggestion)" marks an item the ledger counts as Claude's suggestion rather than the author's ask.
 - The asks and states are the ledgers' own words, shortened; open the issue for the whole entry.
 
-Totals by state: built today 32, done 165, not built 6, open 6, partly built 15, superseded 21, waiting 97.
+Totals by state: built today 32, done 166, not built 5, open 6, partly built 15, superseded 21, waiting 97.
 
 ## Waiting on the author
 
@@ -356,7 +356,7 @@ Most-repeated first; 20 of 156 shown here, every one is also in its area below.
 | "you tell me how" the work follows Leaves of Grass, Ulysses and Finnegans Wake | Done: `docs/chats/2026-11-28-literary-lineage-and-precedents.md` | #202 | 2026-11-28 | 2026-11-28 |
 | Consolidated lineage doc (suggestion) | Done | #202 | 2026-11-28 | 2026-11-28 |
 | File the chat record under `docs/chats/` (suggestion) | Done: `docs/chats/2026-11-28-literary-lineage-and-precedents.md` | #202 | 2026-11-28 | 2026-11-28 |
-| Transclusion primitive and a side-by-side view of several translations (suggestion) | Not built: Both are recorded as missing | #202 | 2026-11-28 | 2026-11-28 |
+| Transclusion primitive and a side-by-side view of several translations (suggestion) | Done: `docs/translations.md`, #739 | #202 | 2026-11-28 | 2026-11-28 |
 | "One prompt per author" | Done: #361, `docs/committee/prompts/<slug>.md` | #203 | 2026-11-28 | 2026-11-28 |
 | "One universal prompt" | Done: #361, `docs/committee/prompts/universal.md` | #203 | 2026-11-28 | 2026-11-28 |
 | "Yes … to everything you're suggesting" (the Turn 1 suggestions) | Partly built: `docs/committee/README.md`. Waiting on the author: which committee form goes to which `S` slot is a creative assignment for him | #203 | 2026-11-28 | 2026-11-28 |

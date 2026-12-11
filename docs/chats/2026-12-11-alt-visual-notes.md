@@ -19,4 +19,4 @@ None stated in this session. The standing one is #207: alt text is generated fro
 
 ## Status
 
-Pull request open for the other vendor's review.
+Done. #806 and #807 are merged; the 13 packages, season sheets and month page were rebuilt.
