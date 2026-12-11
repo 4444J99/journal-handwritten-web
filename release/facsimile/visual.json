@@ -1,0 +1,19 @@
+{
+ "schema": "versforms.facsimile-visual.v1",
+ "note": "What a sighted reader sees on a page that the line and block counts do not say: drawings and layout. It fills the alt text (#207: generated from metadata). Describe shapes and arrangement only; never quote or paraphrase words from the page. Keyed by permanent page id.",
+ "pages": {
+  "vf-0036": "a large shaded heart drawn in the middle",
+  "vf-0037": "a large drawing of spokes ending in circles",
+  "vf-0038": "mostly a drawing of a bare tree, rain and an owl",
+  "vf-0056": "two side-by-side columns near the middle",
+  "vf-0066": "circled numbers marking groups of lines",
+  "vf-0068": "a row of note letters on top, faint lines below",
+  "vf-0072": "a large zigzag line across the opening lines",
+  "vf-0083": "braces and strokes marking a reordering",
+  "vf-0110": "a large branching drawing of lines and circles",
+  "vf-0111": "a timeline on top, two columns, a line in red",
+  "vf-0113": "a large circled 3 among short notes",
+  "vf-0118": "numbers 1 to 5 down the margin, strikeouts",
+  "vf-0119": "chord letters, two columns, parts crossed out"
+ }
+}

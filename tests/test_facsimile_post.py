@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -189,6 +190,57 @@ class Package(unittest.TestCase):
             alt = fp.post_alt_lines(card)
             self.assertEqual(len(alt), 1, pid)
             self.assertTrue(gate.check_alt(alt, 1)[0], (pid, alt))
+
+    def test_visual_notes_reach_the_alt_text_and_change_nothing_else(self):
+        # every noted page fits the composer's limit, says its note whole, and quotes no line of the page
+        notes = fp.load_visuals()
+        self.assertTrue(notes)
+        seen = set()
+        for pid in self.inp.order:
+            vf = self.inp.vf(pid)
+            if vf not in notes:
+                continue
+            seen.add(vf)
+            scan = self.inp.scan_path(pid)
+            with Image.open(scan) as im:
+                img = im.convert("RGB")
+            card = fp.build_card(self.inp, pid, "2026-12-01", scan.read_bytes(), img)
+            alt = fp.post_alt_lines(card)[0]
+            self.assertIn(f"; {notes[vf]}. {vf}.", alt)
+            self.assertTrue(gate.check_alt([alt], 1)[0], alt)
+            self.assertNotIn(notes[vf], fp.caption_text(card, fp.tags_for(self.inp.set, card), self.inp.set))
+            words = " " + " ".join(re.findall(r"[a-z0-9']+", notes[vf].lower())) + " "
+            for line in self.inp.canon["lines"]:
+                if line["pageId"] == pid:
+                    said = re.findall(r"[a-z0-9']+", line["originalText"].lower())
+                    for i in range(len(said) - 2):
+                        self.assertNotIn(" " + " ".join(said[i:i + 3]) + " ", words, vf)
+        self.assertEqual(seen, set(notes))   # no note names a page that does not exist
+
+    def test_visual_note_gives_way_in_order_and_is_never_cut(self):
+        card = {"text": [("lines", "3"), ("stanzas", "1")], "object": [("id", "vf-0001"), ("medium", "ink on ruled paper")]}
+        plain = "Slide 1: Scan of a handwritten page, ink on ruled paper, 3 lines in 1 block. vf-0001."
+        self.assertEqual(fp.post_alt_lines(card, {}), [plain])
+        self.assertEqual(fp.post_alt_lines(card, {"vf-0002": "a drawing"}), [plain])
+        for note, head in (("a" * 20, "Scan of a handwritten page, ink on ruled paper"),
+                           ("b" * 40, "Scan of a handwritten page"), ("c" * 50, "Handwritten page")):
+            self.assertEqual(fp.post_alt_lines(card, {"vf-0001": note}),
+                             [f"Slide 1: {head}, 3 lines in 1 block; {note}. vf-0001."])
+        with self.assertRaises(fp.Refused):
+            fp.post_alt_lines(card, {"vf-0001": "d" * 90})
+
+    def test_malformed_visual_file_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "visual.json"
+            self.assertEqual(fp.load_visuals(path), {})
+            for body in ("{", "[]", '{"schema": "x", "pages": {}}'):
+                path.write_text(body, encoding="utf-8")
+                with self.assertRaises(fp.Refused):
+                    fp.load_visuals(path)
+            for pages in ({"diary1": "a"}, {"vf-0001": ""}, {"vf-0001": "a."}, {"vf-0001": "a\nb"}, {"vf-0001": 1}):
+                path.write_text(json.dumps({"schema": fp.VISUAL_SCHEMA, "pages": pages}), encoding="utf-8")
+                with self.assertRaises(fp.Refused):
+                    fp.load_visuals(path)
 
     def test_permanent_identifier_from_the_registry(self):
         import permanent_ids
