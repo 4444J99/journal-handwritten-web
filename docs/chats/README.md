@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-11 | [Chat record: season-04-runway](2026-12-11-season-04-runway.md) | Work in progress. |
 | 2026-12-11 | [Chat record: asks-202-749](2026-12-11-asks-202-749.md) | Done. |
 | 2026-12-11 | [Chat record: alt-visual-notes](2026-12-11-alt-visual-notes.md) | Done. |
 | 2026-12-11 | [Chat record: season-after-794](2026-12-11-season-after-794.md) | Work in progress. |
