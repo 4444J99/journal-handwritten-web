@@ -378,7 +378,7 @@ its row. The 09:00 / 12:00 / 15:00 schedule floated in #253 is not confirmed and
 A season is one folder the author can approve as a whole. It is written outside the repository.
 
 ```
-python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--out-root POSTS] [--db EXPORT]
+python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--after SEASON_DIR]... [--out-root POSTS] [--db EXPORT]
 python3 tools/facsimile_batch.py shift DIR --start YYYY-MM-DD
 python3 tools/facsimile_batch.py season-check DIR
 ```
@@ -390,6 +390,11 @@ sha256 of each copied file. The tool writes no caption and no title. `shift` mov
 date onto the new start by the same number of days and rewrites only `plan.md` and `sheet.html`.
 The copied files and `digests.json` stay byte for byte, including a date that is part of a caption.
 `shift` refuses a plan that does not list every post once, and replaces the plan and the sheet together or not at all.
+
+`--after SEASON_DIR` (#794, repeatable) names an earlier season that is approved but not yet posted. Every package id
+in its `plan.md` is skipped, so a second season starts with the next packages instead of repeating the first. If fewer
+than `--count` remain, the run refuses with `N package(s) ready after skipping K in --after; --count asked for M` (exit 2);
+a folder that is not a season exits 64. Once an earlier season is posted, `--after` is no longer needed.
 
 `season-check` (#793) reads a season folder and changes nothing. It exits 0 only when every file matches
 `digests.json`, `plan.md` lists every post folder exactly once, the dates run from `start` at `per_day`,
