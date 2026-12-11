@@ -1115,20 +1115,27 @@ def card_slides(card: dict, pal: dict | None = None) -> list[Image.Image]:
 ALT_MAX = 100   # characters of alt text the composer takes (#253 findings)
 
 
+def counted(n, noun: str) -> str:
+    """`1 block`, `2 blocks`: the count and its noun, as the alt text templates say them."""
+    return f"{n} {noun}" if str(n) == "1" else f"{n} {noun}s"
+
+
 def post_alt_lines(card: dict) -> list[str]:
     """The post's one alt line (#253: "one line"), from the metadata alone, at most ALT_MAX characters
     after the `Slide 1: ` label."""
     t, o = dict(card["text"]), dict(card["object"])
-    text = f"Scan of a handwritten page, {o['medium']}, {t['lines']} lines in {t['stanzas']} blocks. {o['id']}."
+    counts = f"{counted(t['lines'], 'line')} in {counted(t['stanzas'], 'block')}"
+    text = f"Scan of a handwritten page, {o['medium']}, {counts}. {o['id']}."
     if len(text) > ALT_MAX:
-        text = f"Scan of a handwritten page, {t['lines']} lines in {t['stanzas']} blocks. {o['id']}."
+        text = f"Scan of a handwritten page, {counts}. {o['id']}."
     return [f"Slide 1: {text}"]
 
 
 def alt_lines(card: dict, halves: bool, cut_after: int | None) -> list[str]:
     """Treatment 9's alt text (one line per page and card slide), kept for the option tools."""
     t, o = dict(card["text"]), dict(card["object"])
-    lines = [f"scan of a handwritten notebook page, {o['medium']}, {t['lines']} lines in {t['stanzas']} blocks. Catalogue {o['id']}."]
+    counts = f"{counted(t['lines'], 'line')} in {counted(t['stanzas'], 'block')}"
+    lines = [f"scan of a handwritten notebook page, {o['medium']}, {counts}. Catalogue {o['id']}."]
     if halves:
         n = int(t["stanzas"])
         lines.append(f"top half of the same page, blocks 1 to {cut_after}.")
