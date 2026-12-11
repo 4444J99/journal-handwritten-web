@@ -8,7 +8,7 @@ built packages that are ready (tools/facsimile_post.py queue) into one folder:
     python3 tools/facsimile_batch.py write [--out-root POSTS] [--count N] [--out DIR] [--cadence FILE] [--db EXPORT]
     python3 tools/facsimile_batch.py check DIR [--cadence FILE] [--db EXPORT]
     python3 tools/facsimile_batch.py cadence [--cadence FILE]
-    python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--out-root POSTS] [--fixtures DIR] [--db EXPORT]
+    python3 tools/facsimile_batch.py season --start YYYY-MM-DD --per-day N --count M --out DIR [--after SEASON_DIR]... [--out-root POSTS] [--fixtures DIR] [--db EXPORT]
     python3 tools/facsimile_batch.py season-check DIR
     python3 tools/facsimile_batch.py shift DIR --start YYYY-MM-DD
 
@@ -741,16 +741,27 @@ def season_check(out: Path) -> list[str]:
 
 
 def season(root: Path, out: Path, start: str, per_day: int, count: int,
-           out_root: Path | None = None, fixtures: Path | None = None, db: Path | None = None) -> dict:
-    """Choose `count` packages and write the season. Fixtures never stand in for a live package."""
+           out_root: Path | None = None, fixtures: Path | None = None, db: Path | None = None,
+           after: list[Path] | None = None) -> dict:
+    """Choose `count` packages and write the season. Fixtures never stand in for a live package.
+    Every package id listed in a plan of `after` (an earlier season, approved but not yet posted) is skipped (#794)."""
     if not isinstance(count, int) or isinstance(count, bool) or count < 1:
         raise Refused("--count must be at least 1")
     if fixtures is not None:
         pkgs = fixture_packages(fixtures)
     else:
         pkgs = ready_packages(root, Path(out_root) if out_root is not None else Path(root) / "release" / "posts", db)
+    skipped: set[str] = set()
+    for prev in after or []:
+        try:
+            skipped.update(post["id"] for post in _read_plan(Path(prev))[2])
+        except OSError as e:
+            raise Refused(f"{prev} is not a season folder: {e.strerror or e}")
+    if skipped:
+        pkgs = [p for p in pkgs if _pkg_id(p, Path(p["dir"])) not in skipped]
+    note = f" after skipping {len(skipped)} in --after" if after else ""
     if len(pkgs) < count:
-        raise Refused(f"{len(pkgs)} package(s) ready; --count asked for {count}")
+        raise Refused(f"{len(pkgs)} package(s) ready{note}; --count asked for {count}")
     return write_season(pkgs[:count], out, start, per_day, root)
 
 
@@ -775,6 +786,8 @@ def main(argv=None) -> int:
     s.add_argument("--count", type=int, required=True, help="how many posts")
     s.add_argument("--out", type=Path, required=True, help="the season folder, outside the repository")
     s.add_argument("--out-root", type=Path, default=ROOT / "release" / "posts")
+    s.add_argument("--after", type=Path, action="append", default=[], metavar="SEASON_DIR",
+                   help="an earlier season folder; its packages are skipped (repeatable) (#794)")
     s.add_argument("--fixtures", type=Path, help="a test tree of packages; refuses a live package")
     s.add_argument("--db", type=Path, help="Studio export, for the author's quoted-<page> decisions (#409)")
     sh = sub.add_parser("shift", help="move every season date onto a new start, together (#785)")
@@ -823,7 +836,7 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "season":
         try:
-            res = season(ROOT, args.out, args.start, args.per_day, args.count, args.out_root, args.fixtures, args.db)
+            res = season(ROOT, args.out, args.start, args.per_day, args.count, args.out_root, args.fixtures, args.db, args.after)
         except Refused as e:
             print(f"refused: {e}", file=sys.stderr)
             return 2 if "ready" in str(e) else 64

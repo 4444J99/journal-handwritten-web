@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-11 | [Chat record: season-after-794](2026-12-11-season-after-794.md) | Work in progress. |
 | 2026-12-10 | [Chat record: pages-build-pyyaml-791](2026-12-10-pages-build-pyyaml-791.md) | Work in progress. |
 | 2026-12-10 | [Chat record: first-post-runbook-787](2026-12-10-first-post-runbook-787.md) | Work in progress. |
 | 2026-12-10 | [Chat record: bump-floor-drift-report](2026-12-10-bump-floor-drift-report.md) | Done. |

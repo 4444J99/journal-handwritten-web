@@ -405,6 +405,38 @@ class Season(unittest.TestCase):
         self.assertIn("overflow-wrap: anywhere", sheet)
         self.assertIn("img-src 'self'", sheet)
 
+    def test_season_after_skips_earlier_season_packages(self):
+        first = self.root / "s1"
+        fb.season(ROOT, first, "2026-12-18", 2, 2, fixtures=self.fix)
+        code, text, err = quiet(fb.main, [
+            "season", "--fixtures", str(self.fix), "--start", "2026-12-20", "--per-day", "1",
+            "--count", "2", "--out", str(self.out), "--after", str(first)])
+        self.assertEqual((code, err), (0, ""), err)
+        plan = (self.out / "plan.md").read_text()
+        self.assertIn("fx-0003", plan)
+        self.assertIn("fx-0004", plan)
+        self.assertNotIn("fx-0001", plan)
+        self.assertNotIn("fx-0002", plan)
+
+    def test_season_after_is_repeatable_and_refuses_when_too_few_remain(self):
+        a, b = self.root / "a", self.root / "b"
+        fb.season(ROOT, a, "2026-12-18", 1, 1, fixtures=self.fix)
+        fb.season(ROOT, b, "2026-12-19", 1, 1, fixtures=self.fix, after=[a])
+        self.assertIn("fx-0002", (b / "plan.md").read_text())
+        code, _, err = quiet(fb.main, [
+            "season", "--fixtures", str(self.fix), "--start", "2026-12-20", "--per-day", "1",
+            "--count", "3", "--out", str(self.out), "--after", str(a), "--after", str(b)])
+        self.assertEqual(code, 2)
+        self.assertIn("2 package(s) ready after skipping 2 in --after; --count asked for 3", err)
+        self.assertFalse(self.out.exists())
+
+    def test_season_after_refuses_a_folder_that_is_not_a_season(self):
+        code, _, err = quiet(fb.main, [
+            "season", "--fixtures", str(self.fix), "--start", "2026-12-20", "--per-day", "1",
+            "--count", "1", "--out", str(self.out), "--after", str(self.root / "nope")])
+        self.assertEqual(code, 64)
+        self.assertIn("is not a season folder", err)
+
     def test_shift_keeps_digests_and_caption_dates(self):
         fb.season(ROOT, self.out, "2026-12-18", 2, 4, fixtures=self.fix)
         before = (self.out / "digests.json").read_bytes()
