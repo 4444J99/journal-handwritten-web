@@ -21,6 +21,8 @@
 
 ### Facsimile
 
+- 2026-12-10 Name the drifted package floors when suites.yml and requirements.txt differ (#786) (#795)
+- 2026-12-10 facsimile_batch: write a season folder and shift its dates together (#790)
 - 2026-12-09 Posting catch-up plan after a gap (Closes #759) (#768)
 - 2026-12-08 Daily facsimile run 2026-12-08: session record (#743)
 - 2026-12-07 Daily facsimile run 2026-12-07: session record (#713)
@@ -32,6 +34,8 @@
 
 ### Docs
 
+- 2026-12-10 Runbook: say which post path applies; mark state lines historical (#787) (#798)
+- 2026-12-10 Regenerate CHANGELOG.md (#783)
 - 2026-12-09 Session record: workforce #767 workflow-audit base-ref false positive already fixed on main (#779)
 - 2026-12-08 Main red: offline verifier waits for the precache, regenerate asks page and changelog (#744) (#748)
 - 2026-12-08 External links: canonical Instagram docs URLs, classified allowlist (#722) (#740)
@@ -40,6 +44,7 @@
 
 ### Tests and gate
 
+- 2026-12-10 ci_local: a behind changelog block is a warning, an edited hand-written section still fails (#784) (#788)
 - 2026-12-10 workflow_audit: presence-test false positives and leftover hardening (#772) (#781)
 - 2026-12-09 Main-red issue carries failing tests, log excerpt, author and previous-push state (#777)
 - 2026-12-09 Gate timing budgets: per-step and per-suite time against a committed budget (#776)
@@ -51,6 +56,7 @@
 
 ### Other
 
+- 2026-12-10 Drift report: tolerate a trailing comment on PIP_PACKAGES; fix chat index status (#795 review) (#796)
 - 2026-12-09 Lock workflow-audit prefix assignments and the unquoted on: key (#771). (#780)
 - 2026-12-09 Add workflow audit for security hardening (#764)
 - 2026-12-09 Weekly dependency audit: OSV advisories and version drift (#765)
