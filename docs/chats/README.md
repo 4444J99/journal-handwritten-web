@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-11 | [Ledger rows for #24 and #253 corrected, asks refreshed](2026-12-11-ledger-24-253.md) | Done. |
 | 2026-12-11 | [Chat record: asks-202-749](2026-12-11-asks-202-749.md) | Done. |
 | 2026-12-11 | [Chat record: alt-visual-notes](2026-12-11-alt-visual-notes.md) | Done. |
 | 2026-12-11 | [Chat record: season-after-794](2026-12-11-season-after-794.md) | Work in progress. |
