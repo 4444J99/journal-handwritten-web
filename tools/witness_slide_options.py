@@ -201,7 +201,7 @@ def page_inputs(page: str, when: str, root: Path = ROOT):
     with Image.open(scan) as im:
         img = im.convert("RGB")
     card = fp.build_card(inp, page, when, scan_bytes, img)
-    texts = fp.package_texts(card, fp.tags_for(inp.set, card), inp.set)
+    texts = fp.package_texts(card, fp.tags_for(inp.set, card), inp.set, inp.visuals)
     pieces = {it.get("id") for it in inp.items_on(page)}
     return inp, img, card, texts, pieces
 

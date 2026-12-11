@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -285,6 +286,13 @@ class Packages(unittest.TestCase):
         shutil.copytree(self.clean, d2)
         shutil.copy(d2 / "vf-0001_01.jpg", d2 / "vf-0001_02.jpg")
         self.assertIn("2 slides: expected 1 (one image per page, #253)", pa.audit_package(d2))
+
+    def test_a_note_too_long_for_the_alt_is_a_finding_not_a_crash(self):
+        d = Path(self.tmp.name) / "long-note" / "vf-0001"
+        shutil.copytree(self.clean, d)
+        with mock.patch.object(pa.fp, "load_visuals", return_value={"vf-0001": "d" * 90}):
+            findings = pa.audit_package(d)
+        self.assertTrue(any(f.startswith("alt.txt: visual: ") for f in findings), findings)
 
     def test_tags_must_be_derived_from_the_record(self):
         d = Path(self.tmp.name) / "tags" / "vf-0001"
