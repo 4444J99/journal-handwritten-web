@@ -290,7 +290,7 @@ class Packages(unittest.TestCase):
     def test_a_note_too_long_for_the_alt_is_a_finding_not_a_crash(self):
         d = Path(self.tmp.name) / "long-note" / "vf-0001"
         shutil.copytree(self.clean, d)
-        with mock.patch.object(pa.fp, "load_visuals", return_value={"vf-0001": "d" * 90}):
+        with mock.patch.object(fp, "load_visuals", return_value={"vf-0001": "d" * 90}):
             findings = pa.audit_package(d)
         self.assertTrue(any(f.startswith("alt.txt: visual: ") for f in findings), findings)
 
