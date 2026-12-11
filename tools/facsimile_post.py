@@ -140,6 +140,9 @@ STUDIO_JUDGEMENT_KEY = re.compile(r"^(form|mode)-(.+)$")
 JUDGEMENT_PROVENANCE = "release/facsimile/judgement.json (author, readers, or null)"
 RELATED_FILE = ROOT / "release" / "facsimile" / "related.json"
 RELATED_SCHEMA = "versforms.related.v1"
+# Drawings and layout the counts do not say, per permanent page id; the alt text carries them (#207).
+VISUAL_FILE = ROOT / "release" / "facsimile" / "visual.json"
+VISUAL_SCHEMA = "versforms.facsimile-visual.v1"
 # A page holding a copied passage is held until the author's Studio decision quoted-<page> is "post" (#409).
 QUOTED_DECISION = "quoted-{page}"
 QUOTED_CLEAR = "post"
@@ -369,6 +372,8 @@ class Inputs:
         self.judgement = load_judgement(self.judgement_path)
         self.related_path = self.root / "release" / "facsimile" / RELATED_FILE.name
         self.related = load_related(self.related_path)
+        self.visual_path = self.root / "release" / "facsimile" / VISUAL_FILE.name
+        self.visuals = load_visuals(self.visual_path)
         self.weather_path = self.root / "release" / "facsimile" / card_fields.WEATHER_CACHE.name
         self.weather = card_fields.load_cache(self.weather_path)
         self.chronology_path = self.root / "source" / card_fields.CHRONOLOGY.name
@@ -1120,15 +1125,44 @@ def counted(n, noun: str) -> str:
     return f"{n} {noun}" if str(n) == "1" else f"{n} {noun}s"
 
 
-def post_alt_lines(card: dict) -> list[str]:
+def load_visuals(path: Path = VISUAL_FILE) -> dict[str, str]:
+    """{vf id: short description of the page's drawings or layout} from release/facsimile/visual.json.
+    A missing file means no page has one. Refused when malformed."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise Refused(f"visual: cannot read {path.name}: {e}")
+    if not isinstance(doc, dict) or doc.get("schema") != VISUAL_SCHEMA or not isinstance(doc.get("pages"), dict):
+        raise Refused(f"visual: want schema {VISUAL_SCHEMA} and a pages object")
+    for vf, text in doc["pages"].items():
+        if not VF_DIR.fullmatch(vf):
+            raise Refused(f"visual: {vf} is not a permanent page id")
+        if not isinstance(text, str) or text != " ".join(text.split()) or not text or text.endswith("."):
+            raise Refused(f"visual: {vf} must be one line of text with no closing full stop")
+    return dict(doc["pages"])
+
+
+def post_alt_lines(card: dict, visuals: dict[str, str] | None = None) -> list[str]:
     """The post's one alt line (#253: "one line"), from the metadata alone, at most ALT_MAX characters
-    after the `Slide 1: ` label."""
+    after the `Slide 1: ` label. A page with a visual note (visuals, default release/facsimile/visual.json)
+    says it after the counts; the medium, then "Scan of a", give way to it, and it is never cut."""
     t, o = dict(card["text"]), dict(card["object"])
     counts = f"{counted(t['lines'], 'line')} in {counted(t['stanzas'], 'block')}"
-    text = f"Scan of a handwritten page, {o['medium']}, {counts}. {o['id']}."
-    if len(text) > ALT_MAX:
-        text = f"Scan of a handwritten page, {counts}. {o['id']}."
-    return [f"Slide 1: {text}"]
+    visual = (load_visuals() if visuals is None else visuals).get(o["id"])
+    if visual is None:
+        text = f"Scan of a handwritten page, {o['medium']}, {counts}. {o['id']}."
+        if len(text) > ALT_MAX:
+            text = f"Scan of a handwritten page, {counts}. {o['id']}."
+        return [f"Slide 1: {text}"]
+    tail = f"{counts}; {visual}. {o['id']}."
+    for head in (f"Scan of a handwritten page, {o['medium']}", "Scan of a handwritten page", "Handwritten page"):
+        text = f"{head}, {tail}"
+        if len(text) <= ALT_MAX:
+            return [f"Slide 1: {text}"]
+    raise Refused(f"visual: the alt text of {o['id']} is {len(text)} characters (at most {ALT_MAX}); shorten its note")
 
 
 def alt_lines(card: dict, halves: bool, cut_after: int | None) -> list[str]:
@@ -1186,11 +1220,11 @@ def page_halves(inp: Inputs, page_id: str, height: int) -> tuple[float | None, b
     return cut, True, sum(1 for m in mids if m < cut)
 
 
-def package_texts(card: dict, tags: list[str], set_doc: dict) -> dict[str, str]:
+def package_texts(card: dict, tags: list[str], set_doc: dict, visuals: dict[str, str] | None = None) -> dict[str, str]:
     """The text files of a package: caption, alt text (one line), tags and the card record (#253)."""
     return {
         "caption.txt": caption_text(card, tags, set_doc),
-        "alt.txt": "\n".join(post_alt_lines(card)) + "\n",
+        "alt.txt": "\n".join(post_alt_lines(card, visuals)) + "\n",
         "tags.txt": "\n".join(tags) + "\n",
         "card.json": json.dumps(card_record(card), indent=1, ensure_ascii=False) + "\n",
     }
@@ -1205,7 +1239,7 @@ def page_texts(inp: Inputs, page_id: str, date: str) -> dict[str, str]:
     with Image.open(scan) as im:
         img = im.convert("RGB")
     card = build_card(inp, page_id, date, scan_bytes, img)
-    return package_texts(card, tags_for(inp.set, card), inp.set)
+    return package_texts(card, tags_for(inp.set, card), inp.set, inp.visuals)
 
 
 def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
@@ -1227,7 +1261,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
     slides = [post_slide(img, geometry)]
 
     vf = card_record(card)["object"]["id"]
-    texts = package_texts(card, tags, inp.set)
+    texts = package_texts(card, tags, inp.set, inp.visuals)
     leaks = [name for name, body in texts.items() if names_music_project(body)]
     if leaks:   # before anything is written: an earlier package in out_dir is left as it was
         raise Refused(f"{', '.join(leaks)} would name the music project, a different work (#4); "
@@ -1282,7 +1316,7 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
-                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.judgement_path, inp.related_path) if p.is_file()},
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.judgement_path, inp.related_path, inp.visual_path) if p.is_file()},
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
                    **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path, inp.dates_path,
                                                                      prosody.path_for(inp.root, page_id))
