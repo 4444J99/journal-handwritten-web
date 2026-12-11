@@ -557,7 +557,14 @@ class Pieces(unittest.TestCase):
         card = {"text": [("lines", "4"), ("stanzas", "1")], "object": [("medium", "ink"), ("id", "vf-0002")]}
         lines = fp.alt_lines(card, False, None)
         self.assertEqual(len(lines), 1 + len(fp.DOMAINS))
-        self.assertTrue(lines[0].startswith("Slide 1: scan of a handwritten notebook page, ink, 4 lines in 1 blocks."))
+        self.assertTrue(lines[0].startswith("Slide 1: scan of a handwritten notebook page, ink, 4 lines in 1 block."))
+
+    def test_post_alt_line_counts_agree_with_their_nouns(self):
+        for lines, stanzas, want in (("1", "1", "1 line in 1 block"), ("2", "1", "2 lines in 1 block"),
+                                     ("30", "2", "30 lines in 2 blocks")):
+            card = {"text": [("lines", lines), ("stanzas", stanzas)], "object": [("medium", "ink"), ("id", "vf-0002")]}
+            self.assertEqual(fp.post_alt_lines(card),
+                             [f"Slide 1: Scan of a handwritten page, ink, {want}. vf-0002."])
 
     def test_piece_pools_without_an_export(self):
         self.assertEqual(fp.piece_pools(fp.Inputs(ROOT), "diary1"), {})

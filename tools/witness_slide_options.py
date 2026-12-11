@@ -177,9 +177,10 @@ def photo_alt(card: dict) -> str:
     """A photo slide's alt text: today's template (facsimile_post.post_alt_lines) with "Photo of" for
     "Scan of", shortened the same way (the medium left out) when it would pass ALT_MAX."""
     t, o = dict(card["text"]), dict(card["object"])
-    text = f"Photo of a handwritten page, {o['medium']}, {t['lines']} lines in {t['stanzas']} blocks. {o['id']}."
+    counts = f"{fp.counted(t['lines'], 'line')} in {fp.counted(t['stanzas'], 'block')}"
+    text = f"Photo of a handwritten page, {o['medium']}, {counts}. {o['id']}."
     if len(text) > fp.ALT_MAX:
-        text = f"Photo of a handwritten page, {t['lines']} lines in {t['stanzas']} blocks. {o['id']}."
+        text = f"Photo of a handwritten page, {counts}. {o['id']}."
     return text
 
 

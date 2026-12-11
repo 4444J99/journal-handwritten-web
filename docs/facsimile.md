@@ -208,7 +208,7 @@ a page in `posted.json` or with a marked folder under `release/posts/`, and `que
 |---|---|
 | `vf-NNNN_01.jpg` | The one slide, 1080 x 1350: the full page on flat mid grey with a soft shadow (Look, below) |
 | `caption.txt` | One plain opening line, then the catalogue card as `key  value` lines, domain by domain (an optional field only where set), then the five tags |
-| `alt.txt` | One line, `Slide 1: Scan of a handwritten page, <medium>, <n> lines in <n> blocks. <vf-NNNN>.`, from the metadata alone, at most 100 characters |
+| `alt.txt` | One line, `Slide 1: Scan of a handwritten page, <medium>, <n> lines in <n> blocks. <vf-NNNN>.` (a count of one reads `1 line`, `1 block`), from the metadata alone, at most 100 characters |
 | `tags.txt` | Five tags derived from the record (Tags, below) |
 | `card.json` | The card record: the displayed domains, then the computed `record` (below) |
 | `gate.txt` | The four-line gate report |
