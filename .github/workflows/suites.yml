@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PIP_PACKAGES: "Pillow>=11 fonttools>=4.69.1 brotli>=1.1 Markdown>=3.11.4 PyYAML>=6.0.4 numpy>=2.5.5 rapidfuzz>=3.14.6 cryptography>=50.0.2"
+  PIP_PACKAGES: "Pillow>=11 fonttools>=4.69.1 brotli>=1.1 Markdown>=3.11.4 PyYAML>=6.0.4 numpy>=2.5.5 rapidfuzz>=3.14.7 cryptography>=51.0.1"
 
 jobs:
   py-tests:

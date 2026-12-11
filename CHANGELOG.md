@@ -10,6 +10,8 @@
 
 ### Reader
 
+- 2026-12-10 reader visual probe: read the 'before' frame at the tap; record the fade request (#800) (#805)
+- 2026-12-10 Fix flaky reader theme-switch probe and cite navigation timeout (#792) (#801)
 - 2026-12-08 Fix main-red #750: serve 204 for /favicon.ico in verify_reader_visuals (#751)
 - 2026-12-08 Edition pipeline drill (#738) (#745)
 - 2026-12-08 Reader visual-state checks: unfold dimming, theme switch, version-strip labels, version-stack peel (#721) (#741)
@@ -21,6 +23,7 @@
 
 ### Facsimile
 
+- 2026-12-10 facsimile alt text: say 1 line / 1 block for a count of one (#804)
 - 2026-12-10 Name the drifted package floors when suites.yml and requirements.txt differ (#786) (#795)
 - 2026-12-10 facsimile_batch: write a season folder and shift its dates together (#790)
 - 2026-12-09 Posting catch-up plan after a gap (Closes #759) (#768)
@@ -44,6 +47,7 @@
 
 ### Tests and gate
 
+- 2026-12-10 Season folder: add season-check subcommand (#802)
 - 2026-12-10 ci_local: a behind changelog block is a warning, an edited hand-written section still fails (#784) (#788)
 - 2026-12-10 workflow_audit: presence-test false positives and leftover hardening (#772) (#781)
 - 2026-12-09 Main-red issue carries failing tests, log excerpt, author and previous-push state (#777)
@@ -56,6 +60,9 @@
 
 ### Other
 
+- 2026-12-10 Bump the workflow-actions group with 3 updates (#775)
+- 2026-12-10 season: --after skips packages of earlier season folders (#794) (#803)
+- 2026-12-10 Pages build: pin PyYAML in requirements-build.txt (#799)
 - 2026-12-10 Drift report: tolerate a trailing comment on PIP_PACKAGES; fix chat index status (#795 review) (#796)
 - 2026-12-09 Lock workflow-audit prefix assignments and the unquoted on: key (#771). (#780)
 - 2026-12-09 Add workflow audit for security hardening (#764)
