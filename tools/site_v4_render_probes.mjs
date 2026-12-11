@@ -137,6 +137,18 @@ export function themeFrameArm() {
     const sm = c => { const t = document.createElement("canvas"); t.width = 48; t.height = 48; const g = t.getContext("2d"); g.drawImage(c, 0, 0, 48, 48); return Array.from(g.getImageData(0, 0, 48, 48).data); };
     window.__themeRec = rec; rec.sm = sm;
     rec.before = { px: sm(cv), dark: e.TH.dark, side: e.side, motion: e.motion, pending: e.tilePending };
+    // "before" is the canvas at the tap itself: it can still be drawing between arming and the tap, so read it
+    // again in the capture phase, ahead of the page's own handler (#800).
+    const atTap = ev => { if (ev.target && ev.target.closest && ev.target.closest("#b-theme")) { rec.before.px = sm(cv); window.removeEventListener("click", atTap, true); } };
+    window.addEventListener("click", atTap, true);
+    // The fade is 320 ms and a loaded runner can draw one frame over all of it, so also record that the page
+    // asked the held frame to fade, not only that a sample caught it half way.
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      if (this.id === "veil" && Array.isArray(frames) && frames.some(f => Number(f.opacity) === 0)) rec.fadeStarted = true;
+      return animate.call(this, frames, options);
+    };
+    rec.restore = () => { Element.prototype.animate = animate; window.removeEventListener("click", atTap, true); };
     const tick = () => {
       const v = document.querySelector("#veil");
       rec.samples.push({ t: performance.now(), veil: !!v, op: v ? Number(getComputedStyle(v).opacity) : null, pending: e.tilePending, dark: e.TH.dark, px: v && !rec.veilPx ? (rec.veilPx = sm(v), null) : null });
@@ -155,6 +167,7 @@ export function themeFrameArm() {
 export async function themeFrameRead() {
   const rec = window.__themeRec; const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 400 && !rec.done; i++) await sleep(50);
+  if (rec.restore) rec.restore();
   const diff = (a, b) => { if (!a || !b) return null; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
   const after = rec.sm(window.__jc.probeEnv().cv);
   return { error: rec.error, before: { dark: rec.before.dark, side: rec.before.side, motion: rec.before.motion }, n: rec.samples.length,
@@ -164,7 +177,7 @@ export async function themeFrameRead() {
     ...(() => { const i0 = rec.samples.findIndex(s => s.veil); let k = i0 < 0 ? -1 : rec.samples.findIndex((s, i) => i >= i0 && s.pending); if (k < 0) return { pendingWithoutFullVeil: 0, pendingSamples: 0 };
       let m = rec.samples.findIndex((s, i) => i > k && !s.pending); if (m < 0) m = rec.samples.length;
       const win = rec.samples.slice(k, m); return { pendingWithoutFullVeil: win.filter(s => !(s.veil && s.op === 1)).length, pendingSamples: win.length }; })(),
-    fadeSeen: rec.samples.some(s => s.veil && s.op > 0 && s.op < 1),
+    fadeSeen: !!rec.fadeStarted || rec.samples.some(s => s.veil && s.op > 0 && s.op < 1),
     switched: rec.samples.some(s => s.dark !== rec.before.dark),
     veilVsBefore: diff(rec.veilPx, rec.before.px), canvasVsBefore: diff(after, rec.before.px) };
 }
