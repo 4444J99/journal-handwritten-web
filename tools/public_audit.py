@@ -329,6 +329,9 @@ def audit_package(d):
         out.append(f"{len(slides)} slides: expected 1 (one image per page, #253)")
     try:
         expected_alt = fp.post_alt_lines(rows)
+    except fp.Refused as e:
+        expected_alt = None
+        out.append(f"alt.txt: {e}")
     except (KeyError, ValueError, TypeError):
         expected_alt = None
     if expected_alt is None or alt != expected_alt:
