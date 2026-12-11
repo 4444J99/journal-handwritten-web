@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-11 | [Daily facsimile run](2026-12-11-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-11 | [Chat record: asks-202-749](2026-12-11-asks-202-749.md) | Done. |
 | 2026-12-11 | [Chat record: alt-visual-notes](2026-12-11-alt-visual-notes.md) | Done. |
 | 2026-12-11 | [Chat record: season-after-794](2026-12-11-season-after-794.md) | Work in progress. |
