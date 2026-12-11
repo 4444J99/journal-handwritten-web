@@ -15,7 +15,7 @@ Totals by state: built today 32, done 181, not built 6, open 6, partly built 20,
 
 ## Waiting on the author
 
-Most-repeated first; 20 of 173 shown here, every one is also in its area below.
+Most-repeated first; 20 of 174 shown here, every one is also in its area below.
 
 - with the device. Open the prototype with `?motion=1` on a phone and check the permission prompt, 60 fps and Low Power Mode (ask: Real-iPhone test (an assistant suggestion); 6 records: #13, #14, #15, #19, #21, #32)
 - Print `claude/fillin_sheet.pdf`, fill it in, and photograph both pages (ask: "Fill in one handwritten sheet of weak characters for the font"; 4 records: #8, #9, #14, #15)
@@ -159,7 +159,7 @@ Most-repeated first; 20 of 173 shown here, every one is also in its area below.
 | Ask | State | Records | First | Last |
 |---|---|---|---|---|
 | Confirm on device whether the dropped Spiral click is gone | Waiting on the author: on a real iPhone, tap Spiral (and the other arrangement buttons) several times quickly and say whether any tap is dropped | #21 | 2026-10-27 | 2026-10-27 |
-| Phase 3: engine v1 | Partly built: `voice_build/engine.py` | #24 | 2026-10-27 | 2026-10-27 |
+| Phase 3: engine v1 | Partly built: `voice_build/engine.py`. Waiting on the author: his recorded bank, and his ear for the listening test | #24 | 2026-10-27 | 2026-10-27 |
 | "Every visit different, driven by location, time of day, weather and movement/gyroscope" | Built today (#344): `proto/alive/visit.mjs`, `tests/test_alive_visit.mjs`. Waiting on the author: location and weather would mean a permission prompt and an outside weather request | #32 | 2026-10-28 | 2026-10-28 |
 | Framing question: "crediting borrowed lines" | Waiting on the author: choose a credit style. The fields already exist (`credit_style` in `docs/contracts/cut-workflow.md`), and a public cut with an uncredited borrowed line is refused | #54 | 2026-11-03 | 2026-11-03 |
 | "per-version method field and line-level provenance" | Done: #184, `tools/cut_up.py`, `studio/data/notes-versions.json` | #55 | 2026-11-03 | 2026-11-03 |
