@@ -23,6 +23,10 @@
 
 ### Facsimile
 
+- 2026-12-12 facsimile: record the 2026-12-12 daily release run (#814)
+- 2026-12-11 facsimile: record the 2026-12-11 daily release run (#812)
+- 2026-12-11 facsimile alt text: two review findings on #806 (#807)
+- 2026-12-11 facsimile alt text: say the drawings and layout the counts miss (#207) (#806)
 - 2026-12-10 facsimile alt text: say 1 line / 1 block for a count of one (#804)
 - 2026-12-10 Name the drifted package floors when suites.yml and requirements.txt differ (#786) (#795)
 - 2026-12-10 facsimile_batch: write a season folder and shift its dates together (#790)
@@ -47,6 +51,7 @@
 
 ### Tests and gate
 
+- 2026-12-10 Bump the test-and-tool-dependencies group across 1 directory with 2 updates (#774)
 - 2026-12-10 Season folder: add season-check subcommand (#802)
 - 2026-12-10 ci_local: a behind changelog block is a warning, an edited hand-written section still fails (#784) (#788)
 - 2026-12-10 workflow_audit: presence-test false positives and leftover hardening (#772) (#781)
@@ -60,6 +65,8 @@
 
 ### Other
 
+- 2026-12-11 asks: correct four ledger rows (#24, #253) and refresh the asks page (#810)
+- 2026-12-11 asks: #202 transclusion and comparison view are done, from the ledger (#809)
 - 2026-12-10 Bump the workflow-actions group with 3 updates (#775)
 - 2026-12-10 season: --after skips packages of earlier season folders (#794) (#803)
 - 2026-12-10 Pages build: pin PyYAML in requirements-build.txt (#799)
