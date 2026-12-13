@@ -193,24 +193,26 @@ class Package(unittest.TestCase):
 
     def test_visual_notes_reach_the_alt_text_and_change_nothing_else(self):
         # every noted page fits the composer's limit, says its note whole, and quotes no line of the page
+        # Use the repository readings that match the stored prosody, as the all-page card test does.
+        inp = fp.Inputs(ROOT)
         notes = fp.load_visuals()
         self.assertTrue(notes)
         seen = set()
-        for pid in self.inp.order:
-            vf = self.inp.vf(pid)
+        for pid in inp.order:
+            vf = inp.vf(pid)
             if vf not in notes:
                 continue
             seen.add(vf)
-            scan = self.inp.scan_path(pid)
+            scan = inp.scan_path(pid)
             with Image.open(scan) as im:
                 img = im.convert("RGB")
-            card = fp.build_card(self.inp, pid, "2026-12-01", scan.read_bytes(), img)
+            card = fp.build_card(inp, pid, "2026-12-01", scan.read_bytes(), img)
             alt = fp.post_alt_lines(card)[0]
             self.assertIn(f"; {notes[vf]}. {vf}.", alt)
             self.assertTrue(gate.check_alt([alt], 1)[0], alt)
-            self.assertNotIn(notes[vf], fp.caption_text(card, fp.tags_for(self.inp.set, card), self.inp.set))
+            self.assertNotIn(notes[vf], fp.caption_text(card, fp.tags_for(inp.set, card), inp.set))
             words = " " + " ".join(re.findall(r"[a-z0-9']+", notes[vf].lower())) + " "
-            for line in self.inp.canon["lines"]:
+            for line in inp.canon["lines"]:
                 if line["pageId"] == pid:
                     said = re.findall(r"[a-z0-9']+", line["originalText"].lower())
                     for i in range(len(said) - 2):
