@@ -39,9 +39,11 @@ ALLOW = ROOT / "tools/workflow_audit_allow.json"
 SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 MAJOR = re.compile(r"v[1-9][0-9]*\Z")
 PERMISSION_VALUES = {"read", "write", "none"}
-# Any `${{ ... }}` expression that reads the secrets context, whatever surrounds the lookup:
-# `secrets.X`, `secrets['X']`, `secrets.X || ''`, `format(..., secrets.X)`.
-SECRET_EXPR = re.compile(r"\$\{\{(?:(?!\}\}).)*?\bsecrets\s*(?:\.|\[)(?:(?!\}\}).)*\}\}", re.I | re.S)
+# Actions strings use single quotes, doubled for a literal quote. A closing
+# delimiter inside such a string belongs to the expression.
+ACTIONS_STRING = r"'(?:[^']|'')*+'"
+ACTIONS_EXPR = re.compile(r"\$\{\{((?:" + ACTIONS_STRING + r"|[^'}]|\}(?!\}))*+)\}\}")
+ACTIONS_TOKEN = re.compile(ACTIONS_STRING + r"|[\w-]+|\S")
 # Head-side (contributor) references only; base.sha / base.ref are the trusted side.
 PR_HEAD = re.compile(
     r"pull_request[.\w]*\.head\b|pull_request['\"\]\[\s]*head\b|\[\s*['\"]head['\"]\s*\]|\bhead\.(?:sha|ref|repo)|head_ref|merge_commit_sha|refs/pull/|\bpull/", re.I)
@@ -402,6 +404,17 @@ def check_reference(where: str, uses: str, allowed: dict[str, str], used_allow: 
         problems.append(f"{where} uses unpinned or unlisted action {uses!r}")
 
 
+def reads_secrets_context(text: str) -> bool:
+    """Find a whole or indexed secrets context outside expression string literals."""
+    for expression in ACTIONS_EXPR.finditer(text):
+        previous = ""
+        for token in ACTIONS_TOKEN.findall(expression[1]):
+            if token.lower() == "secrets" and previous != ".":
+                return True
+            previous = token
+    return False
+
+
 def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]]:
     try:
         workflow = yaml.load(path.read_text(), Loader=WorkflowLoader)
@@ -445,10 +458,10 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
             continue
         if pr_target and PR_RUN_CHECKOUT.search(run):
             problems.append(f"{where} checks out pull-request code under pull_request_target")
-        if SECRET_EXPR.search(run) or GITHUB_TOKEN_EXPR.search(run):
+        if reads_secrets_context(run) or GITHUB_TOKEN_EXPR.search(run):
             problems.append(f"{where} puts a secrets expression directly in a command")
         secret_vars = {name for name, value in env.items()
-                       if SECRET_EXPR.search(str(value)) or GITHUB_TOKEN_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
+                       if reads_secrets_context(str(value)) or GITHUB_TOKEN_EXPR.search(str(value)) or re.search(r"\bgithub\.token\b", str(value))}
         expr_vars = frozenset(secret_vars)  # `${{ env.NAME }}` is expanded before the shell can overwrite it
         conditional = False  # once a compound command has started, later assignments may not run
         for line_no, line in enumerate(run.splitlines(), 1):
@@ -470,7 +483,7 @@ def audit_file(path: Path, allowed: dict[str, str]) -> tuple[list[str], set[str]
                     if not rest and rhs_secrets:
                         secret_vars.add(lhs)
                     elif (not rest and definite and not rhs_secrets and f"{lhs}+=" not in seg
-                          and not SECRET_EXPR.search(rhs) and not GITHUB_TOKEN_EXPR.search(rhs)):
+                          and not reads_secrets_context(rhs) and not GITHUB_TOKEN_EXPR.search(rhs)):
                         secret_vars.discard(lhs)
                 if not rest:
                     continue

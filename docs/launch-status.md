@@ -43,4 +43,4 @@ his own record in `docs/decisions.md` says so. "Left open" is the numbered list 
 | Press packet: his own description, bio and contact route | not a Left open item | `python3 tools/press_readiness.py --template > release/press/press-packet.json`, fill it, then `python3 tools/press_readiness.py` |
 | Instagram profile name, bio and links | not a Left open item | copy `release/profile/profile.template.json` to `release/profile/profile.json`, fill it, then `python3 tools/profile_check.py` (`docs/profile.md`) |
 
-`docs/asks.md` shows 97 ask(s) waiting on the author across all chat records.
+`docs/asks.md` shows 106 ask(s) waiting on the author across all chat records.
