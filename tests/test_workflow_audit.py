@@ -79,7 +79,14 @@ class WorkflowAuditTests(unittest.TestCase):
         self.assertEqual([], self.audit(pinned))
 
     def test_compound_and_indexed_secret_expressions_are_detected(self):
-        for expr in ("${{ secrets.TOKEN || '' }}", "${{ secrets['TOKEN'] }}", "${{ format('{0}', secrets.TOKEN) }}"):
+        for expr in (
+            "${{ secrets.TOKEN || '' }}",
+            "${{ secrets['TOKEN'] }}",
+            "${{ format('{0}', secrets.TOKEN) }}",
+            "${{ toJSON(SECRETS) }}",
+            "${{ secrets }}",
+            "${{ format('}} {0}', toJSON(secrets)) }}",
+        ):
             with self.subTest(expr=expr):
                 env = GOOD.replace(
                     "- run: python3 tools/check.py",
@@ -89,6 +96,17 @@ class WorkflowAuditTests(unittest.TestCase):
                 direct = GOOD.replace("- run: python3 tools/check.py", "- run: echo '" + expr + "'")
                 self.assertTrue(any("secrets expression directly" in p for p in self.audit(direct)))
         self.assertEqual([], self.audit(GOOD.replace("- run: python3 tools/check.py", "- run: echo ${{ github.sha }}")))
+
+    def test_secret_words_outside_context_references_are_allowed(self):
+        for expr in (
+            "${{ 'it''s secrets.TOKEN' }}",
+            "${{ inputs . secrets }}",
+            "${{ inputs['secrets'] }}",
+            "secrets.TOKEN ${{ github.sha }}",
+        ):
+            with self.subTest(expr=expr):
+                source = GOOD.replace("- run: python3 tools/check.py", '- run: echo "' + expr + '"')
+                self.assertEqual([], self.audit(source))
 
     def test_pr_target_head_ref_and_repository_checkouts_are_rejected(self):
         base = GOOD.replace("on: push", "on: pull_request_target")
