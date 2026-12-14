@@ -93,6 +93,15 @@ class Build(unittest.TestCase):
     def test_committed_edition_is_current(self):
         self.assertEqual(quiet(be.main, ["--check"]), 0, "site/edition differs from a fresh build: run tools/build_edition.py --write")
 
+    def test_a_flagged_page_is_indexed_only_once_it_is_up(self):
+        """The reader shows a flagged page's card once the author has posted it, and not before."""
+        pages = set(be.facsimile_pages(self.data))
+        flagged = set(self.data.inp.flagged)
+        up = flagged & set(self.data.posted)
+        self.assertTrue(up, "the record names posted flagged pages")
+        self.assertLessEqual(up, pages)
+        self.assertEqual((flagged - set(self.data.posted)) & pages, set())
+
     def test_deterministic(self):
         again, _ = be.build(ROOT)
         self.assertEqual(again, self.files)

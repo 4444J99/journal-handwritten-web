@@ -49,12 +49,13 @@ class CardsIndexTest(unittest.TestCase):
         for pid in order:
             page = self.data.inp.pages[pid]
             sp = (page.get("reader") or {}).get("sp") or {}
-            gated_out = (pid in self.data.inp.flagged or sp.get("s") == "whole spread" or not sp.get("cb")
+            held_flag = pid in self.data.inp.flagged and pid not in self.data.posted
+            gated_out = (held_flag or sp.get("s") == "whole spread" or not sp.get("cb")
                          or any(self.data.pool(it["id"]) in fp.gate.BAD_POOLS for it in self.data.inp.items_on(pid)))
             if gated_out:
                 self.assertNotIn(pid, self.pages, f"{pid} fails a record check of the lighter gate")
-        for pid in self.data.inp.flagged:
-            self.assertNotIn(pid, self.pages, "a visibility-flagged page stays held")
+        for pid in set(self.data.inp.flagged) - set(self.data.posted):
+            self.assertNotIn(pid, self.pages, "a visibility-flagged page stays held until it is posted")
 
     def test_identical_scans_are_left_out(self):
         digests = {}

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import no_rulings  # noqa: E402
+import facsimile_post as fp  # noqa: E402
 import notebook_map as nm  # noqa: E402
 
 
@@ -86,10 +87,14 @@ class Repository(unittest.TestCase):
         self.assertEqual([r["n"] for r in rows], list(range(1, len(rec.order) + 1)))
 
     def test_record_gate_agrees_with_reader_facsimile_index(self):
-        # the reader's index applies no ruling, so the two readings match when there is none
+        # the reader's index applies no ruling, so the two readings match when there is none, apart
+        # from flagged pages the author has posted: the reader shows those with their scan
         with no_rulings.patch():
-            rows = nm.notebook_rows(nm.Records(ROOT))
-        self.assertEqual({r["page"] for r in rows if r["gate"] == "record pass"},
+            rec = nm.Records(ROOT)
+            rows = nm.notebook_rows(rec)
+        up_flagged = set(rec.flagged) & {p for p, v in fp.posted_pages(ROOT).items() if not str(v).startswith("withdrawn")}
+        self.assertTrue(up_flagged)
+        self.assertEqual({r["page"] for r in rows if r["gate"] == "record pass"} | up_flagged,
                          {r["page"] for r in rows if r["package"] == "yes"})
 
     def test_standing_ruling_clears_the_record_gate_and_copied_pages(self):

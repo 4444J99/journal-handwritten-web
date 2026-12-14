@@ -338,7 +338,8 @@ def build_all(root: Path = ROOT) -> tuple[dict[str, str], dict[str, str], str]:
 def facsimile_pages(data: Data) -> list[str]:
     """Notebook pages, in notebook order, that have a facsimile package on the repository record: the
     lighter gate's checks that need no Studio export (tools/facsimile_gate.py check_exposure and
-    check_people, with the reader's pools and no author decisions, so a flagged page stays held). A page
+    check_people, with the reader's pools and no author decisions, so a flagged page stays held unless
+    it is up now: the author posted it, so its scan is already public and its card is shown with it). A page
     the author withdrew (tools/release_list.py) is left out until its re-post is recorded."""
     out = []
     digests = {}
@@ -358,7 +359,7 @@ def facsimile_pages(data: Data) -> list[str]:
         pools = {it["id"]: data.pool(it["id"]) for it in data.inp.items_on(page_id)}
         if not fp.gate.check_exposure(data.inp.pages[page_id], same, pools)[0]:
             continue
-        if not fp.gate.check_people(page_id, data.inp.flagged, {})[0]:
+        if page_id not in data.posted and not fp.gate.check_people(page_id, data.inp.flagged, {})[0]:
             continue
         out.append(page_id)
     return out
