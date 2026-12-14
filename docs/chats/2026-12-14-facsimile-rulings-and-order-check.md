@@ -37,11 +37,14 @@ Date: 2026-12-14 (America/New_York). Branch `fix/facsimile-rulings`; issues #253
   transcribed line is confirmed by a post.
 - "Yes, rebuild them": rebuild the eight cut-short images in the posting folder.
 - "Yes, finish it": finish and open the pull request.
+- "Yes, record them": record the posted pages in `release/facsimile/posted.json`.
 
 ## Plan / next steps
 
-- Suggestion: record vf-0001 to vf-0040 in `release/facsimile/posted.json` only on his word, with
-  the feed dates for vf-0005 to vf-0040. The dates of vf-0001 to vf-0004 are not known.
+- Recorded on his word: vf-0005 to vf-0040 (36 pages) in `release/facsimile/posted.json`, with the
+  dates the live feed shows. vf-0001 was already recorded. vf-0002 to vf-0004 (diary2, diary2a,
+  diary3) are live but not recorded: no record holds the day they went up, and the posted command
+  needs a real date. The repository queue will slate them until he gives one.
 - Suggestion: the repository's own crops (`site/img/p/`) for the same eight pages still cut off
   writing (`docs/plan.md`). Recropping them is a separate change.
 - Suggestion: vf-0041 ends mid-sentence and no scanned page continues it. Only the physical
@@ -49,4 +52,4 @@ Date: 2026-12-14 (America/New_York). Branch `fix/facsimile-rulings`; issues #253
 
 ## Status
 
-Pull request open for review (#253, #409); posted.json unchanged.
+Merged in #823. posted.json records vf-0001 and vf-0005 to vf-0040; vf-0002 to vf-0004 wait for their dates.

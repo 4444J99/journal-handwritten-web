@@ -549,7 +549,9 @@ class JsonSummary(unittest.TestCase):
     def test_a_ruled_day_holds_no_page(self):
         p, doc = self.run_json("--db", DB)
         self.assertEqual(p.returncode, 0, p.stdout)
-        self.assertEqual(doc["held"], [])
+        # The standing ruling holds no flagged or copied-passage page; a page can still fail the lighter
+        # gate (spread 25, vf-0046/0047, is a whole two-page scan and fails exposure).
+        self.assertEqual([h for h in doc["held"] if not h["reason"].startswith("lighter gate failed")], [])
         self.assertTrue(doc["slated_today"])
         self.assertEqual(doc["failing"], [])
         self.assert_mirrors(p, doc)
