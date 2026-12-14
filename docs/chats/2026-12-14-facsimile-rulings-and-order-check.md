@@ -49,4 +49,4 @@ Date: 2026-12-14 (America/New_York). Branch `fix/facsimile-rulings`; issues #253
 
 ## Status
 
-PR open for review; posted.json unchanged.
+Pull request open for review (#253, #409); posted.json unchanged.
