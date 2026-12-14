@@ -1,8 +1,8 @@
 # Daily facsimile run, 2026-12-14
 
 Date: 2026-12-14 (America/New_York). Operator page `docs/release-daily.md`; written by
-`tools/facsimile_post.py page` for the two pages behind the queue, plus the release board at
-/Volumes/Archive4T/Runtime/state/conductor/RELEASE.md.
+`tools/facsimile_post.py page` for the two pages behind the queue, plus the release board
+(`RELEASE.md` in the conductor state directory on the external drive).
 
 ## Produced
 
