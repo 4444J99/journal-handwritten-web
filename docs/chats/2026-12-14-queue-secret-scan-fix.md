@@ -7,6 +7,8 @@ Date: 2026-12-14 (America/New_York).
 - PR #824: reworded `docs/chats/2026-12-14-release-day-run.md` so the release board is named
   without its absolute private-archive path, clearing the `private-path` secret-scan hit
   that left `tools/check.py` red on main.
+- `tools/verify_site.mjs`: the canvas-tiles probe retries once after `EXERCISED-FAIL` (CI
+  `mobile-light` flake on the single-frame ink sample); pinned in `tests/test_verify_site_v4.mjs`.
 
 ## Author decisions
 
@@ -14,10 +16,8 @@ None stated in this session.
 
 ## Plan / next steps
 
-- Queue-worker run: no `workforce` issues and no open pull requests were available, so the
-  run verified the local gate instead. `tools/check.py` was red on a private-path match in the
-  2026-12-14 facsimile run record; fixed on this branch. `python3 -m unittest discover -s tests`
-  passed (3831 tests, 54 skipped).
+- Cursor queue worker (2026-12-14 evening): workforce queue empty; landed a retry fix on PR #824
+  after hosted `node-tests` failed on flaky `canvas-tiles` / `mobile-light`.
 
 ## Status
 
