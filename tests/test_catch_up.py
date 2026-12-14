@@ -447,7 +447,7 @@ class Command(unittest.TestCase):
         self.assertEqual(doc["gap"]["state"], "GAP")
         self.assertEqual(doc["gap"]["days_since_last_post"], 8)
         self.assertEqual(len(doc["ready"]), 14)
-        self.assertTrue(doc["held"], "the export holds flagged pages and a copied passage")
+        self.assertEqual(doc["held"], [], "the standing ruling holds no flagged or copied-passage page")
         self.assertNotIn("diary1", [s["page"] for s in doc["ready"]], "a posted page is never slated again")
 
     def test_rerun_is_identical_text_and_json(self):

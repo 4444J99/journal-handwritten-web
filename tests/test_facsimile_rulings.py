@@ -3,6 +3,7 @@
 On 2026-12-01, confirmed 2026-12-14, the author ruled that no page is held from the facsimile queue:
 flagged pages and pages holding copied passages post in notebook order."""
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -97,6 +98,20 @@ class Repository(unittest.TestCase):
         self.assertEqual([r["page"] for r in rows if r["held"]], [])
         for pid in inp.flagged:
             self.assertTrue(gate.check_people(pid, inp.flagged, inp.db["decisions"])[0], pid)
+
+    def test_a_spread_card_recorded_in_an_export_still_holds_its_page(self):
+        """Inputs passes review.json's flag cards to the merge: a spread card's choice in a real export wins."""
+        with tempfile.TemporaryDirectory() as t:
+            db = Path(t) / "db"
+            shutil.copytree(ROOT / "exports" / "studio-db-delta-2026-11-14", db)
+            for f in (db / "decisions").glob("vis-diary37*"):
+                f.unlink()
+            (db / "decisions" / "vis-diary37-spread.json").write_text(
+                json.dumps({"choice": "private", "note": "", "at": "2026-12-14T00:00:00Z"}), encoding="utf-8")
+            inp = fp.Inputs(ROOT, db)
+            self.assertIn("vis-diary37-spread", [f["key"] for f in inp.review["flagged"] if f["page"] == "diary37"])
+            self.assertFalse(gate.check_people("diary37", inp.flagged, inp.db["decisions"])[0])
+            self.assertEqual((fp.before_gate(inp, "diary37", {}) or ("",))[0], "held")
 
 
 if __name__ == "__main__":

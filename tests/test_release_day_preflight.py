@@ -132,6 +132,8 @@ class PreflightEndToEnd(unittest.TestCase):
         import posted_isolation
         posted_isolation.isolate()
         self.addCleanup(posted_isolation.restore)
+        import no_rulings
+        no_rulings.start(self)   # diary2 below is the flagged page held as it is without a standing ruling
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name) / "repo"
