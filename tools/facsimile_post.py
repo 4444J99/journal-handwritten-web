@@ -21,11 +21,12 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py quoted   [--db EXPORT] [--json FILE]
     python3 tools/facsimile_post.py judgement --db EXPORT [--write]
 
-Pages held from the queue (#409): a visibility-flagged page until the author rules on it, and a
-page whose transcription holds a copied passage ([[quoted passage: SOURCE; ..]]) until the author's
-decision quoted-<page> is exactly "post". release/facsimile/rulings.json holds the author's standing
-rulings, which give both decisions for every page, so no page is held unless a --db export records
-another choice for it, or the file is absent. `quoted` lists the pages holding copied passages, in notebook order, with the sources
+Pages held from the queue (#409): a visibility-flagged page without the author's decision
+vis-<page> "public", and a page whose transcription holds a copied passage ([[quoted passage:
+SOURCE; ..]]) without his decision quoted-<page> "post". release/facsimile/rulings.json holds his
+standing rulings, which give both decisions wherever the --db export records no choice (and with no
+export), so a page is held only where the Studio records another choice for it, or the file is
+absent. `quoted` lists the pages holding copied passages, in notebook order, with the sources
 named and the author's decision, for him to rule on in one sitting; it decides nothing.
 
 `judgement` copies the form and mode the author recorded in the Studio (decisions `form-<page>` and
@@ -146,7 +147,8 @@ VISUAL_FILE = ROOT / "release" / "facsimile" / "visual.json"
 VISUAL_SCHEMA = "versforms.facsimile-visual.v1"
 # The author's standing rulings for every page (facsimile_gate.load_rulings).
 RULINGS_FILE = ROOT / "release" / "facsimile" / "rulings.json"
-# A page holding a copied passage is held until the author's Studio decision quoted-<page> is "post" (#409).
+# A page holding a copied passage is held unless the author's decision quoted-<page> is "post" (#409): his
+# Studio choice, else his standing ruling (RULINGS_FILE).
 QUOTED_DECISION = "quoted-{page}"
 QUOTED_CLEAR = "post"
 
@@ -652,9 +654,9 @@ def by_ruling(inp: Inputs, key: str) -> bool:
 def quoted_hold(inp: Inputs, page_id: str) -> list[str] | None:
     """The page's copied-passage sources when it is held for them; None when nothing holds it.
 
-    A page holding a copied passage is held from the queue and the hand-off batch until the author's
-    Studio decision quoted-<page> is exactly "post" (2026-10-26: copied passages are his to review
-    before release; #253: the pages with copied passages are for him to check; #409)."""
+    A page holding a copied passage is held from the queue and the hand-off batch unless the author's
+    decision quoted-<page> is exactly "post" (#409). A choice the Studio records wins; with none, his
+    standing ruling (release/facsimile/rulings.json) gives "post"."""
     src = quoted_on(inp, page_id)
     if not src or quoted_choice(inp, page_id) == QUOTED_CLEAR:
         return None
@@ -1397,7 +1399,7 @@ def posted_pages(root: Path = ROOT) -> dict:
 def before_gate(inp: Inputs, pid: str, posted: dict, out_root: Path | None = None) -> tuple[str, str | None] | None:
     """Why the queue passes over a page before building it, or None when it would build it:
     ("posted", its posted.json entry), ("marked", None) for a POSTED marker under out_root, or
-    ("held", reason) for a flagged page or one with a copied passage the author has not cleared.
+    ("held", reason) for a flagged page without a "public" decision or a held copied-passage page.
     The queue, tools/caption_options.py and tools/cadence_options.py walk the notebook order with this."""
     if pid in posted:
         return "posted", posted[pid]

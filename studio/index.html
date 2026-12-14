@@ -1162,12 +1162,12 @@ function renderDecisions() {
   root.append(vc);
 
   // JHW #409: a page holding a copied passage is held from the facsimile queue and the hand-off
-  // batch until the author records quoted-<page> = post here. The card names each source as
-  // transcribed; it decides nothing.
+  // batch when quoted-<page> here is a choice other than post; with no choice, the standing ruling
+  // (release/facsimile/rulings.json) posts it. The card names each source as transcribed.
   const quoted = quotedPages();
   if (quoted.length) {
     root.append(h('div', { class: 'dsec', 'data-card': 'sec-quoted' }, 'Pages with copied passages'));
-    const qc = h('div', { class: 'dcard' }, h('h3', null, 'Post / hold (held until Post)'));
+    const qc = h('div', { class: 'dcard' }, h('h3', null, 'Post / hold (posts unless Hold)'));
     for (const q of quoted) {
       const p = S.pages.get(q.page);
       const img = h('img', { src: p.thumb, alt: q.page, loading: 'lazy' }); img.addEventListener('click', () => openViewer(q.page));

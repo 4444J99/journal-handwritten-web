@@ -19,7 +19,8 @@ Reads release/facsimile/posted.json (or --posted), the gap threshold of tools/po
     from before the gap, `retire` commands come first: they move it to POSTS/_superseded/<today>/<date>/
     <id> (where `facsimile_post.py queue` archives a superseded package), so that exactly one live
     package is left for the record command to fingerprint;
-  - every package held, with its reason: a flagged page, a copied passage not cleared, a failing
+  - every package held, with its reason: a flagged page or a copied passage held by a Studio record,
+    a failing
     gate check or platform limit, a missing Studio verification, a refused build, or (at --per-day 3)
     a set of three not finished, whose packages wait until the set can be completed;
   - whether the runway is exhausted: fewer ready packages than places in the window.

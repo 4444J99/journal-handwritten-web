@@ -5,8 +5,8 @@
 
 Walks the notebook order the daily release walks (tools/facsimile_post.py queue; docs/decisions.md,
 #207) over every page not yet posted, and sorts each into READY (its package builds and the
-lighter gate and the platform limits pass, no flag holds it) or BLOCKED (a flagged page held
-until the author rules on it, a failing gate check, failing platform limits, a missing Studio
+lighter gate and the platform limits pass, no hold applies) or BLOCKED (a flagged page or a copied
+passage held by a choice the Studio records, a failing gate check, failing platform limits, a missing Studio
 verification, or a refused build). Packages are built into a scratch folder that is removed at
 the end: the tool reports only, changes no file and decides no cadence ("Left open" 7 in
 docs/decisions.md).

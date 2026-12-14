@@ -46,7 +46,9 @@ tools/check.py` when a file under `site/` changed). It never commits. Steps 4 an
 and in a dry run read the folders as they are before the run.
 
 `--per-day` is 1, 2 or 3 (default 2; anything else exits 64); `--today` defaults to the date in
-America/New_York; `--out-root` defaults to `release/posts/`. The run ends with a summary:
+America/New_York; `--out-root` defaults to `release/posts/`. The run ends with a summary. Example output: the `held` line and the `(held)` runway note show a flagged
+page for which the Studio records a hold; under the author's standing ruling
+(`release/facsimile/rulings.json`) no page is held otherwise.
 
 ```
 summary
@@ -153,7 +155,8 @@ is refused with exit 64).
 ## Where today's packages are
 
 `POSTS/<date>/vf-NNNN/`, one folder per slated page. The first `--per-day` lines that `queue`
-prints are today's:
+prints are today's (example output; the two `skip` lines show pages for which the Studio records a
+hold, `diary2` as `quoted-diary2` = `hold` and `diary4a` as `vis-diary4a` = `private`):
 
 ```
 2026-12-01  vf-0001  diary1  POSTS/2026-12-01/vf-0001
@@ -185,7 +188,7 @@ failing `gate.txt`) and the next page in notebook order takes its slot.
 | # | Check | A FAIL means | What clears it |
 |---|---|---|---|
 | 1 | `exposure` | `no Studio export given (--db)`: the run had no export. `whole two-page spread`: the page's scan is a spread, not a page crop, so the facing page would show. `identical to another page's scan`: the scan file is byte-identical to another page's. `withheld in the Studio sort`: a piece on the page is in Reserve, Archive or an unreadable pool. | Re-run with `--db`. A spread or duplicate scan is a source-data fault: report it, do not edit the image. A Studio sort is the author's; do not change it. |
-| 2 | `people` | `the author marked this page private`: Studio decision `vis-<page>` is `private`. `a visibility-flagged page with no 'public' decision`: the page is flagged in `studio/data/review.json`. A record check, not a visual one. | Only the author's Studio decision `vis-<page>` = `public`. |
+| 2 | `people` | `the author marked this page private`: Studio decision `vis-<page>` is `private`. `a visibility-flagged page with no 'public' decision`: the page is flagged in `studio/data/review.json`, and neither a Studio choice nor the standing ruling (`release/facsimile/rulings.json`) gives `public`: the Studio records another choice for the page or its spread card, or there is no rulings file. A record check, not a visual one. | Only the author: the Studio decision `vis-<page>` = `public`. |
 | 3 | `metadata` | A slide carries Exif/XMP (APP1), ICC (APP2), IPTC (APP13), another APPn segment or a comment, or is not a readable JPEG. The tool writes none, so a FAIL means a file was changed after the build or the build environment differs. | Rebuild the package; never post the failing file. |
 | 4 | `caption` | `caption is not the card text` (the caption was edited, or `card.json`/`tags.txt` changed after the build); `'written' is not a year range or an estimate` or `'written.basis' is missing` (a set value in `release/facsimile/set-C.json`); more than five tags; `#versforms`; a URL; over 2,200 characters. | Rebuild. A `written` or tag problem is in `set-C.json`, which records the author's set values; report it rather than editing it. |
 
@@ -232,12 +235,18 @@ holds a file named `POSTED`. Either is enough for `queue` to move past it.
 `queue` walks `source/canonical.json` `order.pages` from the start and, for each page:
 
 1. posted (in `posted.json` or a `POSTED` marker): passed over;
-2. visibility-flagged in `studio/data/review.json`: skipped, `held until the author rules on it`;
-3. holding a copied passage (`[[quoted passage: SOURCE; ..]]` in its transcription): skipped,
-   `copied passage, held until the author clears it (SOURCE · ...)`, until his Studio decision
-   `quoted-<page>` is `post` (#409); without `--db` every such page is held;
+2. visibility-flagged in `studio/data/review.json` and without a `public` decision: skipped,
+   `held until the author rules on it`;
+3. holding a copied passage (`[[quoted passage: SOURCE; ..]]` in its transcription) and without a
+   `quoted-<page>` decision of `post` (#409): skipped,
+   `copied passage, held until the author clears it (SOURCE · ...)`;
 4. otherwise built for the current day; a failing gate is skipped with the failing checks;
 5. a passing page takes the next slot; after `--per-day` slots the day moves on.
+
+The author's standing ruling (`release/facsimile/rulings.json`) gives `public` and `post` for every
+such page, with or without `--db`, wherever the export records no choice. A choice the Studio records
+for a page, including on its spread card `vis-<page>-spread`, wins, so steps 2 and 3 hold only such
+pages (or every flagged and copied-passage page if the rulings file is absent).
 
 It stops after `--count` slots. Nothing posted means nothing moves: the same pages are slated again
 from the new `--start`, so the schedule slips a day at a time. The unposted folders the new run no
@@ -248,8 +257,8 @@ is never overwritten (a repeat becomes `vf-NNNN-2`).
 
 ## Runway
 
-How many days of posts are left before the queue stalls (issue #520). With 32 flagged pages held, the
-daily run can reach a held page without anyone seeing it coming; the runway shows that days ahead.
+How many days of posts are left before the queue stalls (issue #520). The daily run can reach a
+blocked page without anyone seeing it coming; the runway shows that days ahead.
 
 ```
 python3 tools/queue_runway.py --db EXPORT --per-day N [--warn-days D] [--out-root POSTS] [--json]
@@ -258,7 +267,7 @@ python3 tools/queue_runway.py --db EXPORT --per-day N [--warn-days D] [--out-roo
 It walks the notebook order over every page not yet posted, as `queue` does, but over all of them
 rather than the next `--count`. A page is ready when it is not held, its package builds, and the
 lighter gate and the platform limits pass; otherwise it is blocked, with its reason: a flagged page or
-a copied passage held for the author (`held`), a failing gate check (`gate`), a missing Studio
+a copied passage held by a Studio record (`held`), a failing gate check (`gate`), a missing Studio
 verification (`verification`, the exposure check), failing platform limits (`limits`) or a refused
 build (`refused`). Packages are built in a scratch folder that is removed afterwards: nothing in the
 repository or under `POSTS` is written, and no cadence is decided (cadence is "Left open" 7 in
@@ -332,7 +341,7 @@ prints, in notebook order:
 - for each ready package two commands from this page: the one that builds it (`facsimile_post.py page`)
   and the one that records it (`facsimile_post.py posted`), to be run only after the author says it went up,
   with the day it went up. The plan runs neither;
-- every package held, with its reason: a flagged page, a copied passage not cleared, a failing gate check or
+- every package held, with its reason: a flagged page or a copied passage held by a Studio record, a failing gate check or
   platform limit, a missing Studio verification, a refused build, or (at `--per-day 3`) a set of three
   not finished (counting the day's posts already recorded, so a set begun today is finished by today's
   remaining places or held whole), which waits until the set can be completed;
@@ -351,26 +360,28 @@ records the gate reads, all of them the author's:
 | To | Record | Effect |
 |---|---|---|
 | Hold one page | Studio decision `vis-<page>` = `private` | `people` fails; `queue` skips it every run until the decision changes |
-| Release a flagged page | Studio decision `vis-<page>` = `public` | `people` passes; the page is slated in its notebook place |
-| Release a page holding a copied passage | Studio decision `quoted-<page>` = `post` (Decisions → "Pages with copied passages") | the hold lifts; the page is slated in its notebook place (read with `--db`) |
+| Release a flagged page the Studio holds | Studio decision `vis-<page>` = `public` | `people` passes; the page is slated in its notebook place |
+| Hold a page holding a copied passage | Studio decision `quoted-<page>` = `hold` (Decisions → "Pages with copied passages") | `queue` skips it until the decision changes |
+| Release a page holding a copied passage that the Studio holds | Studio decision `quoted-<page>` = `post` (same place) | the hold lifts; the page is slated in its notebook place (read with `--db`) |
 | Hold a page because of a piece on it | The piece's Studio sort (Reserve or Archive) | `exposure` fails |
 | Mark a page done out of order | `posted --page P --date D` | Passed over; only when the author did post it |
 | Record that the author took a posted page down | `withdraw --page P --date D [--reason TEXT]` | Stays passed over; it leaves the reader's facsimile index and the search index; the reason is the author's words or none |
 | Record that the author put it up again | `repost --page P --date D` | Passed over as posted; the re-post takes a place on day D |
 
-The 32 flagged pages stay held until the author rules on them (issue #207, open decision:
-post, withhold, or remove from the public repository). `tools/flagged_review.py sheet` builds
-the review sheet for that ruling, and `tools/flagged_review.py apply CHOICES.json --db EXPORT`
+The author ruled (2026-12-01, confirmed 2026-12-14) that the 32 flagged pages are posted
+(`release/facsimile/rulings.json`). Whether any is removed from the public repository is still open
+(issue #207). `tools/flagged_review.py sheet` builds
+the review sheet, and `tools/flagged_review.py apply CHOICES.json --db EXPORT`
 turns his saved choices into a Studio import pack and a removal plan, as a dry run unless
 `--write` (see `docs/facsimile.md`, "Carrying the choices into the Studio"). Do not record a page
 as posted to skip it: `posted.json` is a record of what was posted. Every change above appears
 in the next export and takes effect on the next `queue` run.
 
-The pages holding copied passages stay held until the author clears each (2026-10-26: copied
-passages are his to review before release; #253: those pages are for him to check;
-`docs/decisions.md`, "Left open" 23). `python3 tools/facsimile_post.py quoted --db EXPORT` lists them
+The same ruling covers the pages holding copied passages: each is posted unless the Studio records
+another choice for it (before the ruling they were held for his review: 2026-10-26, #253).
+`python3 tools/facsimile_post.py quoted --db EXPORT` lists them
 in notebook order with the sources named (never the copied words), whether each is also flagged, and
-his decision. Clearing one is his act in the Studio; nothing here clears a page.
+his decision. A choice for one page is his act in the Studio.
 
 ## Rebuilding after the card or look changes
 
@@ -419,8 +430,8 @@ python3 tools/notebook_map.py --out DIR --posts POSTS  # a local copy that reads
 ```
 
 The committed map's `gate` column holds the record checks that need no Studio export and no
-package (`exposure` from the scan and the reader's pools, `people` from the flag list), the same
-reading the reader's facsimile index uses; `package` is `yes` for the pages in
+package (`exposure` from the scan and the reader's pools, `people` from the flag list and the standing
+ruling; the reader's facsimile index applies no ruling); `package` is `yes` for the pages in
 `site/data/cards.json`. The `--posts` copy instead reads each page's newest dated package folder:
 its four-line `gate.txt` and its date, and a `POSTED` marker not yet recorded. It must be written
 outside `docs/notebooks/` (exit 64 otherwise), since package folders are local state.
@@ -551,8 +562,8 @@ or `studio/`, `python3 tools/check.py --write` to refresh the manifest shards
 
 To hand a set to a posting agent: `python3 tools/facsimile_batch.py write --out-root POSTS --db EXPORT`,
 then `python3 tools/facsimile_batch.py check POSTS/batch-<day> --db EXPORT`. A page holding a copied
-passage the author has not cleared is never taken, and `check` fails a row that holds one (without
-`--db` every such row fails). The batch carries posting times only
+passage that is held is never taken, and `check` fails a row that holds one. Without `--db` only the
+standing ruling is read. The batch carries posting times only
 once the author has stated a cadence and it is recorded in `release/facsimile/cadence.json` (with
 the issue or comment where they said it); until then every value there is null and `time` stays
 null. `python3 tools/facsimile_batch.py cadence` says which. See `docs/facsimile.md`, "Hand-off batch".

@@ -2,8 +2,9 @@
 """Checkable facts for the visibility-flagged pages, and a private review sheet (#225).
 
 studio/data/review.json flags 32 pages for visibility, with no recorded reasons (the
-manifest that held them is gone). The facsimile queue holds them back until the author
-rules. This tool decides nothing. For each flagged page it reports:
+manifest that held them is gone). The author ruled that they are posted
+(release/facsimile/rulings.json), so the facsimile queue holds one only where the Studio records
+another choice. This tool decides nothing. For each flagged page it reports:
 
   share     the pieces and non-poem items written on the page, the other pages those
             pieces also appear on, the facing page(s) of the same spread and what is

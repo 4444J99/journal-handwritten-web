@@ -19,8 +19,8 @@ Options rendered (OPTIONS below):
 Selection: with --pages, those pages in the order given. Otherwise --count posts (default 9, three
 rows): the newest pages still up on the profile (release/facsimile/posted.json; withdrawn pages are
 neither shown nor slated), then the next --next pages in notebook order from --start (default: the
-count less up to one row of current posts), passing over recorded pages and holding flagged ones as
-the queue does. When fewer upcoming pages exist, more recent posts fill the grid. The lighter gate is not run here, so the grid can show a
+count less up to one row of current posts), passing over recorded pages and holding the flagged ones
+the queue holds. When fewer upcoming pages exist, more recent posts fill the grid. The lighter gate is not run here, so the grid can show a
 page the queue would still skip for a failed check.
 
 Output (outside the repository; rendered media is never committed):
