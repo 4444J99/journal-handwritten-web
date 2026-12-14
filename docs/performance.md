@@ -226,9 +226,10 @@ Reports:
 and set the limits the same way. A limit raised to let a change through
 needs saying so in its pull request.
 
-Raised 2026-12-14 (#827): recording 37 posted pages adds their cards to
-`site/data/cards.json`, which the reader's `page-words` view loads before it is
-readable. Measured 268 KB on the hosted runner; the limit is 268 KB x1.05,
+Raised 2026-12-14 (#827): recording 37 posted pages adds their card fields to
+`site/data/search.json` (about +12 KB compressed), which the reader loads at
+start, so it counts before every view is readable; only `page-words` crossed
+its limit (`page-scan` and `page-study` stay inside). Measured 268 KB on the hosted runner; the limit is 268 KB x1.05,
 rounded up to the next 32 KB: 288 KB.
 
 Raised 2026-12-06 (#216): the public build ships `reader-coords.js`, which the
