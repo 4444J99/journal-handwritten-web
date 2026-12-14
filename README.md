@@ -65,7 +65,7 @@ Counts as of this state. Each is what the named command prints today, and
 | line ids | 2190 | `python3 tools/source_foundation.py validate` | `lines` |
 | preserved author reviews applied | 38 | `python3 tools/source_foundation.py validate` | `reviews` |
 | pages posted | 37 | `python3 tools/facsimile_post.py report` | `Posted (` |
-| pages in the reader's facsimile index | 89 | `python3 tools/build_edition.py` | `facsimile pages:` |
+| pages in the reader's facsimile index | 93 | `python3 tools/build_edition.py` | `facsimile pages:` |
 | typeset edition pages | 1 | `python3 tools/build_edition.py` | `editions:` |
 
 - **Posted.** `release/facsimile/posted.json` records 37 pages as posted, the first `diary1` on 2026-11-30;

@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -280,6 +281,12 @@ class Apply(unittest.TestCase):
         self.assertEqual(s["still_held"], {})
         # the export is left as it was
         self.assertFalse((self.db / "decisions" / "vis-diary37.json").exists())
+
+    def test_a_withdrawn_page_keeps_its_note_and_a_page_up_now_has_none(self):
+        with mock.patch.object(fp, "posted_pages", return_value={"diary19": "2026-12-12", "diary37": "withdrawn 2026-12-13"}):
+            s = fr.apply(self.inp, self.choices, AT, files=[])["summary"]
+        self.assertNotIn("diary19", s["still_held"])
+        self.assertEqual(s["still_held"]["diary37"], ["withdrawn 2026-12-13"])
 
     def test_the_gate_reads_the_pack_as_the_choice(self):
         # without the ruling, so that only the pack can make diary37 public

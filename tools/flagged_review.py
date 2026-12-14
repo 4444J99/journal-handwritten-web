@@ -575,7 +575,8 @@ def queue_summary(inp: fp.Inputs, choices: dict, docs: dict | None = None) -> di
                 continue
             still = []
             why = fp.before_gate(inp, page, posted)
-            if why is not None and why[0] == "held":   # a posted or marked page is not held, it is done
+            # a page up now or marked posted is done, not held; a withdrawn page waits for its re-post
+            if why is not None and (why[0] == "held" or str(why[1] or "").startswith("withdrawn")):
                 still.append(why[1] or why[0])
                 if page in inp.flagged:
                     held = fp.quoted_hold(inp, page)  # before_gate stops at the first hold
