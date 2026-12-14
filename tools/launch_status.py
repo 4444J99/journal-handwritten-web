@@ -54,7 +54,7 @@ OWNER_ITEMS = (
      "his own accounts and registrar; then have the choice recorded in `docs/decisions.md`"),
     ("GRUW policy (file a batch, or skip)", 18,
      "Studio, Decisions tab, button \"Record GRUW skip policy\" (or `docs/copyright-deposit.md` to file)"),
-    ("The 32 flagged pages: post, withhold or remove", 6,
+    ("The 32 flagged pages: whether any is removed from the public repository", 6,
      "`python3 tools/flagged_review.py sheet` writes the private review sheet"),
     ("Posting pace, cadence and first posting date", 7,
      "`docs/posting.md` and `docs/release-daily.md`; he states the pace, then `docs/decisions.md` records it"),

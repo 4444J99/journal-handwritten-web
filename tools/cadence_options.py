@@ -16,7 +16,9 @@ queue would take at that rate. --start is day one (default: tomorrow, America/Ne
 
 The queue is the order tools/facsimile_post.py `queue` slates, by its own test of each page
 (facsimile_post.before_gate): notebook order, posted, withdrawn and POSTED-marked pages excluded,
-flagged pages and pages held for a copied passage the author has not cleared (#409) skipped. With --db (a Studio export), pages the gate's record checks hold are skipped too: a
+held flagged pages and held copied-passage pages (#409) skipped (the standing ruling,
+release/facsimile/rulings.json, clears both where the Studio records no choice). With --db (a Studio
+export), pages the gate's record checks hold are skipped too: a
 vis-<page> decision of "private" (people) or a piece sorted into Reserve or Archive (exposure).
 Failures only a build can find (an identical scan file, metadata, caption, platform limits) are
 not known here; `queue` finds them when it builds.

@@ -8,4 +8,4 @@ Operator page: [`docs/release-daily.md`](../release-daily.md).
 
 | notebook | source | pages | pieces | flagged | copied | gate pass | package | released |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| [C](C.md) | C · notebook | 123 | 126 | 32 | 26 | 89 | 89 | 1 |
+| [C](C.md) | C · notebook | 123 | 126 | 32 | 26 | 121 | 89 | 1 |

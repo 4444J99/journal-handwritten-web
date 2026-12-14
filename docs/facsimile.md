@@ -36,7 +36,8 @@ edition and notebook-map refresh, posting-log check, batch check), dry by defaul
 `page` builds one package and exits 2 when the page fails the lighter gate or a platform limit
 (below; each failing limit is printed to stderr as `limits FAIL  <check>: <detail>`). `queue` walks the
 notebook order (`source/canonical.json` `order.pages`), skips pages already posted, skips the
-visibility-flagged pages (held until the author rules on them) and any page that fails the
+visibility-flagged pages and copied-passage pages that are held (only where the Studio records a choice
+other than the standing ruling's: see "Pages with copied passages" and "Flagged pages") and any page that fails the
 gate, and slates the rest `--per-day` (1, 2, or 3 for one set of three; #253 "release in sets of
 three", cadence undecided) per day from `--start`. `--db` is a Studio
 export (`studio-cf/export_db.py`) and is required for a passing gate: with it the gate reads the Studio sort and the
@@ -355,8 +356,8 @@ three, day, time, page, id, image, image sha256, caption, alt, tags, package) an
 (technical instructions for the agent). `check` re-reads the folder from its files and exits 2 on a
 changed or missing image, a wrong size or file metadata, a long caption or alt text, a tag count
 other than five, tags missing from the caption, a CSV that disagrees with the JSON, a set of more
-than three, or a row whose page holds a copied passage the author has not cleared (read with
-`--db`; without it every such row fails). The folder is never written under `site/`, `studio/` or `studio-cf/`. Tests:
+than three, or a row whose page is held for a copied passage (the standing ruling is always read; the
+Studio's choices are read with `--db`). The folder is never written under `site/`, `studio/` or `studio-cf/`. Tests:
 `tests/test_facsimile_batch.py`.
 
 **Posting times (#411).** The cadence and times are the author's. They live in one record,
@@ -422,8 +423,8 @@ one; C one set every other day at A's times; D one set a week at A's times. A ro
 `every_days`, or with `every_hours` and `from`, adds an option without code changes.
 
 The queue is decided page by page by `facsimile_post.before_gate`, the test `queue` itself uses:
-notebook order, posted, withdrawn and `POSTED`-marked pages excluded, flagged pages and pages held
-for an uncleared copied passage (#409) skipped. With `--db`, pages the gate's record checks hold (a
+notebook order, posted, withdrawn and `POSTED`-marked pages excluded, held flagged pages and held
+copied-passage pages (#409) skipped. With `--db`, pages the gate's record checks hold (a
 `vis-<page>` decision of `private`, a piece in Reserve or Archive) are skipped too; failures only a
 build finds (identical scan file, metadata, caption, limits) show when `queue` builds. Nothing is
 written to `release/facsimile/` and no cadence file is created; the output is refused under
@@ -630,7 +631,7 @@ Tests: `tests/test_tag_set.py`.
 
 1. **exposure**: the slide image is this page's own crop (not a whole spread, not byte-identical to another page's scan), and no piece on the page is in Reserve, Archive or an unreadable pool in the Studio export.
    Without `--db` the exposure check fails.
-2. **people**: the page is not visibility-flagged in `studio/data/review.json` unless the author's Studio decision `vis-<page>` is `public`; `private` fails. A record check, not a visual one.
+2. **people**: the page is not visibility-flagged in `studio/data/review.json` unless the author's decision `vis-<page>` is `public` (from the Studio, or from his standing ruling in `release/facsimile/rulings.json` where the Studio records no choice); `private` fails. A record check, not a visual one.
 3. **metadata**: every slide JPEG is parsed; Exif/XMP (APP1), ICC (APP2), IPTC (APP13), other APPn and comment segments fail it, and so does a file that is not a JPEG or whose header ends before the start of scan (no image data).
 4. **caption**: byte-identical to the caption rendered from `card.json` and `tags.txt` as written to disk, `written` a year range or an estimate with a `written.basis` key, at most five tags, no `#versforms`, no URL, at most 2,200 characters.
 
@@ -703,24 +704,27 @@ Tests: `tests/test_facsimile_limits.py`.
 
 ## Pages with copied passages (#409)
 
-A page whose transcription holds a copied passage (`[[quoted passage: SOURCE; begins ..]]`) is held
-from the queue and the hand-off batch until the author clears it: his Studio decision
-`quoted-<page>` with `choice` exactly `post`, read from the `--db` export like `vis-<page>`. He
+A page whose transcription holds a copied passage (`[[quoted passage: SOURCE; begins ..]]`) is cleared
+for the queue and the hand-off batch by the author's standing ruling
+(`release/facsimile/rulings.json`; 2026-12-01, confirmed 2026-12-14). It is held where the Studio
+records a choice other than `post` for it: his Studio decision
+`quoted-<page>`, read from the `--db` export like `vis-<page>`. He
 records it in Studio → Decisions → "Pages with copied passages": one row per such page with its
 thumbnail and one scan crop beside each source as transcribed. Each crop is labelled with its
 canonical line id (`page-block-line`) and opens that highlighted region on the full scan when tapped
 or activated with Enter or Space. When
 the source line has no box, the Studio shows the full thumbnail labelled "no region" instead of
-inventing geometry. The row has two choices, Post and Hold, neither preselected. Any
-other choice, or none, holds the page; without `--db` every such page is held. The author decided
-(2026-10-26) that copied passages are cited by source and opening words only and that such pages
-need his review before release, and #253 leaves the pages with copied passages for him to check
-(`docs/decisions.md`, "Left open" 23).
+inventing geometry. The row has two choices, Post and Hold, neither preselected. A
+recorded choice other than `post` holds the page. With no choice recorded, or without `--db`, the
+standing ruling clears it; if the rulings file is absent, every such page without `post` is held.
+Before the ruling, the author had decided (2026-10-26) that copied passages are cited by source and
+opening words only and that such pages need his review before release, and #253 left them for him to
+check. The ruling lifts that hold for the facsimile post.
 
     python3 tools/facsimile_post.py quoted [--db EXPORT] [--json FILE]
 
 lists every page holding a copied passage in notebook order: its place, permanent id, page, whether
-it is held or cleared (and his decision when the export holds one), whether it is also flagged, and
+it is held or cleared (by the standing ruling or his Studio decision), whether it is also flagged, and
 the sources as transcribed (up to the first semicolon; never the copied words). With `--json`, each
 page also has `passages`, one entry per marker with `source`, the canonical `line` id (the same id the
 Studio shows, kept when an empty block precedes it) and its normalized `box` from the line's canonical
@@ -736,9 +740,10 @@ clears a page. Tests: `tests/test_facsimile_quoted.py`; the Studio rows in
 
 ## Flagged pages (`tools/flagged_review.py`)
 
-`studio/data/review.json` flags 32 pages for visibility with no recorded reasons, and the queue
-holds them until the author rules (issue #207, open decision 7: post, withhold, or remove from the
-public repository). This tool reports checkable facts and decides nothing.
+`studio/data/review.json` flags 32 pages for visibility with no recorded reasons. The author ruled that
+they are posted (2026-12-01, confirmed 2026-12-14; `release/facsimile/rulings.json`), so the queue holds
+one only where the Studio records another choice for it or its spread card. Whether any is removed from
+the public repository is still open (issue #207). This tool reports checkable facts and decides nothing.
 
     python3 tools/flagged_review.py report --db EXPORT [--date YYYY-MM-DD] [--pages A,B] [--json FILE]
     python3 tools/flagged_review.py sheet  --db EXPORT [--date YYYY-MM-DD] [--pages A,B] [--out FILE]
@@ -750,8 +755,8 @@ For each flagged page, in notebook order:
   each piece also appears on (and whether those are flagged), the facing page of the same spread
   and its pieces, and the flag keys naming the page or its spread (`vis-<page>`, `vis-<page>-spread`).
 - **gate**: the four lighter-gate checks, from a real package built for the page into a temporary
-  folder and deleted. `people` fails for every flagged page until the author's Studio decision
-  `vis-<page>` is `public`; without `--db`, `exposure` fails (the Studio sort is not read).
+  folder and deleted. `people` fails for a flagged page only where the Studio records a choice other
+  than `public` (or the rulings file is absent); without `--db`, `exposure` fails (the Studio sort is not read).
 - **files**: for `site/img/p`, `site/img/i`, `site/img/m` and `studio/img/thumbs`: pixel size,
   bytes, the first 16 hex digits of the sha256, and any Exif/XMP, ICC, IPTC, other APPn or comment
   segments; plus the image-lineage status of the archival original.
@@ -799,9 +804,9 @@ A dry run unless `--write` is given. It reads the saved `flagged-pages-choices.j
 - **Summary**: counts per choice, and the pages the queue would then release (`public`: the gate's
   `people` check passes), hold (`withhold`) or skip (`remove`). For each page marked post it names
   whatever the queue would still hold it for, read with the pack's decisions in place through the
-  queue's own pre-gate check (`facsimile_post.before_gate`): today that check holds every flagged
-  page whatever its `vis-<page>` decision, and a page with a copied passage stays held until
-  `quoted-<page>` is `post`.
+  queue's own pre-gate check (`facsimile_post.before_gate`): that check holds a flagged page unless
+  `vis-<page>` is `public`, and a page with a copied passage unless `quoted-<page>` is `post`, in both
+  cases from the Studio or the standing ruling.
 
 Exit codes for `apply`: 0 done, 2 choices file invalid, 3 inputs unreadable, 64 usage or refused
 output folder.

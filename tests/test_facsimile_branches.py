@@ -29,6 +29,7 @@ import prosody  # noqa: E402
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import no_rulings  # noqa: E402
 import posted_isolation  # noqa: E402
 
 
@@ -330,7 +331,8 @@ class GateInPackage(unittest.TestCase):
 class Queue(unittest.TestCase):
     def test_held_page_is_skipped_never_built(self):
         # diary2a: diary2 holds a copied passage and is held for that (#409, tests/test_facsimile_quoted.py)
-        inp = inputs(order=["diary1", "diary4a", "diary2a"])
+        with no_rulings.patch():   # the rulings are merged when Inputs is built
+            inp = inputs(order=["diary1", "diary4a", "diary2a"])
         self.assertIn("diary4a", inp.flagged)
         with tempfile.TemporaryDirectory() as d:
             res = fp.queue(inp, "2026-12-01", 1, 5, Path(d))
@@ -339,6 +341,15 @@ class Queue(unittest.TestCase):
             self.assertEqual(res["skipped"], [{"page": "diary4a", "id": inp.vf("diary4a"),
                                                "reason": "flagged page, held until the author rules on it"}])
             self.assertEqual(list(Path(d).glob(f"*/{inp.vf('diary4a')}")), [])
+
+    def test_ruled_flagged_page_is_slated_and_built(self):
+        inp = inputs(order=["diary1", "diary4a", "diary2a"])
+        self.assertIn("diary4a", inp.flagged)
+        with tempfile.TemporaryDirectory() as d:
+            res = fp.queue(inp, "2026-12-01", 1, 5, Path(d))
+            self.assertEqual([s["page"] for s in res["slots"]], ["diary1", "diary4a", "diary2a"])
+            self.assertEqual(res["skipped"], [])
+            self.assertTrue((Path(res["slots"][1]["dir"]) / "manifest.json").is_file())
 
     def test_failing_page_is_skipped_with_every_reason_and_its_folder_kept(self):
         inp = inputs(order=["diary1", "diary2a"])
@@ -638,7 +649,16 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.run_main("queue", "--start", "2026-12-01", "--per-day", "4")[0], 64)   # 3 is a set of three (#253)
         self.assertEqual(self.run_main("queue", "--start", "2026-12-01", "--per-day", "0")[0], 64)
         out_root, js = self.d / "posts", self.d / "q.json"
+        # the standing rulings: the flagged page takes its slot
         with mock.patch.object(fp.Inputs, "__init__", _short_order_init(["diary1", "diary4a"])):
+            code, out, _ = self.run_main("queue", "--start", "2026-12-01", "--count", "2", "--db", str(DB),
+                                         "--out-root", str(self.d / "ruled"))
+        self.assertEqual(code, 0)
+        self.assertIn("2026-12-01  " + fp.Inputs(ROOT).vf("diary4a") + "  diary4a", out)
+        self.assertNotIn("skip  ", out)
+        # with no ruling it is held, and the command says so
+        with no_rulings.patch(), \
+                mock.patch.object(fp.Inputs, "__init__", _short_order_init(["diary1", "diary4a"])):
             code, out, _ = self.run_main("queue", "--start", "2026-12-01", "--count", "2", "--db", str(DB),
                                          "--out-root", str(out_root), "--json", str(js))
         self.assertEqual(code, 0)

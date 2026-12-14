@@ -17,6 +17,8 @@ This section brings the document up to date with the author's later decisions in
 | Live reader | `versforms.pages.dev` is live and carries `noindex`. A press link to it waits on his choice about indexing and on a check that the posted page shows. | #253, `docs/noindex.md` |
 | Next permitted step | No target has been contacted, and nothing here allows outreach. The target-sheet fields in Section 3 and the placeholders in Section 5 are ready. Once the author has written the description, someone can research three to five targets against the Section 3 criteria for his review. Choosing outlets, writing copy and sending anything are his to do. | Section 3 |
 
+**Added 2026-12-14.** The Reserve row above says flagged pages are still held. For the facsimile post they are no longer held: the author ruled on 2026-12-01, and confirmed on 2026-12-14, that they are posted (`release/facsimile/rulings.json`). A choice the Studio records for a page still wins.
+
 ## 1. Verified state and limits
 
 | Item | Observed status | Operational consequence |

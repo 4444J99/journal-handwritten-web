@@ -72,7 +72,7 @@ Counts as of this state. Each is what the named command prints today, and
   `python3 tools/facsimile_post.py history` lists every posting, withdrawal, re-post and re-date
   (`tools/release_list.py`).
 - **The lighter facsimile gate.** `tools/facsimile_gate.py` runs four checks per page (no other
-  piece exposed, no visibility-flagged page, file metadata stripped, the caption is the catalogue
+  piece exposed, no visibility-flagged page without a `public` decision from the author, file metadata stripped, the caption is the catalogue
   card); `tools/facsimile_post.py` builds the packages, slates the queue in notebook order and
   keeps the posting log. Reference: [docs/facsimile.md](docs/facsimile.md).
 - **The daily operator page.** [docs/release-daily.md](docs/release-daily.md):

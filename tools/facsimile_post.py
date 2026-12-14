@@ -21,10 +21,12 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
     python3 tools/facsimile_post.py quoted   [--db EXPORT] [--json FILE]
     python3 tools/facsimile_post.py judgement --db EXPORT [--write]
 
-Pages held from the queue (#409): a visibility-flagged page until the author rules on it, and a
-page whose transcription holds a copied passage ([[quoted passage: SOURCE; ..]]) until the author's
-Studio decision quoted-<page> is exactly "post" (read from --db; without an export every such page
-is held). `quoted` lists the pages holding copied passages, in notebook order, with the sources
+Pages held from the queue (#409): a visibility-flagged page without the author's decision
+vis-<page> "public", and a page whose transcription holds a copied passage ([[quoted passage:
+SOURCE; ..]]) without his decision quoted-<page> "post". release/facsimile/rulings.json holds his
+standing rulings, which give both decisions wherever the --db export records no choice (and with no
+export), so a page is held only where the Studio records another choice for it, or the file is
+absent. `quoted` lists the pages holding copied passages, in notebook order, with the sources
 named and the author's decision, for him to rule on in one sitting; it decides nothing.
 
 `judgement` copies the form and mode the author recorded in the Studio (decisions `form-<page>` and
@@ -143,7 +145,10 @@ RELATED_SCHEMA = "versforms.related.v1"
 # Drawings and layout the counts do not say, per permanent page id; the alt text carries them (#207).
 VISUAL_FILE = ROOT / "release" / "facsimile" / "visual.json"
 VISUAL_SCHEMA = "versforms.facsimile-visual.v1"
-# A page holding a copied passage is held until the author's Studio decision quoted-<page> is "post" (#409).
+# The author's standing rulings for every page (facsimile_gate.load_rulings).
+RULINGS_FILE = ROOT / "release" / "facsimile" / "rulings.json"
+# A page holding a copied passage is held unless the author's decision quoted-<page> is "post" (#409): his
+# Studio choice, else his standing ruling (RULINGS_FILE).
 QUOTED_DECISION = "quoted-{page}"
 QUOTED_CLEAR = "post"
 
@@ -404,6 +409,17 @@ class Inputs:
         else:
             self.db = {"release": {}, "decisions": {}, "reviews": {}}
             self.reviews = dict(self.canon.get("reviews", {}).get("current", {}))
+        # The author's standing rulings stand in for the decision wherever the export records no choice.
+        self.rulings_path = self.root / "release" / "facsimile" / RULINGS_FILE.name
+        try:
+            rulings = gate.load_rulings(self.rulings_path)
+        except ValueError as e:
+            raise Refused(str(e)) from None
+        if rulings:
+            quoted = [pid for pid in self.order if quoted_on(self, pid)]
+            self.db = {**self.db, "decisions": gate.with_rulings(
+                self.db.get("decisions", {}), rulings, {"flagged_all": sorted(self.flagged), "quoted_all": quoted},
+                self.review.get("flagged", []))}
 
     def vf(self, page_id: str) -> str:
         """The page's permanent identifier (site/data/ids.json), printed as the card's id."""
@@ -623,18 +639,24 @@ def line_box(ln: dict) -> list[float] | None:
 
 
 def quoted_choice(inp: Inputs, page_id: str) -> str | None:
-    """The author's Studio decision quoted-<page> (its choice), or None when the export holds none."""
+    """The author's decision quoted-<page> (its choice): the Studio's, else his standing ruling, else None."""
     doc = inp.db.get("decisions", {}).get(QUOTED_DECISION.format(page=page_id)) or {}
     choice = doc.get("choice") if isinstance(doc, dict) else None
     return choice if isinstance(choice, str) else None
 
 
+def by_ruling(inp: Inputs, key: str) -> bool:
+    """True when the decision under key comes from the standing ruling, not from a Studio record."""
+    doc = inp.db.get("decisions", {}).get(key)
+    return isinstance(doc, dict) and doc.get("by") == "ruling"
+
+
 def quoted_hold(inp: Inputs, page_id: str) -> list[str] | None:
     """The page's copied-passage sources when it is held for them; None when nothing holds it.
 
-    A page holding a copied passage is held from the queue and the hand-off batch until the author's
-    Studio decision quoted-<page> is exactly "post" (2026-10-26: copied passages are his to review
-    before release; #253: the pages with copied passages are for him to check; #409)."""
+    A page holding a copied passage is held from the queue and the hand-off batch unless the author's
+    decision quoted-<page> is exactly "post" (#409). A choice the Studio records wins; with none, his
+    standing ruling (release/facsimile/rulings.json) gives "post"."""
     src = quoted_on(inp, page_id)
     if not src or quoted_choice(inp, page_id) == QUOTED_CLEAR:
         return None
@@ -655,6 +677,7 @@ def quoted_pages(inp: Inputs) -> list[dict]:
             src = list(dict.fromkeys(p["source"] for p in passages))
             out.append({"n": i + 1, "page": pid, "id": inp.vf(pid), "sources": src, "flagged": pid in inp.flagged,
                         "passages": passages, "decision": quoted_choice(inp, pid),
+                        "ruling": by_ruling(inp, QUOTED_DECISION.format(page=pid)),
                         "held": quoted_hold(inp, pid) is not None})
     return out
 
@@ -1316,7 +1339,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
-                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.judgement_path, inp.related_path, inp.visual_path) if p.is_file()},
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.judgement_path, inp.related_path, inp.visual_path,
+                                                                     inp.rulings_path) if p.is_file()},
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
                    **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path, inp.dates_path,
                                                                      prosody.path_for(inp.root, page_id))
@@ -1375,7 +1399,7 @@ def posted_pages(root: Path = ROOT) -> dict:
 def before_gate(inp: Inputs, pid: str, posted: dict, out_root: Path | None = None) -> tuple[str, str | None] | None:
     """Why the queue passes over a page before building it, or None when it would build it:
     ("posted", its posted.json entry), ("marked", None) for a POSTED marker under out_root, or
-    ("held", reason) for a flagged page or one with a copied passage the author has not cleared.
+    ("held", reason) for a flagged page without a "public" decision or a held copied-passage page.
     The queue, tools/caption_options.py and tools/cadence_options.py walk the notebook order with this."""
     if pid in posted:
         return "posted", posted[pid]
@@ -1739,7 +1763,7 @@ def log_command(args) -> int:
         out.write_text(posting_log.dashboard_html(s), encoding="utf-8")
         print(out)
         return 0
-    except ValueError as e:
+    except (Refused, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 64
 
@@ -1764,7 +1788,7 @@ def list_command(args) -> int:
         entry = release_list.append(ROOT, op, args.page, args.date, was=getattr(args, "was", None),
                                     reason=getattr(args, "reason", None), recorded_on=args.recorded,
                                     order=inp.order)
-    except ValueError as e:
+    except (Refused, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 64
     tail = f"  was {entry['was']}" if op == "date-corrected" else ""
@@ -1867,7 +1891,7 @@ def main(argv=None) -> int:
         try:
             order = Inputs(ROOT, None).order
             added = record_posted(ROOT, args.out_root, args.page, args.date, order, args.caption_file, captioned)
-        except (ValueError, OSError, UnicodeDecodeError) as e:
+        except (Refused, ValueError, OSError, UnicodeDecodeError) as e:
             print(f"refused: {e}", file=sys.stderr)
             return 64
         for pid, when in added.items():
@@ -1884,7 +1908,7 @@ def main(argv=None) -> int:
         if args.cmd == "quoted":
             rows = quoted_pages(inp)
             for r in rows:
-                state = "cleared (post)" if not r["held"] else "held" + (f" (decision: {r['decision']})" if r["decision"] else "")
+                state = ("cleared (standing ruling)" if r["ruling"] else "cleared (post)") if not r["held"] else "held" + (f" (decision: {r['decision']})" if r["decision"] else "")
                 print(f"{r['n']:>3}  {r['id']}  {r['page']}  {state}" + ("  flagged" if r["flagged"] else "")
                       + "  " + " · ".join(r["sources"]))
             print(f"{len(rows)} page(s) hold a copied passage; {sum(1 for r in rows if r['held'])} held")

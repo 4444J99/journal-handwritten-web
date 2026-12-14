@@ -17,6 +17,7 @@ import facsimile_post as fp  # noqa: E402
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import no_rulings  # noqa: E402
 import posted_isolation  # noqa: E402
 
 
@@ -623,8 +624,18 @@ class PaletteOptions(unittest.TestCase):
 
 
 class Queue(unittest.TestCase):
-    def test_queue_skips_flagged_and_posted_and_paces(self):
+    def test_queue_slates_flagged_pages_in_notebook_order(self):
         inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        with tempfile.TemporaryDirectory() as d:
+            res = fp.queue(inp, "2026-12-01", 2, 8, Path(d))
+            pages = [s["page"] for s in res["slots"]]
+            self.assertEqual(pages, list(inp.order[:8]))
+            self.assertTrue(set(pages) & inp.flagged)
+            self.assertEqual(res["skipped"], [])
+
+    def test_queue_skips_flagged_and_posted_and_paces(self):
+        with no_rulings.patch():   # the rulings are merged when Inputs is built
+            inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
         with tempfile.TemporaryDirectory() as d:
             res = fp.queue(inp, "2026-12-01", 2, 5, Path(d))
             pages = [s["page"] for s in res["slots"]]
@@ -661,22 +672,32 @@ class Queue(unittest.TestCase):
 
     def test_retire_keeps_archives_posted_pages_and_rejects_empty_count(self):
         inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        # no page is held: the queue slates diary1 (vf-0001) and diary2 (vf-0002)
+        self._retire_twice(inp, ["diary1", "diary2"], "vf-0002")
+
+    def test_retire_passes_over_a_held_page(self):
+        with no_rulings.patch():
+            inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        # diary2 (vf-0002) is held for a copied passage (#409): the queue slates diary1
+        # (vf-0001) and diary2a (vf-0003)
+        self._retire_twice(inp, ["diary1", "diary2a"], "vf-0003")
+
+    def _retire_twice(self, inp, slated, second):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
             with self.assertRaises(ValueError):
                 fp.queue(inp, "2026-12-01", 2, 0, out)
-            fp.queue(inp, "2026-12-01", 2, 2, out)
-            # diary2 (vf-0002) is held for a copied passage (#409): the queue slates diary1
-            # (vf-0001) and diary2a (vf-0003)
-            fp.queue(inp, "2026-12-01", 2, 1, out)   # retires vf-0003
+            first = fp.queue(inp, "2026-12-01", 2, 2, out)
+            self.assertEqual([s["page"] for s in first["slots"]], slated)
+            fp.queue(inp, "2026-12-01", 2, 1, out)   # retires the second page
             fp.queue(inp, "2026-12-01", 2, 2, out)   # rebuilds it
             res = fp.queue(inp, "2026-12-01", 2, 1, out)   # retires it again
             sup = out / "_superseded" / "2026-12-01" / "2026-12-01"
-            self.assertEqual(sorted(p.name for p in sup.iterdir()), ["vf-0003", "vf-0003-2"])
+            self.assertEqual(sorted(p.name for p in sup.iterdir()), [second, second + "-2"])
             self.assertEqual(len(res["retired"]), 1)
             # a page in posted.json is never retired, marker or not
             fp.queue(inp, "2026-12-01", 2, 2, out)
-            moved = fp.retire_stale(out, set(), "2026-12-02", posted={"diary1", "diary2a"})
+            moved = fp.retire_stale(out, set(), "2026-12-02", posted=set(slated))
             self.assertEqual(moved, [])
 
     def test_marker_on_a_retired_package_still_counts(self):

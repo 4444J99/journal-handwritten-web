@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
     import PIL  # noqa: F401
@@ -21,6 +22,7 @@ if HAVE_PIL:
     import caption_options as co
     import facsimile_gate as gate
     import facsimile_post as fp
+    import no_rulings
 
 
 @unittest.skipUnless(HAVE_PIL, "Pillow required")
@@ -132,7 +134,8 @@ class Refactor(unittest.TestCase):
             fp.opening_line(card, {"caption": {"opening": "{nosuch}", "opening_with_form": "{nosuch}"}})
 
     def test_before_gate_kinds(self):
-        inp = fp.Inputs()
+        with no_rulings.patch():   # the rulings are merged when Inputs is built
+            inp = fp.Inputs()
         first = inp.order[0]
         self.assertEqual(fp.before_gate(inp, first, {first: "2026-11-30"}), ("posted", "2026-11-30"))
         flagged = sorted(inp.flagged)
@@ -140,11 +143,17 @@ class Refactor(unittest.TestCase):
             kind, why = fp.before_gate(inp, flagged[0], {})
             self.assertEqual(kind, "held")
             self.assertIn("flagged", why)
+        # the repository as it stands: the standing rulings hold no flagged page
+        ruled = fp.Inputs()
+        self.assertTrue(ruled.flagged)
+        for page in sorted(ruled.flagged):
+            self.assertIsNone(fp.before_gate(ruled, page, {}), page)
 
     def test_before_gate_reads_the_flagged_ruling(self):
         # a flagged page ruled public (vis-<page> "public") passes the flagged hold, as in
         # facsimile_gate.check_people; any other value, or one that is not a document, keeps it held
-        inp = fp.Inputs()
+        with no_rulings.patch():
+            inp = fp.Inputs()
         flagged = sorted(p for p in inp.flagged if fp.quoted_hold(inp, p) is None)
         if not flagged:
             self.skipTest("no flagged page without a copied passage")

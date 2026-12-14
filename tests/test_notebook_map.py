@@ -9,6 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import no_rulings  # noqa: E402
 import notebook_map as nm  # noqa: E402
 
 
@@ -84,9 +86,28 @@ class Repository(unittest.TestCase):
         self.assertEqual([r["n"] for r in rows], list(range(1, len(rec.order) + 1)))
 
     def test_record_gate_agrees_with_reader_facsimile_index(self):
-        rows = nm.notebook_rows(nm.Records(ROOT))
+        # the reader's index applies no ruling, so the two readings match when there is none
+        with no_rulings.patch():
+            rows = nm.notebook_rows(nm.Records(ROOT))
         self.assertEqual({r["page"] for r in rows if r["gate"] == "record pass"},
                          {r["page"] for r in rows if r["package"] == "yes"})
+
+    def test_standing_ruling_clears_the_record_gate_and_copied_pages(self):
+        with no_rulings.patch():
+            held = nm.notebook_rows(nm.Records(ROOT))
+        rec = nm.Records(ROOT)
+        rows = nm.notebook_rows(rec)
+        passing = {r["page"] for r in rows if r["gate"] == "record pass"}
+        package = {r["page"] for r in rows if r["package"] == "yes"}
+        self.assertLessEqual(package, passing)
+        # the ruling adds only flagged pages to the passing ones, and no page fails on people
+        self.assertTrue(passing - package)
+        self.assertLessEqual(passing - package, rec.flagged)
+        self.assertEqual([r["page"] for r in rows if "people" in r["gate"]], [])
+        was_held = [r["page"] for r in held if r["copied"] == "held"]
+        self.assertTrue(was_held)
+        self.assertEqual([r["page"] for r in rows if r["copied"] == "cleared"], was_held)
+        self.assertEqual([r["page"] for r in rows if r["copied"] == "held"], [])
 
     def test_no_local_paths(self):
         for name, text in nm.build(ROOT).items():
@@ -124,6 +145,16 @@ class Fixture(unittest.TestCase):
         self.assertEqual(r["a5"]["gate"], "record fail: exposure")  # identical scan
         self.assertEqual(r["a6"]["gate"], "record fail: exposure, people")  # reserve piece, flagged spread
         self.assertEqual(r["a3"]["gate"], "record pass")
+
+    def test_standing_ruling_in_the_tree_clears_the_holds(self):
+        entry = {"date": "2026-12-01", "source": "fixture"}
+        _w(self.root / "release" / "facsimile" / "rulings.json", {
+            "schema": nm.gate.RULINGS_SCHEMA,
+            "flagged_all": {**entry, "choice": "public"}, "quoted_all": {**entry, "choice": "post"}})
+        rows = rows_by_page(self.root)
+        self.assertEqual(rows["a3"]["copied"], "cleared")
+        self.assertEqual(rows["a2"]["flagged"], ["page"])
+        self.assertNotIn("people", rows["a2"]["gate"])
 
     def test_package_from_cards(self):
         self.assertEqual({p for p, r in self.rows.items() if r["package"] == "yes"}, {"a1", "a3"})

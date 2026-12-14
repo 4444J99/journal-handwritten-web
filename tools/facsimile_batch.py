@@ -15,8 +15,9 @@ built packages that are ready (tools/facsimile_post.py queue) into one folder:
 `write` takes every live package under --out-root (default release/posts) that is not posted (no
 POSTED marker, its page not in release/facsimile/posted.json), passed the lighter gate and the
 platform limits, whose files still match its manifest, and whose page is not held (#409: a page
-holding a copied passage, until the author's Studio decision quoted-<page> is "post", read from
---db; without an export every such page is held), in slot order (day, then notebook
+holding a copied passage is held when the author's decision quoted-<page> is not "post"; his
+standing ruling, release/facsimile/rulings.json, gives "post" where the Studio, read from --db,
+records no choice), in slot order (day, then notebook
 order), and writes DIR (default <out-root>/batch-<first day>):
 
     NN_vf-NNNN.jpg   the post's one image, copied byte for byte from its package
@@ -41,9 +42,9 @@ changed (sha256), not 1080 x 1350 or carrying file metadata; a caption over 2,20
 not ending with its tags; not exactly five tags, or a tag missing from the caption; alt text empty
 or over 100 characters; the CSV disagreeing with the JSON; a set holding more than three posts
 (per_set when the cadence is set); a time set while the cadence is null, or a day and time that do
-not match the cadence's slot for the row; a row whose page holds a copied passage the author has not
-cleared (checked against the repository's transcription and, with --db, his quoted-<page> decisions;
-without --db every such row fails). `cadence` validates the record's shape (exit 2 if not).
+not match the cadence's slot for the row; a row whose page is held for a copied passage (checked
+against the repository's transcription, his standing ruling and, with --db, his quoted-<page>
+decisions). `cadence` validates the record's shape (exit 2 if not).
 
 `season` (issue #785) writes one season folder outside this repository. It takes the same ready,
 unheld, unposted packages as `write` (`--fixtures` is only for a test tree, and refuses a live

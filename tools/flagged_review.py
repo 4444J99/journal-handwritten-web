@@ -2,8 +2,9 @@
 """Checkable facts for the visibility-flagged pages, and a private review sheet (#225).
 
 studio/data/review.json flags 32 pages for visibility, with no recorded reasons (the
-manifest that held them is gone). The facsimile queue holds them back until the author
-rules. This tool decides nothing. For each flagged page it reports:
+manifest that held them is gone). The author ruled that they are posted
+(release/facsimile/rulings.json), so the facsimile queue holds one only where the Studio records
+another choice. This tool decides nothing. For each flagged page it reports:
 
   share     the pieces and non-poem items written on the page, the other pages those
             pieces also appear on, the facing page(s) of the same spread and what is
@@ -164,14 +165,17 @@ def gate_facts(inp: fp.Inputs, page_id: str, date: str) -> dict:
 
 
 def decision_of(inp: fp.Inputs, page_id: str) -> str | None:
+    """The choice the Studio records under vis-<page>; None when there is none, ruling or not."""
     doc = (inp.db.get("decisions") or {}).get(f"vis-{page_id}")
+    if fp.by_ruling(inp, f"vis-{page_id}"):
+        return None
     choice = doc.get("choice") if isinstance(doc, dict) else None
     return choice if isinstance(choice, str) else None
 
 
 def page_facts(inp: fp.Inputs, page_id: str, date: str) -> dict:
     return {"page": page_id, "id": inp.vf(page_id), "position": inp.order.index(page_id) + 1,
-            "decision": decision_of(inp, page_id),
+            "decision": decision_of(inp, page_id), "ruling": fp.by_ruling(inp, f"vis-{page_id}"),
             "share": share_facts(inp, page_id), "gate": gate_facts(inp, page_id, date),
             "files": file_facts(inp, page_id)}
 
@@ -310,7 +314,7 @@ def render_sheet(inp: fp.Inputs, rep: dict) -> str:
 {img}
 <div class="facts"><h2>{_e(pg['page'])} · {_e(pg['id'])} · p.{pg['position']}</h2><dl>
 <dt>flags</dt><dd>{flags}</dd>
-<dt>Studio decision</dt><dd>{_e(pg['decision'] or 'none')}</dd>
+<dt>Studio decision</dt><dd>{_e(pg['decision'] or 'none')}{' (standing ruling: public)' if pg.get('ruling') else ''}</dd>
 <dt>side</dt><dd>{_e(s['side'])}, spread {_e(s['spread_no'])} ({_e(s['spread_file'])})</dd>
 <dt>on this page</dt><dd>{_pieces(s['pieces'])}</dd>
 <dt>non-poem</dt><dd>{_e(', '.join(s['non_poem']) or 'none')}</dd>
@@ -421,7 +425,10 @@ def pack_docs(inp: fp.Inputs, choices: dict, at: str) -> tuple[dict[str, dict], 
         want = VIS_CHOICE[val]
         for key in decision_keys(inp, page):
             cur = decisions.get(key)
+            # a standing ruling is not a document the Studio holds: the author's own choice is still written
             cur = cur if isinstance(cur, dict) else {}
+            if cur.get("by") == "ruling":
+                cur = {"note": cur.get("note")}  # only the note is the Studio's
             had = cur.get("choice") if isinstance(cur.get("choice"), str) and cur.get("choice") else None
             row = {"page": page, "key": key, "sheet": val, "choice": want, "was": had}
             if had == want:

@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cadence_options as co  # noqa: E402
 import facsimile_post as fp  # noqa: E402
+import no_rulings  # noqa: E402
 import posted_isolation  # noqa: E402
 
 
@@ -51,25 +52,12 @@ class Queue(unittest.TestCase):
         self.assertEqual(len(pages), len(self.inp.order) - 3)
         self.assertEqual(skipped, [{"page": first[2], "id": self.inp.vf(first[2]), "reason": "a reason"}])
 
-    def test_notebook_order_without_records(self):
-        pages, _ = co.queue_pages(self.inp, self.posts)
-        expected = [p for p in self.inp.order
-                    if p not in self.inp.flagged and fp.quoted_hold(self.inp, p) is None]
-        self.assertEqual(pages, expected)
-
-    def test_flagged_pages_skipped(self):
+    def test_standing_rulings_leave_no_page_held(self):
         self.assertTrue(self.inp.flagged, "the repository has visibility-flagged pages")
         pages, skipped = co.queue_pages(self.inp, self.posts)
-        self.assertFalse(set(pages) & self.inp.flagged)
-        flagged = [s for s in skipped if s["page"] in self.inp.flagged]
-        self.assertEqual({s["page"] for s in flagged}, self.inp.flagged)
-        self.assertTrue(all(s["reason"] == "flagged page, held until the author rules on it" for s in flagged))
-
-    def test_copied_passage_holds_skipped(self):
-        held = [p for p in self.inp.order if p not in self.inp.flagged and fp.quoted_hold(self.inp, p) is not None]
-        pages, skipped = co.queue_pages(self.inp, self.posts)
-        self.assertFalse(set(pages) & set(held))
-        self.assertEqual([s["page"] for s in skipped if s["page"] not in self.inp.flagged], held)
+        self.assertEqual(pages, list(self.inp.order))
+        self.assertEqual(skipped, [])
+        self.assertTrue(self.inp.flagged <= set(pages))
 
     def test_posted_and_withdrawn_pages_excluded(self):
         first, second = [p for p in self.inp.order if p not in self.inp.flagged][:2]
@@ -100,6 +88,42 @@ class Queue(unittest.TestCase):
             pages, skipped = co.queue_pages(inp, self.posts)
         self.assertNotIn(page, pages)
         self.assertIn(page, [s["page"] for s in skipped])
+
+
+class Holds(unittest.TestCase):
+    """What the queue passes over when the author has given no standing ruling."""
+
+    @classmethod
+    def setUpClass(cls):
+        with no_rulings.patch():   # the rulings are merged when Inputs is built
+            cls.inp = fp.Inputs(ROOT, None)
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.posts = Path(cls.tmp.name) / "posts"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_notebook_order_without_records(self):
+        pages, _ = co.queue_pages(self.inp, self.posts)
+        expected = [p for p in self.inp.order
+                    if p not in self.inp.flagged and fp.quoted_hold(self.inp, p) is None]
+        self.assertEqual(pages, expected)
+
+    def test_flagged_pages_skipped(self):
+        self.assertTrue(self.inp.flagged, "the repository has visibility-flagged pages")
+        pages, skipped = co.queue_pages(self.inp, self.posts)
+        self.assertFalse(set(pages) & self.inp.flagged)
+        flagged = [s for s in skipped if s["page"] in self.inp.flagged]
+        self.assertEqual({s["page"] for s in flagged}, self.inp.flagged)
+        self.assertTrue(all(s["reason"] == "flagged page, held until the author rules on it" for s in flagged))
+
+    def test_copied_passage_holds_skipped(self):
+        held = [p for p in self.inp.order if p not in self.inp.flagged and fp.quoted_hold(self.inp, p) is not None]
+        self.assertTrue(held, "the repository has pages with copied passages")
+        pages, skipped = co.queue_pages(self.inp, self.posts)
+        self.assertFalse(set(pages) & set(held))
+        self.assertEqual([s["page"] for s in skipped if s["page"] not in self.inp.flagged], held)
 
 
 class Schedule(unittest.TestCase):
