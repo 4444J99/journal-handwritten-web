@@ -421,7 +421,8 @@ def pack_docs(inp: fp.Inputs, choices: dict, at: str) -> tuple[dict[str, dict], 
         want = VIS_CHOICE[val]
         for key in decision_keys(inp, page):
             cur = decisions.get(key)
-            cur = cur if isinstance(cur, dict) else {}
+            # a standing ruling is not a document the Studio holds: the author's own choice is still written
+            cur = cur if isinstance(cur, dict) and cur.get("by") != "ruling" else {}
             had = cur.get("choice") if isinstance(cur.get("choice"), str) and cur.get("choice") else None
             row = {"page": page, "key": key, "sheet": val, "choice": want, "was": had}
             if had == want:

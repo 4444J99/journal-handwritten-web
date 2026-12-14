@@ -14,8 +14,10 @@ checks, each computed from data in this repository and the Studio export:
   2. people    No named people visible. Pixels cannot be searched for names, so
                this check rests on the record: the page is not one of the
                visibility-flagged pages in studio/data/review.json, unless the
-               author's Studio decision vis-<page> is exactly "public"; a
-               decision of "private" fails it. It is not a visual check.
+               author's decision vis-<page> is exactly "public"; a
+               decision of "private" fails it. His standing ruling
+               (release/facsimile/rulings.json) gives "public" where the Studio
+               records no choice for the page. It is not a visual check.
   3. metadata  File metadata stripped: every output JPEG is parsed marker by
                marker; APP1 (Exif/XMP), APP2 (ICC), APP13 (IPTC/Photoshop) and
                COM segments fail it. APP0 (JFIF) carries only pixel density.
@@ -34,6 +36,7 @@ No check reads or prints poem text.
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -95,6 +98,53 @@ def check_exposure(page: dict, page_ids_on_scan: list[str], pools: dict[str, str
     if bad:
         return False, "a piece on the page is withheld in the Studio sort: " + ", ".join(bad)
     return True, "page crop only; no piece on it is in Reserve or Archive"
+
+
+# The author's standing rulings (release/facsimile/rulings.json): one choice for every page a
+# Studio decision could be asked about, so none has to be recorded page by page.
+RULINGS_SCHEMA = "versforms.rulings.v1"
+# field in the file -> (Studio decision key, the only choice it may state)
+RULING_KEYS = {"flagged_all": ("vis-{page}", "public"), "quoted_all": ("quoted-{page}", "post")}
+
+
+def load_rulings(path: Path) -> dict[str, str]:
+    """{field: choice} from the rulings file; {} when there is no file, so every hold stands.
+
+    Raises ValueError on a file that is not this schema, or a ruling without its choice, date and source."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or doc.get("schema") != RULINGS_SCHEMA:
+        raise ValueError(f"{path.name}: schema is not {RULINGS_SCHEMA}")
+    unknown = sorted(set(doc) - set(RULING_KEYS) - {"schema", "_doc"})
+    if unknown:
+        raise ValueError(f"{path.name}: unknown field(s) {', '.join(unknown)}")
+    out = {}
+    for field, (_, choice) in RULING_KEYS.items():
+        if field not in doc:
+            continue
+        entry = doc[field]
+        if not isinstance(entry, dict) or entry.get("choice") != choice or not entry.get("date") or not entry.get("source"):
+            raise ValueError(f'{path.name}: {field} needs choice "{choice}", a date and a source')
+        out[field] = choice
+    return out
+
+
+def with_rulings(decisions: dict, rulings: dict[str, str], pages: dict[str, list[str]]) -> dict:
+    """The Studio decisions plus what the standing rulings say for each page in pages[field].
+
+    A choice the Studio records for a page wins. A document with no choice (a note alone) decides
+    nothing, so the ruling applies and the note is kept. What a ruling adds is marked by "ruling"."""
+    out = dict(decisions) if isinstance(decisions, dict) else {}
+    for field, choice in rulings.items():
+        key = RULING_KEYS[field][0]
+        for page in pages.get(field, ()):
+            doc = out.get(key.format(page=page))
+            doc = doc if isinstance(doc, dict) else {}
+            if not (isinstance(doc.get("choice"), str) and doc["choice"]):
+                out[key.format(page=page)] = {**doc, "choice": choice, "by": "ruling"}
+    return out
 
 
 def check_people(page_id: str, flagged: set[str], decisions: dict) -> tuple[bool, str]:

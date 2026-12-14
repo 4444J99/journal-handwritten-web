@@ -23,8 +23,9 @@ typeset Edition (tools/post_poem.py), not this. This tool never posts anything.
 
 Pages held from the queue (#409): a visibility-flagged page until the author rules on it, and a
 page whose transcription holds a copied passage ([[quoted passage: SOURCE; ..]]) until the author's
-Studio decision quoted-<page> is exactly "post" (read from --db; without an export every such page
-is held). `quoted` lists the pages holding copied passages, in notebook order, with the sources
+decision quoted-<page> is exactly "post". release/facsimile/rulings.json holds the author's standing
+rulings, which give both decisions for every page, so no page is held unless a --db export records
+another choice for it, or the file is absent. `quoted` lists the pages holding copied passages, in notebook order, with the sources
 named and the author's decision, for him to rule on in one sitting; it decides nothing.
 
 `judgement` copies the form and mode the author recorded in the Studio (decisions `form-<page>` and
@@ -143,6 +144,8 @@ RELATED_SCHEMA = "versforms.related.v1"
 # Drawings and layout the counts do not say, per permanent page id; the alt text carries them (#207).
 VISUAL_FILE = ROOT / "release" / "facsimile" / "visual.json"
 VISUAL_SCHEMA = "versforms.facsimile-visual.v1"
+# The author's standing rulings for every page (facsimile_gate.load_rulings).
+RULINGS_FILE = ROOT / "release" / "facsimile" / "rulings.json"
 # A page holding a copied passage is held until the author's Studio decision quoted-<page> is "post" (#409).
 QUOTED_DECISION = "quoted-{page}"
 QUOTED_CLEAR = "post"
@@ -404,6 +407,16 @@ class Inputs:
         else:
             self.db = {"release": {}, "decisions": {}, "reviews": {}}
             self.reviews = dict(self.canon.get("reviews", {}).get("current", {}))
+        # The author's standing rulings stand in for the decision wherever the export records no choice.
+        self.rulings_path = self.root / "release" / "facsimile" / RULINGS_FILE.name
+        try:
+            rulings = gate.load_rulings(self.rulings_path)
+        except ValueError as e:
+            raise Refused(str(e)) from None
+        if rulings:
+            quoted = [pid for pid in self.order if quoted_on(self, pid)]
+            self.db = {**self.db, "decisions": gate.with_rulings(
+                self.db.get("decisions", {}), rulings, {"flagged_all": sorted(self.flagged), "quoted_all": quoted})}
 
     def vf(self, page_id: str) -> str:
         """The page's permanent identifier (site/data/ids.json), printed as the card's id."""
@@ -1316,7 +1329,8 @@ def build(inp: Inputs, page_id: str, date: str, out_dir: Path) -> dict:
                    rel(inp.review_path): sha256_bytes(inp.review_path.read_bytes()),
                    "release/facsimile/" + SET_FILE.name:
                        sha256_bytes((inp.root / "release" / "facsimile" / SET_FILE.name).read_bytes()),
-                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.judgement_path, inp.related_path, inp.visual_path) if p.is_file()},
+                   **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.judgement_path, inp.related_path, inp.visual_path,
+                                                                     inp.rulings_path) if p.is_file()},
                    "tools/fonts/" + FONT.name: sha256_bytes(FONT.read_bytes()),
                    **{rel(p): sha256_bytes(p.read_bytes()) for p in (inp.weather_path, inp.chronology_path, inp.dates_path,
                                                                      prosody.path_for(inp.root, page_id))
