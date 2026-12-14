@@ -18,7 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-14 | [Chat record: release-day-run](2026-12-14-release-day-run.md) | Work in progress. |
+| 2026-12-14 | [Chat record: release-day-run](2026-12-14-release-day-run.md) | Today's packages built; 16 ahead through 2026-12-22; Edition dry-run refreshed. |
 | 2026-12-13 | [Daily facsimile run](2026-12-13-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0003`, `vf-0004`; 14 slated after today; held 2; failing 0. |
 | 2026-12-13 | [Chat record: queue-empty-check](2026-12-13-queue-empty-check.md) | Work in progress. |
 | 2026-12-12 | [Chat record: workflow-audit-context](2026-12-12-workflow-audit-context.md) | Work in progress. |

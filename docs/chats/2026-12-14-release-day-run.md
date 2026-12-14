@@ -1,8 +1,8 @@
 # Daily facsimile run, 2026-12-14
 
 Date: 2026-12-14 (America/New_York). Operator page `docs/release-daily.md`; written by
-`tools/facsimile_post.py page` for the two pages behind the queue, plus the release board at
-/Volumes/Archive4T/Runtime/state/conductor/RELEASE.md.
+`tools/facsimile_post.py page` for the two pages behind the queue, plus the conductor release
+board (`RELEASE.md`).
 
 ## Produced
 
@@ -14,6 +14,12 @@ The packages are local state outside the repository (POSTS below). In the reposi
 - Built ahead to keep 14 packages in the queue: `vf-0020` (`diary12`) and `vf-0021` (`diary12a`)
   in `POSTS/2026-12-21/`, both gate 4 PASS and limits PASS. Ahead total: `vf-0008` through `vf-0021`,
   slated 2026-12-15 to 2026-12-21, each gate 4 PASS and limits PASS.
+- <!-- operator lines -->
+- Afternoon: built one more slated day ahead (`vf-0022` `diary13`, `vf-0023` `diary13a` in
+  `POSTS/2026-12-22/`, gate 4 PASS and limits PASS). Edition dry-run on Studio export
+  `studio-db-2026-12-11-writing` for `p003`–`p017` (report kept outside the repository;
+  unchanged: author holds on line confirmation only; no tooling fault).
+- <!-- /operator lines -->
 - Held, neither takes a slot: `vf-0002` (`diary2`) copied passage, `vf-0007` (`diary4a`) flagged page.
 - Nothing posted (latest recorded post: diary1, 2026-11-30); posting is the author's.
 
