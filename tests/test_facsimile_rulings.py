@@ -114,5 +114,23 @@ class Repository(unittest.TestCase):
             self.assertEqual((fp.before_gate(inp, "diary37", {}) or ("",))[0], "held")
 
 
+class Commands(unittest.TestCase):
+    """A malformed rulings file is a controlled refusal (exit 64) in every command, never a traceback."""
+
+    def test_every_command_refuses_a_malformed_file(self):
+        import contextlib
+        import io
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            bad = rulings_file(t, "{not json")
+            real = gate.load_rulings
+            with mock.patch.object(gate, "load_rulings", lambda path: real(bad)):
+                for argv in (["report", "--out-root", t], ["history"], ["posted"]):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(fp.main(argv), 64, argv)
+                    self.assertIn("refused:", err.getvalue(), argv)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1763,7 +1763,7 @@ def log_command(args) -> int:
         out.write_text(posting_log.dashboard_html(s), encoding="utf-8")
         print(out)
         return 0
-    except ValueError as e:
+    except (Refused, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 64
 
@@ -1788,7 +1788,7 @@ def list_command(args) -> int:
         entry = release_list.append(ROOT, op, args.page, args.date, was=getattr(args, "was", None),
                                     reason=getattr(args, "reason", None), recorded_on=args.recorded,
                                     order=inp.order)
-    except ValueError as e:
+    except (Refused, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 64
     tail = f"  was {entry['was']}" if op == "date-corrected" else ""
@@ -1891,7 +1891,7 @@ def main(argv=None) -> int:
         try:
             order = Inputs(ROOT, None).order
             added = record_posted(ROOT, args.out_root, args.page, args.date, order, args.caption_file, captioned)
-        except (ValueError, OSError, UnicodeDecodeError) as e:
+        except (Refused, ValueError, OSError, UnicodeDecodeError) as e:
             print(f"refused: {e}", file=sys.stderr)
             return 64
         for pid, when in added.items():
