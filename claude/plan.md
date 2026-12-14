@@ -5,7 +5,7 @@
 Every open `chat` issue now has a record in `docs/chats/` (new: #198 to #204, #206, #207), and `docs/decisions.md` is the consolidated, dated list of what the author has stated and what he has left open. Agents read it instead of asking him again; a new chat that adds or changes a decision updates it in the same change as its record. No issue is closed by this work.
 
 Next steps the records imply (suggestions unless marked author-directed; none is a decision):
-- Facsimile lane (author-directed, #207): continue posting the notebook in notebook order from `diary1` on the lighter gate; record each post in `release/facsimile/posted.json`. Still the author's: the 32 flagged pages, posting pace, tags, cover slide, and the reel, tempo and MIDI choices listed in `docs/decisions.md` under "Left open".
+- Facsimile lane (author-directed, #207): continue posting the notebook in notebook order from `diary1` on the lighter gate; record each post in `release/facsimile/posted.json`. Still the author's: whether any flagged page is removed from the public repository (posting them was ruled 2026-12-01, confirmed 2026-12-14, `release/facsimile/rulings.json`), posting pace, tags, cover slide, and the reel, tempo and MIDI choices listed in `docs/decisions.md` under "Left open".
 - Genesis sigla (#198, #200): `C` and `S` are standardized; put the author's answer on the original-era Notes (a third siglum `N` or a source-medium tag inside `C`/`S`, #199) into this file once he gives it.
 - Variorum build (#198, #200): the validator and coordinate rules are in place; the Loupe and notes drawer are in the reader (#229) and ship in the public build without notes (2026-12-06, see `docs/integration/reader-coordinates.md`); the AST store note and the ingestion of capture metadata are the open build items. A merge decision on the builder draft rests with the author.
 - Witness harvest (#199): author-gated; needs his choice of Photos album or date range and Notes folder before any harvest runs outside this repository.
@@ -221,7 +221,7 @@ Author decision on the whole (#27): all product types and models stay open; noth
 4. "Nothing shines quite as brightly": final version or drafts as layers.
 5. Possible pairs: "why DO" (61a) / "In JUST" (62); "I can only stand myself in" (56a) / "Different day. Different mirror." (57).
 6. Lines that may echo other sources: "She was / A Beauty / In A Cage" (37), "distracted prophet" (53a), "are we: Fated / Faithful / Fatal?" (60a), red-carpet lines (59), diary46 lines.
-7. Public/private for flagged pages (list in `archive/MANIFEST.md`).
+7. Public/private for flagged pages (list in `archive/MANIFEST.md`). For the facsimile post this is ruled: they are posted (2026-12-01, confirmed 2026-12-14, `release/facsimile/rulings.json`).
 8. Which pieces go to Series / Reserve / Archive.
 9. First posting date.
 

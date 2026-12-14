@@ -282,7 +282,7 @@ def step_log(out_root: Path, per_day: int) -> list:
 
 def step_batches(out_root: Path, db: Path | None = None) -> dict:
     """Step 5. {batch folder: problems} for each POSTS/batch-* folder. With db, the check reads the
-    author's quoted-<page> decisions (#409); without it a row holding a copied passage fails."""
+    author's Studio quoted-<page> decisions (#409); without it only his standing ruling is read."""
     out = {}
     if not out_root.is_dir():
         return out

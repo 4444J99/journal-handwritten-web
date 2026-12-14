@@ -38,7 +38,7 @@ his own record in `docs/decisions.md` says so. "Left open" is the numbered list 
 |---|---|---|
 | Name, handles and domain beyond the account `vers.forms` and the title `versforms` | item 22, still listed | his own accounts and registrar; then have the choice recorded in `docs/decisions.md` |
 | GRUW policy (file a batch, or skip) | item 18, still listed | Studio, Decisions tab, button "Record GRUW skip policy" (or `docs/copyright-deposit.md` to file) |
-| The 32 flagged pages: post, withhold or remove | item 6, still listed | `python3 tools/flagged_review.py sheet` writes the private review sheet |
+| The 32 flagged pages: whether any is removed from the public repository | item 6, still listed | `python3 tools/flagged_review.py sheet` writes the private review sheet |
 | Posting pace, cadence and first posting date | item 7, still listed | `docs/posting.md` and `docs/release-daily.md`; he states the pace, then `docs/decisions.md` records it |
 | Press packet: his own description, bio and contact route | not a Left open item | `python3 tools/press_readiness.py --template > release/press/press-packet.json`, fill it, then `python3 tools/press_readiness.py` |
 | Instagram profile name, bio and links | not a Left open item | copy `release/profile/profile.template.json` to `release/profile/profile.json`, fill it, then `python3 tools/profile_check.py` (`docs/profile.md`) |

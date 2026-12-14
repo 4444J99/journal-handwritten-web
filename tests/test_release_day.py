@@ -529,6 +529,12 @@ class JsonSummary(unittest.TestCase):
         self.assert_mirrors(p, doc)
 
     def test_a_held_day_equals_the_printed_summary(self):
+        # the tool runs as a subprocess: a copy with no rulings file is where every hold stands
+        (self.repo / "release" / "facsimile" / "rulings.json").unlink()
+        # the committed notebook map is written under the ruling; rewrite the copy's to match
+        m = subprocess.run([sys.executable, str(self.repo / "tools" / "notebook_map.py"), "--write"],
+                           capture_output=True, text=True, cwd=str(self.repo))
+        self.assertEqual(m.returncode, 0, m.stderr)
         p, doc = self.run_json("--db", DB)
         self.assertEqual(p.returncode, 0, p.stdout)
         self.assertTrue(doc["held"], "the fixture export holds at least one page")
@@ -538,6 +544,14 @@ class JsonSummary(unittest.TestCase):
         self.assertIsInstance(doc["runway"], str)
         self.assertEqual(doc["failing"], [])
         self.assertEqual(doc["exit_code"], 0)
+        self.assert_mirrors(p, doc)
+
+    def test_a_ruled_day_holds_no_page(self):
+        p, doc = self.run_json("--db", DB)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertEqual(doc["held"], [])
+        self.assertTrue(doc["slated_today"])
+        self.assertEqual(doc["failing"], [])
         self.assert_mirrors(p, doc)
 
     def test_a_failing_step_equals_the_printed_summary(self):

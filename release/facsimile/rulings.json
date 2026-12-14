@@ -1,0 +1,16 @@
+{
+ "schema": "versforms.rulings.v1",
+ "_doc": "The author's standing posting rulings, each applying to every page. tools/facsimile_post.py Inputs reads them as the matching per-page Studio decision wherever the export records no choice; a choice recorded for a page in the Studio wins. Written only on the author's word.",
+ "flagged_all": {
+  "choice": "public",
+  "date": "2026-12-01",
+  "confirmed": "2026-12-14",
+  "source": "Author, 2026-12-01: the visibility-flagged pages can go into the posting batch. Confirmed 2026-12-14, verbatim: \"None of the pages should have been held back.\""
+ },
+ "quoted_all": {
+  "choice": "post",
+  "date": "2026-12-01",
+  "confirmed": "2026-12-14",
+  "source": "Author, 2026-12-01: the pages holding copied passages can go into the posting batch. Confirmed 2026-12-14, verbatim: \"None of the pages should have been held back.\""
+ }
+}

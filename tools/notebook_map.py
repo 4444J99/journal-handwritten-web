@@ -20,12 +20,12 @@ is released. Everything is read from the repository's own records:
   flagged         studio/data/review.json flagged ('page' for vis-<page>, 'spread' for vis-<page>-spread)
   copied          'held' when the page's transcription holds a copied passage ([[quoted passage: ..]],
                   tools/prosody.py page_quoted_sources): the facsimile queue holds such a page until
-                  the author's Studio decision quoted-<page> is "post" (#409), which this map does
-                  not read
+                  the author's decision quoted-<page> is "post" (#409). 'cleared' when his standing
+                  ruling (release/facsimile/rulings.json) gives it; Studio exports are not read
   gate            without --posts: the lighter gate's record checks, which need no Studio export and
                   no built package (tools/facsimile_gate.py check_exposure with the reader's pools in
-                  site/data/pools.json, check_people with no author decisions), the same reading
-                  tools/build_edition.py uses for the reader's facsimile index. With --posts: the
+                  site/data/pools.json, check_people with the standing rulings alone). tools/build_edition.py,
+                  for the reader's facsimile index, applies no ruling. With --posts: the
                   four-line gate.txt of the page's newest dated package folder, when there is one.
   package         without --posts: the page is in site/data/cards.json, the reader's index of pages
                   with a facsimile package on the repository record. With --posts: the date of the
@@ -119,7 +119,16 @@ class Records:
                 self.flags[f["page"]].append(kind)
         self.flagged = set(self.flags)
         reviews = dict(canon.get("reviews", {}).get("current", {}))
-        self.copied = {pg for pg in self.order if prosody.page_quoted_sources(canon, reviews, pg)}
+        copied = {pg for pg in self.order if prosody.page_quoted_sources(canon, reviews, pg)}
+        try:
+            rulings = gate.load_rulings(fac / "rulings.json")
+        except ValueError as e:
+            raise MapError(str(e)) from None
+        # What the standing rulings decide, with no Studio export: a ruled page is not held.
+        decisions = gate.with_rulings({}, rulings, {"flagged_all": sorted(self.flagged), "quoted_all": sorted(copied)})
+        self.decisions = decisions
+        self.cleared = {pg for pg in copied if f"quoted-{pg}" in decisions}
+        self.copied = copied - self.cleared
         ids = _json(self.root / "site" / "data" / "ids.json")
         self.vf = {e["native"]: i for i, e in (ids.get("ids") or {}).items()
                    if e.get("kind") == "page" and not e.get("forward")}
@@ -185,7 +194,7 @@ def record_gate(rec: Records, page_id: str) -> tuple[bool, list[str]]:
     ok, _ = gate.check_exposure(page, same, pools)
     if not ok or not scan.is_file():
         failed.append("exposure")
-    if not gate.check_people(page_id, rec.flagged, {})[0]:
+    if not gate.check_people(page_id, rec.flagged, rec.decisions)[0]:
         failed.append("people")
     return not failed, failed
 
@@ -234,7 +243,7 @@ def page_row(rec: Records, n: int, page_id: str, posts: Path | None) -> dict:
         if (folder / "POSTED").exists() and page_id not in rec.posted and page_id not in rec.withdrawn:
             released.append("marked posted")
     return {"n": n, "page": page_id, "id": vf, "pieces": pieces, "flagged": rec.flags.get(page_id, []),
-            "copied": "held" if page_id in rec.copied else "", "gate": gate_s, "package": package, "released": released,
+            "copied": "held" if page_id in rec.copied else "cleared" if page_id in rec.cleared else "", "gate": gate_s, "package": package, "released": released,
             "withdrawn": rec.withdrawn.get(page_id),
             "thumb": bool(released) and rec.thumb(page_id).is_file()}
 
@@ -269,10 +278,10 @@ LEGEND_RECORD = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
 identifier (`site/data/ids.json`); `pieces` the pieces with a version on the page; `flagged` `page` when
 `studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
-the page's transcription holds a copied passage, which the facsimile queue holds until the author's Studio
-decision `quoted-<page>` is `post` (#409; not read here); `gate` the lighter
-gate's record checks (`exposure` from the scan and the reader's pools, `people` from the flag list with no
-Studio decisions), so a flagged page reads `record fail: people` until the author's decision is in an export;
+the page's transcription holds a copied passage that the facsimile queue still holds (#409), `cleared` when
+the author's standing ruling (`release/facsimile/rulings.json`) releases it; `gate` the lighter
+gate's record checks (`exposure` from the scan and the reader's pools, `people` from the flag list and the
+standing ruling; Studio exports are not read);
 the `metadata` and `caption` checks and the Studio export's sort need a built package and are not in this column;
 `package` `yes` when the page is in `site/data/cards.json`; `released` the date in
 `release/facsimile/posted.json` and the page's pieces in `release/public.json`. A thumbnail is shown only
@@ -282,8 +291,8 @@ LEGEND_POSTS = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
 identifier (`site/data/ids.json`); `pieces` the pieces with a version on the page; `flagged` `page` when
 `studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
-the page's transcription holds a copied passage, which the facsimile queue holds until the author's Studio
-decision `quoted-<page>` is `post` (#409; not read here); `gate` the four-line
+the page's transcription holds a copied passage that the facsimile queue still holds (#409), `cleared` when
+the author's standing ruling (`release/facsimile/rulings.json`) releases it; `gate` the four-line
 `gate.txt` of the page's newest dated package folder; `package` that folder's date; `released` the date in
 `release/facsimile/posted.json`, the page's pieces in `release/public.json`, and `marked posted` for a
 `POSTED` marker not yet recorded. A thumbnail is shown only for a released page, linking the reader's own

@@ -38,7 +38,8 @@ already has; `--check` fails when it differs from a fresh build. One entry per p
 Studio export (`tools/facsimile_gate.py`): `check_exposure` (its own crop, not a whole spread, a
 scan file no other page shares, no piece on it withheld by the reader's pools in
 `site/data/pools.json`) and `check_people` with no author decisions, so a visibility-flagged page
-stays held until the author rules on it. On 2026-12-01 that is 89 of 123 pages. The Studio pool
+stays held in this index. The index applies no standing ruling: `release/facsimile/rulings.json` covers
+the facsimile post only. On 2026-12-01 that is 89 of 123 pages. The Studio pool
 check and the metadata and caption checks run when a package is built (`docs/facsimile.md`).
 
 **Card values.** `entered` and `rev.date` are the page's date in `release/facsimile/posted.json`,

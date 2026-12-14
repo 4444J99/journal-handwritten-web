@@ -66,10 +66,11 @@ class GreyPost(unittest.TestCase):
 
 
 class FakeInputs:
-    def __init__(self, order, flagged=()):
+    def __init__(self, order, flagged=(), decisions=None):
         self.order = list(order)
         self.pages = {p: {} for p in order}
         self.flagged = set(flagged)
+        self.db = {"decisions": decisions or {}}
 
 
 class Selection(unittest.TestCase):
@@ -80,6 +81,12 @@ class Selection(unittest.TestCase):
         self.assertEqual(s["pages"], ["p1", "p2", "p4", "p5"])
         self.assertEqual(s["posted"], ["p1"])
         self.assertEqual([h["page"] for h in s["held"]], ["p3"])
+
+    def test_a_flagged_page_marked_public_is_slated(self):
+        inp = FakeInputs(self.ORDER, {"p3"}, {"vis-p3": {"choice": "public"}})
+        s = gp.select_pages(inp, 4, posted={"p1": "2026-11-30"})
+        self.assertEqual(s["pages"], ["p1", "p2", "p3", "p4"])
+        self.assertEqual(s["held"], [])
 
     def test_withdrawn_pages_are_neither_shown_nor_slated(self):
         posted = {"p1": "2026-11-30", "p2": "withdrawn 2026-12-01"}
