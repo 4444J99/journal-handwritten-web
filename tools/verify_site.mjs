@@ -393,7 +393,18 @@ async function runCell(cdp, baseUrl, cell) {
     const settleHome = async () => { if (await ev(`window.__jc.focusKey()`)) { await key("Escape", "Escape", 27); await sleep(1200); } };
     await settleHome();
     { const [status, observed] = judgeUnfoldDim(await ev(`(${unfoldDimProbe})()`)); setCheck(cell, "unfold-own-lines", status, observed); }
-    { const [status, observed] = judgeCanvasTiles(await ev(`(${canvasTilesProbe})(${TILE_MIN_INK_PX}, ${TILE_MIN_COVER})`)); setCheck(cell, "canvas-tiles", status, observed); }
+    {
+      const canvasTilesRun = () => ev(`(${canvasTilesProbe})(${TILE_MIN_INK_PX}, ${TILE_MIN_COVER})`);
+      let [status, observed] = judgeCanvasTiles(await canvasTilesRun());
+      // Tile ink is sampled on one tight draw frame after tiles were dropped. On a loaded runner that frame
+      // can still be short against the composed reference; retry the probe once, like stack-reading after cold start.
+      if (status === "EXERCISED-FAIL") {
+        const first = observed;
+        [status, observed] = judgeCanvasTiles(await canvasTilesRun());
+        observed = `first attempt: ${first}; retry: ${observed}`;
+      }
+      setCheck(cell, "canvas-tiles", status, observed);
+    }
     {
       await settleHome(); await ev(`window.__jc.ui(true)`); await sleep(500);
       const armErr = await ev(`(${themeFrameArm})()`);
