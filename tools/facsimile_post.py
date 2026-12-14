@@ -416,7 +416,8 @@ class Inputs:
         if rulings:
             quoted = [pid for pid in self.order if quoted_on(self, pid)]
             self.db = {**self.db, "decisions": gate.with_rulings(
-                self.db.get("decisions", {}), rulings, {"flagged_all": sorted(self.flagged), "quoted_all": quoted})}
+                self.db.get("decisions", {}), rulings, {"flagged_all": sorted(self.flagged), "quoted_all": quoted},
+                self.review.get("flagged", []))}
 
     def vf(self, page_id: str) -> str:
         """The page's permanent identifier (site/data/ids.json), printed as the card's id."""
@@ -636,10 +637,16 @@ def line_box(ln: dict) -> list[float] | None:
 
 
 def quoted_choice(inp: Inputs, page_id: str) -> str | None:
-    """The author's Studio decision quoted-<page> (its choice), or None when the export holds none."""
+    """The author's decision quoted-<page> (its choice): the Studio's, else his standing ruling, else None."""
     doc = inp.db.get("decisions", {}).get(QUOTED_DECISION.format(page=page_id)) or {}
     choice = doc.get("choice") if isinstance(doc, dict) else None
     return choice if isinstance(choice, str) else None
+
+
+def by_ruling(inp: Inputs, key: str) -> bool:
+    """True when the decision under key comes from the standing ruling, not from a Studio record."""
+    doc = inp.db.get("decisions", {}).get(key)
+    return isinstance(doc, dict) and doc.get("by") == "ruling"
 
 
 def quoted_hold(inp: Inputs, page_id: str) -> list[str] | None:
@@ -668,6 +675,7 @@ def quoted_pages(inp: Inputs) -> list[dict]:
             src = list(dict.fromkeys(p["source"] for p in passages))
             out.append({"n": i + 1, "page": pid, "id": inp.vf(pid), "sources": src, "flagged": pid in inp.flagged,
                         "passages": passages, "decision": quoted_choice(inp, pid),
+                        "ruling": by_ruling(inp, QUOTED_DECISION.format(page=pid)),
                         "held": quoted_hold(inp, pid) is not None})
     return out
 
@@ -1898,7 +1906,7 @@ def main(argv=None) -> int:
         if args.cmd == "quoted":
             rows = quoted_pages(inp)
             for r in rows:
-                state = "cleared (post)" if not r["held"] else "held" + (f" (decision: {r['decision']})" if r["decision"] else "")
+                state = ("cleared (standing ruling)" if r["ruling"] else "cleared (post)") if not r["held"] else "held" + (f" (decision: {r['decision']})" if r["decision"] else "")
                 print(f"{r['n']:>3}  {r['id']}  {r['page']}  {state}" + ("  flagged" if r["flagged"] else "")
                       + "  " + " · ".join(r["sources"]))
             print(f"{len(rows)} page(s) hold a copied passage; {sum(1 for r in rows if r['held'])} held")

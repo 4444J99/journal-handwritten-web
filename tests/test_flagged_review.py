@@ -9,8 +9,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import facsimile_post as fp  # noqa: E402
 import flagged_review as fr  # noqa: E402
+import no_rulings  # noqa: E402
 
 DB = ROOT / "exports" / "studio-db-delta-2026-11-14"
 DATE = "2026-12-01"
@@ -65,7 +67,9 @@ class Facts(unittest.TestCase):
             self.assertEqual(pg["share"]["non_poem"], [k for k, v in kinds.items() if v != "poem"])
 
     def test_gate_is_the_four_checks_and_people_fails_without_a_decision(self):
-        for pg in self.rep["pages"]:
+        with no_rulings.patch():
+            unruled = fr.report(fp.Inputs(ROOT, DB), DATE, SAMPLE)
+        for pg in unruled["pages"]:
             names = [c["name"] for c in pg["gate"]["checks"]]
             self.assertEqual(names, ["exposure", "people", "metadata", "caption"])
             people = pg["gate"]["checks"][1]
@@ -75,15 +79,31 @@ class Facts(unittest.TestCase):
             # the trial package's slides are always stripped
             self.assertTrue(pg["gate"]["checks"][2]["pass"])
 
+    def test_standing_ruling_passes_the_people_check(self):
+        for pg in self.rep["pages"]:
+            self.assertEqual((pg["decision"], pg["ruling"]), (None, True))
+            self.assertTrue(pg["gate"]["checks"][1]["pass"])
+
     def test_public_decision_is_read_from_the_export(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = Path(tmp) / "db"
             shutil.copytree(DB, db)
             (db / "decisions" / "vis-diary55.json").write_text(json.dumps({"choice": "public"}))
-            rep = fr.report(fp.Inputs(ROOT, db), DATE, ["diary55"])
+            with no_rulings.patch():
+                rep = fr.report(fp.Inputs(ROOT, db), DATE, ["diary55"])
         pg = rep["pages"][0]
         self.assertEqual(pg["decision"], "public")
         self.assertTrue(pg["gate"]["checks"][1]["pass"])
+
+    def test_a_recorded_private_choice_beats_the_standing_ruling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "db"
+            shutil.copytree(DB, db)
+            (db / "decisions" / "vis-diary55.json").write_text(json.dumps({"choice": "private"}))
+            rep = fr.report(fp.Inputs(ROOT, db), DATE, ["diary55"])
+        pg = rep["pages"][0]
+        self.assertEqual(pg["decision"], "private")
+        self.assertFalse(pg["gate"]["checks"][1]["pass"])
 
     def test_no_export_reports_exposure_unread(self):
         rep = fr.report(fp.Inputs(ROOT, None), DATE, ["diary55"])
@@ -222,6 +242,10 @@ class Apply(unittest.TestCase):
             "vis-diary55": {"choice": "private", "note": "", "at": AT},
         })
         acts = {r["key"]: r["action"] for r in res["rows"]}
+        # the ruling already implies "public" for diary37; the author's own choice is still written
+        self.assertEqual(self.inp.db["decisions"]["vis-diary37"], {"choice": "public", "by": "ruling"})
+        self.assertEqual(acts["vis-diary37"], "write")
+        self.assertIsNone({r["key"]: r["was"] for r in res["rows"]}["vis-diary37"])
         self.assertEqual(acts["vis-diary19"], "unchanged")
         self.assertEqual(acts["vis-diary4a"], "replace")
         self.assertEqual(acts["vis-diary55"], "write")
@@ -234,7 +258,9 @@ class Apply(unittest.TestCase):
         self.assertEqual(res["summary"]["counts"], {"post": 0, "withhold": 0, "remove": 0, "null": 32})
 
     def test_summary(self):
-        s = fr.apply(self.inp, self.choices, AT, files=[])["summary"]
+        with no_rulings.patch():
+            inp = fp.Inputs(ROOT, self.db)
+            s = fr.apply(inp, self.choices, AT, files=[])["summary"]
         self.assertEqual(s["counts"], {"post": 2, "withhold": 1, "remove": 1, "null": 28})
         self.assertEqual(s["queue"], {"release": ["diary19", "diary37"], "hold": ["diary4a"], "skip": ["diary55"]})
         self.assertEqual(s["not_in_file"], [])
@@ -245,12 +271,24 @@ class Apply(unittest.TestCase):
         # each reason once: before_gate already returns the copied-passage hold of a page ruled public
         self.assertEqual(len(s["still_held"]["diary37"]), len(set(s["still_held"]["diary37"])))
         # the export is left as it was
-        self.assertNotIn("vis-diary37", self.inp.db["decisions"])
+        self.assertNotIn("vis-diary37", inp.db["decisions"])
+
+    def test_summary_under_the_standing_ruling(self):
+        s = fr.apply(self.inp, self.choices, AT, files=[])["summary"]
+        self.assertEqual(s["counts"], {"post": 2, "withhold": 1, "remove": 1, "null": 28})
+        self.assertEqual(s["queue"], {"release": ["diary19", "diary37"], "hold": ["diary4a"], "skip": ["diary55"]})
+        self.assertEqual(s["still_held"], {})
+        # the export is left as it was
+        self.assertFalse((self.db / "decisions" / "vis-diary37.json").exists())
 
     def test_the_gate_reads_the_pack_as_the_choice(self):
-        res = fr.apply(self.inp, self.choices, AT, files=[])
-        decisions = {**self.inp.db["decisions"], **res["docs"]}
-        flagged = self.inp.flagged
+        # without the ruling, so that only the pack can make diary37 public
+        with no_rulings.patch():
+            inp = fp.Inputs(ROOT, self.db)
+            res = fr.apply(inp, self.choices, AT, files=[])
+        flagged = inp.flagged
+        self.assertFalse(fp.gate.check_people("diary37", flagged, inp.db["decisions"])[0])
+        decisions = {**inp.db["decisions"], **res["docs"]}
         self.assertTrue(fp.gate.check_people("diary37", flagged, decisions)[0])
         self.assertTrue(fp.gate.check_people("diary19", flagged, decisions)[0])
         self.assertFalse(fp.gate.check_people("diary4a", flagged, decisions)[0])

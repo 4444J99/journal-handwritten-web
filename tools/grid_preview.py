@@ -195,7 +195,7 @@ def select_pages(inp: fp.Inputs, count: int, start: str | None = None, pages: li
         started = started or pid == start
         if not started or pid in posted:
             continue
-        if pid in inp.flagged:
+        if pid in inp.flagged and not fp.gate.check_people(pid, inp.flagged, inp.db.get("decisions", {}))[0]:
             held.append({"page": pid, "reason": "flagged page, held until the author rules on it"})
             continue
         nxt.append(pid)

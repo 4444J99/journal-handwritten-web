@@ -52,6 +52,8 @@ How to read it
 - 2026-12-01 · Order across lanes (notes and photos interleaved by date, or one set at a time): "we'll decide that as we go." (#253).
 - 2026-12-01 · Hand-off test: prepare the whole first set in one format so it can be checked as a batch and handed to Meta's Muse agent to post on a schedule (#253).
 - 2026-12-01 · The corpus is not one notebook: photos, iOS notes and other elements belong to it; profile-level text must not describe a single notebook. Profile name, bio and links he writes himself (#253).
+- 2026-12-01 · The visibility-flagged pages and the pages holding copied passages can all go into the posting batch; it applies to every such page (`release/facsimile/rulings.json`; recorded 2026-12-14).
+- 2026-12-14 · "None of the pages should have been held back." The posts go in exact notebook order (lifts, for the facsimile post, the 2026-10-26 review of flagged pages and #409's hold on copied passages).
 
 ## Card and metadata
 
@@ -185,7 +187,7 @@ The author has stated these as undecided, or has asked to be shown options first
 3. Cover slide: settled 2026-12-01, one image per page (#253).
 4. Card: whether the line removed was the repeated `id` (not `domain`), the final field list, the grey value, cyan as the card-set colour (#207).
 5. Tags: settled 2026-12-01, five derived from the record (#253). Still open: the form of each page, which sets the fifth tag and the caption's opening line.
-6. The 32 flagged pages: post, withhold or remove from the public repository (#207).
+6. The 32 flagged pages: posting them was settled 2026-12-01. Still open: whether any is removed from the public repository (#207).
 7. Posting pace: sets of three (2026-12-01); cadence and start undecided, the proposed 09:00 / 12:00 / 15:00 schedule not confirmed (#253).
 8. Where the notebook was written and scanned, and at what precision; whether location and device appear at city or device level for photos and notes (#207).
 9. Sharpness: never above true size, trace ink to outlines, or enlarge only for deliberately blurred backdrops (#207).
@@ -202,5 +204,5 @@ The author has stated these as undecided, or has asked to be shown options first
 20. Business model: all product types and models are open, nothing ruled out (#27).
 21. First posting date and the first poem for the Edition (`docs/plan.md`, rec:2026-11-05-t03-release-preparation).
 22. Name, handles and domain beyond the account `vers.forms` and the title `versforms` (#41, #51).
-23. The 22 pages holding copied passages (to check) and whether a photo witness becomes a second slide where one exists (#253).
+23. Posting the pages that hold copied passages was settled 2026-12-01. Still open: whether a photo witness becomes a second slide where one exists (#253).
 24. The date of the phone photo of page 1, and whether the posted page 1 caption is edited to the revised caption (#253).

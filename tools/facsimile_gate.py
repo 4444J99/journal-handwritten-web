@@ -131,19 +131,37 @@ def load_rulings(path: Path) -> dict[str, str]:
     return out
 
 
-def with_rulings(decisions: dict, rulings: dict[str, str], pages: dict[str, list[str]]) -> dict:
+def _choice(doc) -> str | None:
+    choice = doc.get("choice") if isinstance(doc, dict) else None
+    return choice if isinstance(choice, str) and choice else None
+
+
+def _undecided(doc) -> bool:
+    """No document, or one with no choice (a note alone). A malformed record is not this: it keeps the hold."""
+    return doc is None or (isinstance(doc, dict) and doc.get("choice") in (None, ""))
+
+
+def with_rulings(decisions: dict, rulings: dict[str, str], pages: dict[str, list[str]], flags=()) -> dict:
     """The Studio decisions plus what the standing rulings say for each page in pages[field].
 
-    A choice the Studio records for a page wins. A document with no choice (a note alone) decides
-    nothing, so the ruling applies and the note is kept. What a ruling adds is marked by "ruling"."""
+    A choice the Studio records for a page wins, under vis-<page> or under the key of any card flags
+    names for it (review.json: a spread's card is vis-<page>-spread), so the ruling never overrides a
+    "private" or "later" recorded there. A note alone decides nothing, so the ruling applies and the
+    note is kept. What a ruling adds is marked by "ruling"."""
     out = dict(decisions) if isinstance(decisions, dict) else {}
+    cards: dict[str, list[str]] = {}
+    for f in flags:
+        cards.setdefault(f.get("page"), []).append(f.get("key"))
     for field, choice in rulings.items():
         key = RULING_KEYS[field][0]
         for page in pages.get(field, ()):
-            doc = out.get(key.format(page=page))
-            doc = doc if isinstance(doc, dict) else {}
-            if not (isinstance(doc.get("choice"), str) and doc["choice"]):
-                out[key.format(page=page)] = {**doc, "choice": choice, "by": "ruling"}
+            main = key.format(page=page)
+            if not _undecided(out.get(main)):
+                continue
+            others = [out.get(k) for k in cards.get(page, ()) if k != main] if field == "flagged_all" else []
+            if any(not _undecided(d) and _choice(d) != choice for d in others):
+                continue
+            out[main] = {**(out.get(main) or {}), "choice": choice, "by": "ruling"}
     return out
 
 

@@ -2,7 +2,10 @@
 
 The author decided (2026-10-26) that copied passages are his to review before release, and #253 left
 the pages with copied passages for him to check. The queue, the hand-off batch and the notebook map
-read the hold; only his Studio decision quoted-<page> = "post" lifts it.
+read the hold; only his decision quoted-<page> = "post" lifts it. His standing ruling
+(release/facsimile/rulings.json) gives that decision for every page the Studio records no choice for,
+so nothing is held on the real records. The tests of how holding behaves run with no ruling
+(tests/no_rulings.py); the others state what the repository does with it.
 """
 import contextlib
 import io
@@ -16,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import no_rulings  # noqa: E402
 import facsimile_batch as fb  # noqa: E402
 import facsimile_post as fp  # noqa: E402
 import notebook_map  # noqa: E402
@@ -71,6 +76,7 @@ class Detection(unittest.TestCase):
             self.assertNotIn(words, reason)
 
     def test_only_post_clears(self):
+        no_rulings.start(self)
         with tempfile.TemporaryDirectory() as d:
             for choice, held in (("post", False), ("withhold", True), ("public", True), ("", True)):
                 db = export_with(Path(d) / (choice or "empty"), {f"quoted-{QUOTED}": choice})
@@ -81,12 +87,29 @@ class Detection(unittest.TestCase):
         self.assertIsNone(fp.quoted_hold(fp.Inputs(ROOT, None), PLAIN))        # nothing to hold
 
     def test_every_real_quoted_page_is_held_without_a_decision(self):
+        no_rulings.start(self)
         inp = fp.Inputs(ROOT, None)
         rows = fp.quoted_pages(inp)
         self.assertTrue(rows)
         self.assertTrue(all(r["held"] and r["decision"] is None for r in rows))
         self.assertEqual([r["page"] for r in rows], [p for p in inp.order if fp.quoted_on(inp, p)])
         self.assertEqual(rows[0]["page"], QUOTED)
+
+    def test_the_standing_ruling_clears_every_real_quoted_page(self):
+        inp = fp.Inputs(ROOT, None)
+        rows = fp.quoted_pages(inp)
+        self.assertEqual([r["page"] for r in rows], [p for p in inp.order if fp.quoted_on(inp, p)])
+        self.assertEqual(rows[0]["page"], QUOTED)
+        self.assertTrue(all(r["decision"] == "post" and r["held"] is False for r in rows))
+
+    def test_a_recorded_choice_wins_over_the_ruling(self):
+        with tempfile.TemporaryDirectory() as d:
+            for choice, held in (("post", False), ("withhold", True), ("public", True), ("", False)):
+                db = export_with(Path(d) / (choice or "empty"), {f"quoted-{QUOTED}": choice})
+                inp = fp.Inputs(ROOT, db)
+                self.assertEqual(fp.quoted_hold(inp, QUOTED) is not None, held, choice)
+        self.assertIsNone(fp.quoted_hold(fp.Inputs(ROOT, DB), QUOTED))         # no decision
+        self.assertIsNone(fp.quoted_hold(fp.Inputs(ROOT, None), QUOTED))       # no export
 
     def test_json_rows_carry_each_passages_line_coordinates(self):
         inp = fp.Inputs(ROOT, None)
@@ -124,6 +147,7 @@ class Detection(unittest.TestCase):
 
 class Queue(unittest.TestCase):
     def test_held_without_a_decision_and_the_next_page_takes_the_slot(self):
+        no_rulings.start(self)
         with tempfile.TemporaryDirectory() as d:
             res, _, _ = quiet(fp.queue, fp.Inputs(ROOT, DB), "2026-12-02", 2, 2, Path(d))
             pages = [s["page"] for s in res["slots"]]
@@ -135,6 +159,17 @@ class Queue(unittest.TestCase):
             self.assertNotIn("dir", skip[0])            # held pages are not built
             self.assertFalse(any(Path(d).glob(f"*/{fp.Inputs(ROOT, DB).vf(QUOTED)}")))
 
+    def test_the_standing_ruling_slates_the_page_and_rebuild_reports_no_hold(self):
+        with tempfile.TemporaryDirectory() as d:
+            posts = Path(d) / "posts"
+            inp = fp.Inputs(ROOT, DB)
+            res, _, _ = quiet(fp.queue, inp, "2026-12-02", 2, 2, posts)
+            self.assertEqual([s["page"] for s in res["slots"]], [QUOTED, PLAIN])
+            self.assertFalse([s for s in res["skipped"] if s["page"] == QUOTED])
+            res, _, _ = quiet(fp.rebuild_queue, inp, posts)
+            row = [r for r in res["rebuilt"] if r["page"] == QUOTED][0]
+            self.assertIsNone(row["held"])
+
     def test_slated_once_the_author_clears_it(self):
         with tempfile.TemporaryDirectory() as d:
             db = export_with(Path(d), {f"quoted-{QUOTED}": "post"})
@@ -143,6 +178,7 @@ class Queue(unittest.TestCase):
             self.assertFalse([s for s in res["skipped"] if s["page"] == QUOTED])
 
     def test_rebuild_queue_reports_the_hold(self):
+        no_rulings.start(self)
         with tempfile.TemporaryDirectory() as d:
             posts = Path(d) / "posts"
             inp = fp.Inputs(ROOT, DB)
@@ -170,6 +206,7 @@ class Batch(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_write_leaves_a_held_page_out(self):
+        no_rulings.start(self)
         for db in (None, DB):
             out = Path(self.tmp.name) / f"held-{db is None}"
             res = fb.write(ROOT, self.posts, out, db=db)
@@ -178,6 +215,7 @@ class Batch(unittest.TestCase):
             self.assertEqual(res["problems"] if db is not None else fb.check(out, db=DB), [])
 
     def test_write_takes_a_cleared_page_and_check_reads_the_decision(self):
+        no_rulings.start(self)
         out = Path(self.tmp.name) / "cleared-batch"
         res = fb.write(ROOT, self.posts, out, db=self.cleared)
         doc = json.loads((out / "manifest.json").read_text())
@@ -194,16 +232,29 @@ class Batch(unittest.TestCase):
         code, so, _ = quiet(fb.main, ["check", str(out), "--db", str(self.cleared)])
         self.assertEqual((code, so.strip()), (0, "OK"))
 
+    def test_the_standing_ruling_takes_the_page_without_an_export(self):
+        for db in (None, DB):
+            out = Path(self.tmp.name) / f"ruled-{db is None}"
+            res = fb.write(ROOT, self.posts, out, db=db)
+            doc = json.loads((out / "manifest.json").read_text())
+            self.assertEqual([p["page"] for p in doc["posts"]], [QUOTED, PLAIN])
+            if db is not None:
+                self.assertEqual(res["problems"], [])
+            self.assertEqual(fb.check(out, db=db), [])
+
     def test_no_copied_words_in_a_problem(self):
+        no_rulings.start(self)
         out = Path(self.tmp.name) / "words-batch"
         fb.write(ROOT, self.posts, out, db=self.cleared)
         text = "\n".join(fb.check(out, db=None))
+        self.assertIn("copied passage, held", text)        # there is a problem to inspect
         for words in copied_words(fp.Inputs(ROOT, None), QUOTED):
             self.assertNotIn(words, text)
 
 
 class Cli(unittest.TestCase):
     def test_quoted_lists_and_decides_nothing(self):
+        no_rulings.start(self)
         before = (ROOT / "release" / "facsimile" / "posted.json").read_bytes()
         with tempfile.TemporaryDirectory() as d:
             db = export_with(Path(d), {f"quoted-{QUOTED}": "post"})
@@ -224,6 +275,7 @@ class Cli(unittest.TestCase):
         self.assertEqual((ROOT / "release" / "facsimile" / "posted.json").read_bytes(), before)
 
     def test_page_builds_a_held_page_with_a_note(self):
+        no_rulings.start(self)
         with tempfile.TemporaryDirectory() as d:
             code, _, err = quiet(fp.main, ["page", QUOTED, "--date", "2026-12-02", "--db", str(DB),
                                            "--out", str(Path(d) / "pkg")])
@@ -231,8 +283,25 @@ class Cli(unittest.TestCase):
             self.assertIn("note: copied passage, held until the author clears it", err)
 
 
+    def test_quoted_lists_every_page_cleared_under_the_standing_ruling(self):
+        code, so, _ = quiet(fp.main, ["quoted"])
+        self.assertEqual(code, 0)
+        rows = fp.quoted_pages(fp.Inputs(ROOT, None))
+        self.assertIn(f"{len(rows)} page(s) hold a copied passage; 0 held", so)
+        self.assertEqual(so.count("cleared (standing ruling)"), len(rows))
+
+    def test_page_builds_a_ruled_page_without_a_hold_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, _, err = quiet(fp.main, ["page", QUOTED, "--date", "2026-12-02", "--db", str(DB),
+                                           "--out", str(Path(d) / "pkg")])
+            self.assertIn(code, (0, 2))
+            self.assertTrue((Path(d) / "pkg" / "gate.txt").is_file())
+            self.assertNotIn("copied passage, held", err)
+
+
 class Map(unittest.TestCase):
     def test_copied_column(self):
+        no_rulings.start(self)
         rec = notebook_map.Records(ROOT)
         rows = {r["page"]: r for r in notebook_map.notebook_rows(rec)}
         self.assertEqual(rows[QUOTED]["copied"], "held")
@@ -240,6 +309,17 @@ class Map(unittest.TestCase):
         inp = fp.Inputs(ROOT, None)
         self.assertEqual({p for p, r in rows.items() if r["copied"]}, {r["page"] for r in fp.quoted_pages(inp)})
         self.assertEqual(notebook_map.summary(list(rows.values()))["copied"], len(fp.quoted_pages(inp)))
+
+    def test_copied_column_under_the_standing_ruling(self):
+        rec = notebook_map.Records(ROOT)
+        rows = {r["page"]: r for r in notebook_map.notebook_rows(rec)}
+        self.assertEqual(rows[QUOTED]["copied"], "cleared")
+        self.assertEqual(rows[PLAIN]["copied"], "")
+        inp = fp.Inputs(ROOT, None)
+        quoted = {r["page"] for r in fp.quoted_pages(inp)}
+        self.assertEqual({p for p, r in rows.items() if r["copied"]}, quoted)
+        self.assertEqual({r["copied"] for p, r in rows.items() if p in quoted}, {"cleared"})
+        self.assertEqual(notebook_map.summary(list(rows.values()))["copied"], len(quoted))
 
 
 if __name__ == "__main__":

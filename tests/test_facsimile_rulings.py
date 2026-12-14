@@ -58,6 +58,23 @@ class Merge(unittest.TestCase):
         saved = {"vis-diary4a": {"choice": "private"}, "quoted-diary2": {"choice": "hold"}}
         self.assertEqual(gate.with_rulings(saved, BOTH, PAGES), saved)
 
+    def test_a_spread_cards_choice_is_not_overridden(self):
+        flags = [{"page": "diary4a", "key": "vis-diary4a-spread"}]
+        for choice in ("private", "later"):
+            with self.subTest(choice=choice):
+                saved = {"vis-diary4a-spread": {"choice": choice}}
+                got = gate.with_rulings(saved, BOTH, PAGES, flags)
+                self.assertNotIn("vis-diary4a", got)
+                self.assertFalse(gate.check_people("diary4a", {"diary4a"}, got)[0])
+        cleared = gate.with_rulings({"vis-diary4a-spread": {"choice": "public"}}, BOTH, PAGES, flags)
+        self.assertEqual(cleared["vis-diary4a"]["choice"], "public")
+
+    def test_a_malformed_record_keeps_the_hold(self):
+        for doc in ("private", ["private"], {"choice": ["private"]}):
+            with self.subTest(doc=doc):
+                got = gate.with_rulings({"vis-diary4a": doc}, BOTH, PAGES)
+                self.assertEqual(got["vis-diary4a"], doc)
+
     def test_a_note_alone_is_not_a_choice(self):
         saved = {"vis-diary4a": {"note": "n"}, "quoted-diary2": {"choice": ""}}
         got = gate.with_rulings(saved, BOTH, PAGES)
