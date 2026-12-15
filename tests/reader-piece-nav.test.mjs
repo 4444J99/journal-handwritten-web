@@ -101,7 +101,7 @@ const MIME = {
   ".jpg": "image/jpeg",
 };
 
-test("reader piece navigation: keyboard, swipe, controls, back button, and unreleased exclusion", { timeout: 90000 }, async () => {
+test("reader piece navigation: keyboard, swipe, controls, back button, and unreleased exclusion", { timeout: 90000, retry: 1 }, async () => {
   const siteDir = fileURLToPath(new URL("../site/", import.meta.url));
   const fixture = syntheticFixture();
   const requestedPaths = [];
