@@ -19,13 +19,17 @@ address the site has given out keeps working. Tooling: `tools/permanent_ids.py`.
   (`Inputs.vf`). The page numbers are the ones the cards already used (`diary1` = `vf-0001`,
   `diary62a` = `vf-0121`); from now on a new page takes the next free number instead of its
   position, so inserting a page never renumbers another.
-- A scan is one photograph of the open notebook, usually two pages; a page is one side of it. They are
+- A scan is one photograph of the open notebook, usually two pages, one on each side. They are
   different objects with different labels: scan `vf-s21` holds pages `vf-0040` (left) and `vf-0041`
   (right). A page keeps its one label however it is cropped. The registry's `pages` field lists the
   pages on each scan; the reader has no address for a whole scan, so a scan opens at its first page.
 - A scan's number is not the number in its file name. `vf-s21` is `diary22.jpg`, because `diary6.jpg`
-  (a second photograph of `diary8.jpg`) is not in the reader and so has no label.
+  (a duplicate of the `diary8.jpg` spread) is not in the reader and so has no label.
   `native` holds the file name.
+- `vf-s24` (`diary25.jpg`) is the exception to left and right: its two pages, `vf-0046` and `vf-0047`,
+  are both recorded as the whole spread.
+- What a scan label names (`native`) never changes. Its `pages` list is derived from the reader data on
+  every build, so correcting which scan a page was cut from updates it.
 - The letter `s` is reserved for scans, so `vf-s100` can never be a piece.
 - Identifiers are lowercase ASCII and contain no host or path. Readers may type them in any case.
 - An identifier is never reused, renumbered or removed. A version's number never changes when
@@ -82,7 +86,7 @@ release acceptance). An address keeps the identifier it was first given.
 - every address in the map leads where its identifier lives, and opens;
 - against **every earlier committed version** of both files (from git history): no address
   removed, no address given a different owner, no identifier removed, and no identifier's
-  `kind`, `native` or `piece` changed (only `href` and an explicit `forward` may change);
+  `kind`, `native` or `piece` changed (only `href`, a scan's derived `pages` and an explicit `forward` may change);
 - the assignment, forwarding and refusal rules on small synthetic data;
 - the card prints the registry identifier for every page.
 

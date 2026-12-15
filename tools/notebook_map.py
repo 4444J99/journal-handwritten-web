@@ -283,7 +283,7 @@ def summary(rows: list[dict]) -> dict:
 LEGEND_RECORD = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
 identifier (`site/data/ids.json`); `scan` the full scan the page was cut from, by its own permanent
-identifier, and the page's side of it; `pieces` the pieces with a version on the page; `flagged` `page` when
+identifier, with `left`, `right` or `whole spread`; `pieces` the pieces with a version on the page; `flagged` `page` when
 `studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
 the page's transcription holds a copied passage that the facsimile queue still holds (#409), `cleared` when
 the author's standing ruling (`release/facsimile/rulings.json`) releases it; `gate` the lighter
@@ -297,7 +297,7 @@ for a released page, linking the reader's own small scan."""
 LEGEND_POSTS = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
 identifier (`site/data/ids.json`); `scan` the full scan the page was cut from, by its own permanent
-identifier, and the page's side of it; `pieces` the pieces with a version on the page; `flagged` `page` when
+identifier, with `left`, `right` or `whole spread`; `pieces` the pieces with a version on the page; `flagged` `page` when
 `studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
 the page's transcription holds a copied passage that the facsimile queue still holds (#409), `cleared` when
 the author's standing ruling (`release/facsimile/rulings.json`) releases it; `gate` the four-line

@@ -227,6 +227,13 @@ class Rules(unittest.TestCase):
         later = pid.build_registry(data, reg)
         self.assertEqual([later["ids"][f"vf-s0{n}"]["native"] for n in (1, 2, 3)], ["f1.jpg", "f2.jpg", "f0.jpg"])
         self.assertEqual(pid.verify(data, later, pid.build_redirects(data, later, red), [red, reg]), [])
+        # Correcting which scan a page was cut from updates the derived list and nothing else.
+        moved = self.scanned({"f1.jpg": ["a1", "a2"], "f2.jpg": ["a3"]})
+        fixed = pid.build_registry(moved, reg)
+        self.assertEqual(fixed["ids"]["vf-s01"]["pages"], ["vf-0001", "vf-0002"])
+        self.assertEqual(fixed["ids"]["vf-s02"], {"kind": "scan", "native": "f2.jpg", "pages": ["vf-0003"],
+                                                  "href": "/#read-a3"})
+        self.assertEqual(pid.verify(moved, fixed, pid.build_redirects(moved, fixed, red), [red, reg]), [])
         # A scan that vanishes is refused until forwarded.
         with self.assertRaises(pid.Refused):
             pid.build_registry(self.scanned({"f1.jpg": ["a1"], "g2.jpg": ["a2", "a3"]}), reg)
