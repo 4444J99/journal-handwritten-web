@@ -56,6 +56,19 @@ class RecropLineGeometry(unittest.TestCase):
                 self.assertEqual(geo[lid]["studioBox"], boxes[lid], lid)
                 self.assertTrue(0 <= row[3] < row[5] <= 1 and 0 <= row[2] < row[4] <= 1.001, lid)
 
+    def test_atlas_sprites_show_the_whole_page(self):
+        j = json.loads((ROOT / "site/data/j.json").read_text(encoding="utf-8"))
+        from PIL import Image
+        for pid in ("diary37", "diary37a", "diary43", "diary48", "diary53a", "diary59", "diary59a", "diary60a"):
+            p = page(pid)
+            n, x, y, w, h = p["a"]
+            self.assertLessEqual(x + w, j["atlas"][n][0], pid)
+            self.assertLessEqual(y + h, j["atlas"][n][1], pid)
+            self.assertAlmostEqual(w / h, p["iw"] / p["ih"], delta=0.01, msg=pid)
+        for kind in ("t", "k"):
+            with Image.open(ROOT / f"site/img/a/{kind}1.jpg") as im:
+                self.assertEqual(list(im.size), j["atlas"][1])
+
 
 if __name__ == "__main__":
     unittest.main()

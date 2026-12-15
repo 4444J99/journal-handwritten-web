@@ -6,7 +6,7 @@
   "originals": 129,
   "original_bytes": 25228026,
   "derived": 748,
-  "derived_bytes": 59732742
+  "derived_bytes": 59916924
  },
  "originals": [
   {
@@ -1104,8 +1104,8 @@
    "tier": "line-atlas",
    "asset": "asset:site/img/a/k1.jpg",
    "from": null,
-   "bytes": 764159,
-   "sha256": "bae2e34b30a549132b4e06eccef8778592c6fd2dada9d9ac202023daa00ece04"
+   "bytes": 860263,
+   "sha256": "065d24769db516a43acf245226445cfa96a9b71378a76efe53cab351edce2b5d"
   },
   {
    "path": "site/img/a/t0.jpg",
@@ -1120,8 +1120,8 @@
    "tier": "line-atlas",
    "asset": "asset:site/img/a/t1.jpg",
    "from": null,
-   "bytes": 966674,
-   "sha256": "1df4a7ac2cffab2974d15c8b959ada2d6ec46559fa6bb38801c0b1fe5b88c20a"
+   "bytes": 1011265,
+   "sha256": "688b7a187b36845bcddf03fcc3d843742979f17579f8c98281e508f1a6e52641"
   },
   {
    "path": "site/img/crop/diary1.jpg",
@@ -1784,8 +1784,8 @@
    "tier": "cover-crop",
    "asset": null,
    "from": "site/img/p/diary48.jpg",
-   "bytes": 31334,
-   "sha256": "f8b62c739ae98fc2b910b763e1642f3c804f114d1bea82e9f36c2864f8365216"
+   "bytes": 55087,
+   "sha256": "1e37f16fa075ae0eef5d6fefec0ccfc3ee3ebff0e5f696d09047fc714bc54f00"
   },
   {
    "path": "site/img/crop/diary48a.jpg",
@@ -1888,8 +1888,8 @@
    "tier": "cover-crop",
    "asset": null,
    "from": "site/img/p/diary53a.jpg",
-   "bytes": 40024,
-   "sha256": "33464154af5fddc983655d26d0a96eefe8ed667e279a0a0a781ad4a3b16a842f"
+   "bytes": 59758,
+   "sha256": "be86f9e5905e798f0cbf0a840a9b68a853e52ea1b1e800334ea3ba22bcb75f58"
   },
   {
    "path": "site/img/crop/diary54.jpg",
