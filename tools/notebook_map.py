@@ -132,6 +132,8 @@ class Records:
         ids = _json(self.root / "site" / "data" / "ids.json")
         self.vf = {e["native"]: i for i, e in (ids.get("ids") or {}).items()
                    if e.get("kind") == "page" and not e.get("forward")}
+        self.scan_ids = {e["native"]: i for i, e in (ids.get("ids") or {}).items()
+                         if e.get("kind") == "scan" and not e.get("forward")}
         pools = _json(self.root / "site" / "data" / "pools.json", {}).get("pools") or {}
         self.pools = {pid: (e.get("pool") if isinstance(e, dict) and isinstance(e.get("pool"), str) else "unknown")
                       for pid, e in pools.items()}
@@ -224,6 +226,10 @@ def page_row(rec: Records, n: int, page_id: str, posts: Path | None) -> dict:
     vf = rec.vf.get(page_id)
     if vf is None:
         raise MapError(f"page {page_id} has no permanent identifier in site/data/ids.json")
+    sp = ((rec.canon_pages.get(page_id) or {}).get("reader") or {}).get("sp") or {}
+    if sp.get("k") and sp["k"] not in rec.scan_ids:
+        raise MapError(f"scan {sp['k']} has no permanent identifier in site/data/ids.json")
+    scan = " · ".join(x for x in (rec.scan_ids.get(sp.get("k")), sp.get("s")) if x) if sp.get("k") else ""
     pieces = rec.pieces_on.get(page_id, [])
     released = []
     if page_id in rec.posted:
@@ -242,7 +248,7 @@ def page_row(rec: Records, n: int, page_id: str, posts: Path | None) -> dict:
         gate_s, package = package_gate(folder), folder.parent.name
         if (folder / "POSTED").exists() and page_id not in rec.posted and page_id not in rec.withdrawn:
             released.append("marked posted")
-    return {"n": n, "page": page_id, "id": vf, "pieces": pieces, "flagged": rec.flags.get(page_id, []),
+    return {"n": n, "page": page_id, "id": vf, "scan": scan, "pieces": pieces, "flagged": rec.flags.get(page_id, []),
             "copied": "held" if page_id in rec.copied else "cleared" if page_id in rec.cleared else "", "gate": gate_s, "package": package, "released": released,
             "withdrawn": rec.withdrawn.get(page_id),
             "thumb": bool(released) and rec.thumb(page_id).is_file()}
@@ -276,7 +282,8 @@ def summary(rows: list[dict]) -> dict:
 
 LEGEND_RECORD = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
-identifier (`site/data/ids.json`); `pieces` the pieces with a version on the page; `flagged` `page` when
+identifier (`site/data/ids.json`); `scan` the full scan the page was cut from, by its own permanent
+identifier, with `left`, `right` or `whole spread`; `pieces` the pieces with a version on the page; `flagged` `page` when
 `studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
 the page's transcription holds a copied passage that the facsimile queue still holds (#409), `cleared` when
 the author's standing ruling (`release/facsimile/rulings.json`) releases it; `gate` the lighter
@@ -289,7 +296,8 @@ for a released page, linking the reader's own small scan."""
 
 LEGEND_POSTS = """\
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
-identifier (`site/data/ids.json`); `pieces` the pieces with a version on the page; `flagged` `page` when
+identifier (`site/data/ids.json`); `scan` the full scan the page was cut from, by its own permanent
+identifier, with `left`, `right` or `whole spread`; `pieces` the pieces with a version on the page; `flagged` `page` when
 `studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
 the page's transcription holds a copied passage that the facsimile queue still holds (#409), `cleared` when
 the author's standing ruling (`release/facsimile/rulings.json`) releases it; `gate` the four-line
@@ -306,14 +314,14 @@ def render_notebook(rec: Records, name: str, rows: list[dict], out: Path, posts:
              f"Set record: `release/facsimile/{src['file']}`" + (f" (`{src['source']}`)" if src["source"] else "") + ".",
              "", " · ".join(f"{k}: {v}" for k, v in s.items()), "",
              LEGEND_POSTS if posts is not None else LEGEND_RECORD, "",
-             "| # | page | id | pieces | flagged | copied | gate | package | released | thumbnail |",
-             "|---:|---|---|---|---|---|---|---|---|---|"]
+             "| # | page | id | scan | pieces | flagged | copied | gate | package | released | thumbnail |",
+             "|---:|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         thumb = ""
         if r["thumb"]:
             thumb = f'<img src="{_rel(rec.thumb(r["page"]), out)}" width="60" alt="{r["id"]}">'
         lines.append("| " + " | ".join([
-            str(r["n"]), f"`{r['page']}`", r["id"], _cell(", ".join(r["pieces"])), ", ".join(r["flagged"]),
+            str(r["n"]), f"`{r['page']}`", r["id"], _cell(r["scan"]), _cell(", ".join(r["pieces"])), ", ".join(r["flagged"]),
             r["copied"], _cell(r["gate"]), r["package"], _cell("; ".join(r["released"] + ([f"withdrawn {r['withdrawn']}"] if r.get("withdrawn") else []))), thumb]) + " |")
     return "\n".join(lines) + "\n"
 

@@ -62,6 +62,7 @@ class Committed(unittest.TestCase):
         kinds = {k: sorted(e["native"] for e in ids.values() if e["kind"] == k and not e.get("forward"))
                  for k in pid.KINDS}
         self.assertEqual(kinds["page"], sorted(self.data.pages))
+        self.assertEqual(kinds["scan"], sorted(self.data.scans))
         self.assertEqual(kinds["piece"], sorted(self.data.pieces))
         self.assertEqual(kinds["version"], sorted(self.data.versions))
         for ident in ids:
@@ -78,6 +79,22 @@ class Committed(unittest.TestCase):
         ids = self.registry["ids"]
         for n, page in enumerate(baseline, 1):
             self.assertEqual(ids["vf-%04d" % n]["native"], page)
+
+    def test_scan_numbers_are_the_ones_given_out(self):
+        # Fixed baseline of 2026-12-15: diary1 ... diary63 without 6, so the label and the file number
+        # differ by one from vf-s06 on. A scan added later takes a new number without failing here.
+        ids = self.registry["ids"]
+        for n, d in enumerate((d for d in range(1, 64) if d != 6), 1):
+            self.assertEqual(ids["vf-s%02d" % n]["native"], f"diary{d}.jpg")
+        self.assertEqual(ids["vf-s21"]["pages"], ["vf-0040", "vf-0041"])
+        self.assertEqual(ids["vf-s22"]["pages"], ["vf-0042", "vf-0043"])
+
+    def test_every_scanned_page_is_on_exactly_one_scan(self):
+        # A page added from a photo has no scan (source_foundation.py ingest-photo: sp is None).
+        ids = self.registry["ids"]
+        on = [p for e in ids.values() if e["kind"] == "scan" and not e.get("forward") for p in e["pages"]]
+        self.assertEqual(sorted(on), sorted(i for i, e in ids.items() if e["kind"] == "page" and not e.get("forward")
+                                            and (self.data.pages[e["native"]].get("sp") or {}).get("k")))
 
     def test_versions_belong_to_their_piece(self):
         ids = self.registry["ids"]
@@ -190,6 +207,54 @@ class Rules(unittest.TestCase):
         self.assertEqual(reg["ids"]["vf-p001.2"]["href"], "/#piece/p001/p001-scan")
         self.assertEqual(reg["ids"]["vf-p001.3"]["href"], "/#piece/p001/p001-type")
         self.assertEqual(pid.verify(data, reg, red), [])
+
+    def scanned(self, sheets):
+        data = fake_data({p: 1 for ps in sheets.values() for p in ps}, {"p001": [("p001-a1-0", "a1")]})
+        for key, ps in sheets.items():
+            for p in ps:
+                data.pages[p]["sp"] = {"k": key}
+        return data
+
+    def test_scans_have_their_own_labels_and_keep_them(self):
+        data = self.scanned({"f1.jpg": ["a1"], "f2.jpg": ["a2", "a3"]})
+        reg = pid.build_registry(data, None)
+        red = pid.build_redirects(data, reg, None)
+        self.assertEqual(reg["ids"]["vf-s02"], {"kind": "scan", "native": "f2.jpg", "pages": ["vf-0002", "vf-0003"],
+                                                "href": "/#read-a2"})
+        self.assertEqual(red["addresses"]["/id/vf-s02"], {"id": "vf-s02", "to": "/#read-a2"})
+        self.assertEqual(red["addresses"]["/#read-a2"]["id"], "vf-0002")  # the page still owns its address
+        self.assertEqual(pid.verify(data, reg, red), [])
+        # A scan inserted before the others takes the next number; nothing is renumbered.
+        data = self.scanned({"f0.jpg": ["a0"], "f1.jpg": ["a1"], "f2.jpg": ["a2", "a3"]})
+        later = pid.build_registry(data, reg)
+        self.assertEqual([later["ids"][f"vf-s0{n}"]["native"] for n in (1, 2, 3)], ["f1.jpg", "f2.jpg", "f0.jpg"])
+        self.assertEqual(pid.verify(data, later, pid.build_redirects(data, later, red), [red, reg]), [])
+        # Correcting which scan a page was cut from updates the derived list and nothing else.
+        moved = self.scanned({"f1.jpg": ["a1", "a2"], "f2.jpg": ["a3"]})
+        fixed = pid.build_registry(moved, reg)
+        self.assertEqual(fixed["ids"]["vf-s01"]["pages"], ["vf-0001", "vf-0002"])
+        self.assertEqual(fixed["ids"]["vf-s02"], {"kind": "scan", "native": "f2.jpg", "pages": ["vf-0003"],
+                                                  "href": "/#read-a3"})
+        self.assertEqual(pid.verify(moved, fixed, pid.build_redirects(moved, fixed, red), [red, reg]), [])
+        # A scan that vanishes is refused until forwarded.
+        with self.assertRaises(pid.Refused):
+            pid.build_registry(self.scanned({"f1.jpg": ["a1"], "g2.jpg": ["a2", "a3"]}), reg)
+
+    def test_a_page_without_a_scan_gets_a_page_label_only(self):
+        data = self.scanned({"f1.jpg": ["a1", "a2"]})
+        data.pages["a2"]["sp"] = None
+        reg = pid.build_registry(data, None)
+        self.assertEqual(reg["ids"]["vf-s01"]["pages"], ["vf-0001"])
+        self.assertEqual(reg["ids"]["vf-0002"]["native"], "a2")
+        self.assertEqual(pid.verify(data, reg, pid.build_redirects(data, reg, None)), [])
+
+    def test_a_scan_label_is_never_a_piece_label(self):
+        for ident in ("vf-s01", "vf-s21", "vf-s100"):
+            self.assertEqual(pid.kind_of(ident), "scan")
+        for ident in ("vf-s1", "vf-s00", "vf-s021", "vf-s100.1"):
+            self.assertIsNone(pid.kind_of(ident), ident)
+        with self.assertRaises(pid.Refused):
+            pid.build_registry(fake_data({"a1": 1}, {"s100": [("s100-a1-0", "a1")]}), None)
 
     def test_a_page_outside_notebook_order_still_gets_an_identifier(self):
         data = fake_data({"a1": 2, "a2": 1, "technicalscan": 1},

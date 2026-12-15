@@ -2,7 +2,7 @@
 // object lives now. Pure functions; site/id/index.html wires them to the page, and
 // tests/permanent-ids.test.mjs checks them against the committed registry.
 
-const FORM = /^vf-(?:\d{4,}|[a-z]\d{3,}(?:\.[1-9]\d*)?)$/;
+const FORM = /^vf-(?:\d{4,}|s(?:0[1-9]|[1-9]\d+)|[a-rt-z]\d{3,}(?:\.[1-9]\d*)?)$/;
 
 // The identifier asked for, from /id/<ID>, /id/?<ID> or /id/#<ID>. Case and slashes are ignored.
 export function requestedId(pathname, search, hash) {
