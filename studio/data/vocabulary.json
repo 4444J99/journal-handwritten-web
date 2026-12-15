@@ -1,5 +1,5 @@
 {
-  "generated_from": "bc430d98f75d060383db9b2eb5f93aee2da7a22109ac9917ed55d67787941ea6",
+  "generated_from": "1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
   "generated_at": "2026-11-27T13:27:56Z",
   "generated_by": "tools/vocabulary.py (journal-handwritten-web #56)",
   "counting_rules": "lowercase fold; split on whitespace (em/en-dash split too); strip surrounding punctuation; apostrophes kept mid-word; hyphenated words are single forms; a form counts only if it contains a letter; uncertain words are the single-quoted candidate readings in the per-page u notes",
