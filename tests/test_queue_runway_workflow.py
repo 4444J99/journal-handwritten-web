@@ -88,7 +88,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(self.doc["concurrency"], {"group": "queue-runway-issue", "cancel-in-progress": "false"})
         self.assertIn("actions/checkout@v7", self.text)
         self.assertIn("actions/setup-python@v7", self.text)
-        self.assertLess(self.text.index('pip install "Pillow>=11"'),
+        self.assertLess(self.text.index('pip install "Pillow>=13.0.0"'),
                         self.text.index("Assess the committed queue state"))
         self.assertIn("--json", self.text)
         self.assertIn('title="Posting runway low"', self.text)
