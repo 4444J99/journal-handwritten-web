@@ -4,8 +4,8 @@
  "page": "diary62a",
  "vf": "vf-0121",
  "inputs": {
-  "source/canonical.json": "f2d964b8d8bf2b518945e9821452e5383130ae941ba683f3c63982218dfd413f",
-  "studio/data/review.json": "2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23",
+  "source/canonical.json": "68a25eb81ea2e11ad72202636711515d75837f3215be5b117164804093c8a569",
+  "studio/data/review.json": "0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8",
   "site/img/p/diary62a.jpg": "082bcffa12b4be68510d055b6e0a2e9ffaba87983578aadfe1a1ff0a7dfb5dff",
   "source/prosody/diary62a.json": "a700667e5f8ecd437610407f48f3fbfb0296b7af3c4c983b7f730c139c09261e"
  },

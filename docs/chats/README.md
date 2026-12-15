@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-15 | [Chat record: recrop-eight-pages-826](2026-12-15-recrop-eight-pages-826.md) | Work in progress. |
 | 2026-12-15 | [Daily facsimile run](2026-12-15-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0002`, `vf-0003`; 14 slated after today; held 2; failing 18. |
 | 2026-12-14 | [Chat record: queue-secret-scan-fix](2026-12-14-queue-secret-scan-fix.md) | Work in progress. |
 | 2026-12-14 | [Chat record: release-day-run](2026-12-14-release-day-run.md) | Today's packages built; 16 ahead through 2026-12-22; Edition dry-run refreshed. |

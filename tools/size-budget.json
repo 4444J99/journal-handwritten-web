@@ -2,10 +2,10 @@
   "cap_bytes": 1048576,
   "headroom_pct": 5,
   "totals": {
-    "site": 78389838,
-    "studio": 3456459,
-    "site/img": 76859324,
-    "tracked": 189597948
+    "site": 81991369,
+    "studio": 3511062,
+    "site/img": 80239487,
+    "tracked": 194444349
   },
   "large": {
     "audio_build/options/diary1/option-1/vf-0001_option-1_030bpm.wav": {
@@ -41,7 +41,7 @@
       "reason": "A design mockup page kept as a production reference; not served by the site."
     },
     "source/canonical.json": {
-      "bytes": 2415887,
+      "bytes": 2420517,
       "reason": "The canonical corpus record, one JSON document; the source of record for the site build."
     }
   },
@@ -76,7 +76,7 @@
     },
     {
       "path": "source/canonical.json",
-      "bytes": 2415887
+      "bytes": 2420517
     },
     {
       "path": "production/reference/mockups/d28bc96d.html",

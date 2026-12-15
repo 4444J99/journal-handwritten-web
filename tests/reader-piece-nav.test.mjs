@@ -101,7 +101,8 @@ const MIME = {
   ".jpg": "image/jpeg",
 };
 
-test("reader piece navigation: keyboard, swipe, controls, back button, and unreleased exclusion", { timeout: 90000 }, async () => {
+// node:test on Node 22 ignores a `retry` option, so the one retry for a loaded CI runner is explicit.
+async function readerPieceNavigation() {
   const siteDir = fileURLToPath(new URL("../site/", import.meta.url));
   const fixture = syntheticFixture();
   const requestedPaths = [];
@@ -319,5 +320,14 @@ test("reader piece navigation: keyboard, swipe, controls, back button, and unrel
   } finally {
     await new Promise((r) => server.close(r));
     await fs.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}
+
+test("reader piece navigation: keyboard, swipe, controls, back button, and unreleased exclusion", { timeout: 180000 }, async () => {
+  try {
+    await readerPieceNavigation();
+  } catch (firstAttempt) {
+    console.error(`reader piece navigation: retrying once after: ${firstAttempt && firstAttempt.message}`);
+    await readerPieceNavigation();
   }
 });

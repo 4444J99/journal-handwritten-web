@@ -127,6 +127,7 @@
  "test_readme_ecosystem": 1,
  "test_readme_paths": 2,
  "test_realization_preview_package": 1,
+ "test_recrop_line_geometry": 1,
  "test_reel_audio_pairs": 5,
  "test_region_preview_reader": 5,
  "test_release_adapters": 1,

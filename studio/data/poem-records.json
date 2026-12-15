@@ -1,8 +1,8 @@
 {
   "generated_from": {
-    "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-    "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-    "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+    "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+    "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+    "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
   },
   "pieces": [
     {
@@ -311,9 +311,9 @@
       "release_number": 1,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "The walls",
       "transcript_sha": "sha256:6e27edd6bbdab1150092c10894816603655a100a367d083a8c8a1145533f3930",
@@ -434,9 +434,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "She never knew a good thing",
       "transcript_sha": "sha256:2d0447af3ce2f3373b18971f7e699b63d1e9fddf7e4ce32c86c789fa7862fe5b",
@@ -580,9 +580,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "A Flower is a Flower, or",
       "transcript_sha": "sha256:179a461d5346e7d7aa8e8c6945c8d978b5bcb79b79e8bc52ba40c1e70f66ae9d",
@@ -748,9 +748,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Even without the slightest intent, or",
       "transcript_sha": "sha256:2194539bcda4ae3363ee6bc761d51fa1d53e9a314203a4adeac4a799c9cc4224",
@@ -923,9 +923,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "What is a road",
       "transcript_sha": "sha256:22e20918d8b1fcad8593c6270e096579c7c490d98dc108b273790430c0952abf",
@@ -1020,9 +1020,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Time drips",
       "transcript_sha": "sha256:8d1583efbbe6347debc47862a43db753aa95c179d2b4922901eaa69349af3906",
@@ -1186,9 +1186,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "How are you not",
       "transcript_sha": "sha256:a4fc90d8089f51cd5ff4d25ed7c558ebfa323caa900b8f1f4b8854fdd944b97d",
@@ -1401,9 +1401,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "The trouble with",
       "transcript_sha": "sha256:eb37f77eec057e295d7307d4f13b0de51a48161a53bb908e42345320f0464ec8",
@@ -1545,9 +1545,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I walk through these streets",
       "transcript_sha": "sha256:ff2b2248c7807031f445301a1d15579c1452d142eb10c07c6233e5929ca7f715",
@@ -1632,9 +1632,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "It's always been easiest to fall —",
       "transcript_sha": "sha256:a8bde2c867f4af2d9a8beaa256bb3540b117e6ab15b648c9ed03f009606eedcc",
@@ -1788,9 +1788,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "They always ask me:",
       "transcript_sha": "sha256:31e812bc8fa37c7193a14cab277851bb81bb8e3f9dfc99f6b9919d232450215c",
@@ -2072,9 +2072,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "My hands to the stone",
       "transcript_sha": "sha256:c115954a557e6c3185846d11ce1f529131b809cd3bafe5e0716e686f39a6f91d",
@@ -2264,9 +2264,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Your pose is sporadic,",
       "transcript_sha": "sha256:7797f3e9307175eb7e200ca7159d103983513846632deb0ebdae1abc06b1d75e",
@@ -2408,9 +2408,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Quite the imagination,",
       "transcript_sha": "sha256:0a4dd9d90d0ac0deb7dca3ffd9f667e9b751f54c112594a66f01bca4f59ef08c",
@@ -2676,9 +2676,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "There are certain questions",
       "transcript_sha": "sha256:47734a5bca8508aff4bbaf43d1fbda074eebee3211d450861818ce65b075fed7",
@@ -2856,9 +2856,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Some days I can't write",
       "transcript_sha": "sha256:413039e99499196679c221c0da33493b90b11de76113298ddfae2a896c4f46d2",
@@ -3002,9 +3002,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Is it even worth it to try and skip",
       "transcript_sha": "sha256:bebb6e0a63d8549f3f4b01413788abfc2aabe0005a1a46c2acea89f6ff2e22b7",
@@ -3176,9 +3176,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "A few rules on how to disappear.",
       "transcript_sha": "sha256:bb046401c9c823aa4f7916cf6fe53b43e45d771e9c955219784dcf468043bf66",
@@ -3296,9 +3296,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "So we thought it, and so it was.",
       "transcript_sha": "sha256:7b0c78988d4953b848fb481368a1632e0f1ca8e399e2a9dd6772ec276e9315ec",
@@ -3871,9 +3871,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I've spent quite a few seasons in Hell...",
       "transcript_sha": "sha256:8392bdd5d1fe00f7b363ac185972525ab0e3c49b3abf33829872c99952c54417",
@@ -4047,9 +4047,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "The Earth provides",
       "transcript_sha": "sha256:773f9cd8102a5166bebdeda6b274cb3f87902d64856b81f7b9844298916fb6ad",
@@ -4240,9 +4240,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Why on some mornings do I",
       "transcript_sha": "sha256:81c1313cd432fe453e389fdba1dcbf149a58e3e617d634e940c6e3c82868bef3",
@@ -4321,9 +4321,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "If it heals",
       "transcript_sha": "sha256:8c00007f0a4243727097e2807acb325df4bf96cab155ea3ed31e059dee62e263",
@@ -4503,9 +4503,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Those in \"power\" hold",
       "transcript_sha": "sha256:5ba16be703882fcc25ac1d01c147622feaf5185a5c5c4557c17a98c05d5f499e",
@@ -4888,9 +4888,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "The eager on lookers",
       "transcript_sha": "sha256:19192b8e269f9de52f2d1989f3c0b00ab391388504f59b1797bb1a714d9cf64c",
@@ -5000,9 +5000,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Written upon",
       "transcript_sha": "sha256:06930504231957df719fc69a0f0b3938fba405745c71f8750f903380438817dc",
@@ -5159,9 +5159,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I rang you yesterday,",
       "transcript_sha": "sha256:9a72800f2841a19129a95e343c1be5eb7f2f0a060ff9677f2b029b784996895a",
@@ -5460,9 +5460,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "She had a history",
       "transcript_sha": "sha256:04e0cb8ce417060deb706ff6d809a6073cfa24f58db04251cdd63d2cfaff686e",
@@ -5698,9 +5698,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "To Collapse under the weight of your",
       "transcript_sha": "sha256:ad0bc51fdce8111636eef6282cd4f70e99f36310e5eac8b1b35a3e9e7ea370cc",
@@ -5831,9 +5831,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "My mind is working double time",
       "transcript_sha": "sha256:846e8db21c7a65fcb653f0ab05308c12c285029637df394ef458e65306821bc1",
@@ -5881,9 +5881,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "He never cried when it rained,",
       "transcript_sha": "sha256:4dd7b6d4fb23c6214d4c7dfc3e2011c98f1b5489f29af87cbe3be18f9a6f2cb8",
@@ -5968,9 +5968,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "All of the eyes watched",
       "transcript_sha": "sha256:cb260dcc11918ba8fafb60a35d52257142b3b39251bd6601272a1a0fab982576",
@@ -6088,9 +6088,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I must erect a home large enough",
       "transcript_sha": "sha256:b50fb4c69d9685e8b5966d0de50d6a3b28e02f2b265a4f6b7f308c030419d419",
@@ -6308,9 +6308,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "You Never Forget Your First:",
       "transcript_sha": "sha256:5c201a09e5e821a63580d595383aad4715aa114c214b07635a3b4b1a6e1f7905",
@@ -6488,9 +6488,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Whats for dinner?",
       "transcript_sha": "sha256:cb49e27cd033de55bd794b9d098bc042f58774758a52bfa67669cc1e6e731f4a",
@@ -6638,9 +6638,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I broke a case of wine,",
       "transcript_sha": "sha256:ea4b307db2e406f476e4e35321ff5cdd4c3d2f3718cd0f047d38e6b91939391e",
@@ -6777,9 +6777,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "This is the game we play:",
       "transcript_sha": "sha256:4fa9ce32320a84b9f3a0feecb5ee5926ce50b2f33b0dcc835a101b9f9da21e18",
@@ -6922,9 +6922,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I need to be more prolific.",
       "transcript_sha": "sha256:fb1a4928ba038b80f7502aa9f3bb15ec6fec8fdd8fa5a482299fc2e0d048c50e",
@@ -7367,9 +7367,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I don't like it when",
       "transcript_sha": "sha256:2cf92c9372ce64648f58817d78082fdc845b4fff9b41655cb08d1ea855cafba5",
@@ -7455,9 +7455,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Nothing quenches my thirst",
       "transcript_sha": "sha256:144f5c67395d1667a0a0ff71342b3893513ead99680e260715fe77f17633944c",
@@ -7617,9 +7617,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "My heart feels like its breaking —",
       "transcript_sha": "sha256:e15be62d75fbd13f23fac0fbd559b8a19dc332df4b2d772a5c235f840e4f9f71",
@@ -7797,9 +7797,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Is my wound a front door to you?",
       "transcript_sha": "sha256:914e3e91118e2273b77ff88f751b2faee9023636c38da0b3e362977c5585bef7",
@@ -8013,9 +8013,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Does our dust ever",
       "transcript_sha": "sha256:abf3aca5274ab5a46b0f2c43306570421df0eb36a3bd568e8d388e7875b3668f",
@@ -8140,9 +8140,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Just when you thought that She",
       "transcript_sha": "sha256:ab309fc7dde66853e093faac28be71df61e440439c4645b3d84f03dd7e79f0f5",
@@ -8312,9 +8312,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "It still walks and talks,",
       "transcript_sha": "sha256:60fdf2f0d09fcac4a19a07c89b106b7502964c8483b20d36c2b5f30eafc8bbe0",
@@ -8406,9 +8406,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I wish God would send me a Word —",
       "transcript_sha": "sha256:580cf2fe6b86dc9ccecdf91af7f3e1875ad6d6265b98f292f47018a75194a268",
@@ -8615,9 +8615,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "This is the part of the story",
       "transcript_sha": "sha256:3e2f19812fa3b6afab87b66a3f512a33398be2acbb81bf2153cad0e75809155c",
@@ -8922,9 +8922,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Unless Accompanied",
       "transcript_sha": "sha256:46ebbe3f25dec8cea079e42508890fede3693b64a0e3aac87153d834ea0f4003",
@@ -9121,9 +9121,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "There is more than to be believed",
       "transcript_sha": "sha256:b25e044599c4e620d5edb48f2e1466581fd10d6f43b90160fe463a8a313be040",
@@ -9165,9 +9165,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "She barks up a storm",
       "transcript_sha": "sha256:8539f66806c0ef9e74deb000904ae3354a8b6cea087861b3a3d5fee3c48333d5",
@@ -9215,9 +9215,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Life is a constant",
       "transcript_sha": "sha256:74a274e9d46cf6a24fe17193a4f8ade3e211702e730f792a14fe74c6b7b6c52d",
@@ -9454,9 +9454,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "It takes sometime for one's childhood",
       "transcript_sha": "sha256:edfac03fc16823233e43aeea35b2efd8d654189d9468fad71d0c6d5fdc5e1db6",
@@ -9505,9 +9505,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "A writer who can only write",
       "transcript_sha": "sha256:2c37023b7a259d0c3f2bdc7ced844a8bbdbabd812d5365ef00ec7a96c317c7ee",
@@ -9662,9 +9662,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I'm in love with my distractions",
       "transcript_sha": "sha256:3ce982bdbb3aae679a15deffe12922c5c63da4d427b6e36b1358cb8a85308637",
@@ -9876,9 +9876,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "It can all disappear",
       "transcript_sha": "sha256:b0400cc146c73f83d30612943af7a7ca698cdc23ebac9f6be6a54734478a4db3",
@@ -9927,9 +9927,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Keep Wide",
       "transcript_sha": "sha256:282c620b462275bea62f774774f10350f559bf7de36417154a7cc50fad167aef",
@@ -9984,9 +9984,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "A coin endlessly",
       "transcript_sha": "sha256:9aa08edd242d384c5cfc0b7aa7f3c18a72af28d3ee9e2374170d7b4ab174458c",
@@ -10041,9 +10041,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "What were those words you thought of?",
       "transcript_sha": "sha256:a56e8d3aeec17c4066cbcd1bb9a1c20a221c6fd7f65c7b9f3b34ddd576bc0a0f",
@@ -10086,9 +10086,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Through age we change",
       "transcript_sha": "sha256:188285f54692419efbc4f63565c73465254d576e696957ab2c8c54d2c974bd9d",
@@ -10125,9 +10125,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Pixels of a whole",
       "transcript_sha": "sha256:685a2e11858ce9f5ae2977e752d11b52a3d6d82b4cd26c7891c18bf22c7326ae",
@@ -10307,9 +10307,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Cough Cough",
       "transcript_sha": "sha256:19f83ed1416acac03456c836ad7aefc214563692a4f2ee64e2fa12fef4c114d4",
@@ -10374,9 +10374,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Ego",
       "transcript_sha": "sha256:86935add646b953140faeece7f84790b87146a43371a7b7217a0b9f199919b8a",
@@ -10483,9 +10483,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "No one will feel the same weight,",
       "transcript_sha": "sha256:66ef0032a9a46b9e363d0d16ac8a2ff3bf39d8461fc9541ac2c09ca5975e4850",
@@ -10827,9 +10827,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "This maze / it knows",
       "transcript_sha": "sha256:01227c0b24f5f433d989ae883827f855d539fa2a4c8034871b67cf65f0e95ff8",
@@ -10938,9 +10938,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "And I can't be",
       "transcript_sha": "sha256:e8105574cb624d49a45b43398b6b2682b7838478417f6d0747675672afe7b16c",
@@ -11352,9 +11352,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "We've met before, haven't we?",
       "transcript_sha": "sha256:0622f87f02e0e90e52e260c8d1cdaf409ebe2c78c98670397704a80802947494",
@@ -11391,6 +11391,11 @@
             "text": "diary37 struck false start: first struck word heavily scribbled, best guess 'We'"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary37",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary37-2-0",
             "page": "diary37",
@@ -11416,9 +11421,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "She was",
       "transcript_sha": "sha256:259329117e92e26aa73385d1e5b3665da395e9d23678a9484b070d5ce2bead75",
@@ -11454,6 +11459,11 @@
             "kind": "factual-citation",
             "page": "diary37a",
             "text": "Homer attributions for the cursive lines are the transcriber's and were not matched to a particular translation"
+          },
+          {
+            "kind": "factual-citation",
+            "page": "diary37a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
           },
           {
             "kind": "research-dossier",
@@ -11915,9 +11925,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "All day, headlong,",
       "transcript_sha": "sha256:a4d0c4640ca6fd973247bfd92dc8f48a6df985a6262d656b75ae8037973a50b9",
@@ -11955,6 +11965,11 @@
             "text": "Homer attributions for the cursive lines are the transcriber's and were not matched to a particular translation"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary37a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary37a-5-0",
             "page": "diary37a",
@@ -11974,9 +11989,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Maximize pay",
       "transcript_sha": "sha256:eaec583615e3bd68fffe7f574d54445e8dfb38e94ae2852810fc5b4ebfac836d",
@@ -12189,9 +12204,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "From go",
       "transcript_sha": "sha256:9ef4a7006d5e06a99088408deb4aa7c1fd4ef4e6149b56af2241a148a9edb042",
@@ -12238,9 +12253,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "pp. 37 Under the Volcano",
       "transcript_sha": "sha256:6b7c26dc86e965639baf1dce8ed77804c3d34f5ee94b815e0c1bff0c029dca20",
@@ -12376,9 +12391,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "As I sit under the blonde sky —",
       "transcript_sha": "sha256:24190e05edfa822c3cead6d9d958f4bdb13aa85ff941c85523c7e4350b95e2e7",
@@ -12431,9 +12446,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "nothing is really going to change -",
       "transcript_sha": "sha256:4bdf8277f2628a855d944adced7bc0d11234388245336d2d8f6082b938b64bcf",
@@ -12498,9 +12513,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Can you be",
       "transcript_sha": "sha256:35fafe2ad8ffc8e176b5020ce1e82ca5b790e8033254393e708fb38b73db52c4",
@@ -12565,9 +12580,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "One thing",
       "transcript_sha": "sha256:b0b464f1cc3461dfc1ea28ce07c6d846f3f9e8ffc5a945d33af9f500c725525d",
@@ -12668,9 +12683,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Forced Progress",
       "transcript_sha": "sha256:eb5acb878f3a70424830fcdda2f628738e8ae0da67e5ae0a8bed3edd3af974b7",
@@ -12704,6 +12719,11 @@
             "text": "'Origins' - letters crowded, could be 'Orgins'"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary43",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary43-0-0",
             "page": "diary43",
@@ -12717,9 +12737,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "god with a lower-case 'g'",
       "transcript_sha": "sha256:799fb6c6a1bfde26c14edd42e4b680ff9e46f2a4b52c9e2781e7246428c2f068",
@@ -12753,6 +12773,11 @@
             "text": "'Origins' - letters crowded, could be 'Orgins'"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary43",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary43-4-0",
             "page": "diary43",
@@ -12778,9 +12803,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "long speeches Libations",
       "transcript_sha": "sha256:62a408c18c68f045e376db10bacc120d8324ad7386a71a7774fa460ca557c1e6",
@@ -12905,9 +12930,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "inward debate",
       "transcript_sha": "sha256:301d56681324a29d1947d92f0de870e6389a8374566e72e3830ffd9c81c0fedb",
@@ -12998,9 +13023,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Son of Zeus",
       "transcript_sha": "sha256:40339646cc663be529c6d9bd77a3534ea6a66a0b855121e3c382f27089e09d7d",
@@ -13047,9 +13072,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "every day depression in a beautiful dress",
       "transcript_sha": "sha256:a5c0a9e4ad28101e5f341dcffc03f50280be3086676b659b11b9cbb4f4b8ddca",
@@ -13102,9 +13127,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "this is just a signal in my head",
       "transcript_sha": "sha256:7c5c118b4e7eebb689fa8910956aeb2c83c326c88126ea87ea99bdedb3832d46",
@@ -13169,9 +13194,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "The sheets have been wrapped around your",
       "transcript_sha": "sha256:5b7b2810ab994a619e5b52b581cf222b5879521e45b13bb3c4a0176fc0b374a3",
@@ -13230,9 +13255,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "You thought that this would make me human?",
       "transcript_sha": "sha256:e9ed014548b84ccc53c94892ce2b2ab506f8437065e10b7ec56cac0430f4191c",
@@ -13285,9 +13310,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "you don't create",
       "transcript_sha": "sha256:71825d7edb7736c6b09718c787a7f0e0f30f5e2249a953daa1232a1638832483",
@@ -13364,9 +13389,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Entr'acte",
       "transcript_sha": "sha256:4bfbd29b2614b945c0b21e390a27cf5b33ef99dd8fe225b530184f70c2298568",
@@ -13419,9 +13444,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "this moment has never happened before",
       "transcript_sha": "sha256:2f086f9c82cafcaa6d39f6c80f728043713ea6f66ab334f71d903844f908bd44",
@@ -13563,9 +13588,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "A Clockwork Orange",
       "transcript_sha": "sha256:bac6abe28660678f3416d8cb5619109ebac8086c41c19e7b94f295d1cf4cfa6e",
@@ -13597,6 +13622,11 @@
             "kind": "factual-citation",
             "page": "diary48",
             "text": "'Forsake' written roughly; first letters could be 'Foesake'"
+          },
+          {
+            "kind": "factual-citation",
+            "page": "diary48",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
           },
           {
             "kind": "research-dossier",
@@ -13684,9 +13714,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "trochee = / U / U / U",
       "transcript_sha": "sha256:c2fc633cb976b51e93ad32066dcb92c43673c677a6bcd7705df6b624b3058757",
@@ -13757,9 +13787,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Homeric last-first (144)",
       "transcript_sha": "sha256:2570519ba88352a6d830f7400c574b1ef3b47276bb1e24610c488bbbd6457449",
@@ -13860,9 +13890,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "not born for death",
       "transcript_sha": "sha256:8430ff3e02d64c70456b8657dd4fab227f6d0778f027a6c4fde37d25fd6bc5fa",
@@ -13910,9 +13940,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "The smell of flowers forever",
       "transcript_sha": "sha256:0543c012ad5a94bb3ac5b6ff158ac353da731f38b60f7ff9e8f4c21d91ef979a",
@@ -14004,9 +14034,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Odyssey pp. 241, 264, fight scene",
       "transcript_sha": "sha256:1990b90632d3ac4be683a7cb95b0cf0d1e346c1bafc80bc6510933c16dc5bb4a",
@@ -14094,9 +14124,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "choral odes",
       "transcript_sha": "sha256:3568c14628d72036028e10c42c54c59d08ad4f901bfa7f4b6fa5d87e2d4baff6",
@@ -14145,9 +14175,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "youre like a kitten",
       "transcript_sha": "sha256:3b7c4bfe11f0011fa7449aff94e4e63520bf9d4849e0374d3c410bbfdfd9e5a3",
@@ -14367,6 +14397,11 @@
             "kind": "factual-citation",
             "page": "diary53a",
             "text": "'distracted' - written 'distrcted'/'distracted' with crowded letters"
+          },
+          {
+            "kind": "factual-citation",
+            "page": "diary53a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
           },
           {
             "kind": "research-dossier",
@@ -14761,9 +14796,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Nothing shines quite as brightly,",
       "transcript_sha": "sha256:566119262dec8bd8a3cc66f8ddc276b80008e0df5b2a9456f0053eac1952179f",
@@ -14811,6 +14846,11 @@
             "text": "'distracted' - written 'distrcted'/'distracted' with crowded letters"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary53a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary53a-4-0",
             "page": "diary53a",
@@ -14842,9 +14882,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "distracted prophet",
       "transcript_sha": "sha256:3de28e38f96ff238429782d2dfd38ffdc15c532d29532952590bee2505685763",
@@ -14963,9 +15003,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Hello,",
       "transcript_sha": "sha256:8686ab0647e9125825423d2383aea9a4a18a38c8101fed64531f20ebe9d5e789",
@@ -15451,9 +15491,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Dare I say I don't quite believe",
       "transcript_sha": "sha256:201b409f4724603f627cd3c12c64b20c0ae39ae8e2d041881271a92c96ffba7a",
@@ -15524,9 +15564,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I can't tell",
       "transcript_sha": "sha256:61173b31f1af1853a3370b15e18c523e555ed57adbc292c7175ba336e7ec9aa2",
@@ -15663,9 +15703,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I can only stand myself in",
       "transcript_sha": "sha256:368c695194dfe39f8e72bec98d9c12530e51c414405cea1e4f1b8b7154cd31e8",
@@ -15761,9 +15801,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Different day. Different mirror.",
       "transcript_sha": "sha256:7c9f58cf3555422082db0ad082bac399dbcef8882375e75f017649c3dbbafdb2",
@@ -15851,9 +15891,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "700 BC Homer",
       "transcript_sha": "sha256:d1536a239406d6dbcdcd33727208bcd8921dc9b1136a2a6fce58be6d7d1674f1",
@@ -15929,9 +15969,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I bet",
       "transcript_sha": "sha256:9be9861606353440f52bf9ba005bc5b687822e2fa5dd75453518e4bb501a7226",
@@ -16037,9 +16077,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Ride Your",
       "transcript_sha": "sha256:9c2ae0138279ad30d5993e49c5ee6c06281aef7760756b56e964676018273076",
@@ -16097,9 +16137,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Trying to keep my head on",
       "transcript_sha": "sha256:013d7f87a8dc14d64bcd7589ec5783ab68fde9e97f486341304673e8a0074b7e",
@@ -16151,9 +16191,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Bastard in a basket",
       "transcript_sha": "sha256:5022a697ed40fab740f6c23088574282a7da6e5662892106b49bad4dd7384ba2",
@@ -16205,9 +16245,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "You can kill them by smiling",
       "transcript_sha": "sha256:725caedac468025817eb7fd94a3021bf42fde2252b87755e869a5f1ac4eeccaa",
@@ -16388,9 +16428,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Justice requires time travel",
       "transcript_sha": "sha256:f36462f8ad90b70c814be06be43a103d28de3fb3fbe4720ca59f8516367fc2e6",
@@ -16536,9 +16576,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "lovely limbs",
       "transcript_sha": "sha256:c2602a7bdf67c935676b2efc35c5e98c322535321d0ecd9085d6152b1fa681e1",
@@ -16606,9 +16646,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "you miss the moment",
       "transcript_sha": "sha256:c29f25c09eedf3e58304e21e5299df9b71fc1eb221c3f2feabf70f3d8ee704af",
@@ -16670,9 +16710,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Kiss & kill ME SWeetly",
       "transcript_sha": "sha256:f26860f5defc4a138c6a62f6fcb9df70a8ab53f36b250e60b7904e16fcbe7687",
@@ -16706,6 +16746,11 @@
             "text": "'POV of critics' - 'of' written as a dot and 'F'"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary59",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary59-0-0",
             "page": "diary59",
@@ -16725,9 +16770,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Constantly living in dulusion",
       "transcript_sha": "sha256:127fc30937fa27bc7b8712ffb67987a868b25c6e40255cf532f33d96de6f3c4b",
@@ -16761,6 +16806,11 @@
             "text": "'POV of critics' - 'of' written as a dot and 'F'"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary59",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary59-4-0",
             "page": "diary59",
@@ -16786,9 +16836,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I thought she'd look",
       "transcript_sha": "sha256:e9dc44b467933dba81eb56aa768178b2eda69241a68da980fcd556fe789b1776",
@@ -16822,6 +16872,11 @@
             "text": "'POV of critics' - 'of' written as a dot and 'F'"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary59",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary59-5-0",
             "page": "diary59",
@@ -16853,9 +16908,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "• Short story in the form of",
       "transcript_sha": "sha256:e25953109c89319a16bd4427a1989296215255a7d2aadcb32ba414d1533ae487",
@@ -16889,6 +16944,11 @@
             "text": "'Negativity' - cramped at the page edge"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary59a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary59a-0-0",
             "page": "diary59a",
@@ -16908,9 +16968,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "In order to change you must",
       "transcript_sha": "sha256:d8d5849438add2c3f35418dec97a70802f5f5be87d3945d3d4901c89f70a3c57",
@@ -16944,6 +17004,11 @@
             "text": "'Negativity' - cramped at the page edge"
           },
           {
+            "kind": "factual-citation",
+            "page": "diary59a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary59a-1-0",
             "page": "diary59a",
@@ -16957,9 +17022,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "All perspectives are partial",
       "transcript_sha": "sha256:d55933df94650d175abfb49479ff474c8263f084fd330c2dad38dad9bfc0954a",
@@ -16991,6 +17056,11 @@
             "kind": "factual-citation",
             "page": "diary59a",
             "text": "'Negativity' - cramped at the page edge"
+          },
+          {
+            "kind": "factual-citation",
+            "page": "diary59a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
           },
           {
             "kind": "research-dossier",
@@ -17066,9 +17136,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "Learning is behavior change",
       "transcript_sha": "sha256:decfad25ccea62d342a1ec11c21442eb7321de9b2eb5c73e022120c5ba284087",
@@ -17234,9 +17304,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "The token / from your hand",
       "transcript_sha": "sha256:ae64fb88b5d6551f468461ec5728a21b985492485efddd3f1d80ac9cbf81507a",
@@ -17260,6 +17330,11 @@
         "author": [],
         "textual": [
           {
+            "kind": "factual-citation",
+            "page": "diary60a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
+          {
             "kind": "research-dossier",
             "lineId": "diary60a-0-0",
             "page": "diary60a",
@@ -17279,9 +17354,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "I don't want to kiss",
       "transcript_sha": "sha256:740efa43de759bcbea231c72012e757fc2cef8d84d25d3da6780241b2e9ba5b6",
@@ -17304,6 +17379,11 @@
       "notes": {
         "author": [],
         "textual": [
+          {
+            "kind": "factual-citation",
+            "page": "diary60a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
           {
             "kind": "research-dossier",
             "lineId": "diary60a-1-0",
@@ -17330,9 +17410,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "You are",
       "transcript_sha": "sha256:88d13e2fec7d1324f846365e77e53a0639f3c912dce3c59b04e4103e2c8184d3",
@@ -17355,6 +17435,11 @@
       "notes": {
         "author": [],
         "textual": [
+          {
+            "kind": "factual-citation",
+            "page": "diary60a",
+            "text": "page scan recropped to the whole page of the 2015 spread on 2026-12-15 (issue #826); the transcription was taken from the earlier clipped crop and stays open for re-verification"
+          },
           {
             "kind": "research-dossier",
             "lineId": "diary60a-3-0",
@@ -17387,9 +17472,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "are we:",
       "transcript_sha": "sha256:0399a2b4193bc9f9d617ff35898095e840abf80cb7e990d24f3b8cd40455cbf3",
@@ -17595,9 +17680,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "She stepped over bounds,",
       "transcript_sha": "sha256:9daa3fcef63919160e8e56f573585e8f973650bdc9da7f9f015256089269b80e",
@@ -17923,9 +18008,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "why DO",
       "transcript_sha": "sha256:622d661c1cc27aa9f7b497d3a8cc1cba71b866f03761fe2a70f29ba0afd1f84c",
@@ -18104,9 +18189,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "In JUST",
       "transcript_sha": "sha256:6edcdcc54c786deb8bc31b614045afcb8666ef493cbd6dedfb86c8a18b8d8eb8",
@@ -18181,9 +18266,9 @@
       "release_number": null,
       "schema": "versforms.poem-record.v1",
       "sources": {
-        "site/data/j.json": "sha256:52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
-        "studio/data/notes-versions.json": "sha256:f2c8f0939e20bd8bfc84c08914ffaece334c94746e9aa3d02af4ee76e6f74fb5",
-        "studio/data/review.json": "sha256:2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "site/data/j.json": "sha256:1f48069adcb264f101160a90782272df77072312196f2eba746d49b174b5e215",
+        "studio/data/notes-versions.json": "sha256:93894393f30d30804b0a60392cdfcc28dfe910c3d0f58e52e9b2a2c17cc9b478",
+        "studio/data/review.json": "sha256:0d6836841aee8397bb733c61212e9cbbfdf2e57b3716311565d2696e871f03b8"
       },
       "title": "MYTHOLOGIZED FACT",
       "transcript_sha": "sha256:a239e1ca69c1860e63d08e620eb2f0bfe9197a26d0a0245f9f11e0fb446ebc7b",
