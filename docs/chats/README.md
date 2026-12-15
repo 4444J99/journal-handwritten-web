@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-15 | [Chat record: queue-worker-829-node-flake](2026-12-15-queue-worker-829-node-flake.md) | Work in progress. |
 | 2026-12-15 | [Chat record: recrop-eight-pages-826](2026-12-15-recrop-eight-pages-826.md) | Work in progress. |
 | 2026-12-14 | [Chat record: queue-secret-scan-fix](2026-12-14-queue-secret-scan-fix.md) | Work in progress. |
 | 2026-12-14 | [Chat record: release-day-run](2026-12-14-release-day-run.md) | Today's packages built; 16 ahead through 2026-12-22; Edition dry-run refreshed. |
