@@ -54,6 +54,7 @@ How to read it
 - 2026-12-01 · The corpus is not one notebook: photos, iOS notes and other elements belong to it; profile-level text must not describe a single notebook. Profile name, bio and links he writes himself (#253).
 - 2026-12-01 · The visibility-flagged pages and the pages holding copied passages can all go into the posting batch; it applies to every such page (`release/facsimile/rulings.json`; recorded 2026-12-14).
 - 2026-12-14 · "None of the pages should have been held back." The posts go in exact notebook order (lifts, for the facsimile post, the 2026-10-26 review of flagged pages and #409's hold on copied passages).
+- 2026-12-15 · A live post's own date is enough to record it as posted (`release/facsimile/posted.json`; rec:2026-12-15-record-posted-live-833).
 
 ## Card and metadata
 
