@@ -12,6 +12,8 @@ test('the identifier is read from the path, the query or the fragment, case-inse
   assert.equal(requestedId('/id/vf-0001', '', ''), 'vf-0001');
   assert.equal(requestedId('/id/VF-P001.2/', '', ''), 'vf-p001.2');
   assert.equal(requestedId('/id/', '?vf-p001', ''), 'vf-p001');
+  assert.equal(requestedId('/id/VF-S21', '', ''), 'vf-s21');
+  assert.equal(requestedId('/id/vf-s1', '', ''), null);
   assert.equal(requestedId('/id/index.html', '', '#vf-0121'), 'vf-0121');
   assert.equal(requestedId('/sub/dir/id/vf-0002', '', ''), 'vf-0002');
   assert.equal(requestedId('/id/', '', ''), null);

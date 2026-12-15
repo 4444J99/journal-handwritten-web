@@ -7,7 +7,8 @@ Set record: `release/facsimile/set-C.json` (`C · notebook`).
 pages: 123 · pieces: 126 · flagged: 32 · copied: 26 · gate pass: 121 · package: 93 · released: 37
 
 Columns: `#` place in the notebook order (`source/canonical.json` `order.pages`); `id` the page's permanent
-identifier (`site/data/ids.json`); `pieces` the pieces with a version on the page; `flagged` `page` when
+identifier (`site/data/ids.json`); `scan` the full scan the page was cut from, by its own permanent
+identifier, and the page's side of it; `pieces` the pieces with a version on the page; `flagged` `page` when
 `studio/data/review.json` flags `vis-<page>`, `spread` when it flags the page's spread; `copied` `held` when
 the page's transcription holds a copied passage that the facsimile queue still holds (#409), `cleared` when
 the author's standing ruling (`release/facsimile/rulings.json`) releases it; `gate` the lighter
@@ -18,128 +19,128 @@ the `metadata` and `caption` checks and the Studio export's sort need a built pa
 `release/facsimile/posted.json` and the page's pieces in `release/public.json`. A thumbnail is shown only
 for a released page, linking the reader's own small scan.
 
-| # | page | id | pieces | flagged | copied | gate | package | released | thumbnail |
-|---:|---|---|---|---|---|---|---|---|---|
-| 1 | `diary1` | vf-0001 | p001 |  |  | record pass | yes | posted 2026-11-30 | <img src="../../site/img/m/diary1.jpg" width="60" alt="vf-0001"> |
-| 2 | `diary2` | vf-0002 | p002 |  | cleared | record pass | yes |  |  |
-| 3 | `diary2a` | vf-0003 | p003 |  |  | record pass | yes |  |  |
-| 4 | `diary3` | vf-0004 | p004 |  |  | record pass | yes |  |  |
-| 5 | `diary3a` | vf-0005 | p005 |  |  | record pass | yes | posted 2026-12-02 | <img src="../../site/img/m/diary3a.jpg" width="60" alt="vf-0005"> |
-| 6 | `diary4` | vf-0006 | p006 |  |  | record pass | yes | posted 2026-12-02 | <img src="../../site/img/m/diary4.jpg" width="60" alt="vf-0006"> |
-| 7 | `diary4a` | vf-0007 | p007 | page |  | record pass | yes | posted 2026-12-03 | <img src="../../site/img/m/diary4a.jpg" width="60" alt="vf-0007"> |
-| 8 | `diary5` | vf-0008 | p008 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary5.jpg" width="60" alt="vf-0008"> |
-| 9 | `diary5a` | vf-0009 | p009 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary5a.jpg" width="60" alt="vf-0009"> |
-| 10 | `diary7` | vf-0010 | p010 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary7.jpg" width="60" alt="vf-0010"> |
-| 11 | `diary7a` | vf-0011 | p011 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary7a.jpg" width="60" alt="vf-0011"> |
-| 12 | `diary8` | vf-0012 | p012 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary8.jpg" width="60" alt="vf-0012"> |
-| 13 | `diary8a` | vf-0013 | p012 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary8a.jpg" width="60" alt="vf-0013"> |
-| 14 | `diary9` | vf-0014 | p013 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary9.jpg" width="60" alt="vf-0014"> |
-| 15 | `diary9a` | vf-0015 | p014 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary9a.jpg" width="60" alt="vf-0015"> |
-| 16 | `diary10` | vf-0016 | p015 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary10.jpg" width="60" alt="vf-0016"> |
-| 17 | `diary10a` | vf-0017 | p015 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary10a.jpg" width="60" alt="vf-0017"> |
-| 18 | `diary11` | vf-0018 | p016 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary11.jpg" width="60" alt="vf-0018"> |
-| 19 | `diary11a` | vf-0019 | p017 |  |  | record pass | yes | posted 2026-12-07 | <img src="../../site/img/m/diary11a.jpg" width="60" alt="vf-0019"> |
-| 20 | `diary12` | vf-0020 | p018 |  |  | record pass | yes | posted 2026-12-07 | <img src="../../site/img/m/diary12.jpg" width="60" alt="vf-0020"> |
-| 21 | `diary12a` | vf-0021 | p019 |  |  | record pass | yes | posted 2026-12-07 | <img src="../../site/img/m/diary12a.jpg" width="60" alt="vf-0021"> |
-| 22 | `diary13` | vf-0022 | p020 |  |  | record pass | yes | posted 2026-12-08 | <img src="../../site/img/m/diary13.jpg" width="60" alt="vf-0022"> |
-| 23 | `diary13a` | vf-0023 | p020 |  |  | record pass | yes | posted 2026-12-08 | <img src="../../site/img/m/diary13a.jpg" width="60" alt="vf-0023"> |
-| 24 | `diary14` | vf-0024 | p020 |  |  | record pass | yes | posted 2026-12-08 | <img src="../../site/img/m/diary14.jpg" width="60" alt="vf-0024"> |
-| 25 | `diary14a` | vf-0025 | p020 |  |  | record pass | yes | posted 2026-12-09 | <img src="../../site/img/m/diary14a.jpg" width="60" alt="vf-0025"> |
-| 26 | `diary15` | vf-0026 | p021 |  |  | record pass | yes | posted 2026-12-09 | <img src="../../site/img/m/diary15.jpg" width="60" alt="vf-0026"> |
-| 27 | `diary15a` | vf-0027 | p022 | page |  | record pass | yes | posted 2026-12-09 | <img src="../../site/img/m/diary15a.jpg" width="60" alt="vf-0027"> |
-| 28 | `diary16` | vf-0028 | p023 |  |  | record pass | yes | posted 2026-12-10 | <img src="../../site/img/m/diary16.jpg" width="60" alt="vf-0028"> |
-| 29 | `diary16a` | vf-0029 | p024 |  |  | record pass | yes | posted 2026-12-10 | <img src="../../site/img/m/diary16a.jpg" width="60" alt="vf-0029"> |
-| 30 | `diary17` | vf-0030 | p025, p026 |  |  | record pass | yes | posted 2026-12-10 | <img src="../../site/img/m/diary17.jpg" width="60" alt="vf-0030"> |
-| 31 | `diary17a` | vf-0031 | p027 |  |  | record pass | yes | posted 2026-12-11 | <img src="../../site/img/m/diary17a.jpg" width="60" alt="vf-0031"> |
-| 32 | `diary18` | vf-0032 | p025 |  |  | record pass | yes | posted 2026-12-11 | <img src="../../site/img/m/diary18.jpg" width="60" alt="vf-0032"> |
-| 33 | `diary18a` | vf-0033 | p025 |  |  | record pass | yes | posted 2026-12-11 | <img src="../../site/img/m/diary18a.jpg" width="60" alt="vf-0033"> |
-| 34 | `diary19` | vf-0034 | p028 | page |  | record pass | yes | posted 2026-12-12 | <img src="../../site/img/m/diary19.jpg" width="60" alt="vf-0034"> |
-| 35 | `diary19a` | vf-0035 | p028 | page |  | record pass | yes | posted 2026-12-12 | <img src="../../site/img/m/diary19a.jpg" width="60" alt="vf-0035"> |
-| 36 | `diary20` | vf-0036 | p029 |  |  | record pass | yes | posted 2026-12-12 | <img src="../../site/img/m/diary20.jpg" width="60" alt="vf-0036"> |
-| 37 | `diary20a` | vf-0037 | p030 |  |  | record pass | yes | posted 2026-12-13 | <img src="../../site/img/m/diary20a.jpg" width="60" alt="vf-0037"> |
-| 38 | `diary21` | vf-0038 | p031 |  |  | record pass | yes | posted 2026-12-13 | <img src="../../site/img/m/diary21.jpg" width="60" alt="vf-0038"> |
-| 39 | `diary21a` | vf-0039 | p032 |  |  | record pass | yes | posted 2026-12-13 | <img src="../../site/img/m/diary21a.jpg" width="60" alt="vf-0039"> |
-| 40 | `diary22` | vf-0040 | p033 |  |  | record pass | yes | posted 2026-12-14 | <img src="../../site/img/m/diary22.jpg" width="60" alt="vf-0040"> |
-| 41 | `diary22a` | vf-0041 | p034 | page |  | record pass | no |  |  |
-| 42 | `diary23` | vf-0042 | p035 | page |  | record pass | no |  |  |
-| 43 | `diary23a` | vf-0043 | p036 | page |  | record pass | no |  |  |
-| 44 | `diary24` | vf-0044 | p037 | page |  | record pass | no |  |  |
-| 45 | `diary24a` | vf-0045 | p038 |  |  | record pass | yes |  |  |
-| 46 | `diary25` | vf-0046 | p039 |  |  | record fail: exposure | no |  |  |
-| 47 | `diary25a` | vf-0047 | p039 |  |  | record fail: exposure | no |  |  |
-| 48 | `diary26` | vf-0048 | p040 |  |  | record pass | yes |  |  |
-| 49 | `diary26a` | vf-0049 | p039 |  |  | record pass | yes |  |  |
-| 50 | `diary27` | vf-0050 | p041 | page |  | record pass | no |  |  |
-| 51 | `diary27a` | vf-0051 | p042 | page |  | record pass | no |  |  |
-| 52 | `diary28` | vf-0052 | p043 |  |  | record pass | yes |  |  |
-| 53 | `diary28a` | vf-0053 | p044 | page |  | record pass | no |  |  |
-| 54 | `diary29` | vf-0054 | p045, p046 | page |  | record pass | no |  |  |
-| 55 | `diary29a` | vf-0055 | p047 | page |  | record pass | no |  |  |
-| 56 | `diary30` | vf-0056 | p048 |  |  | record pass | yes |  |  |
-| 57 | `diary30a` | vf-0057 | p049 | page |  | record pass | no |  |  |
-| 58 | `diary31` | vf-0058 | p050, p051 |  |  | record pass | yes |  |  |
-| 59 | `diary31a` | vf-0059 | p052 | page |  | record pass | no |  |  |
-| 60 | `diary32` | vf-0060 | p052, p053 | page |  | record pass | no |  |  |
-| 61 | `diary32a` | vf-0061 | p054 |  |  | record pass | yes |  |  |
-| 62 | `diary33` | vf-0062 | p055 |  |  | record pass | yes |  |  |
-| 63 | `diary33a` | vf-0063 | p056, p057, p058, p059, p060 |  |  | record pass | yes |  |  |
-| 64 | `diary34` | vf-0064 | p061 | page |  | record pass | no |  |  |
-| 65 | `diary34a` | vf-0065 | p062, p063 |  |  | record pass | yes |  |  |
-| 66 | `diary35` | vf-0066 | p064 |  |  | record pass | yes |  |  |
-| 67 | `diary35a` | vf-0067 | p064 |  |  | record pass | yes |  |  |
-| 68 | `diary36` | vf-0068 | p065, p066 |  |  | record pass | yes |  |  |
-| 69 | `diary36a` | vf-0069 | p066 |  |  | record pass | yes |  |  |
-| 70 | `diary37` | vf-0070 | p067 | spread | cleared | record pass | no |  |  |
-| 71 | `diary37a` | vf-0071 | p068, p069 |  | cleared | record pass | yes |  |  |
-| 72 | `diary38` | vf-0072 | p068 |  |  | record pass | yes |  |  |
-| 73 | `diary38a` | vf-0073 | p066 |  |  | record pass | yes |  |  |
-| 74 | `diary39` | vf-0074 | p070 |  |  | record pass | yes |  |  |
-| 75 | `diary39a` | vf-0075 |  |  | cleared | record pass | yes |  |  |
-| 76 | `diary40` | vf-0076 | p071 |  | cleared | record pass | yes |  |  |
-| 77 | `diary40a` | vf-0077 |  |  | cleared | record pass | yes |  |  |
-| 78 | `diary41` | vf-0078 |  |  | cleared | record pass | yes |  |  |
-| 79 | `diary41a` | vf-0079 |  |  | cleared | record pass | yes |  |  |
-| 80 | `diary42` | vf-0080 | p072 | page |  | record pass | no |  |  |
-| 81 | `diary42a` | vf-0081 | p073, p074, p075, p076 |  | cleared | record pass | yes |  |  |
-| 82 | `diary43` | vf-0082 | p077, p078 |  | cleared | record pass | yes |  |  |
-| 83 | `diary43a` | vf-0083 | p068 |  |  | record pass | yes |  |  |
-| 84 | `diary44` | vf-0084 | p068 |  |  | record pass | yes |  |  |
-| 85 | `diary44a` | vf-0085 | p079 |  | cleared | record pass | yes |  |  |
-| 86 | `diary45` | vf-0086 | p080 |  | cleared | record pass | yes |  |  |
-| 87 | `diary45a` | vf-0087 | p080 |  | cleared | record pass | yes |  |  |
-| 88 | `diary46` | vf-0088 | p081, p082, p083, p084, p085, p086, p087 | page |  | record pass | no |  |  |
-| 89 | `diary46a` | vf-0089 | p007, p088 | page |  | record pass | no |  |  |
-| 90 | `diary47` | vf-0090 |  |  | cleared | record pass | yes |  |  |
-| 91 | `diary47a` | vf-0091 |  |  | cleared | record pass | yes |  |  |
-| 92 | `diary48` | vf-0092 | p089 |  | cleared | record pass | yes |  |  |
-| 93 | `diary48a` | vf-0093 | p090 |  | cleared | record pass | yes |  |  |
-| 94 | `diary49` | vf-0094 | p091 |  | cleared | record pass | yes |  |  |
-| 95 | `diary49a` | vf-0095 | p091, p092 |  | cleared | record pass | yes |  |  |
-| 96 | `diary50` | vf-0096 | p093 |  | cleared | record pass | yes |  |  |
-| 97 | `diary50a` | vf-0097 |  |  | cleared | record pass | yes |  |  |
-| 98 | `diary51` | vf-0098 |  |  | cleared | record pass | yes |  |  |
-| 99 | `diary51a` | vf-0099 | p093 |  | cleared | record pass | yes |  |  |
-| 100 | `diary52` | vf-0100 | p094 |  | cleared | record pass | yes |  |  |
-| 101 | `diary52a` | vf-0101 | p048, p095 |  |  | record pass | yes |  |  |
-| 102 | `diary53` | vf-0102 | p096 | page |  | record pass | no |  |  |
-| 103 | `diary53a` | vf-0103 | p096, p097 | page |  | record pass | no |  |  |
-| 104 | `diary54` | vf-0104 | p096 | page |  | record pass | no |  |  |
-| 105 | `diary54a` | vf-0105 | p066, p096 | page |  | record pass | no |  |  |
-| 106 | `diary55` | vf-0106 | p098 | page |  | record pass | no |  |  |
-| 107 | `diary55a` | vf-0107 | p099 | page |  | record pass | no |  |  |
-| 108 | `diary56` | vf-0108 | p099 | page |  | record pass | no |  |  |
-| 109 | `diary56a` | vf-0109 | p099, p100, p101 | page |  | record pass | no |  |  |
-| 110 | `diary57` | vf-0110 | p102 |  |  | record pass | yes |  |  |
-| 111 | `diary57a` | vf-0111 | p103, p104, p105, p106, p107, p108 |  |  | record pass | yes |  |  |
-| 112 | `diary58` | vf-0112 | p109 |  |  | record pass | yes |  |  |
-| 113 | `diary58a` | vf-0113 | p110, p111, p112 |  |  | record pass | yes |  |  |
-| 114 | `diary59` | vf-0114 | p113, p114, p115 |  | cleared | record pass | yes |  |  |
-| 115 | `diary59a` | vf-0115 | p116, p117, p118 | spread |  | record pass | no |  |  |
-| 116 | `diary60` | vf-0116 | p119 | page |  | record pass | no |  |  |
-| 117 | `diary60a` | vf-0117 | p120, p121, p122 | page, spread | cleared | record pass | no |  |  |
-| 118 | `diary61` | vf-0118 | p123 |  |  | record pass | yes |  |  |
-| 119 | `diary61a` | vf-0119 | p124 |  |  | record pass | yes |  |  |
-| 120 | `diary62` | vf-0120 | p125 |  |  | record pass | yes |  |  |
-| 121 | `diary62a` | vf-0121 | p001, p126 |  |  | record pass | yes |  |  |
-| 122 | `diary63` | vf-0122 | p068 |  |  | record pass | yes |  |  |
-| 123 | `diary63a` | vf-0123 | p064 |  |  | record pass | yes |  |  |
+| # | page | id | scan | pieces | flagged | copied | gate | package | released | thumbnail |
+|---:|---|---|---|---|---|---|---|---|---|---|
+| 1 | `diary1` | vf-0001 | vf-s01 · right | p001 |  |  | record pass | yes | posted 2026-11-30 | <img src="../../site/img/m/diary1.jpg" width="60" alt="vf-0001"> |
+| 2 | `diary2` | vf-0002 | vf-s02 · left | p002 |  | cleared | record pass | yes |  |  |
+| 3 | `diary2a` | vf-0003 | vf-s02 · right | p003 |  |  | record pass | yes |  |  |
+| 4 | `diary3` | vf-0004 | vf-s03 · left | p004 |  |  | record pass | yes |  |  |
+| 5 | `diary3a` | vf-0005 | vf-s03 · right | p005 |  |  | record pass | yes | posted 2026-12-02 | <img src="../../site/img/m/diary3a.jpg" width="60" alt="vf-0005"> |
+| 6 | `diary4` | vf-0006 | vf-s04 · left | p006 |  |  | record pass | yes | posted 2026-12-02 | <img src="../../site/img/m/diary4.jpg" width="60" alt="vf-0006"> |
+| 7 | `diary4a` | vf-0007 | vf-s04 · right | p007 | page |  | record pass | yes | posted 2026-12-03 | <img src="../../site/img/m/diary4a.jpg" width="60" alt="vf-0007"> |
+| 8 | `diary5` | vf-0008 | vf-s05 · left | p008 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary5.jpg" width="60" alt="vf-0008"> |
+| 9 | `diary5a` | vf-0009 | vf-s05 · right | p009 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary5a.jpg" width="60" alt="vf-0009"> |
+| 10 | `diary7` | vf-0010 | vf-s06 · left | p010 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary7.jpg" width="60" alt="vf-0010"> |
+| 11 | `diary7a` | vf-0011 | vf-s06 · right | p011 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary7a.jpg" width="60" alt="vf-0011"> |
+| 12 | `diary8` | vf-0012 | vf-s07 · left | p012 |  |  | record pass | yes | posted 2026-12-04 | <img src="../../site/img/m/diary8.jpg" width="60" alt="vf-0012"> |
+| 13 | `diary8a` | vf-0013 | vf-s07 · right | p012 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary8a.jpg" width="60" alt="vf-0013"> |
+| 14 | `diary9` | vf-0014 | vf-s08 · left | p013 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary9.jpg" width="60" alt="vf-0014"> |
+| 15 | `diary9a` | vf-0015 | vf-s08 · right | p014 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary9a.jpg" width="60" alt="vf-0015"> |
+| 16 | `diary10` | vf-0016 | vf-s09 · left | p015 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary10.jpg" width="60" alt="vf-0016"> |
+| 17 | `diary10a` | vf-0017 | vf-s09 · right | p015 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary10a.jpg" width="60" alt="vf-0017"> |
+| 18 | `diary11` | vf-0018 | vf-s10 · left | p016 |  |  | record pass | yes | posted 2026-12-06 | <img src="../../site/img/m/diary11.jpg" width="60" alt="vf-0018"> |
+| 19 | `diary11a` | vf-0019 | vf-s10 · right | p017 |  |  | record pass | yes | posted 2026-12-07 | <img src="../../site/img/m/diary11a.jpg" width="60" alt="vf-0019"> |
+| 20 | `diary12` | vf-0020 | vf-s11 · left | p018 |  |  | record pass | yes | posted 2026-12-07 | <img src="../../site/img/m/diary12.jpg" width="60" alt="vf-0020"> |
+| 21 | `diary12a` | vf-0021 | vf-s11 · right | p019 |  |  | record pass | yes | posted 2026-12-07 | <img src="../../site/img/m/diary12a.jpg" width="60" alt="vf-0021"> |
+| 22 | `diary13` | vf-0022 | vf-s12 · left | p020 |  |  | record pass | yes | posted 2026-12-08 | <img src="../../site/img/m/diary13.jpg" width="60" alt="vf-0022"> |
+| 23 | `diary13a` | vf-0023 | vf-s12 · right | p020 |  |  | record pass | yes | posted 2026-12-08 | <img src="../../site/img/m/diary13a.jpg" width="60" alt="vf-0023"> |
+| 24 | `diary14` | vf-0024 | vf-s13 · left | p020 |  |  | record pass | yes | posted 2026-12-08 | <img src="../../site/img/m/diary14.jpg" width="60" alt="vf-0024"> |
+| 25 | `diary14a` | vf-0025 | vf-s13 · right | p020 |  |  | record pass | yes | posted 2026-12-09 | <img src="../../site/img/m/diary14a.jpg" width="60" alt="vf-0025"> |
+| 26 | `diary15` | vf-0026 | vf-s14 · left | p021 |  |  | record pass | yes | posted 2026-12-09 | <img src="../../site/img/m/diary15.jpg" width="60" alt="vf-0026"> |
+| 27 | `diary15a` | vf-0027 | vf-s14 · right | p022 | page |  | record pass | yes | posted 2026-12-09 | <img src="../../site/img/m/diary15a.jpg" width="60" alt="vf-0027"> |
+| 28 | `diary16` | vf-0028 | vf-s15 · left | p023 |  |  | record pass | yes | posted 2026-12-10 | <img src="../../site/img/m/diary16.jpg" width="60" alt="vf-0028"> |
+| 29 | `diary16a` | vf-0029 | vf-s15 · right | p024 |  |  | record pass | yes | posted 2026-12-10 | <img src="../../site/img/m/diary16a.jpg" width="60" alt="vf-0029"> |
+| 30 | `diary17` | vf-0030 | vf-s16 · left | p025, p026 |  |  | record pass | yes | posted 2026-12-10 | <img src="../../site/img/m/diary17.jpg" width="60" alt="vf-0030"> |
+| 31 | `diary17a` | vf-0031 | vf-s16 · right | p027 |  |  | record pass | yes | posted 2026-12-11 | <img src="../../site/img/m/diary17a.jpg" width="60" alt="vf-0031"> |
+| 32 | `diary18` | vf-0032 | vf-s17 · left | p025 |  |  | record pass | yes | posted 2026-12-11 | <img src="../../site/img/m/diary18.jpg" width="60" alt="vf-0032"> |
+| 33 | `diary18a` | vf-0033 | vf-s17 · right | p025 |  |  | record pass | yes | posted 2026-12-11 | <img src="../../site/img/m/diary18a.jpg" width="60" alt="vf-0033"> |
+| 34 | `diary19` | vf-0034 | vf-s18 · left | p028 | page |  | record pass | yes | posted 2026-12-12 | <img src="../../site/img/m/diary19.jpg" width="60" alt="vf-0034"> |
+| 35 | `diary19a` | vf-0035 | vf-s18 · right | p028 | page |  | record pass | yes | posted 2026-12-12 | <img src="../../site/img/m/diary19a.jpg" width="60" alt="vf-0035"> |
+| 36 | `diary20` | vf-0036 | vf-s19 · left | p029 |  |  | record pass | yes | posted 2026-12-12 | <img src="../../site/img/m/diary20.jpg" width="60" alt="vf-0036"> |
+| 37 | `diary20a` | vf-0037 | vf-s19 · right | p030 |  |  | record pass | yes | posted 2026-12-13 | <img src="../../site/img/m/diary20a.jpg" width="60" alt="vf-0037"> |
+| 38 | `diary21` | vf-0038 | vf-s20 · left | p031 |  |  | record pass | yes | posted 2026-12-13 | <img src="../../site/img/m/diary21.jpg" width="60" alt="vf-0038"> |
+| 39 | `diary21a` | vf-0039 | vf-s20 · right | p032 |  |  | record pass | yes | posted 2026-12-13 | <img src="../../site/img/m/diary21a.jpg" width="60" alt="vf-0039"> |
+| 40 | `diary22` | vf-0040 | vf-s21 · left | p033 |  |  | record pass | yes | posted 2026-12-14 | <img src="../../site/img/m/diary22.jpg" width="60" alt="vf-0040"> |
+| 41 | `diary22a` | vf-0041 | vf-s21 · right | p034 | page |  | record pass | no |  |  |
+| 42 | `diary23` | vf-0042 | vf-s22 · left | p035 | page |  | record pass | no |  |  |
+| 43 | `diary23a` | vf-0043 | vf-s22 · right | p036 | page |  | record pass | no |  |  |
+| 44 | `diary24` | vf-0044 | vf-s23 · left | p037 | page |  | record pass | no |  |  |
+| 45 | `diary24a` | vf-0045 | vf-s23 · right | p038 |  |  | record pass | yes |  |  |
+| 46 | `diary25` | vf-0046 | vf-s24 · whole spread | p039 |  |  | record fail: exposure | no |  |  |
+| 47 | `diary25a` | vf-0047 | vf-s24 · whole spread | p039 |  |  | record fail: exposure | no |  |  |
+| 48 | `diary26` | vf-0048 | vf-s25 · left | p040 |  |  | record pass | yes |  |  |
+| 49 | `diary26a` | vf-0049 | vf-s25 · right | p039 |  |  | record pass | yes |  |  |
+| 50 | `diary27` | vf-0050 | vf-s26 · left | p041 | page |  | record pass | no |  |  |
+| 51 | `diary27a` | vf-0051 | vf-s26 · right | p042 | page |  | record pass | no |  |  |
+| 52 | `diary28` | vf-0052 | vf-s27 · left | p043 |  |  | record pass | yes |  |  |
+| 53 | `diary28a` | vf-0053 | vf-s27 · right | p044 | page |  | record pass | no |  |  |
+| 54 | `diary29` | vf-0054 | vf-s28 · left | p045, p046 | page |  | record pass | no |  |  |
+| 55 | `diary29a` | vf-0055 | vf-s28 · right | p047 | page |  | record pass | no |  |  |
+| 56 | `diary30` | vf-0056 | vf-s29 · left | p048 |  |  | record pass | yes |  |  |
+| 57 | `diary30a` | vf-0057 | vf-s29 · right | p049 | page |  | record pass | no |  |  |
+| 58 | `diary31` | vf-0058 | vf-s30 · left | p050, p051 |  |  | record pass | yes |  |  |
+| 59 | `diary31a` | vf-0059 | vf-s30 · right | p052 | page |  | record pass | no |  |  |
+| 60 | `diary32` | vf-0060 | vf-s31 · left | p052, p053 | page |  | record pass | no |  |  |
+| 61 | `diary32a` | vf-0061 | vf-s31 · right | p054 |  |  | record pass | yes |  |  |
+| 62 | `diary33` | vf-0062 | vf-s32 · left | p055 |  |  | record pass | yes |  |  |
+| 63 | `diary33a` | vf-0063 | vf-s32 · right | p056, p057, p058, p059, p060 |  |  | record pass | yes |  |  |
+| 64 | `diary34` | vf-0064 | vf-s33 · left | p061 | page |  | record pass | no |  |  |
+| 65 | `diary34a` | vf-0065 | vf-s33 · right | p062, p063 |  |  | record pass | yes |  |  |
+| 66 | `diary35` | vf-0066 | vf-s34 · left | p064 |  |  | record pass | yes |  |  |
+| 67 | `diary35a` | vf-0067 | vf-s34 · right | p064 |  |  | record pass | yes |  |  |
+| 68 | `diary36` | vf-0068 | vf-s35 · left | p065, p066 |  |  | record pass | yes |  |  |
+| 69 | `diary36a` | vf-0069 | vf-s35 · right | p066 |  |  | record pass | yes |  |  |
+| 70 | `diary37` | vf-0070 | vf-s36 · left | p067 | spread | cleared | record pass | no |  |  |
+| 71 | `diary37a` | vf-0071 | vf-s36 · right | p068, p069 |  | cleared | record pass | yes |  |  |
+| 72 | `diary38` | vf-0072 | vf-s37 · left | p068 |  |  | record pass | yes |  |  |
+| 73 | `diary38a` | vf-0073 | vf-s37 · right | p066 |  |  | record pass | yes |  |  |
+| 74 | `diary39` | vf-0074 | vf-s38 · left | p070 |  |  | record pass | yes |  |  |
+| 75 | `diary39a` | vf-0075 | vf-s38 · right |  |  | cleared | record pass | yes |  |  |
+| 76 | `diary40` | vf-0076 | vf-s39 · left | p071 |  | cleared | record pass | yes |  |  |
+| 77 | `diary40a` | vf-0077 | vf-s39 · right |  |  | cleared | record pass | yes |  |  |
+| 78 | `diary41` | vf-0078 | vf-s40 · left |  |  | cleared | record pass | yes |  |  |
+| 79 | `diary41a` | vf-0079 | vf-s40 · right |  |  | cleared | record pass | yes |  |  |
+| 80 | `diary42` | vf-0080 | vf-s41 · left | p072 | page |  | record pass | no |  |  |
+| 81 | `diary42a` | vf-0081 | vf-s41 · right | p073, p074, p075, p076 |  | cleared | record pass | yes |  |  |
+| 82 | `diary43` | vf-0082 | vf-s42 · left | p077, p078 |  | cleared | record pass | yes |  |  |
+| 83 | `diary43a` | vf-0083 | vf-s42 · right | p068 |  |  | record pass | yes |  |  |
+| 84 | `diary44` | vf-0084 | vf-s43 · left | p068 |  |  | record pass | yes |  |  |
+| 85 | `diary44a` | vf-0085 | vf-s43 · right | p079 |  | cleared | record pass | yes |  |  |
+| 86 | `diary45` | vf-0086 | vf-s44 · left | p080 |  | cleared | record pass | yes |  |  |
+| 87 | `diary45a` | vf-0087 | vf-s44 · right | p080 |  | cleared | record pass | yes |  |  |
+| 88 | `diary46` | vf-0088 | vf-s45 · left | p081, p082, p083, p084, p085, p086, p087 | page |  | record pass | no |  |  |
+| 89 | `diary46a` | vf-0089 | vf-s45 · right | p007, p088 | page |  | record pass | no |  |  |
+| 90 | `diary47` | vf-0090 | vf-s46 · left |  |  | cleared | record pass | yes |  |  |
+| 91 | `diary47a` | vf-0091 | vf-s46 · right |  |  | cleared | record pass | yes |  |  |
+| 92 | `diary48` | vf-0092 | vf-s47 · left | p089 |  | cleared | record pass | yes |  |  |
+| 93 | `diary48a` | vf-0093 | vf-s47 · right | p090 |  | cleared | record pass | yes |  |  |
+| 94 | `diary49` | vf-0094 | vf-s48 · left | p091 |  | cleared | record pass | yes |  |  |
+| 95 | `diary49a` | vf-0095 | vf-s48 · right | p091, p092 |  | cleared | record pass | yes |  |  |
+| 96 | `diary50` | vf-0096 | vf-s49 · left | p093 |  | cleared | record pass | yes |  |  |
+| 97 | `diary50a` | vf-0097 | vf-s49 · right |  |  | cleared | record pass | yes |  |  |
+| 98 | `diary51` | vf-0098 | vf-s50 · left |  |  | cleared | record pass | yes |  |  |
+| 99 | `diary51a` | vf-0099 | vf-s50 · right | p093 |  | cleared | record pass | yes |  |  |
+| 100 | `diary52` | vf-0100 | vf-s51 · left | p094 |  | cleared | record pass | yes |  |  |
+| 101 | `diary52a` | vf-0101 | vf-s51 · right | p048, p095 |  |  | record pass | yes |  |  |
+| 102 | `diary53` | vf-0102 | vf-s52 · left | p096 | page |  | record pass | no |  |  |
+| 103 | `diary53a` | vf-0103 | vf-s52 · right | p096, p097 | page |  | record pass | no |  |  |
+| 104 | `diary54` | vf-0104 | vf-s53 · left | p096 | page |  | record pass | no |  |  |
+| 105 | `diary54a` | vf-0105 | vf-s53 · right | p066, p096 | page |  | record pass | no |  |  |
+| 106 | `diary55` | vf-0106 | vf-s54 · left | p098 | page |  | record pass | no |  |  |
+| 107 | `diary55a` | vf-0107 | vf-s54 · right | p099 | page |  | record pass | no |  |  |
+| 108 | `diary56` | vf-0108 | vf-s55 · left | p099 | page |  | record pass | no |  |  |
+| 109 | `diary56a` | vf-0109 | vf-s55 · right | p099, p100, p101 | page |  | record pass | no |  |  |
+| 110 | `diary57` | vf-0110 | vf-s56 · left | p102 |  |  | record pass | yes |  |  |
+| 111 | `diary57a` | vf-0111 | vf-s56 · right | p103, p104, p105, p106, p107, p108 |  |  | record pass | yes |  |  |
+| 112 | `diary58` | vf-0112 | vf-s57 · left | p109 |  |  | record pass | yes |  |  |
+| 113 | `diary58a` | vf-0113 | vf-s57 · right | p110, p111, p112 |  |  | record pass | yes |  |  |
+| 114 | `diary59` | vf-0114 | vf-s58 · left | p113, p114, p115 |  | cleared | record pass | yes |  |  |
+| 115 | `diary59a` | vf-0115 | vf-s58 · right | p116, p117, p118 | spread |  | record pass | no |  |  |
+| 116 | `diary60` | vf-0116 | vf-s59 · left | p119 | page |  | record pass | no |  |  |
+| 117 | `diary60a` | vf-0117 | vf-s59 · right | p120, p121, p122 | page, spread | cleared | record pass | no |  |  |
+| 118 | `diary61` | vf-0118 | vf-s60 · left | p123 |  |  | record pass | yes |  |  |
+| 119 | `diary61a` | vf-0119 | vf-s60 · right | p124 |  |  | record pass | yes |  |  |
+| 120 | `diary62` | vf-0120 | vf-s61 · left | p125 |  |  | record pass | yes |  |  |
+| 121 | `diary62a` | vf-0121 | vf-s61 · right | p001, p126 |  |  | record pass | yes |  |  |
+| 122 | `diary63` | vf-0122 | vf-s62 · left | p068 |  |  | record pass | yes |  |  |
+| 123 | `diary63a` | vf-0123 | vf-s62 · right | p064 |  |  | record pass | yes |  |  |

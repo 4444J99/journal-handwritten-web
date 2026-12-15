@@ -617,6 +617,563 @@
    "native": "diary63a",
    "href": "/#read-diary63a"
   },
+  "vf-s01": {
+   "kind": "scan",
+   "native": "diary1.jpg",
+   "pages": [
+    "vf-0001"
+   ],
+   "href": "/#read-diary1"
+  },
+  "vf-s02": {
+   "kind": "scan",
+   "native": "diary2.jpg",
+   "pages": [
+    "vf-0002",
+    "vf-0003"
+   ],
+   "href": "/#read-diary2"
+  },
+  "vf-s03": {
+   "kind": "scan",
+   "native": "diary3.jpg",
+   "pages": [
+    "vf-0004",
+    "vf-0005"
+   ],
+   "href": "/#read-diary3"
+  },
+  "vf-s04": {
+   "kind": "scan",
+   "native": "diary4.jpg",
+   "pages": [
+    "vf-0006",
+    "vf-0007"
+   ],
+   "href": "/#read-diary4"
+  },
+  "vf-s05": {
+   "kind": "scan",
+   "native": "diary5.jpg",
+   "pages": [
+    "vf-0008",
+    "vf-0009"
+   ],
+   "href": "/#read-diary5"
+  },
+  "vf-s06": {
+   "kind": "scan",
+   "native": "diary7.jpg",
+   "pages": [
+    "vf-0010",
+    "vf-0011"
+   ],
+   "href": "/#read-diary7"
+  },
+  "vf-s07": {
+   "kind": "scan",
+   "native": "diary8.jpg",
+   "pages": [
+    "vf-0012",
+    "vf-0013"
+   ],
+   "href": "/#read-diary8"
+  },
+  "vf-s08": {
+   "kind": "scan",
+   "native": "diary9.jpg",
+   "pages": [
+    "vf-0014",
+    "vf-0015"
+   ],
+   "href": "/#read-diary9"
+  },
+  "vf-s09": {
+   "kind": "scan",
+   "native": "diary10.jpg",
+   "pages": [
+    "vf-0016",
+    "vf-0017"
+   ],
+   "href": "/#read-diary10"
+  },
+  "vf-s10": {
+   "kind": "scan",
+   "native": "diary11.jpg",
+   "pages": [
+    "vf-0018",
+    "vf-0019"
+   ],
+   "href": "/#read-diary11"
+  },
+  "vf-s11": {
+   "kind": "scan",
+   "native": "diary12.jpg",
+   "pages": [
+    "vf-0020",
+    "vf-0021"
+   ],
+   "href": "/#read-diary12"
+  },
+  "vf-s12": {
+   "kind": "scan",
+   "native": "diary13.jpg",
+   "pages": [
+    "vf-0022",
+    "vf-0023"
+   ],
+   "href": "/#read-diary13"
+  },
+  "vf-s13": {
+   "kind": "scan",
+   "native": "diary14.jpg",
+   "pages": [
+    "vf-0024",
+    "vf-0025"
+   ],
+   "href": "/#read-diary14"
+  },
+  "vf-s14": {
+   "kind": "scan",
+   "native": "diary15.jpg",
+   "pages": [
+    "vf-0026",
+    "vf-0027"
+   ],
+   "href": "/#read-diary15"
+  },
+  "vf-s15": {
+   "kind": "scan",
+   "native": "diary16.jpg",
+   "pages": [
+    "vf-0028",
+    "vf-0029"
+   ],
+   "href": "/#read-diary16"
+  },
+  "vf-s16": {
+   "kind": "scan",
+   "native": "diary17.jpg",
+   "pages": [
+    "vf-0030",
+    "vf-0031"
+   ],
+   "href": "/#read-diary17"
+  },
+  "vf-s17": {
+   "kind": "scan",
+   "native": "diary18.jpg",
+   "pages": [
+    "vf-0032",
+    "vf-0033"
+   ],
+   "href": "/#read-diary18"
+  },
+  "vf-s18": {
+   "kind": "scan",
+   "native": "diary19.jpg",
+   "pages": [
+    "vf-0034",
+    "vf-0035"
+   ],
+   "href": "/#read-diary19"
+  },
+  "vf-s19": {
+   "kind": "scan",
+   "native": "diary20.jpg",
+   "pages": [
+    "vf-0036",
+    "vf-0037"
+   ],
+   "href": "/#read-diary20"
+  },
+  "vf-s20": {
+   "kind": "scan",
+   "native": "diary21.jpg",
+   "pages": [
+    "vf-0038",
+    "vf-0039"
+   ],
+   "href": "/#read-diary21"
+  },
+  "vf-s21": {
+   "kind": "scan",
+   "native": "diary22.jpg",
+   "pages": [
+    "vf-0040",
+    "vf-0041"
+   ],
+   "href": "/#read-diary22"
+  },
+  "vf-s22": {
+   "kind": "scan",
+   "native": "diary23.jpg",
+   "pages": [
+    "vf-0042",
+    "vf-0043"
+   ],
+   "href": "/#read-diary23"
+  },
+  "vf-s23": {
+   "kind": "scan",
+   "native": "diary24.jpg",
+   "pages": [
+    "vf-0044",
+    "vf-0045"
+   ],
+   "href": "/#read-diary24"
+  },
+  "vf-s24": {
+   "kind": "scan",
+   "native": "diary25.jpg",
+   "pages": [
+    "vf-0046",
+    "vf-0047"
+   ],
+   "href": "/#read-diary25"
+  },
+  "vf-s25": {
+   "kind": "scan",
+   "native": "diary26.jpg",
+   "pages": [
+    "vf-0048",
+    "vf-0049"
+   ],
+   "href": "/#read-diary26"
+  },
+  "vf-s26": {
+   "kind": "scan",
+   "native": "diary27.jpg",
+   "pages": [
+    "vf-0050",
+    "vf-0051"
+   ],
+   "href": "/#read-diary27"
+  },
+  "vf-s27": {
+   "kind": "scan",
+   "native": "diary28.jpg",
+   "pages": [
+    "vf-0052",
+    "vf-0053"
+   ],
+   "href": "/#read-diary28"
+  },
+  "vf-s28": {
+   "kind": "scan",
+   "native": "diary29.jpg",
+   "pages": [
+    "vf-0054",
+    "vf-0055"
+   ],
+   "href": "/#read-diary29"
+  },
+  "vf-s29": {
+   "kind": "scan",
+   "native": "diary30.jpg",
+   "pages": [
+    "vf-0056",
+    "vf-0057"
+   ],
+   "href": "/#read-diary30"
+  },
+  "vf-s30": {
+   "kind": "scan",
+   "native": "diary31.jpg",
+   "pages": [
+    "vf-0058",
+    "vf-0059"
+   ],
+   "href": "/#read-diary31"
+  },
+  "vf-s31": {
+   "kind": "scan",
+   "native": "diary32.jpg",
+   "pages": [
+    "vf-0060",
+    "vf-0061"
+   ],
+   "href": "/#read-diary32"
+  },
+  "vf-s32": {
+   "kind": "scan",
+   "native": "diary33.jpg",
+   "pages": [
+    "vf-0062",
+    "vf-0063"
+   ],
+   "href": "/#read-diary33"
+  },
+  "vf-s33": {
+   "kind": "scan",
+   "native": "diary34.jpg",
+   "pages": [
+    "vf-0064",
+    "vf-0065"
+   ],
+   "href": "/#read-diary34"
+  },
+  "vf-s34": {
+   "kind": "scan",
+   "native": "diary35.jpg",
+   "pages": [
+    "vf-0066",
+    "vf-0067"
+   ],
+   "href": "/#read-diary35"
+  },
+  "vf-s35": {
+   "kind": "scan",
+   "native": "diary36.jpg",
+   "pages": [
+    "vf-0068",
+    "vf-0069"
+   ],
+   "href": "/#read-diary36"
+  },
+  "vf-s36": {
+   "kind": "scan",
+   "native": "diary37.jpg",
+   "pages": [
+    "vf-0070",
+    "vf-0071"
+   ],
+   "href": "/#read-diary37"
+  },
+  "vf-s37": {
+   "kind": "scan",
+   "native": "diary38.jpg",
+   "pages": [
+    "vf-0072",
+    "vf-0073"
+   ],
+   "href": "/#read-diary38"
+  },
+  "vf-s38": {
+   "kind": "scan",
+   "native": "diary39.jpg",
+   "pages": [
+    "vf-0074",
+    "vf-0075"
+   ],
+   "href": "/#read-diary39"
+  },
+  "vf-s39": {
+   "kind": "scan",
+   "native": "diary40.jpg",
+   "pages": [
+    "vf-0076",
+    "vf-0077"
+   ],
+   "href": "/#read-diary40"
+  },
+  "vf-s40": {
+   "kind": "scan",
+   "native": "diary41.jpg",
+   "pages": [
+    "vf-0078",
+    "vf-0079"
+   ],
+   "href": "/#read-diary41"
+  },
+  "vf-s41": {
+   "kind": "scan",
+   "native": "diary42.jpg",
+   "pages": [
+    "vf-0080",
+    "vf-0081"
+   ],
+   "href": "/#read-diary42"
+  },
+  "vf-s42": {
+   "kind": "scan",
+   "native": "diary43.jpg",
+   "pages": [
+    "vf-0082",
+    "vf-0083"
+   ],
+   "href": "/#read-diary43"
+  },
+  "vf-s43": {
+   "kind": "scan",
+   "native": "diary44.jpg",
+   "pages": [
+    "vf-0084",
+    "vf-0085"
+   ],
+   "href": "/#read-diary44"
+  },
+  "vf-s44": {
+   "kind": "scan",
+   "native": "diary45.jpg",
+   "pages": [
+    "vf-0086",
+    "vf-0087"
+   ],
+   "href": "/#read-diary45"
+  },
+  "vf-s45": {
+   "kind": "scan",
+   "native": "diary46.jpg",
+   "pages": [
+    "vf-0088",
+    "vf-0089"
+   ],
+   "href": "/#read-diary46"
+  },
+  "vf-s46": {
+   "kind": "scan",
+   "native": "diary47.jpg",
+   "pages": [
+    "vf-0090",
+    "vf-0091"
+   ],
+   "href": "/#read-diary47"
+  },
+  "vf-s47": {
+   "kind": "scan",
+   "native": "diary48.jpg",
+   "pages": [
+    "vf-0092",
+    "vf-0093"
+   ],
+   "href": "/#read-diary48"
+  },
+  "vf-s48": {
+   "kind": "scan",
+   "native": "diary49.jpg",
+   "pages": [
+    "vf-0094",
+    "vf-0095"
+   ],
+   "href": "/#read-diary49"
+  },
+  "vf-s49": {
+   "kind": "scan",
+   "native": "diary50.jpg",
+   "pages": [
+    "vf-0096",
+    "vf-0097"
+   ],
+   "href": "/#read-diary50"
+  },
+  "vf-s50": {
+   "kind": "scan",
+   "native": "diary51.jpg",
+   "pages": [
+    "vf-0098",
+    "vf-0099"
+   ],
+   "href": "/#read-diary51"
+  },
+  "vf-s51": {
+   "kind": "scan",
+   "native": "diary52.jpg",
+   "pages": [
+    "vf-0100",
+    "vf-0101"
+   ],
+   "href": "/#read-diary52"
+  },
+  "vf-s52": {
+   "kind": "scan",
+   "native": "diary53.jpg",
+   "pages": [
+    "vf-0102",
+    "vf-0103"
+   ],
+   "href": "/#read-diary53"
+  },
+  "vf-s53": {
+   "kind": "scan",
+   "native": "diary54.jpg",
+   "pages": [
+    "vf-0104",
+    "vf-0105"
+   ],
+   "href": "/#read-diary54"
+  },
+  "vf-s54": {
+   "kind": "scan",
+   "native": "diary55.jpg",
+   "pages": [
+    "vf-0106",
+    "vf-0107"
+   ],
+   "href": "/#read-diary55"
+  },
+  "vf-s55": {
+   "kind": "scan",
+   "native": "diary56.jpg",
+   "pages": [
+    "vf-0108",
+    "vf-0109"
+   ],
+   "href": "/#read-diary56"
+  },
+  "vf-s56": {
+   "kind": "scan",
+   "native": "diary57.jpg",
+   "pages": [
+    "vf-0110",
+    "vf-0111"
+   ],
+   "href": "/#read-diary57"
+  },
+  "vf-s57": {
+   "kind": "scan",
+   "native": "diary58.jpg",
+   "pages": [
+    "vf-0112",
+    "vf-0113"
+   ],
+   "href": "/#read-diary58"
+  },
+  "vf-s58": {
+   "kind": "scan",
+   "native": "diary59.jpg",
+   "pages": [
+    "vf-0114",
+    "vf-0115"
+   ],
+   "href": "/#read-diary59"
+  },
+  "vf-s59": {
+   "kind": "scan",
+   "native": "diary60.jpg",
+   "pages": [
+    "vf-0116",
+    "vf-0117"
+   ],
+   "href": "/#read-diary60"
+  },
+  "vf-s60": {
+   "kind": "scan",
+   "native": "diary61.jpg",
+   "pages": [
+    "vf-0118",
+    "vf-0119"
+   ],
+   "href": "/#read-diary61"
+  },
+  "vf-s61": {
+   "kind": "scan",
+   "native": "diary62.jpg",
+   "pages": [
+    "vf-0120",
+    "vf-0121"
+   ],
+   "href": "/#read-diary62"
+  },
+  "vf-s62": {
+   "kind": "scan",
+   "native": "diary63.jpg",
+   "pages": [
+    "vf-0122",
+    "vf-0123"
+   ],
+   "href": "/#read-diary63"
+  },
   "vf-p001": {
    "kind": "piece",
    "native": "p001",

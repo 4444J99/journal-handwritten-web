@@ -28,9 +28,9 @@ def _w(path: Path, doc) -> None:
         path.write_text(json.dumps(doc), encoding="utf-8")
 
 
-def page(pid, spread="right"):
+def page(pid, spread="right", k=None):
     return {"id": pid, "blockIds": [f"{pid}-0"],
-            "reader": {"sp": {"s": spread, "cb": None if spread == "whole spread" else [0, 0, 10, 10]}}}
+            "reader": {"sp": {"k": k, "s": spread, "cb": None if spread == "whole spread" else [0, 0, 10, 10]}}}
 
 
 def version(vid, piece, *pages):
@@ -43,7 +43,7 @@ def fixture(root: Path) -> Path:
     a3 holds a copied passage (#409); every other line is a placeholder."""
     order = ["a1", "a2", "a3", "a4", "a5", "a6"]
     _w(root / "source" / "canonical.json", {
-        "pages": [page("a1"), page("a2"), page("a3"), page("a4", "whole spread"), page("a5"), page("a6")],
+        "pages": [page("a1", k="f1.jpg"), page("a2"), page("a3"), page("a4", "whole spread"), page("a5"), page("a6")],
         "versions": [version("q1-a1", "q1", "a1"), version("q2-a2", "q2", "a2"), version("q3-a3", "q3", "a3", "a4"),
                      version("q0-a3", "q0", "a3"), version("q4-a5", "q4", "a5"), version("q5-a6", "q5", "a6")],
         "order": {"pages": order, "pieces": ["q0", "q1", "q2", "q3", "q4", "q5"]},
@@ -57,6 +57,7 @@ def fixture(root: Path) -> Path:
     _w(root / "site" / "data" / "ids.json", {"ids": {
         **{f"vf-{i + 1:04d}": {"kind": "page", "native": p} for i, p in enumerate(order)},
         "vf-0099": {"kind": "page", "native": "a1", "forward": "vf-0001"},
+        "vf-s01": {"kind": "scan", "native": "f1.jpg"},
         "vf-1001": {"kind": "piece", "native": "q1"}}})
     _w(root / "site" / "data" / "pools.json", {"pools": {"q5": {"pool": "reserve"}, "q3": {"pool": "series"}}})
     _w(root / "site" / "data" / "cards.json", {"pages": {"a1": {}, "a3": {}}})
@@ -228,7 +229,7 @@ class Fixture(unittest.TestCase):
         for ln in rows:
             cells = [c.strip() for c in ln.strip("|").split("|")]
             if cells[1] in ("`a2`", "`a5`", "`a6`"):
-                self.assertEqual(cells[8:], ["", ""], ln)
+                self.assertEqual(cells[9:], ["", ""], ln)
 
     def test_index_counts(self):
         idx = nm.build(self.root)["README.md"]
@@ -242,6 +243,8 @@ class Fixture(unittest.TestCase):
 
     def test_permanent_id_ignores_forwards(self):
         self.assertEqual(self.rows["a1"]["id"], "vf-0001")
+        self.assertEqual(self.rows["a1"]["scan"], "vf-s01 · right")
+        self.assertEqual(self.rows["a2"]["scan"], "")  # no scan recorded
 
     def test_page_without_permanent_id_refused(self):
         ids = json.loads((self.root / "site" / "data" / "ids.json").read_text())
@@ -314,7 +317,7 @@ class Posts(unittest.TestCase):
         rc = quiet(nm.main, ["--root", str(self.root), "--out", str(self.out), "--posts", str(self.posts)])
         self.assertEqual(rc, 0)
         md = (self.out / "C.md").read_text()
-        self.assertIn("| 1 | `a1` | vf-0001 | q1 |  |  | pass | 2026-12-01 | posted 2026-12-01 |", md)
+        self.assertIn("| 1 | `a1` | vf-0001 | vf-s01 · right | q1 |  |  | pass | 2026-12-01 | posted 2026-12-01 |", md)
         self.assertNotIn(str(self.posts), md)
         self.assertFalse((self.root / "docs" / "notebooks").exists())
 

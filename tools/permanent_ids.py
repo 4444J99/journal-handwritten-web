@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Permanent identifiers for pages, pieces, versions and catalogue cards, and the redirect map.
+"""Permanent identifiers for pages, scans, pieces, versions and catalogue cards, and the redirect map.
 
-Every page, piece and version gets an identifier that does not depend on host or path
+Every page, full scan, piece and version gets an identifier that does not depend on host or path
 (scheme: docs/contracts/permanent-ids.md). Once given, an identifier is never reused,
 renumbered or dropped. This tool keeps two committed files in step with the reader data:
 
@@ -31,11 +31,13 @@ ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = Path("site/data/ids.json")
 REDIRECTS = Path("site/data/redirects.json")
 SCHEME = "vf-1"
-KINDS = ("page", "piece", "version")
+KINDS = ("page", "scan", "piece", "version")
 PAGE_ID = re.compile(r"^vf-(\d{4,})$")
-PIECE_ID = re.compile(r"^vf-([a-z]\d{3,})$")
-VERSION_ID = re.compile(r"^vf-([a-z]\d{3,})\.([1-9]\d*)$")
-PIECE_NATIVE = re.compile(r"^[a-z]\d{3,}$")
+SCAN_ID = re.compile(r"^vf-s(0[1-9]|[1-9]\d+)$")
+# The letter s belongs to scans, so vf-s100 can never be read as a piece.
+PIECE_ID = re.compile(r"^vf-([a-rt-z]\d{3,})$")
+VERSION_ID = re.compile(r"^vf-([a-rt-z]\d{3,})\.([1-9]\d*)$")
+PIECE_NATIVE = re.compile(r"^[a-rt-z]\d{3,}$")
 # Addresses given out by hand before this registry existed (docs/verification/launch-2026-11-06:
 # the release acceptance opened the reader root and #p001). Literal targets start with "/".
 SEED = {"/": "/", "/#p001": "vf-p001"}
@@ -54,6 +56,8 @@ class Refused(Exception):
 def kind_of(ident: str) -> str | None:
     if PAGE_ID.match(ident):
         return "page"
+    if SCAN_ID.match(ident):
+        return "scan"
     if PIECE_ID.match(ident):
         return "piece"
     if VERSION_ID.match(ident):
@@ -62,17 +66,20 @@ def kind_of(ident: str) -> str | None:
 
 
 def sort_key(ident: str):
-    """Pages by number, then pieces by native id, then versions by piece and number."""
+    """Pages by number, then scans by number, then pieces by native id, then versions by piece and number."""
     m = PAGE_ID.match(ident)
     if m:
         return (0, int(m.group(1)), "", 0)
+    m = SCAN_ID.match(ident)
+    if m:
+        return (1, int(m.group(1)), "", 0)
     m = PIECE_ID.match(ident)
     if m:
-        return (1, 0, m.group(1), 0)
+        return (2, 0, m.group(1), 0)
     m = VERSION_ID.match(ident)
     if m:
-        return (2, 0, m.group(1), int(m.group(2)))
-    return (3, 0, ident, 0)
+        return (3, 0, m.group(1), int(m.group(2)))
+    return (4, 0, ident, 0)
 
 
 def normalize(raw: str) -> str:
@@ -93,6 +100,21 @@ class Data:
         self.pages = {p["id"]: p for p in self.j["pages"]}
         self.pieces = {p["id"]: p for p in self.j["pieces"]}
         self.versions = {v["id"]: (p, v) for p in self.j["pieces"] for v in p["V"]}
+
+    def ordered_pages(self) -> list[str]:
+        """Notebook order first; then any reader page outside it (a supplemental scan), in data order."""
+        order = set(self.page_order)
+        return [p for p in self.page_order if p in self.pages] + [p for p in self.pages if p not in order]
+
+    @property
+    def scans(self) -> dict[str, list[str]]:
+        """Each full scan file (a page's `sp.k`) -> the pages cut from it, in notebook order."""
+        out = {}
+        for pid in self.ordered_pages():
+            k = (self.pages[pid].get("sp") or {}).get("k")
+            if k:
+                out.setdefault(k, []).append(pid)
+        return out
 
     def opens(self, address: str) -> bool:
         """True when the reader opens `address` (same rules as readHash in site/index.html)."""
@@ -134,6 +156,10 @@ class Data:
         """The reader address an object lives at now, or None when the reader no longer has it."""
         if kind == "page":
             return f"/#read-{native}" if native in self.pages else None
+        if kind == "scan":
+            # The reader has no address for a whole scan; it opens at the scan's first page.
+            on = self.scans.get(native)
+            return f"/#read-{on[0]}" if on else None
         if kind == "piece":
             pc = self.pieces.get(native)
             if not pc or not pc["V"]:
@@ -162,20 +188,27 @@ def build_registry(data: Data, prior: dict | None) -> dict:
 
     page_numbers = [int(PAGE_ID.match(i).group(1)) for i in ids if kind_of(i) == "page"]
     next_page = max(page_numbers, default=0) + 1
-    # Notebook order first; then any reader page outside it (a supplemental scan), in data order.
-    extra = [p["id"] for p in data.j["pages"] if p["id"] not in set(data.page_order)]
-    for pid in [*data.page_order, *extra]:
-        if pid in data.pages and ("page", pid) not in by_native:
+    for pid in data.ordered_pages():
+        if ("page", pid) not in by_native:
             ident = "vf-%04d" % next_page
             next_page += 1
             ids[ident] = {"kind": "page", "native": pid}
             by_native[("page", pid)] = ident
 
+    scans = data.scans
+    next_scan = max((int(SCAN_ID.match(i).group(1)) for i in ids if kind_of(i) == "scan"), default=0) + 1
+    for key in scans:
+        if ("scan", key) not in by_native:
+            ident = "vf-s%02d" % next_scan
+            next_scan += 1
+            ids[ident] = {"kind": "scan", "native": key}
+            by_native[("scan", key)] = ident
+
     for pc in data.j["pieces"]:
         native = pc["id"]
         if ("piece", native) not in by_native:
             if not PIECE_NATIVE.match(native):
-                raise Refused(f"piece id {native!r} does not fit the scheme (a lowercase letter and three or more digits)")
+                raise Refused(f"piece id {native!r} does not fit the scheme (a lowercase letter other than s, and three or more digits)")
             ident = "vf-" + native
             if ident in ids:
                 raise Refused(f"{ident} already belongs to {ids[ident]['native']!r}; it cannot be given to a new piece")
@@ -218,6 +251,8 @@ def build_registry(data: Data, prior: dict | None) -> dict:
         row = {"kind": e["kind"], "native": e["native"]}
         if e.get("piece"):
             row["piece"] = e["piece"]
+        if e["kind"] == "scan" and e["native"] in scans:
+            row["pages"] = [by_native[("page", p)] for p in scans[e["native"]]]
         if e.get("forward"):
             row["forward"] = e["forward"]
         row["href"] = resolve(ident)
@@ -311,7 +346,7 @@ def verify(data: Data, registry: dict, redirects: dict, earlier: list[dict] = ()
             natives[key] = ident
         if not data.opens(e.get("href", "")):
             problems.append(f"{ident}: the reader does not open {e.get('href')}")
-    for kind, table in (("page", data.pages), ("piece", data.pieces), ("version", data.versions)):
+    for kind, table in (("page", data.pages), ("scan", data.scans), ("piece", data.pieces), ("version", data.versions)):
         for native in table:
             if (kind, native) not in natives:
                 problems.append(f"{kind} {native} has no permanent identifier")
