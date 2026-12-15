@@ -41,7 +41,7 @@
       "reason": "A design mockup page kept as a production reference; not served by the site."
     },
     "source/canonical.json": {
-      "bytes": 2420506,
+      "bytes": 2420508,
       "reason": "The canonical corpus record, one JSON document; the source of record for the site build."
     }
   },
@@ -76,7 +76,7 @@
     },
     {
       "path": "source/canonical.json",
-      "bytes": 2420506
+      "bytes": 2420508
     },
     {
       "path": "production/reference/mockups/d28bc96d.html",

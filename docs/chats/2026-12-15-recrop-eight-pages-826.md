@@ -16,6 +16,8 @@ Date: 2026-12-15 (America/New_York).
 - Each of the eight pages carries an uncertainty note that its transcription was
   taken from the earlier clipped crop and stays open for re-verification.
 
+- Review fix (Claude worker, 2026-12-15): remapped the line geometry of diary48 and diary53a from the old clipped frames to the enlarged frames in `j.json`, `review.json` and `canonical.json`, rebuilt their crop covers, and added `tests/test_recrop_line_geometry.py`.
+
 ## Author decisions
 
 None stated in this session.

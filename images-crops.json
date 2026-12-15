@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T07:07:47.589001+00:00",
+ "generated": "2026-12-15T10:13:24.014910+00:00",
  "pages": {
   "diary1": {
    "cover": {
@@ -2465,14 +2465,14 @@
    "cover": {
     "block": 0,
     "cover_box_norm": [
-     0.0,
-     0.0089,
-     0.9189,
-     0.098
+     0.0148,
+     0.0803,
+     0.8529,
+     0.1534
     ],
     "file": "site/img/crop/diary48.jpg",
     "height": 1350,
-    "sha256": "f8b62c739ae98fc2b910b763e1642f3c804f114d1bea82e9f36c2864f8365216",
+    "sha256": "1e37f16fa075ae0eef5d6fefec0ccfc3ee3ebff0e5f696d09047fc714bc54f00",
     "source": "opening-block",
     "width": 1080
    },
@@ -2855,14 +2855,14 @@
    "cover": {
     "block": 0,
     "cover_box_norm": [
-     0.0084,
-     0.0,
-     0.6967,
-     0.116
+     0.0113,
+     0.2536,
+     0.6495,
+     0.3536
     ],
     "file": "site/img/crop/diary53a.jpg",
     "height": 1350,
-    "sha256": "33464154af5fddc983655d26d0a96eefe8ed667e279a0a0a781ad4a3b16a842f",
+    "sha256": "be86f9e5905e798f0cbf0a840a9b68a853e52ea1b1e800334ea3ba22bcb75f58",
     "source": "opening-block",
     "width": 1080
    },
