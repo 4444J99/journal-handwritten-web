@@ -1,5 +1,5 @@
 {
-  "generated_from": "52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9",
+  "generated_from": "bc430d98f75d060383db9b2eb5f93aee2da7a22109ac9917ed55d67787941ea6",
   "generated_at": "2026-11-27T13:27:56Z",
   "generated_by": "tools/vocabulary.py (journal-handwritten-web #56)",
   "counting_rules": "lowercase fold; split on whitespace (em/en-dash split too); strip surrounding punctuation; apostrophes kept mid-word; hyphenated words are single forms; a form counts only if it contains a letter; uncertain words are the single-quoted candidate readings in the per-page u notes",
@@ -9,7 +9,7 @@
     "with_uncertain": 2107,
     "lines": 2190,
     "pages": 123,
-    "uncertain_notes": 312,
+    "uncertain_notes": 320,
     "quoted_spans": 669
   },
   "words": [
@@ -2128,7 +2128,7 @@
     "Excluded 24 non-letter forms (numbers, ranges, dates, lone punctuation — not words for the idea-2 constraint): -, 1, 1.5.14, 136-78, 144, 154-156, 158, 167, 17, 2, 200, 241, 264, 3, 300, 323, 37, 38-39, 400, 600-500, 700, ·, •, →",
     "10 confirmed forms carry the transcription's own [[struck / ]] markup fragments and are kept exactly as they appear (no silent cleanup): child[[ins, gently[[struck, l]]legs, like]][[struck, memories[[struck, my]]self, possibilit[[struck, simple[[struck, un]]finished, your]][[struck",
     "16 confirmed forms carry an internal / or # (alternative readings such as d/c, carefully/carelessly) and are kept exactly as they appear.",
-    "Uncertain words are the single-quoted candidate readings in the 312 per-page u notes (669 quoted spans); 9 notes hold no quoted span and contribute nothing.",
+    "Uncertain words are the single-quoted candidate readings in the 320 per-page u notes (669 quoted spans); 17 notes hold no quoted span and contribute nothing.",
     "Ideas 2 and 4 (new poems limited to journal vocabulary; poem 100 from poems 1-99) and whether machine-misread readings count under the no-AI-text rule remain the author's call; this file reports both counts instead of choosing."
   ]
 }

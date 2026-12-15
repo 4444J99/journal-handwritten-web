@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-15 | [Chat record: recrop-eight-pages-826](2026-12-15-recrop-eight-pages-826.md) | Work in progress. |
 | 2026-12-14 | [Chat record: queue-secret-scan-fix](2026-12-14-queue-secret-scan-fix.md) | Work in progress. |
 | 2026-12-14 | [Chat record: release-day-run](2026-12-14-release-day-run.md) | Today's packages built; 16 ahead through 2026-12-22; Edition dry-run refreshed. |
 | 2026-12-14 | [Facsimile rulings and posting-order check](2026-12-14-facsimile-rulings-and-order-check.md) | Standing rulings release every page from the queue; posted pages 1–40 verified in order; eight cut-short images rebuilt; vf-0005 to vf-0040 recorded as posted. |

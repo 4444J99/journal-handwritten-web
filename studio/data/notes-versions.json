@@ -7,11 +7,11 @@
     "sources": [
       {
         "path": "site/data/j.json",
-        "sha256": "52ffba25ae850374a25049bdca880a2c5c19b000d4adb3108ba523a78b7178e9"
+        "sha256": "bc430d98f75d060383db9b2eb5f93aee2da7a22109ac9917ed55d67787941ea6"
       },
       {
         "path": "studio/data/review.json",
-        "sha256": "2787492e2bece7fe2e3a4c526c357b0904da9c97a465dabcd3eb137b79ec0e23"
+        "sha256": "5df779a262b9210af111dacf890b21529a7710f8d55761af8aa9c2ed6effa58b"
       }
     ]
   },
