@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python3 -m pip install "Pillow>=11"
+      - run: python3 -m pip install "Pillow>=13.0.0"
       - name: Assess the committed queue state
         id: assess
         run: |
