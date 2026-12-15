@@ -16,7 +16,7 @@ Date: 2026-12-15 (America/New_York).
 - Each of the eight pages carries an uncertainty note that its transcription was
   taken from the earlier clipped crop and stays open for re-verification.
 
-- Review fix (Claude worker, 2026-12-15): remapped the line geometry of diary48 and diary53a from the old clipped frames to the enlarged frames in `j.json`, `review.json` and `canonical.json`, rebuilt their crop covers, added `tests/test_recrop_line_geometry.py`, rebuilt the page sprites of the eight pages in the `site/img/a/` atlases (new `a` rectangles, atlas 1 taller), refreshed the notes sidecar provenance and scan inventory, and made the `reader-piece-nav` retry explicit because Node 22's test runner ignores `retry`.
+- Review fix (Claude worker, 2026-12-15): remapped the line geometry of diary48 and diary53a from the old clipped frames to the enlarged frames in `j.json`, `review.json` and `canonical.json`, rebuilt their crop covers, added `tests/test_recrop_line_geometry.py`, rebuilt the page sprites of the eight pages in the `site/img/a/` atlases (new `a` rectangles, atlas 1 taller), refreshed the notes sidecar provenance and scan inventory, refreshed the audio measurements and scores, raised the reader speed-budget limits for the larger line atlases, and made the `reader-piece-nav` retry explicit because Node 22's test runner ignores `retry`.
 
 ## Author decisions
 
