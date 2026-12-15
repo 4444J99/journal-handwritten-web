@@ -89,10 +89,12 @@ class Committed(unittest.TestCase):
         self.assertEqual(ids["vf-s21"]["pages"], ["vf-0040", "vf-0041"])
         self.assertEqual(ids["vf-s22"]["pages"], ["vf-0042", "vf-0043"])
 
-    def test_every_page_is_on_exactly_one_scan(self):
+    def test_every_scanned_page_is_on_exactly_one_scan(self):
+        # A page added from a photo has no scan (source_foundation.py ingest-photo: sp is None).
         ids = self.registry["ids"]
         on = [p for e in ids.values() if e["kind"] == "scan" and not e.get("forward") for p in e["pages"]]
-        self.assertEqual(sorted(on), sorted(i for i, e in ids.items() if e["kind"] == "page" and not e.get("forward")))
+        self.assertEqual(sorted(on), sorted(i for i, e in ids.items() if e["kind"] == "page" and not e.get("forward")
+                                            and (self.data.pages[e["native"]].get("sp") or {}).get("k")))
 
     def test_versions_belong_to_their_piece(self):
         ids = self.registry["ids"]
@@ -237,6 +239,14 @@ class Rules(unittest.TestCase):
         # A scan that vanishes is refused until forwarded.
         with self.assertRaises(pid.Refused):
             pid.build_registry(self.scanned({"f1.jpg": ["a1"], "g2.jpg": ["a2", "a3"]}), reg)
+
+    def test_a_page_without_a_scan_gets_a_page_label_only(self):
+        data = self.scanned({"f1.jpg": ["a1", "a2"]})
+        data.pages["a2"]["sp"] = None
+        reg = pid.build_registry(data, None)
+        self.assertEqual(reg["ids"]["vf-s01"]["pages"], ["vf-0001"])
+        self.assertEqual(reg["ids"]["vf-0002"]["native"], "a2")
+        self.assertEqual(pid.verify(data, reg, pid.build_redirects(data, reg, None)), [])
 
     def test_a_scan_label_is_never_a_piece_label(self):
         for ident in ("vf-s01", "vf-s21", "vf-s100"):
