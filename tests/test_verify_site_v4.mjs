@@ -34,6 +34,7 @@ test('the canvas-tiles probe retries once after an exercised failure', () => {
   const runCalls = verifier.match(/await canvasTilesRun\(\)/g) || [];
   assert.equal(runCalls.length, 2, 'the probe must make one initial attempt and one failure retry');
   assert.match(verifier, /canvasTilesRun[\s\S]*if \(status === "EXERCISED-FAIL"\)[\s\S]*await canvasTilesRun\(\)[\s\S]*first attempt:/);
+  assert.match(verifier, /status = retryStatus === "EXERCISED-PASS" \? retryStatus : "EXERCISED-FAIL"/, 'an inconclusive retry must not replace the first exercised failure');
 });
 
 test('the stack-reading probe waits for the opening camera flight to settle and reports a timeout', async () => {

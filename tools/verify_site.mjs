@@ -400,8 +400,9 @@ async function runCell(cdp, baseUrl, cell) {
       // can still be short against the composed reference; retry the probe once, like stack-reading after cold start.
       if (status === "EXERCISED-FAIL") {
         const first = observed;
-        [status, observed] = judgeCanvasTiles(await canvasTilesRun());
-        observed = `first attempt: ${first}; retry: ${observed}`;
+        const [retryStatus, retryObserved] = judgeCanvasTiles(await canvasTilesRun());
+        status = retryStatus === "EXERCISED-PASS" ? retryStatus : "EXERCISED-FAIL";
+        observed = `first attempt: ${first}; retry: ${retryObserved}`;
       }
       setCheck(cell, "canvas-tiles", status, observed);
     }
