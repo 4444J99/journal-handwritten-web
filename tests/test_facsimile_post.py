@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from PIL import Image
@@ -695,10 +696,54 @@ class Queue(unittest.TestCase):
             sup = out / "_superseded" / "2026-12-01" / "2026-12-01"
             self.assertEqual(sorted(p.name for p in sup.iterdir()), [second, second + "-2"])
             self.assertEqual(len(res["retired"]), 1)
-            # a page in posted.json is never retired, marker or not
+            # page ids with no posting day are never retired, marker or not
             fp.queue(inp, "2026-12-01", 2, 2, out)
             moved = fp.retire_stale(out, set(), "2026-12-02", posted=set(slated))
             self.assertEqual(moved, [])
+
+    def test_retire_moves_a_later_rebuild_of_a_posted_page(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+
+            def stub(day, vf, page):
+                folder = out / day / vf
+                folder.mkdir(parents=True)
+                (folder / "manifest.json").write_text(json.dumps({
+                    "tool": "facsimile-post/5", "page": page, "id": vf, "date": day}))
+                return folder
+
+            later = stub("2026-12-03", "vf-0002", "diary2")
+            same = stub("2026-12-01", "vf-0002", "diary2")
+            marked = stub("2026-12-04", "vf-0002", "diary2")
+            (marked / "POSTED").write_text("2026-12-01\n")
+            recorded = stub("2026-12-05", "vf-0002", "diary2")
+            moved = fp.retire_stale(
+                out, set(), "2026-12-06",
+                posted={"diary2": "2026-12-01"},
+                first_days={"diary2": "2026-12-01"},
+                recorded={"diary2": "2026-12-05/vf-0002"})
+            self.assertEqual(len(moved), 1)
+            self.assertFalse(later.exists())
+            self.assertTrue((out / "_superseded" / "2026-12-06" / "2026-12-03" / "vf-0002" / "manifest.json").is_file())
+            self.assertTrue((same / "manifest.json").is_file())
+            self.assertTrue((marked / "POSTED").is_file())
+            self.assertTrue((recorded / "manifest.json").is_file())
+
+    def test_queue_passes_posting_days_into_retire(self):
+        inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            days = {"diary2": "2026-12-01"}
+            with mock.patch.object(fp, "posted_pages", return_value=dict(days)), \
+                 mock.patch.object(fp, "before_gate", return_value=("posted", "2026-12-01")), \
+                 mock.patch.object(fp, "first_posted_days", return_value=dict(days)), \
+                 mock.patch.object(fp, "recorded_package_dirs", return_value={}), \
+                 mock.patch.object(fp, "retire_stale", return_value=[]) as retire:
+                res = fp.queue(inp, "2026-12-16", 2, 1, out)
+            self.assertEqual(res["slots"], [])
+            self.assertEqual(retire.call_args.args[3], days)
+            self.assertEqual(retire.call_args.args[4], days)
+            self.assertEqual(retire.call_args.args[5], {})
 
     def test_marker_on_a_retired_package_still_counts(self):
         inp = fp.Inputs(ROOT, ROOT / "exports" / "studio-db-delta-2026-11-14")
