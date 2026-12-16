@@ -42,7 +42,11 @@ A page counts as posted (and the queue moves past it) when release/facsimile/pos
 names it, or when its package folder holds a file named POSTED. `posted` writes those
 markers (or one page and date the author gave) into posted.json. When nothing was posted
 the schedule slips: `queue` moves the unposted packages it no longer slates to
-<out-root>/_superseded/<start>/, so each page has one dated folder.
+<out-root>/_superseded/<start>/, so each page has one dated folder. A later rebuild
+of a page already in posted.json is moved the same way: its folder date is after
+the page's first posting day, it has no POSTED marker, and it is not the folder
+recorded under packages.<page>.dir. A POSTED folder, that recorded folder, and a
+package dated on or before the posting day stay where they are.
 
 `withdraw`, `repost` and `redate` append a dated record to the `changes` list of posted.json
 (tools/release_list.py, #293): a page taken down, put up again, or a posting whose day was
@@ -1382,6 +1386,34 @@ def package_limits(out_dir: Path, geometry=None) -> dict:
                              read("alt.txt").splitlines(), geometry)
 
 
+def _posted_doc(root: Path) -> dict:
+    p = Path(root) / "release" / "facsimile" / POSTED_FILE.name
+    if not p.exists():
+        return {}
+    doc = release_list.read(p)
+    return doc if isinstance(doc, dict) else {}
+
+
+def first_posted_days(root: Path = ROOT) -> dict:
+    """{page: day of its first posting} from posted.json, for the later-rebuild check."""
+    doc = _posted_doc(root)
+    if not isinstance(doc.get("posted"), dict):
+        return {}
+    return release_list.first_posted(doc)
+
+
+def recorded_package_dirs(root: Path = ROOT) -> dict:
+    """{page: folder relative to the package root} for packages posted.json records."""
+    pkgs = _posted_doc(root).get("packages")
+    if not isinstance(pkgs, dict):
+        return {}
+    out = {}
+    for page, fp in pkgs.items():
+        if isinstance(fp, dict) and isinstance(fp.get("dir"), str) and ".." not in Path(fp["dir"]).parts:
+            out[page] = fp["dir"]
+    return out
+
+
 def posted_pages(root: Path = ROOT) -> dict:
     """Every page the release list names, up or withdrawn: {page: its current posting day | "withdrawn D"}.
 
@@ -1459,7 +1491,8 @@ def queue(inp: Inputs, start: str, per_day: int, count: int, out_root: Path) -> 
             day += dt.timedelta(days=1)
             n_today = 0
     keep = {s["dir"] for s in slots} | {s["dir"] for s in skipped if "dir" in s}
-    retired = retire_stale(out_root, keep, start, posted)
+    retired = retire_stale(out_root, keep, start, posted,
+                           first_posted_days(inp.root), recorded_package_dirs(inp.root))
     return {"start": start, "per_day": per_day, "slots": slots, "skipped": skipped, "posted": sorted(posted),
             "withdrawn": withdrawn, "retired": retired}
 
@@ -1497,23 +1530,56 @@ def rebuild_queue(inp: Inputs, out_root: Path) -> dict:
 SLIDE_NAME = re.compile(r"^vf-[0-9a-z.]+_\d{2}\.jpg$")
 
 
-def retire_stale(out_root: Path, keep: set, start: str, posted=()) -> list:
+def _later_rebuild(page, manifest_date: object, rel: str, posted, first_days, recorded) -> bool:
+    """True when a live folder is a rebuild dated after that page was first posted.
+
+    A POSTED marker is handled by the caller. A set of page ids, with no days, is not
+    enough: the folder stays. The recorded package folder stays even when it is later.
+    """
+    if page not in posted and page not in recorded:
+        return False
+    if recorded.get(page) == rel:
+        return False
+    day = None
+    if isinstance(first_days, dict):
+        candidate = first_days.get(page)
+        if isinstance(candidate, str) and _iso_day(candidate):
+            day = candidate
+    if day is None and isinstance(posted, dict):
+        candidate = posted.get(page)
+        if isinstance(candidate, str) and _iso_day(candidate):
+            day = candidate
+    return bool(day and _iso_day(manifest_date) and manifest_date > day)
+
+
+def retire_stale(out_root: Path, keep: set, start: str, posted=(), first_days=None, recorded=None) -> list:
     """Move unposted packages the new queue no longer slates out of the dated folders.
 
     When the author has not posted yet the schedule slips, and the same page gets a new
     dated folder; the old one would otherwise sit beside it under an earlier date. Stale
     folders go to out_root/_superseded/<start>/<date>/vf-NNNN with their contents intact.
-    A folder holding POSTED, or for a page in posted.json, is never moved, nor is anything
-    this tool did not build. An existing archive is never overwritten: a repeat gets -2, -3.
+    A folder holding POSTED is never moved, nor is anything this tool did not build, nor
+    a folder whose page is in posted.json unless it is a later rebuild: its manifest date
+    is after the page's first posting day and it is not the folder recorded under
+    packages.<page>.dir. Page ids with no posting days keep every such folder. An existing
+    archive is never overwritten: a repeat gets -2, -3.
     """
     out_root = Path(out_root)
     if not out_root.is_dir():
         return []
     keep = {str(Path(k)) for k in keep}
+    first_days = first_days or {}
+    recorded = recorded or {}
     moved = []
     for d in list(_package_dirs(out_root)):
-        if str(d) in keep or (d / "POSTED").exists() or _manifest(d).get("page") in posted:
+        if str(d) in keep or (d / "POSTED").exists():
             continue
+        man = _manifest(d)
+        page = man.get("page")
+        rel = d.relative_to(out_root).as_posix()
+        if page in posted or page in recorded:
+            if not _later_rebuild(page, man.get("date"), rel, posted, first_days, recorded):
+                continue
         target = out_root / "_superseded" / start / d.parent.name / d.name
         n = 1
         while target.exists():

@@ -58,9 +58,14 @@ A marker's date is its own text when that is `YYYY-MM-DD`, else the day the file
 Until something is posted the schedule slips a day at a time. Each `queue` run moves the
 unposted packages it no longer slates (an earlier date for the same page, or past the new
 count) to `<out-root>/_superseded/<start>/`, intact, so every page has one dated folder. A
-folder holding `POSTED`, one for a page already in `posted.json`, or one the tool did not
-build, is never moved; an existing archive is never overwritten (a repeat is `vf-NNNN-2`). A
-`POSTED` marker in a retired folder still counts, for both `queue` and `posted`.
+folder holding `POSTED`, or one the tool did not build, is never moved. A folder whose page
+is already in `posted.json` stays when it is dated on or before that page's first posting
+day, or when it is the folder recorded under `packages.<page>.dir`. A later rebuild of a
+posted page (no `POSTED` marker, not the recorded folder, manifest date after the first
+posting day) is moved with the other stale folders; the posting log reports that case as
+`rebuilt:` until the move. Page ids passed with no posting days keep every such folder. An
+existing archive is never overwritten (a repeat is `vf-NNNN-2`). A `POSTED` marker in a
+retired folder still counts, for both `queue` and `posted`.
 
 After a change to this tool or its inputs, `queue --rebuild-queue` rebuilds every queued package
 that is not yet posted, in place, with the page and date its own `manifest.json` names (pass the
