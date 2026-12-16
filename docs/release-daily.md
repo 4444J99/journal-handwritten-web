@@ -217,9 +217,8 @@ holds a file named `POSTED`. Either is enough for `queue` to move past it.
 - After posting, create `POSTS/<date>/vf-NNNN/POSTED`, ideally containing the posting date as
   `YYYY-MM-DD`. Without that text the file's own date (America/New_York) is used.
 - `posted --out-root POSTS` copies every marker (including those in `_superseded/`) into
-  `posted.json`. `posted --page P --date D` records one page on the author's word or the date its post shows on the public feed
-  (author's rule, 2026-12-15); the page must
-  be in the notebook order and the date a real `YYYY-MM-DD`.
+  `posted.json`. `posted --page P --date D` records one page on the author's word or the date its
+  post shows on the public feed (author's rule, 2026-12-15); the page must be in the notebook order and the date a real `YYYY-MM-DD`.
 - Existing entries are never overwritten. A wrong posting date is corrected with
   `redate --page P --was D0 --date D`, on the author's word only; it appends a dated record and
   leaves the entry as it was (`docs/facsimile.md`, "Withdrawing, re-posting and correcting a date").
