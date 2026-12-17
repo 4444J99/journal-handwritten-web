@@ -13,6 +13,19 @@
       "type": "object",
       "additionalProperties": {"$ref": "#/$defs/day"}
     },
+    "posted_ranges": {
+      "description": "Confirmed first postings with an unknown exact day. Both bounds are inclusive.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start", "end"],
+        "properties": {
+          "start": {"$ref": "#/$defs/day"},
+          "end": {"$ref": "#/$defs/day"}
+        }
+      }
+    },
     "packages": {
       "description": "Per posted page: the package folder and manifest sha256, and the as-posted caption.",
       "type": "object",

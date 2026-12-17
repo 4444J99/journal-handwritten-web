@@ -1395,11 +1395,14 @@ def _posted_doc(root: Path) -> dict:
 
 
 def first_posted_days(root: Path = ROOT) -> dict:
-    """{page: day of its first posting} from posted.json, for the later-rebuild check."""
+    """Latest possible day of first posting, for the later-rebuild check."""
     doc = _posted_doc(root)
     if not isinstance(doc.get("posted"), dict):
         return {}
-    return release_list.first_posted(doc)
+    return {
+        **release_list.first_posted(doc),
+        **{page: dates["end"] for page, dates in release_list.unresolved_ranges(doc).items()},
+    }
 
 
 def recorded_package_dirs(root: Path = ROOT) -> dict:
@@ -1422,10 +1425,7 @@ def posted_pages(root: Path = ROOT) -> dict:
     p = root / "release" / "facsimile" / POSTED_FILE.name
     if not p.exists():
         return {}
-    doc = release_list.read(p)
-    if not doc.get("posted"):
-        return {}
-    return release_list.recorded(doc)
+    return release_list.recorded(release_list.read(p))
 
 
 def before_gate(inp: Inputs, pid: str, posted: dict, out_root: Path | None = None) -> tuple[str, str | None] | None:
@@ -1644,6 +1644,7 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
     path = Path(root) / "release" / "facsimile" / POSTED_FILE.name
     doc = release_list.read(path) if path.exists() else {"posted": {}}
     posted = dict(doc.get("posted") or {})
+    bounded = release_list.unresolved_ranges(doc)
     existing_fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
     found, dirs, captions = {}, {}, {}
     if caption_file is not None and page is None:
@@ -1653,12 +1654,15 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
             raise ValueError(f"{page} is not a page in the notebook order")
         if _iso_day(date) is None:
             raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
+        if page in bounded and not bounded[page]["start"] <= date <= bounded[page]["end"]:
+            raise ValueError(f"{page}: {date} is outside its recorded posting range")
         found[page] = date
         if caption_file is not None:
             captions[page] = caption_record(Path(caption_file).read_bytes(), date)
-        live = [d for d in _package_dirs(out_root) if _manifest(d).get("page") == page]
-        if len(live) == 1:
-            dirs[page] = live[0]
+        if page not in bounded:
+            live = [d for d in _package_dirs(out_root) if _manifest(d).get("page") == page]
+            if len(live) == 1:
+                dirs[page] = live[0]
     else:
         for d in _package_dirs(out_root, retired=True):
             marker = d / "POSTED"
@@ -1669,6 +1673,8 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
                 print(f"warning: {d} holds POSTED but its manifest names no page; not recorded",
                       file=sys.stderr)
                 continue
+            if pid in bounded:
+                continue  # a package marker does not establish an exact historical day
             text = marker.read_text(errors="replace").strip()
             if _iso_day(text):
                 when = text

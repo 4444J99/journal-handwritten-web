@@ -324,6 +324,59 @@ class Follows(Root):
         finally:
             self.inp.order = self.order
 
+    def test_early_posting_ranges_exclude_three_pages_without_spending_dated_slots(self):
+        ranges = dict.fromkeys(ORDER[1:], {"start": "2026-11-30", "end": "2026-12-02"})
+        self.write({"posted": {"diary1": "2026-11-30"}, "posted_ranges": ranges})
+        inp = self._order_inp(ORDER)
+        inp.root = self.root
+        out = self.root / "posts"
+        for page in ranges:
+            folder = out / "2026-12-16" / self.inp.vf(page)
+            folder.mkdir(parents=True)
+            (folder / "manifest.json").write_text(json.dumps({
+                "tool": "facsimile-post/5", "page": page, "id": self.inp.vf(page),
+                "date": "2026-12-16", "gate": "pass",
+            }))
+
+        findings = self.log.check(self.root, out, 2, ORDER)
+        self.assertEqual(len(findings), 3)
+        self.assertTrue(all("after" in finding for finding in findings))
+        candidate = self.fp.queue(inp, "2026-12-16", 2, 2, out)
+        self.assertEqual(candidate["slots"], [])
+        self.assertEqual(candidate["posted"], sorted(ORDER))
+        self.assertEqual(len(candidate["retired"]), 3)
+
+        report = self.log.summary(self.root, out, "2026-12-01", 2, 2, self.inp.vf, ORDER)
+        self.assertEqual(report["open_slots"], 4)
+        self.assertEqual([h["page"] for h in report["history"] if h.get("date_range")], ORDER[1:])
+        report = self.log.summary(self.root, out, "2026-12-05", 2, 2, self.inp.vf, ORDER)
+        self.assertEqual(report["gaps_behind"], ["2026-12-03", "2026-12-04"])
+
+    def test_posting_range_must_have_valid_bounds_and_end_by_today(self):
+        self.write({"posted": {}, "posted_ranges": {"diary2": {"start": "2026-12-02", "end": "2026-11-30"}}})
+        self.assertTrue(self.log.file_problems(self.path, ORDER, "2026-12-01"))
+        self.write({"posted": {}, "posted_ranges": {"diary2": {"start": "2026-11-30", "end": "2026-12-02"}}})
+        self.assertEqual(self.log.file_problems(self.path, ORDER, "2026-12-02"), [])
+        self.assertIn("after today", self.log.file_problems(self.path, ORDER, "2026-12-01")[0])
+
+    def test_explicit_receipt_can_resolve_a_range_once(self):
+        dates = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {}, "posted_ranges": {"diary2": dates}})
+        out = self.root / "posts"
+        package = out / "2026-12-16" / "vf-0002"
+        package.mkdir(parents=True)
+        (package / "manifest.json").write_text('{"tool": "facsimile-post/5", "page": "diary2"}')
+        (package / "POSTED").write_text("2026-12-16\n")
+        self.assertEqual(self.fp.record_posted(self.root, out, order=ORDER), {})
+        self.assertEqual(self.read()["posted"], {})
+        with self.assertRaisesRegex(ValueError, "outside its recorded posting range"):
+            self.fp.record_posted(self.root, out, "diary2", "2026-12-03", ORDER)
+        self.assertEqual(self.fp.record_posted(self.root, out, "diary2", "2026-12-02", ORDER),
+                         {"diary2": "2026-12-02"})
+        self.assertEqual(self.read()["posted_ranges"], {"diary2": dates})
+        self.assertEqual(rl.unresolved_ranges(self.read()), {})
+        self.assertEqual(rl.postings(self.read()), [("diary2", "2026-12-02", "posted")])
+
     def test_queue_order_follows_each_operation(self):
         order = ["diary1", "diary2", "diary2a", "diary3"]
         self.write({"posted": {"diary1": "2026-12-01"}})
@@ -402,7 +455,7 @@ class Follows(Root):
         self.write({"posted": {"diary1": "2026-12-01", "diary2": "2026-12-01"}})
         # all posted: a past fact is not a collision; the check only guards slated packages
         self.assertEqual(self.log_check(empty), [])
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, self.posted():
             built = self.fp.queue(self._order_inp(["diary2a"]), "2026-12-02", 1, 1, Path(d))
             self.assertEqual(len(built["slots"]), 1)
             self.assertEqual(self.log_check(Path(d)), [])

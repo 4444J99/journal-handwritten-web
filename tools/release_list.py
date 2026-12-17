@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """The release list of the daily facsimile lane: what was posted, withdrawn, re-posted, re-dated (JHW #293).
 
-release/facsimile/posted.json holds two records, both only ever added to:
+release/facsimile/posted.json holds posting evidence and changes, only ever added to:
 
 - `posted`: {page id: YYYY-MM-DD}, the first posting of each page, as `facsimile_post.py posted`
   wrote it. An entry is never rewritten.
+- `posted_ranges`: {page id: {"start": D0, "end": D1}} for a confirmed first posting
+  with inclusive bounds. A later exact receipt can supplement it within those bounds.
 - `changes`: a list of dated operations, in the order they were recorded. Each is one of
 
       {"op": "withdrawn", "page": P, "date": D, "reason": null, "recorded": R}
@@ -51,7 +53,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 POSTED_REL = Path("release") / "facsimile" / "posted.json"
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-TOP_KEYS = ("_doc", "posted", "packages", "changes")
+TOP_KEYS = ("_doc", "posted", "posted_ranges", "packages", "changes")
 OPS = ("withdrawn", "reposted", "date-corrected")
 FIELDS = {
     "withdrawn": {"op", "page", "date", "reason", "recorded"},
@@ -123,6 +125,30 @@ def load(root: Path = ROOT) -> dict:
     return read(p)
 
 
+def is_posting_range(value) -> bool:
+    return (
+        isinstance(value, dict)
+        and set(value) == {"start", "end"}
+        and iso_day(value["start"]) is not None
+        and iso_day(value["end"]) is not None
+        and value["start"] <= value["end"]
+    )
+
+
+def unresolved_ranges(doc: dict) -> dict:
+    """Posting evidence whose exact first day is still unknown."""
+    ranges = doc.get("posted_ranges", {})
+    posted = doc.get("posted")
+    if not isinstance(ranges, dict):
+        return {}
+    return {page: dates for page, dates in ranges.items()
+            if is_posting_range(dates) and not (isinstance(posted, dict) and page in posted)}
+
+
+def posting_range_label(dates: dict) -> str:
+    return f"{dates['start']} through {dates['end']}"
+
+
 def _first_day(value):
     """A `posted` entry's day: the entry itself, or its `date` when it is an object."""
     return value.get("date") if isinstance(value, dict) else value
@@ -149,6 +175,18 @@ def replay(doc: dict, order=None) -> tuple[dict, list[str]]:
             problems.append(f"record: {page} has no date written YYYY-MM-DD")
         pages[page] = {"events": [{"kind": "posted", "date": day, "corrected_from": [], "recorded": None}],
                        "up": True}
+
+    ranges = doc.get("posted_ranges", {})
+    if not isinstance(ranges, dict):
+        problems.append(f"{POSTED_REL}: 'posted_ranges' is not an object")
+    else:
+        for page, dates in ranges.items():
+            if order is not None and page not in order:
+                problems.append(f"record: {page} is not a page in the notebook order")
+            if not is_posting_range(dates):
+                problems.append(f"record: {page} needs an ordered start and end in YYYY-MM-DD")
+            elif iso_day(posted.get(page)) and not dates["start"] <= posted[page] <= dates["end"]:
+                problems.append(f"record: {page} first posting is outside its recorded range")
 
     changes = doc.get("changes", [])
     if not isinstance(changes, list):
@@ -244,7 +282,10 @@ def withdrawn(doc: dict) -> dict[str, str]:
 def recorded(doc: dict) -> dict[str, str]:
     """{page: "D" (up, its current posting day) | "withdrawn D"} for every page the list names."""
     pages, _ = replay(doc)
-    return {p: (_latest_posting(t) if t["up"] else f"withdrawn {t['events'][-1]['date']}") for p, t in pages.items()}
+    exact = {p: (_latest_posting(t) if t["up"] else f"withdrawn {t['events'][-1]['date']}")
+             for p, t in pages.items()}
+    bounded = {p: posting_range_label(dates) for p, dates in unresolved_ranges(doc).items()}
+    return {**exact, **bounded}
 
 
 def postings(doc: dict) -> list[tuple[str, str, str]]:
@@ -257,11 +298,16 @@ def postings(doc: dict) -> list[tuple[str, str, str]]:
 def history(doc: dict, page: str | None = None) -> list[dict]:
     """Every step of every page (or one page), in page order then the order they happened."""
     pages, _ = replay(doc)
+    ranges = unresolved_ranges(doc)
     out = []
-    for p, t in pages.items():
+    for p in sorted(pages.keys() | ranges.keys()):
         if page is not None and p != page:
             continue
-        for e in t["events"]:
+        if p in ranges:
+            out.append({"page": p, "kind": "posted", "date": posting_range_label(ranges[p]),
+                        "date_range": ranges[p]})
+            continue
+        for e in pages[p]["events"]:
             row = {"page": p, "kind": e["kind"], "date": e["date"]}
             if e.get("corrected_from"):
                 row["corrected_from"] = list(e["corrected_from"])

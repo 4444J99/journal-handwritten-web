@@ -1,5 +1,5 @@
 {
-  "_doc": "Facsimile posts the author has made, by page id, with the date posted. Written on the author's word, from a package folder they marked posted, or from the date a post shows on the author's own public feed (author's rule, 2026-12-15); tools/facsimile_post.py queue skips these.",
+  "_doc": "Facsimile posts the author has made, by page id, with the exact date or an inclusive range when the exact day is unknown. Written on the author's word, from a package folder they marked posted, or from the date a post shows on the author's own public feed (author's rule, 2026-12-15); tools/facsimile_post.py queue skips these.",
   "posted": {
     "diary1": "2026-11-30",
     "diary10": "2026-12-06",
@@ -35,6 +35,9 @@
     "diary26": "2026-12-16",
     "diary26a": "2026-12-16",
     "diary27": "2026-12-16",
+    "diary27a": "2026-12-17",
+    "diary28": "2026-12-17",
+    "diary28a": "2026-12-17",
     "diary3a": "2026-12-02",
     "diary4": "2026-12-02",
     "diary4a": "2026-12-03",
@@ -47,5 +50,19 @@
     "diary9": "2026-12-06",
     "diary9a": "2026-12-06"
   },
-  "packages": {}
+  "packages": {},
+  "posted_ranges": {
+    "diary2": {
+      "start": "2026-11-30",
+      "end": "2026-12-02"
+    },
+    "diary2a": {
+      "start": "2026-11-30",
+      "end": "2026-12-02"
+    },
+    "diary3": {
+      "start": "2026-11-30",
+      "end": "2026-12-02"
+    }
+  }
 }

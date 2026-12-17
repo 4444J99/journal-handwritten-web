@@ -119,7 +119,7 @@ def collect_posting(root: Path, today: str) -> dict:
     threshold_file = Path(root) / "release" / "facsimile" / "posting-gap-days.txt"
     threshold = posting_gap.read_threshold(threshold_file) if threshold_file.is_file() else None
     days = [d for _p, d, _k in release_list.postings(doc)]
-    out = {"count": len(days), "newest": max(days) if days else None, "threshold": threshold,
+    out = {"count": len(days) + len(release_list.unresolved_ranges(doc)), "newest": max(days) if days else None, "threshold": threshold,
            "since": None, "state": None}
     if days:
         out["since"] = (dt.date.fromisoformat(today) - dt.date.fromisoformat(out["newest"])).days

@@ -195,6 +195,10 @@ def future_problems(doc: dict, today: str | None = None) -> list[str]:
     # effective days only: a posting corrected by `redate` is judged by its corrected day
     pages, _ = release_list.replay(doc)
     days = [(f"{page} {e['kind']}", e["date"]) for page, t in pages.items() for e in t["events"]]
+    ranges = doc.get("posted_ranges", {})
+    if isinstance(ranges, dict):
+        days.extend((f"{page} posting range ends", dates["end"]) for page, dates in ranges.items()
+                    if release_list.is_posting_range(dates))
     for page, fp in fps.items():
         cap = fp.get("caption") if isinstance(fp, dict) else None
         if isinstance(cap, dict):
@@ -245,6 +249,7 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
     findings = record_problems(doc, order) + extra_problems(doc)
     posted = release_list.first_posted(doc) if isinstance(doc.get("posted"), dict) else {}
     fps = doc.get("packages") if isinstance(doc.get("packages"), dict) else {}
+    ranges = release_list.unresolved_ranges(doc)
     out_root = Path(out_root)
     pkgs = packages(out_root)
     live = [p for p in pkgs if not p["retired"]]
@@ -264,7 +269,7 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
     # as corrected); a package rebuilt for a posted page takes none (it is reported below). An
     # unposted package takes a place on its folder's day when it passed the gate.
     days: dict = {}
-    seen = set()
+    seen = set(ranges)
     ids = {}
     for p in live:
         if p["posted"] or p["page"] in posted:
@@ -276,7 +281,7 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
                 days.setdefault(when, []).append((ids.get(page), page, True))
     for p in pkgs:
         page = p["page"]
-        if p["posted"] or page in posted:
+        if p["posted"] or page in posted or page in ranges:
             if page not in seen and _iso_day(p["marker"]):
                 seen.add(page)
                 days.setdefault(p["marker"], []).append((p["id"], page, True))
@@ -317,6 +322,10 @@ def check(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, per_day: int = 2
         elif (fp_dir is None and page in posted and _iso_day(posted[page]) and _iso_day(p["date"])
               and p["date"] > posted[page]):
             findings.append(f"rebuilt: {p['rel']} is dated {p['date']}, after {page} was posted on {posted[page]}")
+        elif (fp_dir is None and page in ranges and _iso_day(p["date"])
+              and p["date"] > ranges[page]["end"]):
+            findings.append(f"rebuilt: {p['rel']} is dated {p['date']}, after {page}'s posting range ended "
+                            f"on {ranges[page]['end']}")
     return findings
 
 
@@ -360,13 +369,15 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
     history = []
     for step in steps:
         page = step["page"]
-        p = pick(page)
+        p = None if step.get("date_range") else pick(page)
         h = {"day": step["date"], "page": page, "id": (p or {}).get("id") or vf(page),
              "package": p["rel"] if p else None, "thumb": p["dir"] if p else None, "kind": step["kind"]}
         if step.get("corrected_from"):
             h["corrected_from"] = step["corrected_from"]
+        if step.get("date_range"):
+            h["date_range"] = step["date_range"]
         history.append(h)
-    recorded = set(posted)
+    recorded = set(posted) | release_list.unresolved_ranges(doc).keys()
     for p in pkgs:
         if p["posted"] and p["page"] not in recorded:
             recorded.add(p["page"])
@@ -376,13 +387,15 @@ def summary(root: Path = ROOT, out_root: Path = DEFAULT_OUT_ROOT, today: str | N
     history.sort(key=lambda h: (str(h["day"]), str(h["id"]), rank[h["kind"]]))
 
     post_days = {h["day"] for h in history if _iso_day(h["day"]) and h["kind"] != "withdrawn"}
+    bounded = release_list.unresolved_ranges(doc)
     gaps_behind = []
     t = dt.date.fromisoformat(today)
     if post_days:
         d = dt.date.fromisoformat(min(post_days))
         while d < t:
-            if d.isoformat() not in post_days:
-                gaps_behind.append(d.isoformat())
+            day = d.isoformat()
+            if day not in post_days and not any(r["start"] <= day <= r["end"] for r in bounded.values()):
+                gaps_behind.append(day)
             d += dt.timedelta(days=1)
 
     posted_pages = recorded

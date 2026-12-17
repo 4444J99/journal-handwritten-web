@@ -214,6 +214,11 @@ A day after today (the real New York date, whatever `--today` says, so a rehears
 A page counts as posted when `release/facsimile/posted.json` names it, or when its package folder
 holds a file named `POSTED`. Either is enough for `queue` to move past it.
 
+Use `posted_ranges` for a confirmed historical posting whose exact day is unknown. Each entry has
+inclusive `start` and `end` days. The queue skips these pages, and the posting log records each
+range without occupying a dated slot. If an exact day is later confirmed within the range, record
+it with `posted --page P --date D`.
+
 - After posting, create `POSTS/<date>/vf-NNNN/POSTED`, ideally containing the posting date as
   `YYYY-MM-DD`. Without that text the file's own date (America/New_York) is used.
 - `posted --out-root POSTS` copies every marker (including those in `_superseded/`) into
