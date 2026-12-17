@@ -1,0 +1,32 @@
+# Daily facsimile run, 2026-12-17
+
+<!-- written by tools/release_day.py --record; a rerun on the same day rewrites it -->
+<!-- carried: {"files": [], "recorded": {}} -->
+
+Date: 2026-12-17 (America/New_York). Operator page `docs/release-daily.md`; written by
+`tools/release_day.py --today 2026-12-17 --per-day 2 --db EXPORT --write --record`.
+
+## Produced
+
+The packages are local state outside the repository (POSTS below). In the repository: this record.
+
+- Posted sweep: no new `POSTED` marker; `release/facsimile/posted.json` unchanged.
+- Queue: 16 package(s) slated, 14 after today. Today: `vf-0002` (`diary2`) in `POSTS/2026-12-17/vf-0002`, `vf-0003` (`diary2a`) in `POSTS/2026-12-17/vf-0003`.
+- Held: `vf-0046` (`diary25`), lighter gate failed: exposure: the page's scan is a whole two-page spread, so the facing page would show.
+- Held: `vf-0047` (`diary25a`), lighter gate failed: exposure: the page's scan is a whole two-page spread, so the facing page would show.
+- Retired to `_superseded` (nothing deleted): 13 folder(s), `POSTS/2026-12-16/vf-0002`, `POSTS/2026-12-16/vf-0003`, `POSTS/2026-12-17/vf-0004`, `POSTS/2026-12-17/vf-0046`, `POSTS/2026-12-17/vf-0047`, `POSTS/2026-12-17/vf-0048`, `POSTS/2026-12-18/vf-0049`, `POSTS/2026-12-18/vf-0050`, `POSTS/2026-12-19/vf-0051`, `POSTS/2026-12-20/vf-0053`, `POSTS/2026-12-21/vf-0055`, `POSTS/2026-12-22/vf-0057`, `POSTS/2026-12-23/vf-0059`.
+- Edition, search index and notebook map up to date.
+- Posting log: OK.
+- Hand-off batch: no batch folder.
+
+## Author decisions
+
+None stated in this session.
+
+## Plan / next steps
+
+- The author posts today's packages; a `POSTED` file in a package folder (or the author's word, `facsimile_post.py posted`) is recorded by the next run, which moves the queue.
+
+## Status
+
+Nothing posted, no line confirmed, no piece sorted. Every step passed.

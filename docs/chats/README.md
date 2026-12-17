@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-17 | [Daily facsimile run](2026-12-17-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0002`, `vf-0003`; 14 slated after today; held 2; failing 0. |
 | 2026-12-16 | [Chat record: record-posted-48-50](2026-12-16-record-posted-48-50.md) | `vf-0048` to `vf-0050` recorded as posted on 2026-12-16. |
 | 2026-12-16 | [Chat record: retire-later-posted-rebuilds](2026-12-16-retire-later-posted-rebuilds.md) | Change ready for review. |
 | 2026-12-16 | [Daily facsimile run](2026-12-16-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0002`, `vf-0003`; 14 slated after today; held 2; failing 23. |
