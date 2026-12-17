@@ -19,7 +19,7 @@ cryptography>=51.0.1
 # tools/ci_local.py (the gate must run on a bare checkout). MorphSeg pulls
 # torch (~540 MB wheel); if that is too heavy, install the other three and
 # the builder simply leaves morphemes empty.
-spacy>=3.8.18
+spacy>=3.8.21
 morphseg>=0.2.5.1
 pronouncing>=0.3.0
 pyphen>=0.19.0
