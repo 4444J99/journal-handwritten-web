@@ -82,6 +82,15 @@ class Views(unittest.TestCase):
         self.assertEqual(rl.problems(d, ORDER), [])
         self.assertEqual(rl.postings(d), [("diary1", "2026-12-01", "posted"), ("diary2", "2026-12-01", "posted")])
 
+    def test_range_only_post_is_up_without_an_exact_day(self):
+        rng = {"start": "2026-11-30", "end": "2026-12-02"}
+        d = doc({"diary1": "2026-12-01"})
+        d["posted_ranges"] = {"diary2": rng}
+        self.assertEqual(rl.problems(d), [])
+        self.assertEqual(rl.current(d), {"diary1": "2026-12-01", "diary2": "2026-11-30 through 2026-12-02"})
+        self.assertNotIn("diary2", rl.first_posted(d))
+        self.assertEqual(rl.postings(d), [("diary1", "2026-12-01", "posted")])
+
     def test_withdrawn_page_is_down_but_was_published(self):
         d = doc({"diary1": "2026-12-01", "diary2": "2026-12-01"}, [wd("diary1", "2026-12-04")])
         self.assertEqual(rl.problems(d, ORDER), [])
@@ -223,6 +232,19 @@ class Problems(unittest.TestCase):
 # ================================================================== appending
 
 class Append(Root):
+    def test_range_only_post_can_be_withdrawn_and_reposted(self):
+        rng = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {}, "posted_ranges": {"diary2": rng}})
+        rl.append(self.root, "withdrawn", "diary2", "2026-12-04", recorded_on="2026-12-04", order=ORDER)
+        self.assertEqual(rl.withdrawn(self.read()), {"diary2": "2026-12-04"})
+        rl.append(self.root, "reposted", "diary2", "2026-12-06", recorded_on="2026-12-06", order=ORDER)
+        self.assertEqual(rl.current(self.read()), {"diary2": "2026-12-06"})
+        self.assertEqual(self.read()["posted_ranges"], {"diary2": rng})
+        self.assertEqual([r["date"] for r in rl.history(self.read())],
+                         ["2026-11-30 through 2026-12-02", "2026-12-04", "2026-12-06"])
+        with self.assertRaises(rl.Refused):  # a page in no record is still never posted
+            rl.append(self.root, "withdrawn", "diary3", "2026-12-07", recorded_on="2026-12-07", order=ORDER)
+
     def test_each_operation_appends_and_nothing_is_rewritten(self):
         self.write({"_doc": "kept", "posted": {"diary1": "2026-12-01"}, "packages": {}})
         before = self.read()
