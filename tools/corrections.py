@@ -436,7 +436,13 @@ def _read(path: Path) -> str | None:
 
 def _posted(root: Path) -> dict:
     p = Path(root) / POSTED
-    return dict(release_list.read(p).get("posted") or {}) if p.is_file() else {}
+    if not p.is_file():
+        return {}
+    doc = release_list.read(p)
+    out = dict(doc.get("posted") or {})
+    for page in release_list.unresolved_ranges(doc):  # posted within a range: no exact day, still posted
+        out.setdefault(page, release_list.posting_range_label(doc["posted_ranges"][page]))
+    return out
 
 
 def package_folders(posts: Path):

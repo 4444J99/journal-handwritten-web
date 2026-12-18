@@ -23,7 +23,14 @@ SKIP = {".git", ".venv", "node_modules", "audio_build", "playground", "productio
 DAY = "2026-12-01"
 import datetime as _dt
 FUTURE = (_dt.date.today() + _dt.timedelta(days=400)).isoformat()   # always after the real day
-PAGE = "diary2"      # the page after diary1 (posted 2026-11-30) in notebook order
+def _first_unposted() -> str:
+    """The first page in notebook order no record names: what the queue slates first."""
+    rec = json.loads((ROOT / "release" / "facsimile" / "posted.json").read_text())
+    named = set(rec.get("posted", {})) | set(rec.get("posted_ranges", {}))
+    return next(p for p in fp.Inputs(ROOT, None).order if p not in named)
+
+
+PAGE = _first_unposted()   # the page the queue slates first
 
 
 def tree(*folders) -> dict:

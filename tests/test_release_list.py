@@ -82,6 +82,15 @@ class Views(unittest.TestCase):
         self.assertEqual(rl.problems(d, ORDER), [])
         self.assertEqual(rl.postings(d), [("diary1", "2026-12-01", "posted"), ("diary2", "2026-12-01", "posted")])
 
+    def test_range_only_post_is_up_without_an_exact_day(self):
+        rng = {"start": "2026-11-30", "end": "2026-12-02"}
+        d = doc({"diary1": "2026-12-01"})
+        d["posted_ranges"] = {"diary2": rng}
+        self.assertEqual(rl.problems(d), [])
+        self.assertEqual(rl.current(d), {"diary1": "2026-12-01", "diary2": "2026-11-30 through 2026-12-02"})
+        self.assertNotIn("diary2", rl.first_posted(d))
+        self.assertEqual(rl.postings(d), [("diary1", "2026-12-01", "posted")])
+
     def test_withdrawn_page_is_down_but_was_published(self):
         d = doc({"diary1": "2026-12-01", "diary2": "2026-12-01"}, [wd("diary1", "2026-12-04")])
         self.assertEqual(rl.problems(d, ORDER), [])
@@ -223,6 +232,19 @@ class Problems(unittest.TestCase):
 # ================================================================== appending
 
 class Append(Root):
+    def test_range_only_post_can_be_withdrawn_and_reposted(self):
+        rng = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {}, "posted_ranges": {"diary2": rng}})
+        rl.append(self.root, "withdrawn", "diary2", "2026-12-04", recorded_on="2026-12-04", order=ORDER)
+        self.assertEqual(rl.withdrawn(self.read()), {"diary2": "2026-12-04"})
+        rl.append(self.root, "reposted", "diary2", "2026-12-06", recorded_on="2026-12-06", order=ORDER)
+        self.assertEqual(rl.current(self.read()), {"diary2": "2026-12-06"})
+        self.assertEqual(self.read()["posted_ranges"], {"diary2": rng})
+        self.assertEqual([r["date"] for r in rl.history(self.read())],
+                         ["2026-11-30 through 2026-12-02", "2026-12-04", "2026-12-06"])
+        with self.assertRaises(rl.Refused):  # a page in no record is still never posted
+            rl.append(self.root, "withdrawn", "diary3", "2026-12-07", recorded_on="2026-12-07", order=ORDER)
+
     def test_each_operation_appends_and_nothing_is_rewritten(self):
         self.write({"_doc": "kept", "posted": {"diary1": "2026-12-01"}, "packages": {}})
         before = self.read()
@@ -324,6 +346,82 @@ class Follows(Root):
         finally:
             self.inp.order = self.order
 
+    def test_early_posting_ranges_exclude_three_pages_without_spending_dated_slots(self):
+        ranges = dict.fromkeys(ORDER[1:], {"start": "2026-11-30", "end": "2026-12-02"})
+        self.write({"posted": {"diary1": "2026-11-30"}, "posted_ranges": ranges})
+        inp = self._order_inp(ORDER)
+        inp.root = self.root
+        out = self.root / "posts"
+        for page in ranges:
+            folder = out / "2026-12-16" / self.inp.vf(page)
+            folder.mkdir(parents=True)
+            (folder / "manifest.json").write_text(json.dumps({
+                "tool": "facsimile-post/5", "page": page, "id": self.inp.vf(page),
+                "date": "2026-12-16", "gate": "pass",
+            }))
+
+        findings = self.log.check(self.root, out, 2, ORDER)
+        self.assertEqual(len(findings), 3)
+        self.assertTrue(all("after" in finding for finding in findings))
+        candidate = self.fp.queue(inp, "2026-12-16", 2, 2, out)
+        self.assertEqual(candidate["slots"], [])
+        self.assertEqual(candidate["posted"], sorted(ORDER))
+        self.assertEqual(len(candidate["retired"]), 3)
+
+        report = self.log.summary(self.root, out, "2026-12-01", 2, 2, self.inp.vf, ORDER)
+        self.assertEqual(report["open_slots"], 4)
+        self.assertEqual([h["page"] for h in report["history"] if h.get("date_range")], ORDER[1:])
+        report = self.log.summary(self.root, out, "2026-12-05", 2, 2, self.inp.vf, ORDER)
+        self.assertEqual(report["gaps_behind"], ["2026-12-03", "2026-12-04"])
+
+    def test_posting_range_must_have_valid_bounds_and_end_by_today(self):
+        self.write({"posted": {}, "posted_ranges": {"diary2": {"start": "2026-12-02", "end": "2026-11-30"}}})
+        self.assertTrue(self.log.file_problems(self.path, ORDER, "2026-12-01"))
+        self.write({"posted": {}, "posted_ranges": {"diary2": {"start": "2026-11-30", "end": "2026-12-02"}}})
+        self.assertEqual(self.log.file_problems(self.path, ORDER, "2026-12-02"), [])
+        self.assertIn("after today", self.log.file_problems(self.path, ORDER, "2026-12-01")[0])
+
+    def test_explicit_receipt_can_resolve_a_range_once(self):
+        dates = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {}, "posted_ranges": {"diary2": dates}})
+        out = self.root / "posts"
+        package = out / "2026-12-16" / "vf-0002"
+        package.mkdir(parents=True)
+        (package / "manifest.json").write_text('{"tool": "facsimile-post/5", "page": "diary2"}')
+        (package / "POSTED").write_text("2026-12-16\n")
+        self.assertEqual(self.fp.record_posted(self.root, out, order=ORDER), {})
+        self.assertEqual(self.read()["posted"], {})
+        with self.assertRaisesRegex(ValueError, "outside its recorded posting range"):
+            self.fp.record_posted(self.root, out, "diary2", "2026-12-03", ORDER)
+        self.assertEqual(self.fp.record_posted(self.root, out, "diary2", "2026-12-02", ORDER),
+                         {"diary2": "2026-12-02"})
+        self.assertEqual(self.read()["posted_ranges"], {"diary2": dates})
+        self.assertEqual(rl.unresolved_ranges(self.read()), {})
+        self.assertEqual(rl.postings(self.read()), [("diary2", "2026-12-02", "posted")])
+
+    def test_a_receipt_after_a_withdrawal_must_not_precede_it(self):
+        dates = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {}, "posted_ranges": {"diary2": dates}})
+        rl.append(self.root, "withdrawn", "diary2", "2026-12-01", recorded_on="2026-12-04", order=ORDER)
+        before = (self.root / rl.POSTED_REL).read_bytes()
+        with self.assertRaisesRegex(ValueError, "contradicts the recorded history"):
+            self.fp.record_posted(self.root, self.root / "posts", "diary2", "2026-12-02", ORDER)
+        self.assertEqual((self.root / rl.POSTED_REL).read_bytes(), before)
+        self.assertEqual(self.fp.record_posted(self.root, self.root / "posts", "diary2", "2026-11-30", ORDER),
+                         {"diary2": "2026-11-30"})
+
+    def test_a_correction_cannot_move_the_first_posting_out_of_its_range(self):
+        dates = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {"diary2": "2026-12-02"}, "posted_ranges": {"diary2": dates}})
+        before = (self.root / rl.POSTED_REL).read_bytes()
+        with self.assertRaisesRegex(rl.Refused, "outside its recorded range"):
+            rl.append(self.root, "date-corrected", "diary2", "2026-12-03", was="2026-12-02",
+                      recorded_on="2026-12-04", order=ORDER)
+        self.assertEqual((self.root / rl.POSTED_REL).read_bytes(), before)
+        rl.append(self.root, "date-corrected", "diary2", "2026-12-01", was="2026-12-02",
+                  recorded_on="2026-12-04", order=ORDER)
+        self.assertEqual(rl.first_posted(self.read()), {"diary2": "2026-12-01"})
+
     def test_queue_order_follows_each_operation(self):
         order = ["diary1", "diary2", "diary2a", "diary3"]
         self.write({"posted": {"diary1": "2026-12-01"}})
@@ -402,7 +500,7 @@ class Follows(Root):
         self.write({"posted": {"diary1": "2026-12-01", "diary2": "2026-12-01"}})
         # all posted: a past fact is not a collision; the check only guards slated packages
         self.assertEqual(self.log_check(empty), [])
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, self.posted():
             built = self.fp.queue(self._order_inp(["diary2a"]), "2026-12-02", 1, 1, Path(d))
             self.assertEqual(len(built["slots"]), 1)
             self.assertEqual(self.log_check(Path(d)), [])

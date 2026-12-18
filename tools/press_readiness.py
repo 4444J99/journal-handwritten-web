@@ -33,7 +33,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-import posting_log  # noqa: E402
+import release_list  # noqa: E402
 
 SCHEMA = "versforms.press-packet.v1"
 RESULT_SCHEMA = "versforms.press-readiness.v1"
@@ -273,7 +273,7 @@ def evaluate(packet, assets_root: Path | None = None, root: Path = ROOT) -> dict
     reasons += asset_reasons
     target_reasons, eligible, held = check_targets(packet, copy_state)
     reasons += target_reasons
-    posted = posting_log.load_posted(root).get("posted") or {}
+    posted = release_list.recorded(release_list.load(root))
     return {
         "schema": RESULT_SCHEMA,
         "complete_for_author_review": not reasons,

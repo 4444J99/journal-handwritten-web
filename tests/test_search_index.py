@@ -86,7 +86,8 @@ class OnlyWhatTheDataHolds(unittest.TestCase):
         self.assertFalse(indexed & set(unreviewed))
 
     def test_cards_only_for_posted_pages(self):
-        posted = load("release/facsimile/posted.json").get("posted") or {}
+        import release_list
+        posted = release_list.current(load("release/facsimile/posted.json"))
         for e in self.doc["entries"]:
             if e["k"] == "card":
                 self.assertIn(e["page"], posted)

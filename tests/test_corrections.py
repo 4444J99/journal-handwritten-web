@@ -511,6 +511,23 @@ class ApplyAndReport(unittest.TestCase):
         self.assertFalse(re.search(re.escape(NEW), (open_dir / "caption.txt").read_text(encoding="utf-8")))
 
 
+class PostedRecord(unittest.TestCase):
+    """What the rebuild guard reads from release/facsimile/posted.json (needs no image libraries)."""
+
+    def test_a_range_only_posting_counts_as_posted(self):
+        with tempfile.TemporaryDirectory() as d:
+            rec = Path(d) / "release" / "facsimile" / "posted.json"
+            rec.parent.mkdir(parents=True)
+            rec.write_text(json.dumps({"posted": {"diary1": "2026-11-30"},
+                                       "posted_ranges": {"diary2": {"start": "2026-11-30", "end": "2026-12-02"}}}),
+                           encoding="utf-8")
+            posted = cx._posted(Path(d))
+            self.assertEqual(sorted(posted), ["diary1", "diary2"])
+            self.assertEqual(posted["diary1"], "2026-11-30")
+            self.assertIn("2026-11-30", posted["diary2"])
+            self.assertEqual(cx._posted(Path(d) / "nowhere"), {})
+
+
 class ReportExitStatus(unittest.TestCase):
     """`report` fails when a package could not be read (Codex 4758863931 on #296): an
     interrupted build must not summarize as a clean, current result."""
