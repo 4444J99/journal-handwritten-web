@@ -1656,6 +1656,12 @@ def record_posted(root: Path, out_root: Path, page: str = None, date: str = None
             raise ValueError(f"{date!r} is not a date written YYYY-MM-DD")
         if page in bounded and not bounded[page]["start"] <= date <= bounded[page]["end"]:
             raise ValueError(f"{page}: {date} is outside its recorded posting range")
+        if page in bounded:
+            # the exact day must keep the page's lifecycle in order (a withdrawal cannot precede it)
+            trial = dict(doc, posted=dict(posted, **{page: date}))
+            fresh = [m for m in release_list.problems(trial, order) if m not in release_list.problems(doc, order)]
+            if fresh:
+                raise ValueError(f"{page}: {date} contradicts the recorded history: " + "; ".join(fresh))
         found[page] = date
         if caption_file is not None:
             captions[page] = caption_record(Path(caption_file).read_bytes(), date)

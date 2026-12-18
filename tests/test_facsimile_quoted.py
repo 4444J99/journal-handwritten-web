@@ -15,10 +15,40 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+REAL_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REAL_ROOT / "tools"))
+
+
+def _fixture_root() -> Path:
+    """The repository seen as before any page was posted by range: every top-level entry is the real
+    one (linked), except release/facsimile/posted.json, whose range-only postings are dropped, so the
+    pages these tests use (diary2, diary2a) are still waiting in the queue whatever the real record holds."""
+    import atexit, json, tempfile
+    tmp = Path(tempfile.mkdtemp(prefix="quoted-root-"))
+    atexit.register(shutil.rmtree, tmp, True)
+    for entry in REAL_ROOT.iterdir():
+        if entry.name not in {"release", ".git"}:
+            (tmp / entry.name).symlink_to(entry)
+    rel = tmp / "release"
+    rel.mkdir()
+    for entry in (REAL_ROOT / "release").iterdir():
+        if entry.name != "facsimile":
+            (rel / entry.name).symlink_to(entry)
+    fac = rel / "facsimile"
+    fac.mkdir()
+    for entry in (REAL_ROOT / "release" / "facsimile").iterdir():
+        if entry.name != "posted.json":
+            (fac / entry.name).symlink_to(entry)
+    doc = json.loads((REAL_ROOT / "release" / "facsimile" / "posted.json").read_text())
+    doc.pop("posted_ranges", None)
+    (fac / "posted.json").write_text(json.dumps(doc, indent=2) + "\n")
+    return tmp
+
+
+ROOT = _fixture_root()
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import no_rulings  # noqa: E402
 import facsimile_batch as fb  # noqa: E402
@@ -26,7 +56,7 @@ import facsimile_post as fp  # noqa: E402
 import notebook_map  # noqa: E402
 import prosody  # noqa: E402
 
-DB = ROOT / "exports" / "studio-db-delta-2026-11-14"
+DB = REAL_ROOT / "exports" / "studio-db-delta-2026-11-14"
 QUOTED = "diary2"      # the first page in notebook order that holds a copied passage
 PLAIN = "diary2a"      # the page after it, which holds none
 
@@ -36,6 +66,13 @@ def quiet(fn, *a, **kw):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         res = fn(*a, **kw)
     return res, out.getvalue(), err.getvalue()
+
+
+def page_in_fixture(argv):
+    """fp.main with the record read from the fixture root, where diary2 is still unposted."""
+    with mock.patch.object(fp, "ROOT", ROOT), \
+            mock.patch.object(fp, "POSTED_FILE", ROOT / "release" / "facsimile" / "posted.json"):
+        return fp.main(argv)
 
 
 def export_with(tmp: Path, decisions: dict) -> Path:
@@ -277,8 +314,8 @@ class Cli(unittest.TestCase):
     def test_page_builds_a_held_page_with_a_note(self):
         no_rulings.start(self)
         with tempfile.TemporaryDirectory() as d:
-            code, _, err = quiet(fp.main, ["page", QUOTED, "--date", "2026-12-02", "--db", str(DB),
-                                           "--out", str(Path(d) / "pkg")])
+            code, _, err = quiet(page_in_fixture, ["page", QUOTED, "--date", "2026-12-02", "--db", str(DB),
+                                                   "--out", str(Path(d) / "pkg")])
             self.assertIn(code, (0, 2))
             self.assertIn("note: copied passage, held until the author clears it", err)
 
@@ -292,8 +329,8 @@ class Cli(unittest.TestCase):
 
     def test_page_builds_a_ruled_page_without_a_hold_note(self):
         with tempfile.TemporaryDirectory() as d:
-            code, _, err = quiet(fp.main, ["page", QUOTED, "--date", "2026-12-02", "--db", str(DB),
-                                           "--out", str(Path(d) / "pkg")])
+            code, _, err = quiet(page_in_fixture, ["page", QUOTED, "--date", "2026-12-02", "--db", str(DB),
+                                                   "--out", str(Path(d) / "pkg")])
             self.assertIn(code, (0, 2))
             self.assertTrue((Path(d) / "pkg" / "gate.txt").is_file())
             self.assertNotIn("copied passage, held", err)

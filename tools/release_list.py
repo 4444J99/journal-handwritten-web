@@ -248,6 +248,12 @@ def replay(doc: dict, order=None) -> tuple[dict, list[str]]:
                 continue
             hits[0]["corrected_from"].append(ch["was"])
             hits[0]["date"] = ch["date"]
+    if isinstance(ranges, dict):
+        for page, dates in sorted(ranges.items()):
+            first = pages.get(page, {}).get("events", [{}])[0].get("date")
+            if is_posting_range(dates) and iso_day(first) and not dates["start"] <= first <= dates["end"] \
+                    and iso_day(posted.get(page)) is not None and first != posted.get(page):
+                problems.append(f"record: {page} first posting is corrected to {first}, outside its recorded range")
     for page, t in sorted(pages.items()):
         days = [e["date"] or e["range"]["start"] if e.get("range") else e["date"] for e in t["events"]]
         if all(iso_day(d) for d in days):

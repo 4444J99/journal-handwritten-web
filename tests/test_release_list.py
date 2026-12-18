@@ -399,6 +399,29 @@ class Follows(Root):
         self.assertEqual(rl.unresolved_ranges(self.read()), {})
         self.assertEqual(rl.postings(self.read()), [("diary2", "2026-12-02", "posted")])
 
+    def test_a_receipt_after_a_withdrawal_must_not_precede_it(self):
+        dates = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {}, "posted_ranges": {"diary2": dates}})
+        rl.append(self.root, "withdrawn", "diary2", "2026-12-01", recorded_on="2026-12-04", order=ORDER)
+        before = (self.root / rl.POSTED_REL).read_bytes()
+        with self.assertRaisesRegex(ValueError, "contradicts the recorded history"):
+            self.fp.record_posted(self.root, self.root / "posts", "diary2", "2026-12-02", ORDER)
+        self.assertEqual((self.root / rl.POSTED_REL).read_bytes(), before)
+        self.assertEqual(self.fp.record_posted(self.root, self.root / "posts", "diary2", "2026-11-30", ORDER),
+                         {"diary2": "2026-11-30"})
+
+    def test_a_correction_cannot_move_the_first_posting_out_of_its_range(self):
+        dates = {"start": "2026-11-30", "end": "2026-12-02"}
+        self.write({"posted": {"diary2": "2026-12-02"}, "posted_ranges": {"diary2": dates}})
+        before = (self.root / rl.POSTED_REL).read_bytes()
+        with self.assertRaisesRegex(rl.Refused, "outside its recorded range"):
+            rl.append(self.root, "date-corrected", "diary2", "2026-12-03", was="2026-12-02",
+                      recorded_on="2026-12-04", order=ORDER)
+        self.assertEqual((self.root / rl.POSTED_REL).read_bytes(), before)
+        rl.append(self.root, "date-corrected", "diary2", "2026-12-01", was="2026-12-02",
+                  recorded_on="2026-12-04", order=ORDER)
+        self.assertEqual(rl.first_posted(self.read()), {"diary2": "2026-12-01"})
+
     def test_queue_order_follows_each_operation(self):
         order = ["diary1", "diary2", "diary2a", "diary3"]
         self.write({"posted": {"diary1": "2026-12-01"}})
