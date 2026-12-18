@@ -510,6 +510,23 @@ class ApplyAndReport(unittest.TestCase):
         self.assertEqual([r["file"] for r in rows], [str(posted_dir)])
         self.assertFalse(re.search(re.escape(NEW), (open_dir / "caption.txt").read_text(encoding="utf-8")))
 
+    def test_a_range_only_posting_protects_its_package(self):
+        db = self.root / "export"
+        posts = self.root / "release" / "posts"
+        (self.root / "release" / "facsimile" / "posted.json").write_text(
+            json.dumps({"posted": {}, "posted_ranges": {PAGE: {"start": "2026-11-30", "end": "2026-12-02"}}}) + "\n",
+            encoding="utf-8")
+        import facsimile_post as fp
+        inp = fp.Inputs(self.root, db)
+        d = posts / "2026-12-01" / inp.vf(PAGE)
+        quiet(fp.build, inp, PAGE, "2026-12-01", d)  # no POSTED marker: only the range says it went up
+        before = {p.name: p.read_bytes() for p in d.iterdir()}
+        self.add(NEW, AT1)
+        res = quiet(cx.apply, self.root, db, posts)
+        self.assertEqual(res["packages"]["rebuilt"], [])
+        self.assertEqual([p["dir"] for p in res["packages"]["posted"]], [str(d)])
+        self.assertEqual({p.name: p.read_bytes() for p in d.iterdir()}, before)
+
 
 class ReportExitStatus(unittest.TestCase):
     """`report` fails when a package could not be read (Codex 4758863931 on #296): an
