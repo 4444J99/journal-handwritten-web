@@ -226,6 +226,11 @@ Reports:
 and set the limits the same way. A limit raised to let a change through
 needs saying so in its pull request.
 
+Raised 2026-12-19: recording vf-0054 to vf-0056 (54 posted pages) adds their card
+fields to `site/data/search.json`; only the reader `page-scan` bytes to readable
+crossed its limit (506 KB measured on the hosted runner, limit 505 KB). The limit
+is 506 KB x1.05, rounded up to the next 32 KB: 544 KB.
+
 Raised 2026-12-14 (#827): recording 37 posted pages adds their card fields to
 `site/data/search.json` (about +12 KB compressed), which the reader loads at
 start, so it counts before every view is readable; only `page-words` crossed

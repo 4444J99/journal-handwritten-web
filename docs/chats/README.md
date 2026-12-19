@@ -18,8 +18,10 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-18 | [Chat record: vers-forms-pr840-ci-fix](2026-12-18-vers-forms-pr840-ci-fix.md) | Work in progress. |
 | 2026-12-17 | [Chat record: writing-dec17-receipts](2026-12-17-writing-dec17-receipts.md) | Work in progress. |
 | 2026-12-16 | [Chat record: record-posted-48-50](2026-12-16-record-posted-48-50.md) | `vf-0048` to `vf-0050` recorded as posted on 2026-12-16. |
+| 2026-12-18 | [Chat record: record-posted-54-56](2026-12-18-record-posted-54-56.md) | `vf-0054` to `vf-0056` recorded as posted on 2026-12-18. |
 | 2026-12-16 | [Chat record: retire-later-posted-rebuilds](2026-12-16-retire-later-posted-rebuilds.md) | Change ready for review. |
 | 2026-12-16 | [Daily facsimile run](2026-12-16-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0002`, `vf-0003`; 14 slated after today; held 2; failing 23. |
 | 2026-12-15 | [Chat record: record-posted-live-833](2026-12-15-record-posted-live-833.md) | `vf-0041` to `vf-0045` recorded as posted; author ruled a live post's own date is enough. |
