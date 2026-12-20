@@ -8,13 +8,13 @@ Date: 2026-12-20 (America/New_York). Operator page `docs/release-daily.md`; writ
 
 ## Produced
 
-The packages are local state outside the repository (POSTS below). In the repository: this record.
+The packages are local state outside the repository (POSTS below). In the repository: this record. This two-per-day queue is preparation only. The active Muse manifest lists three cards per day on December 20 and 21. The separately recorded public receipts establish actual release.
 
 - Posted sweep: no new `POSTED` marker; `release/facsimile/posted.json` unchanged.
 - Queue: 16 package(s) slated, 14 after today. Today: `vf-0060` (`diary32`) in `POSTS/2026-12-20/vf-0060`, `vf-0061` (`diary32a`) in `POSTS/2026-12-20/vf-0061`.
 - Held: `vf-0046` (`diary25`), lighter gate failed: exposure: the page's scan is a whole two-page spread, so the facing page would show.
 - Held: `vf-0047` (`diary25a`), lighter gate failed: exposure: the page's scan is a whole two-page spread, so the facing page would show.
-- Retired to `_superseded` (nothing deleted): 18 folder(s), `POSTS/2026-12-17/vf-0002`, `POSTS/2026-12-17/vf-0003`, `POSTS/2026-12-18/vf-0004`, `POSTS/2026-12-18/vf-0046`, `POSTS/2026-12-18/vf-0047`, `POSTS/2026-12-18/vf-0051`, `POSTS/2026-12-19/vf-0052`, `POSTS/2026-12-19/vf-0053`, `POSTS/2026-12-20/vf-0054`, `POSTS/2026-12-20/vf-0055`, `POSTS/2026-12-21/vf-0056`, `POSTS/2026-12-21/vf-0057`, `POSTS/2026-12-22/vf-0058`, `POSTS/2026-12-22/vf-0059`, `POSTS/2026-12-23/vf-0060`, `POSTS/2026-12-23/vf-0061`, `POSTS/2026-12-24/vf-0062`, `POSTS/2026-12-24/vf-0063`.
+- Retired to `_superseded` (nothing deleted): 18 folder(s), `POSTS/_superseded/2026-12-20/2026-12-17/vf-0002`, `POSTS/_superseded/2026-12-20/2026-12-17/vf-0003`, `POSTS/_superseded/2026-12-20/2026-12-18/vf-0004`, `POSTS/_superseded/2026-12-20/2026-12-18/vf-0046`, `POSTS/_superseded/2026-12-20/2026-12-18/vf-0047`, `POSTS/_superseded/2026-12-20/2026-12-18/vf-0051`, `POSTS/_superseded/2026-12-20/2026-12-19/vf-0052`, `POSTS/_superseded/2026-12-20/2026-12-19/vf-0053`, `POSTS/_superseded/2026-12-20/2026-12-20/vf-0054`, `POSTS/_superseded/2026-12-20/2026-12-20/vf-0055`, `POSTS/_superseded/2026-12-20/2026-12-21/vf-0056`, `POSTS/_superseded/2026-12-20/2026-12-21/vf-0057`, `POSTS/_superseded/2026-12-20/2026-12-22/vf-0058`, `POSTS/_superseded/2026-12-20/2026-12-22/vf-0059`, `POSTS/_superseded/2026-12-20/2026-12-23/vf-0060`, `POSTS/_superseded/2026-12-20/2026-12-23/vf-0061`, `POSTS/_superseded/2026-12-20/2026-12-24/vf-0062`, `POSTS/_superseded/2026-12-20/2026-12-24/vf-0063`.
 - Edition, search index and notebook map up to date.
 - Posting log: OK.
 - Hand-off batch: no batch folder.
