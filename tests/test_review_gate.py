@@ -142,6 +142,20 @@ class ReviewGateTests(unittest.TestCase):
         c["body"] = "```\ncode\n```\n" + c["body"]
         self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
 
+    def test_string_false_findings_state_is_clear(self):
+        c = state(vendor="claude")
+        c["body"] = c["body"].replace('"has_unresolved_findings": false', '"has_unresolved_findings": "false"')
+        self.assertIn('"false"', c["body"])
+        self.assertEqual(review_gate.decide(fixture(comments=[c], branch="codex/x",
+                                                    commits=[commit("codex")]))[0], "MERGE")
+
+    def test_coauthor_example_in_body_is_not_a_trailer(self):
+        c = commit("human")
+        c["commit"]["message"] = "change\n\nExample:\nCo-authored-by: Claude <c@x>\n\nmore text"
+        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"codex"})
+        c["commit"]["message"] = "change\n\nbody\n\nCo-authored-by: Claude <c@x>"
+        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude"})
+
     def test_inline_code_starting_a_line_is_not_a_fence(self):
         old = state(at="2026-12-01T00:00:00Z")
         new = state(unresolved=True, at="2026-12-02T00:00:00Z")

@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from review_gate import VENDORS, commit_vendors  # noqa: E402
+from review_gate import VENDORS, _outside_fences, commit_vendors  # noqa: E402
 
 
 def parse_time(value: str) -> dt.datetime:
@@ -88,7 +88,7 @@ def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> 
     for comment in comments:
         if (comment.get("user") or {}).get("login", "").lower() not in accounts:
             continue
-        for line in (comment.get("body") or "").splitlines():
+        for line in _outside_fences(str(comment.get("body") or "")).splitlines():
             m = STATE_LINE.match(line)
             if not m or m.group(1) != vendor:
                 continue

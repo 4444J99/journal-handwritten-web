@@ -46,6 +46,13 @@ class PullRequestBlockers(unittest.TestCase):
             report,
         )
 
+    def test_fenced_state_marker_does_not_count(self):
+        head = "a" * 40
+        marker = "<!-- claude-review-state:v1 " + json.dumps({"commit_sha": head, "has_unresolved_findings": False}) + " -->"
+        mk = lambda body: [{"user": {"login": "claude[bot]"}, "created_at": "2026-12-06T00:00:00Z", "id": 1, "body": body}]
+        self.assertEqual(pr_blockers.states(mk(f"```\n{marker}\n```"), "claude", {"claude[bot]"}, head), [])
+        self.assertEqual(len(pr_blockers.states(mk(marker), "claude", {"claude[bot]"}, head)), 1)
+
     def test_cli_reproduces_fixture(self):
         result = subprocess.run([sys.executable, "tools/pr_blockers.py", "--repo", "acme/example",
                                  "--fixture", str(self.fixture_path), "--now", "2026-12-06T12:00:00Z"],

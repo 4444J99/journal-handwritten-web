@@ -121,7 +121,8 @@ def _head_state(data: dict[str, Any], vendor: str, head_sha: str) -> dict[str, A
             if review.get("commit_sha") == head_sha:
                 # Ordered by creation time: a later edit of an older comment must not outrank a newer verdict.
                 states.append({"created_at": comment.get("created_at"),
-                               "done": done, "clear": done and review.get("has_unresolved_findings") is False})
+                               "done": done,
+                               "clear": done and review.get("has_unresolved_findings") in (False, "false")})
     return _latest(states)
 
 
@@ -145,6 +146,18 @@ VENDOR_HINTS = {"claude": ("claude", "anthropic"), "codex": ("codex", "chatgpt",
 COAUTHOR_RE = re.compile(r"^[ \t]*co-authored-by:[ \t]*(.+)$", re.I | re.MULTILINE)
 
 
+def _trailer_block(message: str) -> str:
+    """The commit's trailer block: its last paragraph, when every line there is a ``Key: value`` trailer.
+
+    Co-authored-by lines quoted in the body (examples, fenced text) are not trailers and never count."""
+    paragraphs = [p for p in re.split(r"\n[ \t]*\n", message.replace("\r\n", "\n").strip()) if p.strip()]
+    if len(paragraphs) < 2:
+        return ""
+    last = paragraphs[-1].splitlines()
+    ok = all(re.match(r"^[A-Za-z][A-Za-z0-9-]*:[ \t]*\S", l) or re.match(r"^[ \t]+\S", l) for l in last)
+    return paragraphs[-1] if ok else ""
+
+
 def _hint_vendors(text: str) -> set[str]:
     text = text.lower()
     return {v for v, hints in VENDOR_HINTS.items() if any(h in text for h in hints)}
@@ -165,7 +178,7 @@ def commit_vendors(commit: dict[str, Any], default: str) -> set[str] | None:
         return None
     login = (commit.get("author") or {}).get("login") if isinstance(commit.get("author"), dict) else ""
     found = _hint_vendors(f"{author.get('name') or ''} {author.get('email') or ''} {login or ''}")
-    for line in COAUTHOR_RE.findall(inner["message"]):
+    for line in COAUTHOR_RE.findall(_trailer_block(inner["message"])):
         found |= _hint_vendors(line)
     return found or {default}
 
