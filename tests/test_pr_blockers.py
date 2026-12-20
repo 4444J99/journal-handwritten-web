@@ -54,15 +54,65 @@ class PullRequestBlockers(unittest.TestCase):
         self.assertEqual(result.stdout, pr_blockers.render(
             pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now), self.now))
 
-    def gate(self, number, comments=None, reviews=None):
+    def gate(self, number, comments=None, reviews=None, commits=None):
         pr = self.fixture[f"repos/acme/example/pulls/{number}"]
         key = f"repos/acme/example/issues/{number}/comments?per_page=100&page=1"
+        if commits is None:
+            commits = self.fixture[f"repos/acme/example/pulls/{number}/commits?per_page=100&page=1"]
         return pr_blockers.review_gate(
             pr,
             self.fixture[key] if comments is None else comments,
             "acme",
             reviews,
+            commits,
         )
+
+    @staticmethod
+    def commit(sha, name, trailer=None):
+        msg = "change" + (f"\n\nCo-authored-by: {trailer}" if trailer else "")
+        return {"sha": sha, "commit": {"author": {"name": name, "email": ""}, "message": msg},
+                "author": {"login": name}}
+
+    @staticmethod
+    def vendor_state(vendor, sha, at="2026-12-06T00:00:00Z", cid=1):
+        if vendor == "codex":
+            payload = {"code_review": {"commit_sha": sha, "has_unresolved_findings": False, "status": "completed"}}
+            user = pr_blockers.CODEX_BOT
+        else:
+            payload = {"commit_sha": sha, "has_unresolved_findings": False}
+            user = "acme"
+        return {"id": cid, "user": {"login": user}, "created_at": at,
+                "body": f"<!-- {vendor}-review-state:v1 {json.dumps(payload)} -->"}
+
+    def test_mixed_author_stack_needs_both_vendors_in_either_order(self):
+        for order in (("claude-author", "codex-author"), ("codex-author", "claude-author")):
+            for branch in ("claude/mixed", "codex/mixed"):
+                pr = {"head": {"sha": "h" * 40, "ref": branch}, "commits": 2}
+                commits = [self.commit("1" * 40, order[0]), self.commit("h" * 40, order[1])]
+                one = [self.vendor_state("codex", "h" * 40)]
+                other = [self.vendor_state("claude", "h" * 40)]
+                both = one + [dict(other[0], id=2)]
+                for comments in ([], one, other):
+                    self.assertFalse(pr_blockers.review_gate(pr, comments, "acme", None, commits)[0], (order, branch))
+                self.assertTrue(pr_blockers.review_gate(pr, both, "acme", None, commits)[0], (order, branch))
+
+    def test_same_vendor_review_alone_does_not_clear(self):
+        pr = {"head": {"sha": "h" * 40, "ref": "claude/x"}}
+        commits = [self.commit("h" * 40, "claude-author")]
+        self.assertFalse(pr_blockers.review_gate(pr, [self.vendor_state("claude", "h" * 40)], "acme", None, commits)[0])
+        self.assertTrue(pr_blockers.review_gate(pr, [self.vendor_state("codex", "h" * 40)], "acme", None, commits)[0])
+
+    def test_trailer_marks_a_second_vendor(self):
+        pr = {"head": {"sha": "h" * 40, "ref": "claude/x"}}
+        commits = [self.commit("h" * 40, "claude-author", trailer="Codex")]
+        self.assertFalse(pr_blockers.review_gate(pr, [self.vendor_state("codex", "h" * 40)], "acme", None, commits)[0])
+
+    def test_incomplete_commit_metadata_blocks(self):
+        pr = {"head": {"sha": "h" * 40, "ref": "claude/x"}, "commits": 2}
+        comments = [self.vendor_state("codex", "h" * 40)]
+        good = self.commit("h" * 40, "claude-author")
+        for commits in (None, [], [good], [{"sha": "h" * 40}]):
+            self.assertFalse(pr_blockers.review_gate(pr, comments, "acme", None, commits)[0], commits)
 
     def test_newest_owner_state_for_head_wins_and_other_accounts_and_quotes_are_ignored(self):
         # clear (owner), then later "unresolved" from a look-alike account and a quoted line: still clear

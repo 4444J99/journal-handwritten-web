@@ -276,5 +276,65 @@
    "submitted_at": "2026-12-06T10:00:00Z",
    "state": "APPROVED"
   }
+ ],
+ "repos/acme/example/pulls/3/commits?per_page=100&page=1": [
+  {
+   "sha": "aaa",
+   "commit": {
+    "author": {
+     "name": "codex-author",
+     "email": ""
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "codex-author"
+   }
+  }
+ ],
+ "repos/acme/example/pulls/9/commits?per_page=100&page=1": [
+  {
+   "sha": "bbb",
+   "commit": {
+    "author": {
+     "name": "claude-author",
+     "email": ""
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "claude-author"
+   }
+  }
+ ],
+ "repos/acme/example/pulls/11/commits?per_page=100&page=1": [
+  {
+   "sha": "ccc",
+   "commit": {
+    "author": {
+     "name": "claude-author",
+     "email": ""
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "claude-author"
+   }
+  }
+ ],
+ "repos/acme/example/pulls/12/commits?per_page=100&page=1": [
+  {
+   "sha": "ddd",
+   "commit": {
+    "author": {
+     "name": "codex-author",
+     "email": ""
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "codex-author"
+   }
+  }
  ]
 }

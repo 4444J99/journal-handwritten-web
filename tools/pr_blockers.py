@@ -6,10 +6,11 @@
 The live command uses only GitHub REST endpoints and prints deterministic Markdown. ``--fixture``
 reads a saved JSON object whose keys are REST paths, allowing the report to be reproduced offline.
 The review gate reads the state markers reviewers post as issue comments and, for ``codex/``
-branches, CodeRabbit's REST reviews (matching the merge gate in ``tools/review_gate.py``): a
-``codex/`` branch needs either a clear ``claude-review-state:v1`` for its head from the owner or
-``claude[bot]``, or a latest ``APPROVED`` CodeRabbit review of its head; any other branch needs a
-completed, clear ``codex-review-state:v1`` for its head from ``chatgpt-codex-connector[bot]``. The
+branches, CodeRabbit's REST reviews, and every pull-request commit (matching the merge gate in
+``tools/review_gate.py``): each commit needs a clear review of the head from a vendor other than
+its own (Claude: ``claude-review-state:v1`` from the owner or ``claude[bot]``; Codex: a completed,
+clear ``codex-review-state:v1`` from ``chatgpt-codex-connector[bot]``), so a mixed stack needs both;
+on a ``codex/`` branch a latest ``APPROVED`` CodeRabbit review of the head also satisfies it. The
 newest state per vendor wins. Draft, WIP-labelled/titled, non-clean merge state and unsuccessful
 completed check runs are reported independently.
 """
@@ -23,6 +24,10 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from review_gate import VENDORS, commit_vendors  # noqa: E402
 
 
 def parse_time(value: str) -> dt.datetime:
@@ -100,48 +105,74 @@ def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> 
     return sorted(found, key=lambda x: (x["at"], x["id"]))
 
 
+def _vendor_result(vendor: str, comments: list[dict], owner: str, head: str) -> tuple[bool, str, bool]:
+    """(clear, reason, found) for the newest state this vendor posted for the head."""
+    if vendor == "claude":
+        accounts, name = CLAUDE_ACCOUNTS | ({owner.lower()} if owner else set()), "Claude"
+    else:
+        accounts, name = {CODEX_BOT}, "Codex"
+    found = states(comments, vendor, accounts, head)
+    if not found:
+        return False, f"no {name} review state for the current head", False
+    payload = found[-1]["payload"]
+    if vendor == "codex" and (payload.get("code_review") or {}).get("status") != "completed":
+        return False, "Codex review of the current head is not completed", True
+    unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
+        else payload.get("has_unresolved_findings")
+    # Both vendors have emitted JSON booleans and the strings "true"/"false".
+    # Normalize only those explicit values; absent and unfamiliar values remain blocking.
+    if unresolved is False or unresolved == "false":
+        return True, f"{name} review state on the current head is clear", True
+    if unresolved is not True and unresolved != "true":
+        return False, f"{name} review of the current head has unknown findings state", True
+    return False, f"{name} review of the current head has unresolved findings", True
+
+
 def review_gate(
     pr: dict,
     comments: list[dict],
     owner: str = "",
     reviews: list[dict] | None = None,
+    commits: list[dict] | None = None,
 ) -> tuple[bool, str]:
     """Same rules as the merge gate (``tools/review_gate.py``).
 
-    For ``codex/`` branches, either a clear Claude state from the repository owner or
-    ``claude[bot]``, or a latest ``APPROVED`` CodeRabbit review of the head satisfies the gate.
-    Other branches require a completed, clear Codex state from the Codex bot.
+    Every commit of the pull request (``commits``, the fetched ``pulls/N/commits`` list) must be
+    covered by a clear review of the head from a vendor other than the commit's own vendor, read
+    from author metadata and Co-authored-by trailers (``review_gate.commit_vendors``). A mixed
+    Claude/Codex stack therefore needs both vendors' clear states. On ``codex/`` branches a latest
+    ``APPROVED`` CodeRabbit review of the head also satisfies the gate. A missing, empty or short
+    commit list, a tip that is not the head, or incomplete commit metadata blocks.
     """
     head, branch = pr["head"]["sha"], pr["head"]["ref"]
     is_codex_branch = branch.startswith("codex/")
-    if is_codex_branch:
-        vendor, accounts, name = "claude", CLAUDE_ACCOUNTS | ({owner.lower()} if owner else set()), "Claude"
-    else:
-        vendor, accounts, name = "codex", {CODEX_BOT}, "Codex"
-    found = states(comments, vendor, accounts, head)
-    if not found:
-        reason = f"no {name} review state for the current head"
-    else:
-        payload = found[-1]["payload"]
-        if vendor == "codex" and (payload.get("code_review") or {}).get("status") != "completed":
-            reason = "Codex review of the current head is not completed"
-        else:
-            unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
-                else payload.get("has_unresolved_findings")
-            # Both vendors have emitted JSON booleans and the strings "true"/"false".
-            # Normalize only those explicit values; absent and unfamiliar values remain blocking.
-            if unresolved is False or unresolved == "false":
-                return True, f"{name} review state on the current head is clear"
-            if unresolved is not True and unresolved != "true":
-                reason = f"{name} review of the current head has unknown findings state"
-            else:
-                reason = f"{name} review of the current head has unresolved findings"
-    if is_codex_branch:
-        if reviews and coderabbit_status(reviews, head)[0] == "satisfied":
-            return True, "CodeRabbit approved the current head"
-        if not found:
-            reason = "no Claude review state or CodeRabbit approval for the current head"
-    return False, reason
+    default = "codex" if is_codex_branch else "claude"
+    if not isinstance(commits, list) or not commits:
+        return False, "pull request commit list is missing or empty"
+    expected = pr.get("commits")
+    if isinstance(expected, int) and expected != len(commits):
+        return False, f"fetched {len(commits)} of {expected} pull request commits"
+    if not isinstance(commits[-1], dict) or commits[-1].get("sha") != head:
+        return False, "fetched commits do not end at the head SHA"
+    authors = [commit_vendors(c, default) for c in commits]
+    if any(a is None for a in authors):
+        return False, "commit metadata is incomplete"
+    results = {v: _vendor_result(v, comments, owner, head) for v in VENDORS}
+    clear = {v for v in VENDORS if results[v][0]}
+    uncovered = [a for a in authors if not (clear - a)]
+    if not uncovered:
+        if len(clear) == 1:
+            return True, results[next(iter(clear))][1]
+        return True, "every commit has a clear different-vendor review of the current head"
+    if is_codex_branch and reviews and coderabbit_status(reviews, head)[0] == "satisfied":
+        return True, "CodeRabbit approved the current head"
+    needed = sorted({v for a in uncovered for v in VENDORS if v not in a})
+    if not needed:
+        return False, "a commit is authored by both vendors; no different-vendor review can clear it"
+    reasons = [results[v][1] for v in needed if not results[v][0]]
+    if is_codex_branch and needed == ["claude"] and not results["claude"][2]:
+        reasons = ["no Claude review state or CodeRabbit approval for the current head"]
+    return False, "; ".join(reasons)
 
 
 CODERABBIT_ACCOUNTS = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
@@ -180,7 +211,8 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
                          | {k for k, v in latest_status.items() if v in {"failure", "error"}})
         pending = sorted({c["name"] for c in checks if c.get("status") != "completed"}
                          | {k for k, v in latest_status.items() if v == "pending"})
-        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0], reviews)
+        commits = client.pages(f"repos/{repo}/pulls/{number}/commits")
+        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0], reviews, commits)
         rabbit, rabbit_detail = coderabbit_status(reviews, sha)
         labels = [x["name"] for x in pr.get("labels", [])]
         wip = bool(re.search(r"(?:^|\W)wip(?:\W|$)", pr["title"], re.I) or
