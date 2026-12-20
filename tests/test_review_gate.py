@@ -12,9 +12,23 @@ import review_gate
 HEAD = "a" * 40
 
 
-def fixture(*, branch="feature/review", comments=None, labels=None, title="Review gate", draft=False, reviews=None):
-    return {
-        "pull_request": {"head": {"sha": HEAD, "ref": branch}, "draft": draft,
+def commit(vendor="claude", sha=HEAD, trailer=None):
+    """A pulls/N/commits item authored by a vendor's identity (and optionally a Co-authored-by trailer)."""
+    names = {"claude": ("4444jPPP", "claude-author"), "codex": ("codex", "codex-author"),
+             "human": ("Someone", "human-author")}
+    name, email = names[vendor]
+    msg = "change" + (f"\n\nCo-authored-by: {trailer}" if trailer else "")
+    return {"sha": sha, "commit": {"author": {"name": name, "email": email}, "message": msg},
+            "author": {"login": name}}
+
+
+def fixture(*, branch="feature/review", comments=None, labels=None, title="Review gate", draft=False, reviews=None,
+            commits=None):
+    if commits is None:
+        commits = [commit("codex" if branch.startswith("codex/") else "claude")]
+    return {"commits": commits,
+            
+"pull_request": {"head": {"sha": HEAD, "ref": branch}, "draft": draft, "commits": len(commits),
                          "title": title, "labels": labels or []},
         "issue_comments": comments or [], "reviews": reviews or [],
     }
@@ -168,6 +182,8 @@ class ReviewGateTests(unittest.TestCase):
             review_gate._gh = original
         self.assertEqual(len(got["issue_comments"]), 103)
         self.assertEqual(len(got["reviews"]), 103)
+        self.assertEqual(len(got["commits"]), 103)
+        self.assertTrue(any("/pulls/5/commits" in c for c in calls))
 
     def test_cli_prints_verdict_and_reason(self):
         with tempfile.TemporaryDirectory() as td:
@@ -177,6 +193,61 @@ class ReviewGateTests(unittest.TestCase):
                                  text=True, capture_output=True)
         self.assertEqual(got.returncode, 0)
         self.assertRegex(got.stdout, r"^MERGE: .+\n$")
+
+
+class MixedStackTests(unittest.TestCase):
+    def mixed(self, order):
+        return [commit(v, sha=str(i) * 40 if i < len(order) - 1 else HEAD) for i, v in enumerate(order)]
+
+    def test_mixed_stack_both_orders_need_both_vendors(self):
+        for order in (("claude", "codex"), ("codex", "claude")):
+            commits = self.mixed(order)
+            for comments in ([], [state("codex")], [state("claude")]):
+                with self.subTest(order=order, n=len(comments)):
+                    self.assertEqual(review_gate.decide(fixture(commits=commits, comments=comments))[0], "HOLD")
+                    self.assertEqual(review_gate.status(fixture(commits=commits, comments=comments))["state"], "pending")
+            both = [state("codex"), state("claude")]
+            self.assertEqual(review_gate.decide(fixture(commits=commits, comments=both))[0], "MERGE")
+            self.assertEqual(review_gate.status(fixture(commits=commits, comments=both))["state"], "success")
+
+    def test_same_vendor_only_review_holds(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state("claude")]))[0], "HOLD")
+        self.assertEqual(review_gate.decide(fixture(branch="codex/x", comments=[state("codex")]))[0], "HOLD")
+
+    def test_valid_cross_vendor_coverage_merges(self):
+        self.assertEqual(review_gate.decide(fixture(comments=[state("codex")]))[0], "MERGE")
+        self.assertEqual(review_gate.decide(fixture(branch="codex/x", comments=[state("claude")]))[0], "MERGE")
+
+    def test_co_authored_by_trailer_makes_a_claude_commit_on_a_codex_branch_mixed(self):
+        commits = [commit("codex", sha="1" * 40), commit("human", trailer="Claude Sonnet")]
+        commits[-1]["sha"] = HEAD
+        self.assertEqual(review_gate.decide(fixture(branch="codex/x", commits=commits, comments=[state("claude")]))[0], "HOLD")
+        both = [state("claude"), state("codex")]
+        self.assertEqual(review_gate.decide(fixture(branch="codex/x", commits=commits, comments=both))[0], "MERGE")
+
+    def test_commit_with_both_vendors_cannot_clear_by_vendor_review(self):
+        both = commit("codex", trailer="Claude Sonnet")
+        self.assertEqual(review_gate.decide(fixture(commits=[both], comments=[state("codex"), state("claude")]))[0], "HOLD")
+
+    def test_incomplete_commit_metadata_holds(self):
+        ok = [state("codex")]
+        self.assertEqual(review_gate.decide(fixture(commits=[], comments=ok))[0], "HOLD")
+        data = fixture(comments=ok)
+        del data["commits"]
+        self.assertEqual(review_gate.decide(data)[0], "HOLD")
+        data = fixture(comments=ok)
+        data["pull_request"]["commits"] = 2  # fetched one of two
+        self.assertEqual(review_gate.decide(data)[0], "HOLD")
+        for broken in ({"sha": HEAD}, {"sha": HEAD, "commit": {"message": "x"}},
+                       {"sha": HEAD, "commit": {"author": {}, "message": "x"}}):
+            self.assertEqual(review_gate.decide(fixture(commits=[broken], comments=ok))[0], "HOLD", broken)
+        wrong_tip = fixture(commits=[commit("claude", sha="c" * 40)], comments=ok)
+        self.assertEqual(review_gate.decide(wrong_tip)[0], "HOLD")
+
+    def test_blocking_and_findings_still_hold_with_commits(self):
+        self.assertEqual(review_gate.decide(fixture(draft=True, comments=[state("codex")]))[0], "HOLD")
+        self.assertEqual(review_gate.decide(fixture(comments=[state("codex", unresolved=True)]))[0], "HOLD")
+        self.assertEqual(review_gate.status(fixture(comments=[state("codex", unresolved=True)]))["state"], "failure")
 
 
 class StatusTests(unittest.TestCase):

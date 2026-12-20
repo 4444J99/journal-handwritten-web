@@ -140,6 +140,72 @@ def _coderabbit_clear(data: dict[str, Any], head_sha: str) -> bool:
     return bool(latest and str(latest.get("state") or "").upper() == "APPROVED")
 
 
+VENDORS = ("claude", "codex")
+VENDOR_HINTS = {"claude": ("claude", "anthropic"), "codex": ("codex", "chatgpt", "openai")}
+COAUTHOR_RE = re.compile(r"^[ \t]*co-authored-by:[ \t]*(.+)$", re.I | re.MULTILINE)
+
+
+def _hint_vendors(text: str) -> set[str]:
+    text = text.lower()
+    return {v for v, hints in VENDOR_HINTS.items() if any(h in text for h in hints)}
+
+
+def commit_vendors(commit: dict[str, Any], default: str) -> set[str] | None:
+    """The vendors that wrote one commit: its author metadata plus every Co-authored-by trailer.
+
+    A commit with no vendor signal (a human author, no trailer) counts as ``default``, the vendor
+    the branch name implies.  Returns None when the commit lacks the metadata needed to tell."""
+    if not isinstance(commit, dict) or not commit.get("sha"):
+        return None
+    inner = commit.get("commit")
+    if not isinstance(inner, dict) or not isinstance(inner.get("message"), str):
+        return None
+    author = inner.get("author")
+    if not isinstance(author, dict) or not (author.get("name") or author.get("email")):
+        return None
+    login = (commit.get("author") or {}).get("login") if isinstance(commit.get("author"), dict) else ""
+    found = _hint_vendors(f"{author.get('name') or ''} {author.get('email') or ''} {login or ''}")
+    for line in COAUTHOR_RE.findall(inner["message"]):
+        found |= _hint_vendors(line)
+    return found or {default}
+
+
+def _reviews_a_commit(data: dict[str, Any], vendor: str, branch: str) -> bool:
+    """True when some commit is by a vendor other than ``vendor`` (or metadata is unusable)."""
+    default = "codex" if branch.startswith("codex/") else "claude"
+    for commit in data.get("commits") or []:
+        authors = commit_vendors(commit, default)
+        if authors is None or vendor not in authors or len(authors) > 1:
+            return True
+    return not data.get("commits")
+
+
+def _coverage(data: dict[str, Any], head_sha: str, branch: str) -> tuple[str, str] | None:
+    """None when every commit of the stack has a clean different-vendor review at or after it;
+    otherwise (HOLD, reason).  A clean review of the head postdates every earlier commit, so it
+    covers a commit exactly when its vendor is not that commit's vendor."""
+    commits = data.get("commits")
+    pr = _pr(data)
+    if not isinstance(commits, list) or not commits:
+        return "HOLD", "pull request commit list is missing or empty"
+    expected = pr.get("commits")
+    if isinstance(expected, int) and expected != len(commits):
+        return "HOLD", f"fetched {len(commits)} of {expected} pull request commits"
+    if not isinstance(commits[-1], dict) or commits[-1].get("sha") != head_sha:
+        return "HOLD", "fetched commits do not end at the head SHA"
+    default = "codex" if branch.startswith("codex/") else "claude"
+    clear = {v for v in VENDORS if _state_clear(data, v, head_sha)}
+    rabbit = branch.startswith("codex/") and _coderabbit_clear(data, head_sha)
+    for commit in commits:
+        authors = commit_vendors(commit, default)
+        if authors is None:
+            return "HOLD", "commit metadata is incomplete"
+        if not (clear - authors) and not rabbit:
+            who = "/".join(sorted(authors))
+            return "HOLD", f"commit {str(commit['sha'])[:7]} by {who} lacks a clear different-vendor review of the head"
+    return None
+
+
 def decide(data: dict[str, Any]) -> tuple[str, str]:
     """Return (MERGE|HOLD, a stable human-readable reason)."""
     pr = _pr(data)
@@ -155,16 +221,10 @@ def decide(data: dict[str, Any]) -> tuple[str, str]:
     if blocked:
         return "HOLD", f"pull request is marked {blocked[0]}"
 
-    if branch.startswith("codex/"):
-        if _state_clear(data, "claude", head_sha):
-            return "MERGE", "Claude review is complete for the head with no unresolved findings"
-        if _coderabbit_clear(data, head_sha):
-            return "MERGE", "CodeRabbit approved the head with no actionable findings"
-        return "HOLD", "codex/ branch lacks a clear Claude or CodeRabbit review of the head"
-
-    if _state_clear(data, "codex", head_sha):
-        return "MERGE", "Codex review is complete for the head with no unresolved findings"
-    return "HOLD", "no complete Codex review of the head with no unresolved findings"
+    held = _coverage(data, head_sha, branch)
+    if held:
+        return held
+    return "MERGE", "every commit has a clear different-vendor review of the head with no unresolved findings"
 
 
 STATUS_CONTEXT = "cross-vendor-review"
@@ -189,11 +249,15 @@ def status(data: dict[str, Any]) -> dict[str, str]:
     elif pr.get("draft") is True:
         state = "pending"
     else:
-        vendors = ["claude"] if branch.startswith("codex/") else ["codex"]
-        latest = _head_state(data, vendors[0], head_sha)
         rabbit = _coderabbit_latest(data, head_sha) if branch.startswith("codex/") else None
         rabbit_bad = bool(rabbit) and str(rabbit.get("state") or "").upper() == "CHANGES_REQUESTED"
-        if (latest and latest["done"] and not latest["clear"]) or rabbit_bad:
+        bad = False
+        for vendor in VENDORS:
+            latest = _head_state(data, vendor, head_sha)
+            # A same-vendor finding never blocks: only reviewers who could clear a commit count.
+            if latest and latest["done"] and not latest["clear"] and _reviews_a_commit(data, vendor, branch):
+                bad = True
+        if bad or rabbit_bad:
             state, reason = "failure", "review of the head has unresolved findings"
         else:
             state = "pending"
@@ -226,7 +290,8 @@ def fetch(number: int) -> dict[str, Any]:
     pr = _gh(f"repos/{{owner}}/{{repo}}/pulls/{number}")
     comments = _gh_pages(f"repos/{{owner}}/{{repo}}/issues/{number}/comments")
     reviews = _gh_pages(f"repos/{{owner}}/{{repo}}/pulls/{number}/reviews")
-    return {"pull_request": pr, "issue_comments": comments, "reviews": reviews}
+    commits = _gh_pages(f"repos/{{owner}}/{{repo}}/pulls/{number}/commits")
+    return {"pull_request": pr, "issue_comments": comments, "reviews": reviews, "commits": commits}
 
 
 def main(argv: list[str] | None = None) -> int:

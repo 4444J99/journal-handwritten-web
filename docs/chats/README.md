@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-19 | [Chat record: review-gate-mixed-authors](2026-12-19-review-gate-mixed-authors.md) | Work in progress. |
 | 2026-12-19 | [Chat record: readme-counts-pr841](2026-12-19-readme-counts-pr841.md) | Fix pushed to the PR branch. |
 | 2026-12-19 | [Chat record: record-posted-57-59](2026-12-19-record-posted-57-59.md) | Work in progress. |
 | 2026-12-18 | [Chat record: vers-forms-pr840-ci-fix](2026-12-18-vers-forms-pr840-ci-fix.md) | Work in progress. |
