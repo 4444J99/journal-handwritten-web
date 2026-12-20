@@ -134,6 +134,17 @@ class PullRequestBlockers(unittest.TestCase):
             s["body"] = f"<!-- claude-review-state:v1 {json.dumps(payload)} -->"
             self.assertEqual(pr_blockers.review_gate(pr, [s], "acme", None, commits)[0], clear, value)
 
+    def test_malformed_codex_code_review_holds_without_crashing(self):
+        pr = {"head": {"sha": "h" * 40, "ref": "codex/x"}}
+        commits = [self.commit("h" * 40, "claude-author")]
+        for review in ("pending", ["x"], 5, None):
+            s = self.vendor_state("codex", "h" * 40)
+            payload = {"commit_sha": "h" * 40, "code_review": review}
+            s["body"] = f"<!-- codex-review-state:v1 {json.dumps(payload)} -->"
+            self.assertFalse(pr_blockers.review_gate(pr, [s], "acme", None, commits)[0], review)
+        s["body"] = '<!-- codex-review-state:v1 {"code_review": "pending"} -->'
+        self.assertFalse(pr_blockers.review_gate(pr, [s], "acme", None, commits)[0])
+
     def test_incomplete_commit_metadata_blocks(self):
         pr = {"head": {"sha": "h" * 40, "ref": "claude/x"}, "commits": 2}
         comments = [self.vendor_state("codex", "h" * 40)]

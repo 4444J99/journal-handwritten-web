@@ -98,7 +98,8 @@ def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> 
                 continue
             if not isinstance(payload, dict):
                 continue
-            sha = payload.get("commit_sha") or (payload.get("code_review") or {}).get("commit_sha")
+            nested = payload.get("code_review")
+            sha = payload.get("commit_sha") or (nested.get("commit_sha") if isinstance(nested, dict) else None)
             if sha == head:
                 found.append({"at": comment.get("created_at") or "",
                               "id": comment.get("id", 0), "payload": payload})
@@ -115,9 +116,12 @@ def _vendor_result(vendor: str, comments: list[dict], owner: str, head: str) -> 
     if not found:
         return False, f"no {name} review state for the current head", False
     payload = found[-1]["payload"]
-    if vendor == "codex" and (payload.get("code_review") or {}).get("status") != "completed":
+    review = payload.get("code_review")
+    if vendor == "codex" and not isinstance(review, dict):
+        return False, "Codex review state for the current head is malformed", True
+    if vendor == "codex" and review.get("status") != "completed":
         return False, "Codex review of the current head is not completed", True
-    unresolved = (payload.get("code_review") or {}).get("has_unresolved_findings") if vendor == "codex" \
+    unresolved = review.get("has_unresolved_findings") if vendor == "codex" \
         else payload.get("has_unresolved_findings")
     # Both vendors have emitted JSON booleans and the strings "true"/"false".
     # Normalize only those explicit values; absent and unfamiliar values remain blocking.
