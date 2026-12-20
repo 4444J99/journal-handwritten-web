@@ -1,15 +1,33 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import review_gate
 
 HEAD = "a" * 40
+
+# Commit messages whose Co-authored-by trailers Git and a hand parser can disagree on.
+GIT_WITNESSES = {
+    "folded": "change\n\nSigned-off-by: A <a@x>\nCo-authored-by: Review Partner\n <codex@openai>",
+    "indented-pseudo-trailer": "change\n\n    Co-authored-by: Claude <c@x>",
+    "digit-leading-key": "change\n\n1-review: ok\nCo-authored-by: Claude <c@x>",
+    "indented-example-then-real": "change\n\n    Example\nSigned-off-by: A <a@x>\n"
+                                  "Co-authored-by: Claude <claude@anthropic>",
+    "folded-empty-initial": "change\n\nCo-authored-by:\n Claude <claude@anthropic>",
+    "body-example": "change\n\nExample:\nCo-authored-by: Claude <c@x>\n\nmore text",
+    "plain": "change\n\nbody\n\nCo-authored-by: Claude <c@x>",
+    "subject-only": "Co-authored-by: Claude <c@x>",
+    "divider-mid": "change\n\nCo-authored-by: Claude <c@x>\n---\nfoo",
+    "lowercase-spaced-separator": "change\n\nco-authored-by : Codex <x@openai>",
+    "two-coauthors": "change\n\nCo-authored-by: Claude <c@x>\nCo-authored-by: Codex <x@openai>",
+}
 
 
 def commit(vendor="claude", sha=HEAD, trailer=None):
@@ -172,16 +190,26 @@ class ReviewGateTests(unittest.TestCase):
         self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude"})
 
     def test_numeric_zero_is_not_an_explicit_false(self):
+        # A different-vendor (Claude) review of a Codex commit, so the findings value is the only blocker.
+        clear = state(vendor="claude")
+        self.assertEqual(review_gate.decide(fixture(comments=[clear], branch="codex/x",
+                                                    commits=[commit("codex")]))[0], "MERGE")
         for zero in ("0", "0.0"):
-            c = state()
+            c = state(vendor="claude")
             c["body"] = c["body"].replace('"has_unresolved_findings": false', '"has_unresolved_findings": ' + zero)
             self.assertIn(zero, c["body"])
-            self.assertNotEqual(review_gate.decide(fixture(comments=[c], branch="codex/x",
-                                                           commits=[commit("claude")]))[0], "MERGE")
+            self.assertEqual(review_gate.decide(fixture(comments=[c], branch="codex/x",
+                                                        commits=[commit("codex")]))[0], "HOLD")
+        # Reverse direction: a Codex review of a Claude commit, discriminated the same way.
         ok = state()
         self.assertIn('"has_unresolved_findings": false', ok["body"])
         self.assertEqual(review_gate.decide(fixture(comments=[ok], branch="codex/x",
                                                     commits=[commit("claude")]))[0], "MERGE")
+        for zero in ("0", "0.0"):
+            c = state()
+            c["body"] = c["body"].replace('"has_unresolved_findings": false', '"has_unresolved_findings": ' + zero)
+            self.assertEqual(review_gate.decide(fixture(comments=[c], branch="codex/x",
+                                                        commits=[commit("claude")]))[0], "HOLD")
 
     def test_coderabbit_approval_does_not_cover_claude_commit_on_codex_branch(self):
         review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
@@ -192,6 +220,76 @@ class ReviewGateTests(unittest.TestCase):
                                                         commits=[c]))[0], "HOLD", who)
         self.assertEqual(review_gate.decide(fixture(reviews=[review], branch="codex/x",
                                                     commits=[commit("codex")]))[0], "MERGE")
+
+    def test_coderabbit_parity_and_reason_names_coderabbit(self):
+        """Parity with pr_blockers: Codex-only MERGE, Claude-only and mixed HOLD; the reason names CodeRabbit."""
+        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
+                  "submitted_at": "2026-12-06T00:00:00Z"}
+        cases = {"codex-only": (commit("codex"), "MERGE"), "claude-only": (commit("claude"), "HOLD"),
+                 "mixed": (commit("codex", trailer="Claude <c@x>"), "HOLD")}
+        for name, (c, want) in cases.items():
+            with self.subTest(commit=name):
+                self.assertEqual(review_gate.decide(fixture(reviews=[review], branch="codex/x", commits=[c]))[0], want)
+        verdict, reason = review_gate.decide(fixture(reviews=[review], branch="codex/x", commits=[commit("codex")]))
+        self.assertEqual((verdict, reason), ("MERGE", "CodeRabbit approved the head and every commit is codex-only"))
+        # Review-based coverage keeps the different-vendor wording even when CodeRabbit also approved.
+        verdict, reason = review_gate.decide(fixture(comments=[state(vendor="claude")], reviews=[review],
+                                                     branch="codex/x", commits=[commit("codex")]))
+        self.assertEqual(verdict, "MERGE")
+        self.assertIn("different-vendor review", reason)
+        self.assertNotIn("CodeRabbit", reason)
+        # Mixed coverage: CodeRabbit for the Codex-only commit, a Codex review for the Claude-only tip.
+        first = commit("codex")
+        first["sha"] = "1" * 40
+        data = fixture(comments=[state()], reviews=[review], branch="codex/x", commits=[first, commit("claude")])
+        data["pull_request"]["commits"] = 2
+        verdict, reason = review_gate.decide(data)
+        self.assertEqual(verdict, "MERGE")
+        self.assertIn("CodeRabbit approved the head for the codex-only commits", reason)
+        self.assertLessEqual(len(f"{verdict}: {reason}"), 140)
+
+    def test_coauthor_trailers_agree_with_git_log_on_stored_commits(self):
+        """Git is the oracle: each witness becomes a real commit, read back with %(trailers)."""
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="t",
+                   GIT_AUTHOR_EMAIL="t@x", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@x")
+        git = lambda d, *a, stdin="": subprocess.run(["git", "-C", d, *a], input=stdin, capture_output=True,
+                                                     text=True, env=env, check=True).stdout
+        with tempfile.TemporaryDirectory() as d:
+            git(d, "init", "-q")
+            tree = git(d, "mktree").strip()
+            for name, message in GIT_WITNESSES.items():
+                with self.subTest(witness=name):
+                    sha = git(d, "commit-tree", tree, "-F", "-", stdin=message).strip()
+                    stored = git(d, "cat-file", "commit", sha).split("\n\n", 1)[1]
+                    expected = [v for v in git(d, "log", "-1", "--format=%(trailers:key=Co-authored-by,valueonly,"
+                                                     "unfold,separator=%x00)", sha).strip("\n").split("\0") if v]
+                    self.assertEqual(review_gate.coauthor_trailers(stored), expected)
+                    c = commit("human")
+                    c["commit"]["message"] = stored
+                    want = {v for v, hints in review_gate.VENDOR_HINTS.items()
+                            if any(h in " ".join(expected).lower() for h in hints)} or {"codex"}
+                    self.assertEqual(review_gate.commit_vendors(c, "codex"), want)
+
+    def test_real_coauthor_after_indented_example_or_folded_empty_value_blocks_both_gates(self):
+        """Codex-authored commit with a genuine Claude co-author: a Claude-only review cannot clear it."""
+        for name in ("indented-example-then-real", "folded-empty-initial"):
+            with self.subTest(witness=name):
+                c = commit("codex")
+                c["commit"]["message"] = GIT_WITNESSES[name]
+                self.assertEqual(review_gate.commit_vendors(c, "codex"), {"codex", "claude"})
+                data = fixture(comments=[state(vendor="claude")], branch="codex/x", commits=[c])
+                self.assertEqual(review_gate.decide(data)[0], "HOLD")
+                data["commits"] = [commit("codex")]
+                self.assertEqual(review_gate.decide(data)[0], "MERGE")  # control: same review, no co-author
+
+    def test_git_failure_blocks_instead_of_dropping_coauthors(self):
+        c = commit("codex", trailer="Claude <c@x>")
+        with mock.patch.object(review_gate.subprocess, "run", side_effect=OSError("no git")):
+            self.assertIsNone(review_gate.coauthor_trailers(c["commit"]["message"]))
+            self.assertIsNone(review_gate.commit_vendors(c, "codex"))
+            data = fixture(comments=[state(vendor="claude")], branch="codex/x", commits=[c])
+            self.assertEqual(review_gate.decide(data), ("HOLD", "commit metadata is incomplete"))
 
     def test_inline_code_starting_a_line_is_not_a_fence(self):
         old = state(at="2026-12-01T00:00:00Z")

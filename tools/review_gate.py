@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -144,26 +145,32 @@ def _coderabbit_clear(data: dict[str, Any], head_sha: str) -> bool:
 
 VENDORS = ("claude", "codex")
 VENDOR_HINTS = {"claude": ("claude", "anthropic"), "codex": ("codex", "chatgpt", "openai")}
-COAUTHOR_RE = re.compile(r"^co-authored-by:[ \t]*(.+)$", re.I | re.MULTILINE)
+def coauthor_trailers(message: str) -> list[str] | None:
+    """The Co-authored-by trailer values of a commit message, exactly as Git itself parses them.
 
-
-def _trailer_block(message: str) -> str:
-    """The commit's trailer block: its last paragraph, when every line there is a ``Key: value`` trailer.
-
-    Co-authored-by lines quoted in the body (examples, fenced text) are not trailers and never count."""
-    paragraphs = [p for p in re.split(r"\n[ \t]*\n", message.replace("\r\n", "\n").strip()) if p.strip()]
-    if len(paragraphs) < 2:
-        return ""
-    last = paragraphs[-1].splitlines()
-    unfolded: list[str] = []
-    for l in last:
-        if re.match(r"^[A-Za-z0-9][A-Za-z0-9-]*:[ \t]*\S", l):
-            unfolded.append(l)
-        elif re.match(r"^[ \t]+\S", l) and unfolded:
-            unfolded[-1] += " " + l.strip()  # folded continuation of the previous trailer value
-        else:
-            return ""
-    return "\n".join(unfolded)
+    Git decides what the trailer block is (folded and empty-first-line values, indented
+    non-trailer lines, digit-leading keys, the 25% rule for blocks with Git's own trailers);
+    ``--no-divider`` matches ``git log``'s ``%(trailers)`` on a stored commit, where a ``---``
+    line is message text, not a patch divider.  Co-authored-by lines quoted in the body are not
+    trailers and never count.  Git runs with no repository and no system, global or ``-c``
+    configuration, so local ``trailer.*`` settings cannot change the answer.  Returns None when
+    Git cannot be run, so the caller blocks instead of reading "no co-author"."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    try:
+        result = subprocess.run(["git", "interpret-trailers", "--parse", "--no-divider"], input=message,
+                                capture_output=True, text=True, encoding="utf-8", env=env,
+                                cwd=os.path.abspath(os.sep), timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    if result.returncode != 0:
+        return None
+    values = []
+    for line in result.stdout.splitlines():
+        key, sep, value = line.partition(":")
+        if sep and key.strip().lower() == "co-authored-by":
+            values.append(value.strip())
+    return values
 
 
 def _hint_vendors(text: str) -> set[str]:
@@ -175,7 +182,8 @@ def commit_vendors(commit: dict[str, Any], default: str) -> set[str] | None:
     """The vendors that wrote one commit: its author metadata plus every Co-authored-by trailer.
 
     A commit with no vendor signal (a human author, no trailer) counts as ``default``, the vendor
-    the branch name implies.  Returns None when the commit lacks the metadata needed to tell."""
+    the branch name implies.  Co-authors come from Git's own trailer parse (``coauthor_trailers``).
+    Returns None when the commit lacks the metadata needed to tell, or when Git cannot parse it."""
     if not isinstance(commit, dict) or not commit.get("sha"):
         return None
     inner = commit.get("commit")
@@ -186,8 +194,11 @@ def commit_vendors(commit: dict[str, Any], default: str) -> set[str] | None:
         return None
     login = (commit.get("author") or {}).get("login") if isinstance(commit.get("author"), dict) else ""
     found = _hint_vendors(f"{author.get('name') or ''} {author.get('email') or ''} {login or ''}")
-    for line in COAUTHOR_RE.findall(_trailer_block(inner["message"])):
-        found |= _hint_vendors(line)
+    coauthors = coauthor_trailers(inner["message"])
+    if coauthors is None:
+        return None
+    for value in coauthors:
+        found |= _hint_vendors(value)
     return found or {default}
 
 
@@ -203,8 +214,10 @@ def _reviews_a_commit(data: dict[str, Any], vendor: str, branch: str) -> bool:
 
 def _coverage(data: dict[str, Any], head_sha: str, branch: str) -> tuple[str, str] | None:
     """None when every commit of the stack has a clean different-vendor review at or after it;
-    otherwise (HOLD, reason).  A clean review of the head postdates every earlier commit, so it
-    covers a commit exactly when its vendor is not that commit's vendor."""
+    ("MERGE", reason) when some commit is covered only by CodeRabbit's approval of the head (which
+    counts solely for commits authored by the branch default vendor alone); otherwise (HOLD, reason).
+    A clean review of the head postdates every earlier commit, so it covers a commit exactly when its
+    vendor is not that commit's vendor."""
     commits = data.get("commits")
     pr = _pr(data)
     if not isinstance(commits, list) or not commits:
@@ -217,13 +230,24 @@ def _coverage(data: dict[str, Any], head_sha: str, branch: str) -> tuple[str, st
     default = "codex" if branch.startswith("codex/") else "claude"
     clear = {v for v in VENDORS if _state_clear(data, v, head_sha)}
     rabbit = branch.startswith("codex/") and _coderabbit_clear(data, head_sha)
+    by_rabbit = by_review = False
     for commit in commits:
         authors = commit_vendors(commit, default)
         if authors is None:
             return "HOLD", "commit metadata is incomplete"
-        if not (clear - authors) and not (rabbit and authors == {default}):
-            who = "/".join(sorted(authors))
-            return "HOLD", f"commit {str(commit['sha'])[:7]} by {who} lacks a clear different-vendor review of the head"
+        if clear - authors:
+            by_review = True
+            continue
+        if rabbit and authors == {default}:
+            by_rabbit = True
+            continue
+        who = "/".join(sorted(authors))
+        return "HOLD", f"commit {str(commit['sha'])[:7]} by {who} lacks a clear different-vendor review of the head"
+    if by_rabbit and by_review:
+        return "MERGE", (f"CodeRabbit approved the head for the {default}-only commits; every other commit "
+                         "has a clear different-vendor review")
+    if by_rabbit:
+        return "MERGE", f"CodeRabbit approved the head and every commit is {default}-only"
     return None
 
 
@@ -242,9 +266,9 @@ def decide(data: dict[str, Any]) -> tuple[str, str]:
     if blocked:
         return "HOLD", f"pull request is marked {blocked[0]}"
 
-    held = _coverage(data, head_sha, branch)
-    if held:
-        return held
+    covered = _coverage(data, head_sha, branch)
+    if covered:
+        return covered
     return "MERGE", "every commit has a clear different-vendor review of the head with no unresolved findings"
 
 

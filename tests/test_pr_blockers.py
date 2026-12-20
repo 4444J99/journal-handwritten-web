@@ -114,6 +114,26 @@ class PullRequestBlockers(unittest.TestCase):
         commits = [self.commit("h" * 40, "claude-author", trailer="Codex")]
         self.assertFalse(pr_blockers.review_gate(pr, [self.vendor_state("codex", "h" * 40)], "acme", None, commits)[0])
 
+    def test_git_parsed_coauthor_blocks_same_vendor_review(self):
+        """A Codex commit whose genuine Claude co-author only Git's parse finds: Claude review alone holds."""
+        pr = {"head": {"sha": "h" * 40, "ref": "codex/x"}}
+        claude = [self.vendor_state("claude", "h" * 40)]
+        for message in ("change\n\n    Example\nSigned-off-by: A <a@x>\nCo-authored-by: Claude <claude@anthropic>",
+                        "change\n\nCo-authored-by:\n Claude <claude@anthropic>"):
+            c = self.commit("h" * 40, "codex-author")
+            self.assertTrue(pr_blockers.review_gate(pr, claude, "acme", None, [c])[0])  # control
+            c["commit"]["message"] = message
+            self.assertFalse(pr_blockers.review_gate(pr, claude, "acme", None, [c])[0], message)
+
+    def test_numeric_zero_findings_state_is_not_clear(self):
+        pr = {"head": {"sha": "h" * 40, "ref": "codex/x"}}
+        commits = [self.commit("h" * 40, "codex-author")]
+        for value, clear in ((False, True), ("false", True), (0, False), (0.0, False)):
+            s = self.vendor_state("claude", "h" * 40)
+            payload = {"commit_sha": "h" * 40, "has_unresolved_findings": value}
+            s["body"] = f"<!-- claude-review-state:v1 {json.dumps(payload)} -->"
+            self.assertEqual(pr_blockers.review_gate(pr, [s], "acme", None, commits)[0], clear, value)
+
     def test_incomplete_commit_metadata_blocks(self):
         pr = {"head": {"sha": "h" * 40, "ref": "claude/x"}, "commits": 2}
         comments = [self.vendor_state("codex", "h" * 40)]
@@ -190,6 +210,23 @@ class PullRequestBlockers(unittest.TestCase):
         reviews = self.fixture["repos/acme/example/pulls/3/reviews?per_page=100&page=1"]
         self.assertEqual(self.gate(3, comments=first_comment, reviews=reviews),
                          (True, "CodeRabbit approved the current head"))
+
+    def test_coderabbit_approval_covers_only_codex_only_commits(self):
+        """Parity with review_gate: CodeRabbit covers Codex-only commits, never Claude-only or mixed ones."""
+        pr = {"head": {"sha": "h" * 40, "ref": "codex/x"}}
+        reviews = [{"id": 1, "user": {"login": "coderabbitai[bot]"}, "commit_id": "h" * 40,
+                    "state": "APPROVED", "submitted_at": "2026-12-06T10:00:00Z"}]
+        cases = {"codex-only": (self.commit("h" * 40, "codex-author"), True),
+                 "claude-only": (self.commit("h" * 40, "claude-author"), False),
+                 "mixed": (self.commit("h" * 40, "codex-author", trailer="Claude <claude@anthropic>"), False)}
+        for name, (c, ok) in cases.items():
+            with self.subTest(commit=name):
+                self.assertEqual(pr_blockers.review_gate(pr, [], "acme", reviews, [c])[0], ok)
+        # A Codex-only commit plus a Claude-only commit: CodeRabbit covers the first, a Codex review the second.
+        stack = [self.commit("1" * 40, "codex-author"), self.commit("h" * 40, "claude-author")]
+        self.assertFalse(pr_blockers.review_gate(pr, [], "acme", reviews, stack)[0])
+        self.assertTrue(pr_blockers.review_gate(pr, [self.vendor_state("codex", "h" * 40)], "acme",
+                                                reviews, stack)[0])
 
     def test_comments_are_paged(self):
         calls = []

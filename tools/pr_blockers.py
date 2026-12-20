@@ -141,8 +141,10 @@ def review_gate(
     covered by a clear review of the head from a vendor other than the commit's own vendor, read
     from author metadata and Co-authored-by trailers (``review_gate.commit_vendors``). A mixed
     Claude/Codex stack therefore needs both vendors' clear states. On ``codex/`` branches a latest
-    ``APPROVED`` CodeRabbit review of the head also satisfies the gate. A missing, empty or short
-    commit list, a tip that is not the head, or incomplete commit metadata blocks.
+    ``APPROVED`` CodeRabbit review of the head also covers a commit, but only one authored by Codex
+    alone (the branch default vendor); a Claude-only or mixed Claude/Codex commit still needs a
+    different-vendor review. A missing, empty or short commit list, a tip that is not the head, or
+    incomplete commit metadata blocks.
     """
     head, branch = pr["head"]["sha"], pr["head"]["ref"]
     is_codex_branch = branch.startswith("codex/")
@@ -164,7 +166,8 @@ def review_gate(
         if len(clear) == 1:
             return True, results[next(iter(clear))][1]
         return True, "every commit has a clear different-vendor review of the current head"
-    if is_codex_branch and reviews and coderabbit_status(reviews, head)[0] == "satisfied":
+    rabbit = is_codex_branch and bool(reviews) and coderabbit_status(reviews, head)[0] == "satisfied"
+    if rabbit and all(a == {default} for a in uncovered):
         return True, "CodeRabbit approved the current head"
     needed = sorted({v for a in uncovered for v in VENDORS if v not in a})
     if not needed:
