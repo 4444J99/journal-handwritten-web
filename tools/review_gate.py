@@ -221,7 +221,7 @@ def _coverage(data: dict[str, Any], head_sha: str, branch: str) -> tuple[str, st
         authors = commit_vendors(commit, default)
         if authors is None:
             return "HOLD", "commit metadata is incomplete"
-        if not (clear - authors) and not rabbit:
+        if not (clear - authors) and not (rabbit and authors == {default}):
             who = "/".join(sorted(authors))
             return "HOLD", f"commit {str(commit['sha'])[:7]} by {who} lacks a clear different-vendor review of the head"
     return None

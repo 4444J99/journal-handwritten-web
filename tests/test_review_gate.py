@@ -177,7 +177,21 @@ class ReviewGateTests(unittest.TestCase):
             c["body"] = c["body"].replace('"has_unresolved_findings": false', '"has_unresolved_findings": ' + zero)
             self.assertIn(zero, c["body"])
             self.assertNotEqual(review_gate.decide(fixture(comments=[c], branch="codex/x",
-                                                           commits=[commit("codex")]))[0], "MERGE")
+                                                           commits=[commit("claude")]))[0], "MERGE")
+        ok = state()
+        self.assertIn('"has_unresolved_findings": false', ok["body"])
+        self.assertEqual(review_gate.decide(fixture(comments=[ok], branch="codex/x",
+                                                    commits=[commit("claude")]))[0], "MERGE")
+
+    def test_coderabbit_approval_does_not_cover_claude_commit_on_codex_branch(self):
+        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
+                  "submitted_at": "2026-12-06T00:00:00Z"}
+        for who in ("claude", "both"):
+            c = commit("codex", trailer="Claude <c@x>") if who == "both" else commit("claude")
+            self.assertEqual(review_gate.decide(fixture(reviews=[review], branch="codex/x",
+                                                        commits=[c]))[0], "HOLD", who)
+        self.assertEqual(review_gate.decide(fixture(reviews=[review], branch="codex/x",
+                                                    commits=[commit("codex")]))[0], "MERGE")
 
     def test_inline_code_starting_a_line_is_not_a_fence(self):
         old = state(at="2026-12-01T00:00:00Z")
