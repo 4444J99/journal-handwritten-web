@@ -122,7 +122,8 @@ def _head_state(data: dict[str, Any], vendor: str, head_sha: str) -> dict[str, A
                 # Ordered by creation time: a later edit of an older comment must not outrank a newer verdict.
                 states.append({"created_at": comment.get("created_at"),
                                "done": done,
-                               "clear": done and review.get("has_unresolved_findings") in (False, "false")})
+                               "clear": done and (review.get("has_unresolved_findings") is False
+                                         or review.get("has_unresolved_findings") == "false")})
     return _latest(states)
 
 
@@ -143,7 +144,7 @@ def _coderabbit_clear(data: dict[str, Any], head_sha: str) -> bool:
 
 VENDORS = ("claude", "codex")
 VENDOR_HINTS = {"claude": ("claude", "anthropic"), "codex": ("codex", "chatgpt", "openai")}
-COAUTHOR_RE = re.compile(r"^[ \t]*co-authored-by:[ \t]*(.+)$", re.I | re.MULTILINE)
+COAUTHOR_RE = re.compile(r"^co-authored-by:[ \t]*(.+)$", re.I | re.MULTILINE)
 
 
 def _trailer_block(message: str) -> str:
@@ -154,8 +155,15 @@ def _trailer_block(message: str) -> str:
     if len(paragraphs) < 2:
         return ""
     last = paragraphs[-1].splitlines()
-    ok = all(re.match(r"^[A-Za-z][A-Za-z0-9-]*:[ \t]*\S", l) or re.match(r"^[ \t]+\S", l) for l in last)
-    return paragraphs[-1] if ok else ""
+    unfolded: list[str] = []
+    for l in last:
+        if re.match(r"^[A-Za-z0-9][A-Za-z0-9-]*:[ \t]*\S", l):
+            unfolded.append(l)
+        elif re.match(r"^[ \t]+\S", l) and unfolded:
+            unfolded[-1] += " " + l.strip()  # folded continuation of the previous trailer value
+        else:
+            return ""
+    return "\n".join(unfolded)
 
 
 def _hint_vendors(text: str) -> set[str]:

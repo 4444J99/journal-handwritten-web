@@ -156,6 +156,29 @@ class ReviewGateTests(unittest.TestCase):
         c["commit"]["message"] = "change\n\nbody\n\nCo-authored-by: Claude <c@x>"
         self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude"})
 
+    def test_indented_coauthor_line_is_not_a_trailer(self):
+        c = commit("human")
+        c["commit"]["message"] = "change\n\n    Co-authored-by: Claude <c@x>"
+        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"codex"})
+
+    def test_folded_coauthor_trailer_is_unfolded(self):
+        c = commit("human")
+        c["commit"]["message"] = "change\n\nSigned-off-by: A <a@x>\nCo-authored-by: Review Partner\n <partner at openai>"
+        self.assertEqual(review_gate.commit_vendors(c, "claude"), {"codex"})
+
+    def test_digit_leading_trailer_key_does_not_void_the_block(self):
+        c = commit("human")
+        c["commit"]["message"] = "change\n\n1st-Key: v\nCo-authored-by: Claude <c@x>"
+        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude"})
+
+    def test_numeric_zero_is_not_an_explicit_false(self):
+        for zero in ("0", "0.0"):
+            c = state()
+            c["body"] = c["body"].replace('"has_unresolved_findings": false', '"has_unresolved_findings": ' + zero)
+            self.assertIn(zero, c["body"])
+            self.assertNotEqual(review_gate.decide(fixture(comments=[c], branch="codex/x",
+                                                           commits=[commit("codex")]))[0], "MERGE")
+
     def test_inline_code_starting_a_line_is_not_a_fence(self):
         old = state(at="2026-12-01T00:00:00Z")
         new = state(unresolved=True, at="2026-12-02T00:00:00Z")
