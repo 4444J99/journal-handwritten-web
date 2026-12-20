@@ -10,6 +10,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import review_gate
+import pr_blockers
 
 HEAD = "a" * 40
 
@@ -26,6 +27,7 @@ GIT_WITNESSES = {
     "subject-only": "Co-authored-by: Claude <c@x>",
     "divider-mid": "change\n\nCo-authored-by: Claude <c@x>\n---\nfoo",
     "lowercase-spaced-separator": "change\n\nco-authored-by : Codex <x@openai>",
+    "unicode-line-separator": "change\n\nCo-authored-by: Partner\u2028<claude@anthropic>",
     "two-coauthors": "change\n\nCo-authored-by: Claude <c@x>\nCo-authored-by: Codex <x@openai>",
 }
 
@@ -172,7 +174,7 @@ class ReviewGateTests(unittest.TestCase):
         c["commit"]["message"] = "change\n\nExample:\nCo-authored-by: Claude <c@x>\n\nmore text"
         self.assertEqual(review_gate.commit_vendors(c, "codex"), {"codex"})
         c["commit"]["message"] = "change\n\nbody\n\nCo-authored-by: Claude <c@x>"
-        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude"})
+        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude", "codex"})
 
     def test_indented_coauthor_line_is_not_a_trailer(self):
         c = commit("human")
@@ -182,12 +184,12 @@ class ReviewGateTests(unittest.TestCase):
     def test_folded_coauthor_trailer_is_unfolded(self):
         c = commit("human")
         c["commit"]["message"] = "change\n\nSigned-off-by: A <a@x>\nCo-authored-by: Review Partner\n <partner at openai>"
-        self.assertEqual(review_gate.commit_vendors(c, "claude"), {"codex"})
+        self.assertEqual(review_gate.commit_vendors(c, "claude"), {"claude", "codex"})
 
     def test_digit_leading_trailer_key_does_not_void_the_block(self):
         c = commit("human")
         c["commit"]["message"] = "change\n\n1st-Key: v\nCo-authored-by: Claude <c@x>"
-        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude"})
+        self.assertEqual(review_gate.commit_vendors(c, "codex"), {"claude", "codex"})
 
     def test_numeric_zero_is_not_an_explicit_false(self):
         # A different-vendor (Claude) review of a Codex commit, so the findings value is the only blocker.
@@ -268,7 +270,7 @@ class ReviewGateTests(unittest.TestCase):
                     c = commit("human")
                     c["commit"]["message"] = stored
                     want = {v for v, hints in review_gate.VENDOR_HINTS.items()
-                            if any(h in " ".join(expected).lower() for h in hints)} or {"codex"}
+                            if any(h in " ".join(expected).lower() for h in hints)} | {"codex"}
                     self.assertEqual(review_gate.commit_vendors(c, "codex"), want)
 
     def test_real_coauthor_after_indented_example_or_folded_empty_value_blocks_both_gates(self):
@@ -282,6 +284,36 @@ class ReviewGateTests(unittest.TestCase):
                 self.assertEqual(review_gate.decide(data)[0], "HOLD")
                 data["commits"] = [commit("codex")]
                 self.assertEqual(review_gate.decide(data)[0], "MERGE")  # control: same review, no co-author
+
+    def assert_gate_parity(self, data, expected):
+        self.assertEqual(review_gate.decide(data)[0], "MERGE" if expected else "HOLD")
+        self.assertEqual(pr_blockers.review_gate(data["pull_request"], data["issue_comments"],
+                                                 OWNER, data["reviews"], data["commits"])[0], expected)
+
+    def test_malformed_newer_verdict_overrides_clear_in_both_gates(self):
+        stale = "s" * 40
+        clear = {"commit_sha": HEAD, "status": "completed", "has_unresolved_findings": False}
+        for payload in ({"commit_sha": HEAD, "code_review": dict(clear, commit_sha=stale)},
+                        {"commit_sha": stale, "code_review": clear},
+                        {"commit_sha": HEAD, "code_review": {"status": "completed",
+                                                           "has_unresolved_findings": False}},
+                        {"commit_sha": HEAD, "code_review": None},
+                        {"commit_sha": HEAD, "code_review": "pending"},
+                        {"code_review": None}):
+            with self.subTest(payload=payload):
+                latest = state(at="2026-12-07T00:00:00Z")
+                latest["body"] = f"<!-- codex-review-state:v1 {json.dumps(payload)} -->"
+                self.assert_gate_parity(fixture(comments=[state()]), True)
+                self.assert_gate_parity(fixture(comments=[state(), latest]), False)
+                self.assert_gate_parity(fixture(comments=[latest, state(at="2026-12-08T00:00:00Z")]), True)
+
+    def test_author_default_and_unicode_trailer_are_retained_in_both_gates(self):
+        for branch, author, trailer in (("claude/x", "human", "Codex <x@openai>"),
+                                        ("codex/x", "codex", "Partner\u2028<claude@anthropic>")):
+            with self.subTest(branch=branch):
+                c = commit(author, trailer=trailer)
+                self.assert_gate_parity(fixture(branch=branch, commits=[c],
+                                                comments=[state("claude"), state("codex")]), False)
 
     def test_git_failure_blocks_instead_of_dropping_coauthors(self):
         c = commit("codex", trailer="Claude <c@x>")
@@ -367,12 +399,12 @@ class MixedStackTests(unittest.TestCase):
         self.assertEqual(review_gate.decide(fixture(comments=[state("codex")]))[0], "MERGE")
         self.assertEqual(review_gate.decide(fixture(branch="codex/x", comments=[state("claude")]))[0], "MERGE")
 
-    def test_co_authored_by_trailer_makes_a_claude_commit_on_a_codex_branch_mixed(self):
+    def test_co_authored_by_trailer_adds_a_vendor_to_the_default_author(self):
         commits = [commit("codex", sha="1" * 40), commit("human", trailer="Claude Sonnet")]
         commits[-1]["sha"] = HEAD
         self.assertEqual(review_gate.decide(fixture(branch="codex/x", commits=commits, comments=[state("claude")]))[0], "HOLD")
         both = [state("claude"), state("codex")]
-        self.assertEqual(review_gate.decide(fixture(branch="codex/x", commits=commits, comments=both))[0], "MERGE")
+        self.assertEqual(review_gate.decide(fixture(branch="codex/x", commits=commits, comments=both))[0], "HOLD")
 
     def test_commit_with_both_vendors_cannot_clear_by_vendor_review(self):
         both = commit("codex", trailer="Claude Sonnet")

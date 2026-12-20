@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from review_gate import VENDORS, _outside_fences, commit_vendors  # noqa: E402
+from review_gate import AUTHORS, VENDORS, commit_vendors, head_states  # noqa: E402
 
 
 def parse_time(value: str) -> dt.datetime:
@@ -79,57 +79,38 @@ class Client:
 
 CODEX_BOT = "chatgpt-codex-connector[bot]"
 CLAUDE_ACCOUNTS = {"claude[bot]"}
-STATE_LINE = re.compile(r"^\s*(?:<!--\s*)?(codex|claude)-review-state:v1\s+(\{.*?\})\s*(?:-->)?\s*$")
 
 
 def states(comments: list[dict], vendor: str, accounts: set[str], head: str) -> list[dict]:
-    """State markers for ``head`` posted by ``accounts``; quoted lines never count."""
-    found = []
-    for comment in comments:
-        if (comment.get("user") or {}).get("login", "").lower() not in accounts:
-            continue
-        for line in _outside_fences(str(comment.get("body") or "")).splitlines():
-            m = STATE_LINE.match(line)
-            if not m or m.group(1) != vendor:
-                continue
-            try:
-                payload = json.loads(m.group(2))
-            except json.JSONDecodeError:
-                continue
-            if not isinstance(payload, dict):
-                continue
-            nested = payload.get("code_review")
-            sha = payload.get("commit_sha") or (nested.get("commit_sha") if isinstance(nested, dict) else None)
-            if sha == head:
-                found.append({"at": comment.get("created_at") or "",
-                              "id": comment.get("id", 0), "payload": payload})
-    return sorted(found, key=lambda x: (x["at"], x["id"]))
+    """State markers for the head, using the merge gate's parser."""
+    return head_states(comments, vendor, accounts, head)
 
 
-def _vendor_result(vendor: str, comments: list[dict], owner: str, head: str) -> tuple[bool, str, bool]:
-    """(clear, reason, found) for the newest state this vendor posted for the head."""
+def _vendor_result(vendor: str, comments: list[dict], owner: str, head: str) -> tuple[bool, str, bool, bool]:
+    """(clear, reason, found, malformed) for the newest state this vendor posted for the head."""
     if vendor == "claude":
         accounts, name = CLAUDE_ACCOUNTS | ({owner.lower()} if owner else set()), "Claude"
     else:
-        accounts, name = {CODEX_BOT}, "Codex"
+        accounts, name = AUTHORS["codex"], "Codex"
     found = states(comments, vendor, accounts, head)
     if not found:
-        return False, f"no {name} review state for the current head", False
-    payload = found[-1]["payload"]
+        return False, f"no {name} review state for the current head", False, False
+    latest = found[-1]
+    payload = latest["payload"]
     review = payload.get("code_review")
-    if vendor == "codex" and not isinstance(review, dict):
-        return False, "Codex review state for the current head is malformed", True
-    if vendor == "codex" and review.get("status") != "completed":
-        return False, "Codex review of the current head is not completed", True
+    if latest["malformed"]:
+        return False, f"{name} review state for the current head is malformed", True, True
+    if not latest["done"]:
+        return False, "Codex review of the current head is not completed", True, False
     unresolved = review.get("has_unresolved_findings") if vendor == "codex" \
         else payload.get("has_unresolved_findings")
     # Both vendors have emitted JSON booleans and the strings "true"/"false".
     # Normalize only those explicit values; absent and unfamiliar values remain blocking.
-    if unresolved is False or unresolved == "false":
-        return True, f"{name} review state on the current head is clear", True
+    if latest["clear"]:
+        return True, f"{name} review state on the current head is clear", True, False
     if unresolved is not True and unresolved != "true":
-        return False, f"{name} review of the current head has unknown findings state", True
-    return False, f"{name} review of the current head has unresolved findings", True
+        return False, f"{name} review of the current head has unknown findings state", True, False
+    return False, f"{name} review of the current head has unresolved findings", True, False
 
 
 def review_gate(
@@ -164,6 +145,9 @@ def review_gate(
     if any(a is None for a in authors):
         return False, "commit metadata is incomplete"
     results = {v: _vendor_result(v, comments, owner, head) for v in VENDORS}
+    malformed = [result[1] for result in results.values() if result[3]]
+    if malformed:
+        return False, "; ".join(malformed)
     clear = {v for v in VENDORS if results[v][0]}
     uncovered = [a for a in authors if not (clear - a)]
     if not uncovered:
