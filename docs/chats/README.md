@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-20 | [Daily facsimile run](2026-12-20-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0060`, `vf-0061`; 14 slated after today; held 2; failing 0. |
 | 2026-12-19 | [Chat record: readme-counts-pr841](2026-12-19-readme-counts-pr841.md) | Fix pushed to the PR branch. |
 | 2026-12-19 | [Chat record: record-posted-57-59](2026-12-19-record-posted-57-59.md) | Work in progress. |
 | 2026-12-18 | [Chat record: vers-forms-pr840-ci-fix](2026-12-18-vers-forms-pr840-ci-fix.md) | Work in progress. |
