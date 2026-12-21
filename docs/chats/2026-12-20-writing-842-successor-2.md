@@ -19,7 +19,7 @@ Date: 2026-12-20 (America/New_York).
 - Reading kept unchanged and named for the reviewer: a single marker token of the other vendor, from an account authorized only for this vendor, stays ignored. The seven blockers do not cover it.
 - Corrected the record `2026-12-20-writing-842-strict-marker-grammar.md`: 20 of 24 witnesses failed there (61 failures, 10 errors), not 19 of 24. Commit `25efe81`'s message is left as written; the correction is in the record and in `c7cfc0d`'s message.
 - Merged `origin/main` (`e9758e0`, #845 and #846). The only conflict was the table in `docs/chats/README.md`, resolved with both sides' rows kept.
-- Evidence (red and green logs, probe script, gate logs): `/Volumes/Archive4T/Runtime/state/conductor/review/writing/2026-12-20-842-successor-2/`.
+- Evidence (red and green logs, probe script, gate logs): the conductor's writing review folder named 2026-12-20-842-successor-2 (outside the repository).
 
 ## Author decisions
 
