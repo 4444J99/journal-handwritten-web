@@ -756,10 +756,10 @@ class SuccessorWitnesses(unittest.TestCase):
                 self.check(fixture(comments=[note(c, at=self.T0), note(body, at=self.T1)]), False)
 
     def test_marker_context_controls_still_clear(self):
+        # "after-closed-details" and "inline-html" moved to DefensiveWitnesses: under A's G1 ruling
+        # (orch-a-20261221-0015) any raw "<" before a marker holds it, whatever tag shape follows.
         c = marker()
-        for name, body in {"after-closed-details": "<details>x</details>\n\n" + c,
-                           "inline-code-tag": "The `<pre>` tag is used.\n\n" + c,
-                           "inline-html": "A <b>bold</b> word.\n\n" + c,
+        for name, body in {"inline-code-tag": "The `<pre>` tag is used.\n\n" + c,
                            "after-html-comment": "<!-- codex-pull-request-review-summary -->\n" + c,
                            "after-fence": "```\ncode\n```\n" + c,
                            "bare": self.bare(c),
@@ -862,6 +862,94 @@ class SuccessorWitnesses(unittest.TestCase):
                 self.check(fixture(comments=[note(marker())], commits=[commit(sha=sha), commit()]), False)
         self.check(fixture(comments=[note(marker())], commits=[commit(sha="b" * 40), commit()]), True,
                    "control: two full SHAs")
+
+
+class DefensiveWitnesses(unittest.TestCase):
+    """Red witnesses for A's ruling on #842 HOLD 2 at b36c48c (orch-a-20261221-0015/842-ruling.md).
+
+    R1: every state the gates read, the current head's included, passes the same field-type check that
+    stale states already pass; malformed head evidence holds even when a later valid review follows.
+    G1: a marker counts only when the comment text before it has no raw "<" outside a backtick code span
+    or a fenced code block, whatever tag shape follows.  Every case is asserted in ``decide``,
+    ``status`` and ``pr_blockers.review_gate``."""
+
+    T0, T1, ALL = SuccessorWitnesses.T0, SuccessorWitnesses.T1, SuccessorWitnesses.ALL
+    outcomes = SuccessorWitnesses.outcomes
+    check = SuccessorWitnesses.check
+    bare = staticmethod(SuccessorWitnesses.bare)
+    wrap = staticmethod(SuccessorWitnesses.wrap)
+    codex_branch = SuccessorWitnesses.codex_branch
+
+    # -- R1: one validator for every state, current head included ----------------------------------------
+    def test_malformed_current_head_codex_state_holds_beside_later_valid_review(self):
+        cases = {"null-status": {"commit_sha": HEAD, "status": None, "has_unresolved_findings": False},
+                 "missing-status": {"commit_sha": HEAD, "has_unresolved_findings": False},
+                 "status-not-a-string": {"commit_sha": HEAD, "status": 1, "has_unresolved_findings": False},
+                 "completed-null-findings": {"commit_sha": HEAD, "status": "completed",
+                                             "has_unresolved_findings": None},
+                 "completed-missing-findings": {"commit_sha": HEAD, "status": "completed"},
+                 "completed-findings-not-a-verdict": {"commit_sha": HEAD, "status": "completed",
+                                                      "has_unresolved_findings": "maybe"}}
+        for name, review in cases.items():
+            with self.subTest(case=name):
+                bad = self.wrap("codex", {"code_review": review})
+                self.check(fixture(comments=[note(bad, at=self.T0), note(marker(), at=self.T1)]), False)
+
+    def test_malformed_current_head_claude_state_holds_beside_later_valid_review(self):
+        for name, payload in {"null-findings": {"commit_sha": HEAD, "has_unresolved_findings": None},
+                              "missing-findings": {"commit_sha": HEAD}}.items():
+            with self.subTest(case=name):
+                bad = note(self.wrap("claude", payload), user=OWNER, at=self.T0)
+                self.check(self.codex_branch(comments=[bad, note(marker("claude"), user=OWNER, at=self.T1)]),
+                           False)
+
+    def test_r1_controls_still_clear(self):
+        running = self.wrap("codex", {"code_review": {"commit_sha": HEAD, "status": "running"}})
+        self.check(fixture(comments=[note(running, at=self.T0), note(marker(), at=self.T1)]), True,
+                   "a head review still running, without findings, then a clear one")
+        self.check(fixture(comments=[note(marker())]), True, "a clear head state alone")
+        self.check(self.codex_branch(comments=[note(marker("claude"), user=OWNER)]), True, "a clear Claude state")
+
+    # -- G1: no raw "<" before the marker outside a code span or fenced block ----------------------------
+    def test_any_raw_angle_bracket_before_the_marker_holds(self):
+        c, b = marker(), self.bare(marker())
+        bodies = {
+            # the reviewer's two refusal fixtures
+            "multiline-pre-opening-tag": '<pre\n class="sample">\n\n' + b + "\n\n</pre>",
+            "quoted-attribute-with-lt": '<pre title="a < b">\n\n' + b + "\n\n</pre>",
+            # former controls, flipped by G1 ("whatever tag shape follows")
+            "after-closed-details": "<details>x</details>\n\n" + c,
+            "inline-html": "A <b>bold</b> word.\n\n" + c,
+            # shapes the deleted tag regex never saw
+            "plain-less-than": "Check that a < b.\n\n" + c,
+            "autolink": "<https://example.com>\n\n" + c,
+            "generic": "Example uses List<Item>.\n\n" + c,
+            # the summary header is exempt only as the exact whole line
+            "comment-closed-early": "<!--> <pre> -->\n" + c,
+            "comment-then-tag": "<!-- a --> <pre> -->\n" + c,
+            "summary-header-then-tag": "<!-- codex-pull-request-review-summary --> <pre>\n" + c,
+            "other-comment": "<!-- note -->\n" + c,
+            # text that only looks like a code span
+            "escaped-backticks": "\\`<pre>\\`\n\n" + c,
+            "unmatched-opening-run": "x`` <pre> `y`\n\n" + c,
+            "span-across-lines": "x `\n` <pre> `\n\n" + c,
+        }
+        for name, body in bodies.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body)]), False)
+                self.check(fixture(comments=[note(c, at=self.T0), note(body, at=self.T1)]), False)
+
+    def test_g1_controls_still_clear(self):
+        c = marker()
+        for name, body in {"lt-inside-fence": "```\nList<Item> <pre>\n```\n\n" + c,
+                           "lt-inside-tilde-fence": "~~~\n<details>\n~~~\n" + c,
+                           "lt-in-code-span": "The `<pre>` tag and `a < b`.\n\n" + c,
+                           "lt-in-double-backtick-span": "``a ` <pre>``\n\n" + c,
+                           "lt-after-the-marker": c + "\n\n<details>x</details>",
+                           "summary-header": "<!-- codex-pull-request-review-summary -->\n" + c,
+                           "codex-real": state("codex")["body"]}.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body)]), True)
 
 
 class MixedStackTests(unittest.TestCase):
