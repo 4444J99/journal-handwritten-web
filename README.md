@@ -64,11 +64,11 @@ Counts as of this state. Each is what the named command prints today, and
 | versions | 156 | `python3 tools/source_foundation.py validate` | `versions` |
 | line ids | 2190 | `python3 tools/source_foundation.py validate` | `lines` |
 | preserved author reviews applied | 38 | `python3 tools/source_foundation.py validate` | `reviews` |
-| pages posted | 57 | `python3 tools/facsimile_post.py report` | `Posted (` |
-| pages in the reader's facsimile index | 104 | `python3 tools/build_edition.py` | `facsimile pages:` |
+| pages posted | 60 | `python3 tools/facsimile_post.py report` | `Posted (` |
+| pages in the reader's facsimile index | 105 | `python3 tools/build_edition.py` | `facsimile pages:` |
 | typeset edition pages | 1 | `python3 tools/build_edition.py` | `editions:` |
 
-- **Posted.** `release/facsimile/posted.json` records 57 pages as posted, the first `diary1` on 2026-11-30;
+- **Posted.** `release/facsimile/posted.json` records 60 pages as posted, the first `diary1` on 2026-11-30;
   `python3 tools/facsimile_post.py history` lists every posting, withdrawal, re-post and re-date
   (`tools/release_list.py`).
 - **The lighter facsimile gate.** `tools/facsimile_gate.py` runs four checks per page (no other

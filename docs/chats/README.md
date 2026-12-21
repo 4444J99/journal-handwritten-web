@@ -18,13 +18,15 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-20 | [Daily facsimile run](2026-12-20-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0060`, `vf-0061`; 14 slated after today; held 2; failing 0. |
 | 2026-12-20 | [Chat record: writing-842-strict-marker-grammar](2026-12-20-writing-842-strict-marker-grammar.md) | Work in progress. |
 | 2026-12-20 | [Chat record: writing-842-structural-ruling](2026-12-20-writing-842-structural-ruling.md) | Work in progress. |
 | 2026-12-20 | [Chat record: writing-review-verdict-repair](2026-12-20-writing-review-verdict-repair.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-malformed-codex-state](2026-12-20-review-gate-malformed-codex-state.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-coderabbit-fixes](2026-12-20-review-gate-coderabbit-fixes.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-842-fixes](2026-12-20-review-gate-842-fixes.md) | Work in progress. |
-| 2026-12-20 | [Daily facsimile run](2026-12-20-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0060`, `vf-0061`; 14 slated after today; held 2; failing 0. |
+| 2026-12-20 | [Chat record: dec20-final-public-receipt](2026-12-20-dec20-final-public-receipt.md) | Work in progress. |
+| 2026-12-20 | [Chat record: dec20-public-receipts](2026-12-20-dec20-public-receipts.md) | Work in progress. |
 | 2026-12-19 | [Chat record: readme-counts-pr841](2026-12-19-readme-counts-pr841.md) | Fix pushed to the PR branch. |
 | 2026-12-19 | [Chat record: record-posted-57-59](2026-12-19-record-posted-57-59.md) | Work in progress. |
 | 2026-12-19 | [Chat record: review-gate-mixed-authors](2026-12-19-review-gate-mixed-authors.md) | Work in progress. |
