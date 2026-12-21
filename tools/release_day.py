@@ -522,8 +522,9 @@ def render_record(run: dict, out_root: Path, keep: str = "", prior: dict | None 
     out += ["", "## Author decisions", "", "None stated in this session.", "",
             "## Plan / next steps", ""]
     if q["ran"] and q["ok"]:
-        out.append("- The author posts today's packages; a `POSTED` file in a package folder (or the author's "
-                   "word, `facsimile_post.py posted`) is recorded by the next run, which moves the queue.")
+        out.append("- A built queue does not show that anything is posted. A `POSTED` file in a package folder "
+                   "(or the author's word, `facsimile_post.py posted`) is recorded by the next run, which moves "
+                   "the queue.")
     else:
         out.append("- Rerun with a current Studio export (`--db`) so the lighter gate can pass and the queue is slated.")
     out += ["", "## Status", "",

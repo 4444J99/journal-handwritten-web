@@ -363,6 +363,13 @@ class SessionRecord(unittest.TestCase):
         self.assertIn(block, text)
         self.assertLess(text.index(block), text.index("## Author decisions"))
 
+    def test_the_next_step_line_names_no_publishing_route(self):
+        # a built queue says nothing about who publishes or by which route (journal #849)
+        text, _ = self.rd.render_record(self.run_dict(), self.posts)
+        plan = text.split("## Plan / next steps", 1)[1].split("## Status", 1)[0]
+        self.assertNotIn("The author posts", plan)
+        self.assertIn("does not show that anything is posted", plan)
+
     def test_a_hand_written_record_is_left_alone(self):
         rec = self.chats / "2026-12-03-release-day-run.md"
         rec.write_text("# Daily facsimile run, 2026-12-03\n\nWritten by hand.\n")

@@ -8,11 +8,7 @@ Date: 2026-12-21 (America/New_York). Operator page `docs/release-daily.md`; writ
 
 ## Produced
 
-The packages are local state outside the repository (POSTS below). In the repository: this record. This two-per-day queue is preparation only. The active Muse manifest lists three cards per day on December 21 and 22. The separately recorded public receipts establish actual release.
-
-<!-- operator lines -->
-- Public profile readback at 13:05 ET: 60 posts; newest grid link is the December 20 `vf-0062` receipt. No December 21 public post was confirmed, so `posted.json` was left unchanged. Muse package files were not opened for writing.
-<!-- /operator lines -->
+The packages are local state outside the repository (POSTS below). In the repository: this record.
 
 - Posted sweep: no new `POSTED` marker; `release/facsimile/posted.json` unchanged.
 - Queue: 16 package(s) slated, 14 after today. Today: `vf-0063` (`diary33a`) in `POSTS/2026-12-21/vf-0063`, `vf-0064` (`diary34`) in `POSTS/2026-12-21/vf-0064`.
@@ -23,13 +19,18 @@ The packages are local state outside the repository (POSTS below). In the reposi
 - Posting log: OK.
 - Hand-off batch: no batch folder.
 
+<!-- operator lines -->
+- This two-per-day queue is preparation only. The active Muse manifest lists three cards per day on December 21 and 22. The separately recorded public receipts establish actual release.
+- Public profile readback at 13:05 ET: 60 posts; newest grid link is the December 20 `vf-0062` receipt. No December 21 public post was confirmed, so `posted.json` was left unchanged. Muse package files were not opened for writing.
+<!-- /operator lines -->
+
 ## Author decisions
 
 None stated in this session.
 
 ## Plan / next steps
 
-- The author posts today's packages; a `POSTED` file in a package folder (or the author's word, `facsimile_post.py posted`) is recorded by the next run, which moves the queue.
+- A built queue does not show that anything is posted. A `POSTED` file in a package folder (or the author's word, `facsimile_post.py posted`) is recorded by the next run, which moves the queue.
 
 ## Status
 
