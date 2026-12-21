@@ -5,15 +5,16 @@
 
 The live command uses only GitHub REST endpoints and prints deterministic Markdown. ``--fixture``
 reads a saved JSON object whose keys are REST paths, allowing the report to be reproduced offline.
-The review gate reads the state markers reviewers post as issue comments and, for ``codex/``
-branches, CodeRabbit's REST reviews, and every pull-request commit.  It calls the merge gate's own
+The review gate reads the state markers reviewers post as issue comments, CodeRabbit's REST reviews
+on every branch, and every pull-request commit.  It calls the merge gate's own
 functions (``tools/review_gate.py``: marker grammar, ordering, conflicts, commit inventory), so the two
 cannot disagree: each commit needs a clear review of the head from a vendor other than its own
 (Claude: ``claude-review-state:v1`` from the owner or ``claude[bot]``; Codex: a completed, clear
 ``codex-review-state:v1`` from ``chatgpt-codex-connector[bot]``), so a mixed stack needs both; on a
 ``codex/`` branch a latest ``APPROVED`` CodeRabbit review of the head also satisfies it.  The newest
-state per vendor, ordered by (created_at, id), wins, and a malformed marker, an unorderable review, or
-a newer unclear review after a clear one holds.  Draft, WIP-labelled/titled, non-clean merge state and
+state per vendor, ordered by (created_at, id), decides; any malformed marker on the head (even one a
+newer clear state follows), an unorderable review, a non-approving CodeRabbit review without a usable
+commit, or a newer unclear review after a clear one (CodeRabbit's included, on every branch) holds.  Draft, WIP-labelled/titled, non-clean merge state and
 unsuccessful completed check runs are reported independently.
 """
 from __future__ import annotations
@@ -97,7 +98,7 @@ def _vendor_result(vendor: str, ev) -> tuple[bool, str, bool, bool]:
         return False, f"no {name} review state for the current head", False, False
     payload = latest["payload"]
     review = payload.get("code_review")
-    if latest["malformed"]:
+    if latest["malformed"] or ev.malformed_vendor(vendor):
         return False, f"{name} review state for the current head is malformed", True, True
     if not latest["done"]:
         return False, "Codex review of the current head is not completed", True, False

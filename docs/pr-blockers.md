@@ -5,36 +5,47 @@ API and emits Markdown. For each pull request it reports draft and WIP state, Gi
 failed and pending check names, the cross-vendor review gate, CodeRabbit's approval status as a separate line, and the age in whole UTC days of the
 head commit. It does not merge, close, label, review, or otherwise change a pull request.
 
-The review gate reads the state markers reviewers post as issue comments and, for `codex/`
-branches, CodeRabbit's REST reviews (matching the merge gate in `tools/review_gate.py`, fetched with
+The review gate reads the state markers reviewers post as issue comments and CodeRabbit's REST
+reviews on every branch (matching the merge gate in `tools/review_gate.py`, fetched with
 `per_page=100&page=N`). A `codex/` branch needs either a clear `claude-review-state:v1` for its head
 commit from the repository owner or `claude[bot]`, or a latest `APPROVED` CodeRabbit review of its
 head; any other branch needs a completed, clear `codex-review-state:v1` for its head from
 `chatgpt-codex-connector[bot]`. CodeRabbit's latest review of the head is also shown on its own line
-(and satisfies the gate only for `codex/` branches).
+(its approval satisfies the gate only for `codex/` branches; its adverse reviews hold on every branch).
 
 Both gates call the same functions in `tools/review_gate.py` (#842), so they cannot disagree. The rules
-are strict and fail closed:
+are strict and fail closed: the gate clears only on positive, fully attributed evidence. The marker
+rules read only comments from the gate's authorized accounts (the owner, `claude[bot]`, the Codex
+connector); other accounts are ignored.
 
 - **Marker grammar.** Every line of a comment from an allowed account that contains `-review-state:`
   is a state, in any context. It must be exactly `<!-- codex|claude-review-state:v1 {JSON} -->` (or the
   bare form without both delimiters), starting in column 0, with a 40-character lowercase hex `commit_sha`.
   Any other such line (quoted, indented, fenced, truncated, prose that mentions the token) is a
-  *malformed* state: it never clears and never disappears, it holds the gate until a newer clear state of
-  that vendor. More than one state of a vendor in a comment, a duplicate JSON key, or a marker shown as a
-  code sample is malformed too. A well-formed state for another SHA is stale and ignored. Marker-shaped
-  text from accounts that may not post states is ignored.
+  *malformed* state. The marker line must also stand alone at the top level: outside every code fence,
+  HTML element (`<pre>`, `<code>`, `<details>`, ...) and HTML comment, after the start of the comment, a
+  blank line, a closed fence or a whole-line HTML comment (so it is no list, quote or paragraph
+  continuation), and in the bare form followed by a blank line. A comment carries at most one marker
+  token of any vendor; a second one, even another vendor's, makes it malformed. A duplicate JSON key is
+  malformed too. A malformed state on the head holds the gate even when a newer clear state follows; the
+  recovery is to edit or delete that comment (the gate re-reads live comments on every run).
+- **Payload.** It is validated in full before the stale check: the nested review is an object with a
+  40-character lowercase hex `commit_sha`, a Codex outer `commit_sha` (when present) equals it, a Codex
+  `status` is a string, and a completed review's findings value is a boolean or `"true"`/`"false"`. Only
+  a fully valid state for another SHA is stale and ignored; anything else is malformed.
 - **Order** is the comment's `created_at`, then its integer `id` (CodeRabbit: `submitted_at`, `id`), never
   list position or edit time. A state comment or head review of CodeRabbit without a parseable timestamp
-  and an integer id, or two with the same timestamp and id, holds the gate.
+  and an integer id, or two with the same timestamp and id, holds the gate. A CodeRabbit review that is
+  not `APPROVED` and has no usable 40-hex `commit_id` holds the gate; an approval without one is ignored.
 - **Coverage.** The newest state per vendor decides for that vendor. Across sources, a vendor state or
   CodeRabbit review of the head that is the newest of its source, is not clear and is not older than some
   clear review holds the gate (a CodeRabbit review counts as clear only when it is `APPROVED`).
   CodeRabbit's approval also covers a commit only while no vendor other than the commit's own has a newest
   head state that is not clear, whichever came first.
 - **Commit inventory.** The pull request's `commits` count must be an integer equal to the number of
-  fetched commits, SHAs unique, the last one the head. Every author needs a string name and email (the
-  associated account may be null, but a login that is present must be a string); the branch default
+  fetched commits, every SHA 40 lowercase hex and unique, the last one the head. Every author needs a
+  string name and email (the associated account may be null, but an account object that is present
+  must carry a string login); the branch default
   vendor applies only to a present identity with no vendor signal. An empty or unnamed head branch, or a
   head that is not a full SHA, holds.
 - **Labels and titles.** `do-not-merge`, `diagnostic` and `wip` are matched ignoring case, spaces,
@@ -64,7 +75,7 @@ and statuses write; it never approves or merges.
 |---|---|
 | `success` | the gate says MERGE: a complete, clear review of the current head (Codex; for a `codex/` branch a clear Claude state or a CodeRabbit approval) |
 | `pending` | a review of the current head is awaited: none yet, still running, only for an older commit, or the pull request is a draft |
-| `failure` | the review of the head has unresolved findings (or CodeRabbit requested changes on a `codex/` branch), a marker is malformed or cannot be ordered, a review is newer than a clear one and not clear, the pull request is marked `do-not-merge`, `diagnostic` or `WIP`, or its head cannot be read |
+| `failure` | the review of the head has unresolved findings (or CodeRabbit requested changes), a marker is malformed or cannot be ordered, a review is newer than a clear one and not clear, the pull request is marked `do-not-merge`, `diagnostic` or `WIP`, or its head cannot be read |
 
 `--status-json` prints `{"context", "description", "sha", "state", "verdict"}` and exits 0 unless the
 input cannot be read; the decision itself is the one `review_gate.py` already makes.

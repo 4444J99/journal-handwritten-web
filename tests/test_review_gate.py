@@ -48,8 +48,7 @@ def fixture(*, branch="feature/review", comments=None, labels=None, title="Revie
     if commits is None:
         commits = [commit("codex" if branch.startswith("codex/") else "claude")]
     return {"commits": commits,
-            
-"pull_request": {"head": {"sha": HEAD, "ref": branch}, "draft": draft, "commits": len(commits),
+            "pull_request": {"head": {"sha": HEAD, "ref": branch}, "draft": draft, "commits": len(commits),
                          "title": title, "labels": labels or []},
         "issue_comments": comments or [], "reviews": reviews or [],
     }
@@ -311,7 +310,8 @@ class ReviewGateTests(unittest.TestCase):
                 latest["body"] = f"<!-- codex-review-state:v1 {json.dumps(payload)} -->"
                 self.assert_gate_parity(fixture(comments=[state()]), True)
                 self.assert_gate_parity(fixture(comments=[state(), latest]), False)
-                self.assert_gate_parity(fixture(comments=[latest, state(at="2026-12-08T00:00:00Z")]), True)
+                # A's ruling on #842 (R1): a newer clear state never erases malformed evidence.
+                self.assert_gate_parity(fixture(comments=[latest, state(at="2026-12-08T00:00:00Z")]), False)
 
     def test_author_default_and_unicode_trailer_are_retained_in_both_gates(self):
         for branch, author, trailer in (("claude/x", "human", "Codex <x@openai>"),
