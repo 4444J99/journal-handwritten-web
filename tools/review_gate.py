@@ -152,7 +152,9 @@ def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
     list, quote or paragraph continuation; and, in the bare form, followed by a blank line or the
     end, so it is no paragraph or heading.  An opening fence indented 1-3 spaces puts every later
     marker in context: it may sit in a list item that a column-0 fence ends, which opens a new block
-    where this scan reads a close.  A marker in context can only hold the gate."""
+    where this scan reads a close. Only ASCII spaces and tabs make a blank line or
+    trail a fence closer. Backticks in indented code are literal. A marker in context
+    can only hold the gate."""
     found, fence, fresh = [], None, True
     lt_outside_spans = lt_anywhere = stray_tick = indented_fence = False
     lines = _LINE_BREAK_RE.split(body)
@@ -160,7 +162,7 @@ def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
         m = FENCE_RE.match(line)
         hit = _MARKER_LINE_RE.fullmatch(line)
         if fence is not None:
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip(" \t").strip(fence[0]):
                 fence, fresh = None, True
             elif hit:
                 found.append((hit.group("v1") or hit.group("v2"), hit.group("j1") or hit.group("j2"), True))
@@ -173,15 +175,17 @@ def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
             bare = hit.group("v2") is not None
             following = lines[index + 1] if index + 1 < len(lines) else ""
             raw_lt = lt_outside_spans or (stray_tick and lt_anywhere)
-            standalone = fresh and not raw_lt and not indented_fence and not (bare and following.strip())
+            standalone = fresh and not raw_lt and not indented_fence and not (bare and following.strip(" \t"))
             found.append((hit.group("v1") or hit.group("v2"), hit.group("j1") or hit.group("j2"), not standalone))
         summary = line == CODEX_SUMMARY_LINE
         if not summary:
-            rest = _CODE_SPAN_RE.sub("", line)
+            expanded = line.expandtabs(4)
+            indent_columns = len(expanded) - len(expanded.lstrip(" "))
+            rest = line if indent_columns >= 4 else _CODE_SPAN_RE.sub("", line)
             lt_outside_spans = lt_outside_spans or "<" in rest
             lt_anywhere = lt_anywhere or "<" in line
             stray_tick = stray_tick or "`" in rest
-        fresh = not line.strip() or summary or (hit is not None and hit.group("v1") is not None)
+        fresh = not line.strip(" \t") or summary or (hit is not None and hit.group("v1") is not None)
     return found
 
 
