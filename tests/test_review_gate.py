@@ -975,6 +975,34 @@ class DefensiveWitnesses(unittest.TestCase):
             with self.subTest(case=name):
                 self.check(fixture(comments=[note(body)]), True)
 
+    def test_markdown_blank_lines_require_ascii_whitespace(self):
+        c = marker()
+        b = self.bare(c)
+        for body in (
+            "```\ncode\n```\u00a0\n\n" + c,
+            "Paragraph\n\u00a0\n" + c,
+            b + "\n\u00a0",
+        ):
+            with self.subTest(body=body):
+                self.check(fixture(comments=[note(body)]), False)
+
+    def test_indented_code_does_not_remove_literal_backticks(self):
+        for indent in ("\t", "    ", " \t", "   \t"):
+            with self.subTest(indent=indent):
+                body = indent + "`a < b`\n\n" + marker()
+                self.check(fixture(comments=[note(body)]), False)
+
+    def test_ascii_blank_line_and_inline_span_controls(self):
+        c = marker()
+        for body in (
+            "```\ncode\n``` \t\n\n" + c,
+            "Paragraph\n \t\n" + c,
+            self.bare(c) + "\n \t",
+            "Three spaces `a < b`\n\n" + c,
+        ):
+            with self.subTest(body=body):
+                self.check(fixture(comments=[note(body)]), True)
+
 
 class MixedStackTests(unittest.TestCase):
     def mixed(self, order):
