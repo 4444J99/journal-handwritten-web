@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-21 | [Daily facsimile run](2026-12-21-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0063`, `vf-0064`; 14 slated after today; held 2; failing 0. |
 | 2026-12-21 | [Chat record: writing-842-successor-3](2026-12-21-writing-842-successor-3.md) | Fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
 | 2026-12-21 | [Chat record: writing-842-successor-4](2026-12-21-writing-842-successor-4.md) | R6 fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
 | 2026-12-20 | [Chat record: writing-842-successor-2](2026-12-20-writing-842-successor-2.md) | Fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
