@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-21 | [External link check: Poetry Northwest timeout (#847)](2026-12-21-external-links-poetrynw-timeout.md) | Awaiting cross-vendor review. |
 | 2026-12-20 | [Chat record: dec20-final-public-receipt](2026-12-20-dec20-final-public-receipt.md) | Work in progress. |
 | 2026-12-20 | [Chat record: dec20-public-receipts](2026-12-20-dec20-public-receipts.md) | Work in progress. |
 | 2026-12-20 | [Daily facsimile run](2026-12-20-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0060`, `vf-0061`; 14 slated after today; held 2; failing 0. |

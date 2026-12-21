@@ -58,5 +58,10 @@
     "url": "https://www.asymptotejournal.com/submit/",
     "class": "bot_walled",
     "reason": "Live in a browser; WAF 403 to scripted requests (checked 2026-12-08)."
+  },
+  {
+    "url": "https://www.poetrynw.org/about/submissions-info/",
+    "class": "bot_walled",
+    "reason": "Times out from GitHub-hosted runners (Actions runs 50790217842 and 50800300164) but answered HTTP 200 three times from a non-runner network (checked 2026-12-21)."
   }
 ]
