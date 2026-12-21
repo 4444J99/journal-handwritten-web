@@ -24,13 +24,14 @@ Conventions
 | 2026-12-20 | [Chat record: review-gate-malformed-codex-state](2026-12-20-review-gate-malformed-codex-state.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-coderabbit-fixes](2026-12-20-review-gate-coderabbit-fixes.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-842-fixes](2026-12-20-review-gate-842-fixes.md) | Work in progress. |
-| 2026-12-19 | [Chat record: review-gate-mixed-authors](2026-12-19-review-gate-mixed-authors.md) | Work in progress. |
+| 2026-12-20 | [Daily facsimile run](2026-12-20-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0060`, `vf-0061`; 14 slated after today; held 2; failing 0. |
 | 2026-12-19 | [Chat record: readme-counts-pr841](2026-12-19-readme-counts-pr841.md) | Fix pushed to the PR branch. |
 | 2026-12-19 | [Chat record: record-posted-57-59](2026-12-19-record-posted-57-59.md) | Work in progress. |
+| 2026-12-19 | [Chat record: review-gate-mixed-authors](2026-12-19-review-gate-mixed-authors.md) | Work in progress. |
 | 2026-12-18 | [Chat record: vers-forms-pr840-ci-fix](2026-12-18-vers-forms-pr840-ci-fix.md) | Work in progress. |
+| 2026-12-18 | [Chat record: record-posted-54-56](2026-12-18-record-posted-54-56.md) | `vf-0054` to `vf-0056` recorded as posted on 2026-12-18. |
 | 2026-12-17 | [Chat record: writing-dec17-receipts](2026-12-17-writing-dec17-receipts.md) | Work in progress. |
 | 2026-12-16 | [Chat record: record-posted-48-50](2026-12-16-record-posted-48-50.md) | `vf-0048` to `vf-0050` recorded as posted on 2026-12-16. |
-| 2026-12-18 | [Chat record: record-posted-54-56](2026-12-18-record-posted-54-56.md) | `vf-0054` to `vf-0056` recorded as posted on 2026-12-18. |
 | 2026-12-16 | [Chat record: retire-later-posted-rebuilds](2026-12-16-retire-later-posted-rebuilds.md) | Change ready for review. |
 | 2026-12-16 | [Daily facsimile run](2026-12-16-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0002`, `vf-0003`; 14 slated after today; held 2; failing 23. |
 | 2026-12-15 | [Chat record: record-posted-live-833](2026-12-15-record-posted-live-833.md) | `vf-0041` to `vf-0045` recorded as posted; author ruled a live post's own date is enough. |
