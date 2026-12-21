@@ -1,12 +1,12 @@
 {
- "repos/acme/example/commits/aaa": {
+ "repos/acme/example/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
   "commit": {
    "committer": {
     "date": "2026-12-01T12:00:00Z"
    }
   }
  },
- "repos/acme/example/commits/aaa/check-runs?per_page=100&page=1": {
+ "repos/acme/example/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&page=1": {
   "check_runs": [
    {
     "name": "lint",
@@ -20,14 +20,14 @@
    }
   ]
  },
- "repos/acme/example/commits/bbb": {
+ "repos/acme/example/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
   "commit": {
    "committer": {
     "date": "2026-12-05T11:00:00Z"
    }
   }
  },
- "repos/acme/example/commits/bbb/check-runs?per_page=100&page=1": {
+ "repos/acme/example/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/check-runs?per_page=100&page=1": {
   "check_runs": [
    {
     "name": "build",
@@ -61,9 +61,10 @@
    "login": "worker"
   },
   "head": {
-   "sha": "aaa",
+   "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
    "ref": "codex/feature"
-  }
+  },
+  "commits": 1
  },
  "repos/acme/example/pulls/9": {
   "number": 9,
@@ -80,9 +81,10 @@
    "login": "claude-worker"
   },
   "head": {
-   "sha": "bbb",
+   "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
    "ref": "claude/other"
-  }
+  },
+  "commits": 1
  },
  "repos/acme/example/issues/3/comments?per_page=100&page=1": [
   {
@@ -90,7 +92,7 @@
    "user": {
     "login": "acme"
    },
-   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": true} -->",
+   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"has_unresolved_findings\": true} -->",
    "created_at": "2026-12-02T00:00:00Z",
    "updated_at": "2026-12-02T00:00:00Z"
   },
@@ -99,7 +101,7 @@
    "user": {
     "login": "acme"
    },
-   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": false} -->",
+   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"has_unresolved_findings\": false} -->",
    "created_at": "2026-12-03T00:00:00Z",
    "updated_at": "2026-12-03T00:00:00Z"
   },
@@ -108,16 +110,16 @@
    "user": {
     "login": "claudefan"
    },
-   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": true} -->",
+   "body": "**Claude review**\n\n<!-- claude-review-state:v1 {\"commit_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"has_unresolved_findings\": true} -->",
    "created_at": "2026-12-04T00:00:00Z",
    "updated_at": "2026-12-04T00:00:00Z"
   },
   {
    "id": 4,
    "user": {
-    "login": "acme"
+    "login": "claudefan"
    },
-   "body": "> <!-- claude-review-state:v1 {\"commit_sha\": \"aaa\", \"has_unresolved_findings\": true} -->",
+   "body": "> <!-- claude-review-state:v1 {\"commit_sha\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"has_unresolved_findings\": true} -->",
    "created_at": "2026-12-04T01:00:00Z",
    "updated_at": "2026-12-04T01:00:00Z"
   }
@@ -128,7 +130,7 @@
    "user": {
     "login": "chatgpt-codex-connector[bot]"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"old\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T10:00:00Z",
    "updated_at": "2026-12-05T10:00:00Z"
   },
@@ -137,7 +139,7 @@
    "user": {
     "login": "acme"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"bbb\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T10:00:00Z",
    "updated_at": "2026-12-05T10:00:00Z"
   }
@@ -148,7 +150,7 @@
    "user": {
     "login": "chatgpt-codex-connector[bot]"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"cccccccccccccccccccccccccccccccccccccccc\", \"has_unresolved_findings\": false, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T00:00:00Z",
    "updated_at": "2026-12-05T00:00:00Z"
   },
@@ -157,7 +159,7 @@
    "user": {
     "login": "chatgpt-codex-connector[bot]"
    },
-   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"ccc\", \"has_unresolved_findings\": true, \"status\": \"completed\"}} -->",
+   "body": "<!-- codex-review-state:v1 {\"code_review\": {\"commit_sha\": \"cccccccccccccccccccccccccccccccccccccccc\", \"has_unresolved_findings\": true, \"status\": \"completed\"}} -->",
    "created_at": "2026-12-05T01:00:00Z",
    "updated_at": "2026-12-05T01:00:00Z"
   }
@@ -177,21 +179,22 @@
    "login": "claude-worker"
   },
   "head": {
-   "sha": "ccc",
+   "sha": "cccccccccccccccccccccccccccccccccccccccc",
    "ref": "claude/third"
-  }
+  },
+  "commits": 1
  },
- "repos/acme/example/commits/ccc": {
+ "repos/acme/example/commits/cccccccccccccccccccccccccccccccccccccccc": {
   "commit": {
    "committer": {
     "date": "2026-12-05T11:00:00Z"
    }
   }
  },
- "repos/acme/example/commits/ccc/check-runs?per_page=100&page=1": {
+ "repos/acme/example/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100&page=1": {
   "check_runs": []
  },
- "repos/acme/example/commits/aaa/status?per_page=100&page=1": {
+ "repos/acme/example/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100&page=1": {
   "statuses": [
    {
     "context": "local-ci",
@@ -199,7 +202,7 @@
    }
   ]
  },
- "repos/acme/example/commits/bbb/status?per_page=100&page=1": {
+ "repos/acme/example/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/status?per_page=100&page=1": {
   "statuses": [
    {
     "context": "local-ci",
@@ -211,7 +214,7 @@
    }
   ]
  },
- "repos/acme/example/commits/ccc/status?per_page=100&page=1": {
+ "repos/acme/example/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100&page=1": {
   "statuses": []
  },
  "repos/acme/example/pulls/9/reviews?per_page=100&page=1": [
@@ -220,7 +223,7 @@
    "user": {
     "login": "coderabbitai[bot]"
    },
-   "commit_id": "bbb",
+   "commit_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
    "submitted_at": "2026-12-06T10:00:00Z",
    "state": "COMMENTED"
   }
@@ -231,7 +234,7 @@
    "user": {
     "login": "coderabbitai[bot]"
    },
-   "commit_id": "aaa",
+   "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
    "submitted_at": "2026-12-06T10:00:00Z",
    "state": "APPROVED"
   }
@@ -248,21 +251,22 @@
    "login": "worker"
   },
   "head": {
-   "sha": "ddd",
+   "sha": "dddddddddddddddddddddddddddddddddddddddd",
    "ref": "codex/rabbit"
-  }
+  },
+  "commits": 1
  },
- "repos/acme/example/commits/ddd": {
+ "repos/acme/example/commits/dddddddddddddddddddddddddddddddddddddddd": {
   "commit": {
    "committer": {
     "date": "2026-12-06T00:00:00Z"
    }
   }
  },
- "repos/acme/example/commits/ddd/check-runs?per_page=100&page=1": {
+ "repos/acme/example/commits/dddddddddddddddddddddddddddddddddddddddd/check-runs?per_page=100&page=1": {
   "check_runs": []
  },
- "repos/acme/example/commits/ddd/status?per_page=100&page=1": {
+ "repos/acme/example/commits/dddddddddddddddddddddddddddddddddddddddd/status?per_page=100&page=1": {
   "statuses": []
  },
  "repos/acme/example/issues/12/comments?per_page=100&page=1": [],
@@ -272,9 +276,69 @@
    "user": {
     "login": "coderabbitai[bot]"
    },
-   "commit_id": "ddd",
+   "commit_id": "dddddddddddddddddddddddddddddddddddddddd",
    "submitted_at": "2026-12-06T10:00:00Z",
    "state": "APPROVED"
+  }
+ ],
+ "repos/acme/example/pulls/3/commits?per_page=100&page=1": [
+  {
+   "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "commit": {
+    "author": {
+     "name": "codex-author",
+     "email": "codex-author"
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "codex-author"
+   }
+  }
+ ],
+ "repos/acme/example/pulls/9/commits?per_page=100&page=1": [
+  {
+   "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "commit": {
+    "author": {
+     "name": "claude-author",
+     "email": "claude-author"
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "claude-author"
+   }
+  }
+ ],
+ "repos/acme/example/pulls/11/commits?per_page=100&page=1": [
+  {
+   "sha": "cccccccccccccccccccccccccccccccccccccccc",
+   "commit": {
+    "author": {
+     "name": "claude-author",
+     "email": "claude-author"
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "claude-author"
+   }
+  }
+ ],
+ "repos/acme/example/pulls/12/commits?per_page=100&page=1": [
+  {
+   "sha": "dddddddddddddddddddddddddddddddddddddddd",
+   "commit": {
+    "author": {
+     "name": "codex-author",
+     "email": "codex-author"
+    },
+    "message": "change"
+   },
+   "author": {
+    "login": "codex-author"
+   }
   }
  ]
 }
