@@ -951,6 +951,30 @@ class DefensiveWitnesses(unittest.TestCase):
             with self.subTest(case=name):
                 self.check(fixture(comments=[note(body)]), True)
 
+    # -- R6: a fence opened with 1-3 spaces of indent may sit in a list item and end early (orch-a-20261221-0415) --
+    def test_any_indented_opening_fence_holds_every_later_marker(self):
+        c, b = marker(), self.bare(marker())
+        bodies = {f"list-item-fence-{n}": "- a\n\n" + " " * n + "```\n  x\n```\n\n" + b + "\n\n```"
+                  for n in (1, 2, 3)}
+        bodies.update({
+            "list-item-tilde-fence": "- a\n\n  ~~~\n  x\n~~~\n\n" + b + "\n\n~~~",
+            "closed-indented-fence": "  ```\nx\n  ```\n\n" + c,
+            "after-a-later-column-zero-fence": " ```\nx\n ```\n\n```\ny\n```\n\n" + c,
+        })
+        for name, body in bodies.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body)]), False)
+                self.check(fixture(comments=[note(c, at=self.T0), note(body, at=self.T1)]), False)
+
+    def test_indented_fence_controls_still_clear(self):
+        c = marker()
+        for name, body in {"marker-before-indented-fence": c + "\n\n  ```\nx\n  ```",
+                           "column-zero-fence": "```\nx\n```\n\n" + c,
+                           "indented-line-inside-column-zero-fence": "```\n  ~~~\n```\n\n" + c,
+                           "indented-closer-of-column-zero-fence": "```\nx\n  ```\n\n" + c}.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body)]), True)
+
 
 class MixedStackTests(unittest.TestCase):
     def mixed(self, order):
