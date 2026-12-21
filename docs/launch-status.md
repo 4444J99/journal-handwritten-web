@@ -9,7 +9,7 @@ an owner-only item done, and it holds no creative text. The 2026-11-10 ledger it
 
 | What | State | Command or place |
 |---|---|---|
-| Days since last post | 0 whole days since the newest recorded post (2026-12-20); 59 recorded; gap threshold 3 days: OK | `python3 tools/posting_gap.py` |
+| Days since last post | 0 whole days since the newest recorded post (2026-12-20); 60 recorded; gap threshold 3 days: OK | `python3 tools/posting_gap.py` |
 | Ready posts left | no recorded result | `python3 tools/queue_runway.py --db EXPORT --per-day 3 --json > OUT.json`, then `python3 tools/launch_status.py record runway OUT.json` |
 
 ## Site and release checks
