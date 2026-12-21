@@ -28,13 +28,15 @@ from typing import Any
 #   * A comment with a ``-review-state:`` token is a state.  It must carry exactly ONE token in the
 #     whole comment (any vendor), on a line that is exactly ``<!-- codex|claude-review-state:v1 {JSON} -->``
 #     (or the bare form without both delimiters) in column 0, standing alone at the top level: not in
-#     a code fence, an HTML element or comment, a quote, a list or a paragraph (``_marker_lines``).
+#     a code fence, a quote, a list or a paragraph, and with no raw ``<`` before it outside a code span
+#     or fenced block, whatever tag shape follows (``_marker_lines``; no HTML parsing).
 #     Anything else is a MALFORMED state.  A lone token of the other vendor is that vendor's business.
 #   * A malformed state that bears on the head holds the gate even when a newer clear state follows;
 #     the recovery is to edit or delete the comment (the gate re-reads live comments on every run).
-#   * The payload is validated in full before the stale check: the required nested SHA is 40 lowercase
-#     hex, the outer SHA agrees with it, the types are right.  Only a fully valid state for another SHA
-#     is stale and ignored.  A duplicate JSON key is malformed.
+#   * Every payload, the head's included, is validated in full before the stale check: the required
+#     nested SHA is 40 lowercase hex, the outer SHA agrees with it, the types are right (a null or
+#     missing status or completed verdict fails).  Only a fully valid state for another SHA is stale
+#     and ignored.  A duplicate JSON key is malformed.
 #   * Order is (created_at, id) of the comment, never list position, edit time or the review body.
 #     A state comment or CodeRabbit review without a usable timestamp and integer id holds the gate.
 #   * A CodeRabbit review that is not APPROVED and has no usable commit_id holds the gate.
@@ -56,13 +58,13 @@ AUTHORS = {"codex": {"chatgpt-codex-connector[bot]", "chatgpt-codex-connector"},
 _MARK = r"(do[\s_-]*not[\s_-]*merge|diagnostic|wip)"
 TITLE_MARK_RE = re.compile(rf"^\s*{_MARK}\s*[:\-–—]|[\[(]{_MARK}[\])]", re.I)
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-# HTML context for ``_marker_lines``: a start or end tag (not an autolink or address), void elements,
-# inline code spans and complete HTML comments, which never open a context.
-_HTML_TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)(?:[ \t/][^<>]*)?>")
-_VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source",
-              "track", "wbr"}
-_CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
-_HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
+# G1 (A's ruling, orch-a-20261221-0015): no HTML parsing.  A raw "<" before a marker, outside a code
+# span or fenced block, holds it.  A code span opens only on a whole backtick run that no backtick or
+# backslash precedes and closes on the next run of the same length on that line.  A backtick left
+# over on any line could pair across lines, so then every "<" before the marker counts.
+_CODE_SPAN_RE = re.compile(r"(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)")
+# The one exception: Codex's own header line, exactly, which its review body puts before the marker.
+CODEX_SUMMARY_LINE = "<!-- codex-pull-request-review-summary -->"
 CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
 VENDORS = ("claude", "codex")
 # Reasons that name a defect in the review evidence; the commit status reports them as failures.
@@ -143,12 +145,13 @@ def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
     """(vendor, raw JSON, in_context) for every line that is exactly a marker.
 
     ``in_context`` is False only for a standalone top-level line: outside every code fence (an
-    unclosed fence runs to the end), open HTML element (a closing tag must match the innermost open
-    one, so stray or mismatched tags keep the context open) and HTML comment; preceded by the start
-    of the body, a blank line, a closed fence, a whole-line HTML comment or another marker line, so
-    it is no list, quote or paragraph continuation; and, in the bare form, followed by a blank line
-    or the end, so it is no paragraph or heading.  A marker in context can only hold the gate."""
-    found, fence, stack, in_comment, fresh = [], None, [], False, True
+    unclosed fence runs to the end); with no raw "<" in the text before it outside fences and code
+    spans (G1; ``CODEX_SUMMARY_LINE`` exactly is the one exempt line); preceded by the start of the
+    body, a blank line, a closed fence, ``CODEX_SUMMARY_LINE`` or another marker line, so it is no
+    list, quote or paragraph continuation; and, in the bare form, followed by a blank line or the
+    end, so it is no paragraph or heading.  A marker in context can only hold the gate."""
+    found, fence, fresh = [], None, True
+    lt_outside_spans = lt_anywhere = stray_tick = False
     lines = _LINE_BREAK_RE.split(body)
     for index, line in enumerate(lines):
         m = FENCE_RE.match(line)
@@ -159,31 +162,22 @@ def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
             elif hit:
                 found.append((hit.group("v1") or hit.group("v2"), hit.group("j1") or hit.group("j2"), True))
             continue
-        if not stack and not in_comment and m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
+        if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
             fence = m.group(1)
             continue
         if hit:
             bare = hit.group("v2") is not None
             following = lines[index + 1] if index + 1 < len(lines) else ""
-            standalone = fresh and not stack and not in_comment and not (bare and following.strip())
+            raw_lt = lt_outside_spans or (stray_tick and lt_anywhere)
+            standalone = fresh and not raw_lt and not (bare and following.strip())
             found.append((hit.group("v1") or hit.group("v2"), hit.group("j1") or hit.group("j2"), not standalone))
-        was_open = bool(stack) or in_comment
-        rest = line
-        if in_comment:
-            closed = rest.find("-->")
-            rest, in_comment = ("", True) if closed < 0 else (rest[closed + 3:], False)
-        rest = _HTML_COMMENT_RE.sub("", _CODE_SPAN_RE.sub("", rest))
-        if "<!--" in rest:
-            rest, in_comment = rest[:rest.index("<!--")], True
-        for tag in _HTML_TAG_RE.finditer(rest):
-            name = tag.group(2).lower()
-            if tag.group(1):
-                if stack and stack[-1] == name:
-                    stack.pop()
-            elif name not in _VOID_TAGS and not tag.group(0).endswith("/>"):
-                stack.append(name)
-        whole_comment = not was_open and not in_comment and not stack and bool(_HTML_COMMENT_RE.fullmatch(line.strip()))
-        fresh = not line.strip() or whole_comment or (hit is not None and hit.group("v1") is not None)
+        summary = line == CODEX_SUMMARY_LINE
+        if not summary:
+            rest = _CODE_SPAN_RE.sub("", line)
+            lt_outside_spans = lt_outside_spans or "<" in rest
+            lt_anywhere = lt_anywhere or "<" in line
+            stray_tick = stray_tick or "`" in rest
+        fresh = not line.strip() or summary or (hit is not None and hit.group("v1") is not None)
     return found
 
 
@@ -203,8 +197,9 @@ _MISSING = object()
 
 
 def _complete(vendor: str, review: dict[str, Any]) -> bool:
-    """True when a structurally valid review also has the value types a finished state needs: a string
-    status (Codex) and, once completed, a findings verdict that is a boolean or "true"/"false"."""
+    """True when a structurally valid review also has the value types every state needs, the head's
+    included (A's R1): a string status (Codex) and, once completed (a Claude state always is), a
+    findings verdict that is a boolean or "true"/"false".  A null or missing value fails."""
     status = review.get("status") if vendor == "codex" else "completed"
     if not isinstance(status, str):
         return False
@@ -217,9 +212,10 @@ def _complete(vendor: str, review: dict[str, Any]) -> bool:
 def _verdict(vendor: str, payload: Any, head_sha: str) -> dict[str, Any] | None:
     """Judge one marker payload, validated in full BEFORE the stale check (#842 G3).
 
-    The nested review must be an object whose ``commit_sha`` is 40 lowercase hex, and a Codex outer
-    ``commit_sha``, when present, must equal it.  None (irrelevant) only for a fully valid state of
-    another commit; anything else that is not about the head is malformed."""
+    The nested review must be an object whose ``commit_sha`` is 40 lowercase hex, a Codex outer
+    ``commit_sha``, when present, must equal it, and the field types must pass ``_complete``: one
+    check for every state, the head's included (A's R1).  None (irrelevant) only for a fully valid
+    state of another commit; anything else is malformed."""
     malformed = {"payload": {}, "done": False, "clear": False, "malformed": True}
     if not isinstance(payload, dict):
         return malformed
@@ -231,8 +227,10 @@ def _verdict(vendor: str, payload: Any, head_sha: str) -> dict[str, Any] | None:
         return malformed
     if vendor == "codex" and "commit_sha" in payload and payload["commit_sha"] != sha:
         return malformed
+    if not _complete(vendor, review):
+        return malformed
     if sha != head_sha:
-        return None if _complete(vendor, review) else malformed
+        return None
     done = vendor != "codex" or review.get("status") == "completed"
     unresolved = review.get("has_unresolved_findings")
     return {"payload": payload, "done": done, "malformed": False,

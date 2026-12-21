@@ -23,13 +23,19 @@ connector); other accounts are ignored.
   bare form without both delimiters), starting in column 0, with a 40-character lowercase hex `commit_sha`.
   Any other such line (quoted, indented, fenced, truncated, prose that mentions the token) is a
   *malformed* state. The marker line must also stand alone at the top level: outside every code fence,
-  HTML element (`<pre>`, `<code>`, `<details>`, ...) and HTML comment, after the start of the comment, a
-  blank line, a closed fence or a whole-line HTML comment (so it is no list, quote or paragraph
-  continuation), and in the bare form followed by a blank line. A comment carries at most one marker
+  after the start of the comment, a blank line, a closed fence or Codex's header line (so it is no list,
+  quote or paragraph continuation), and in the bare form followed by a blank line. There is no HTML
+  parsing: a raw `<` anywhere before the marker, outside a backtick code span or fenced code block,
+  holds it, whatever tag shape follows. The one exempt line is Codex's header,
+  `<!-- codex-pull-request-review-summary -->`, exactly. If an escaped backtick or a backtick left
+  unpaired on its line appears before the marker, every `<` before it counts. A false hold is fixed by
+  editing the comment. A comment carries at most one marker
   token of any vendor; a second one, even another vendor's, makes it malformed. A duplicate JSON key is
   malformed too. A malformed state on the head holds the gate even when a newer clear state follows; the
   recovery is to edit or delete that comment (the gate re-reads live comments on every run).
-- **Payload.** It is validated in full before the stale check: the nested review is an object with a
+- **Payload.** Every payload, the current head's included, is validated in full before the stale check
+  (a null or missing Codex `status` or completed findings value, or a null or missing Claude findings
+  value, is malformed): the nested review is an object with a
   40-character lowercase hex `commit_sha`, a Codex outer `commit_sha` (when present) equals it, a Codex
   `status` is a string, and a completed review's findings value is a boolean or `"true"`/`"false"`. Only
   a fully valid state for another SHA is stale and ignored; anything else is malformed.
