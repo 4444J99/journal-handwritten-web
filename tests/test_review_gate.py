@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import subprocess
@@ -58,6 +59,9 @@ BOT = "chatgpt-codex-connector[bot]"
 OWNER = "4444J99"
 
 
+_IDS = itertools.count(1000)
+
+
 def state(vendor="codex", sha=HEAD, unresolved=False, user=None, at="2026-12-06T00:00:00Z", status="completed"):
     """A review-state comment in the format the reviewers really post."""
     if vendor == "codex":
@@ -68,7 +72,7 @@ def state(vendor="codex", sha=HEAD, unresolved=False, user=None, at="2026-12-06T
         payload = {"commit_sha": sha, "has_unresolved_findings": unresolved}
         body = f"**Claude review**\n\nNo problems.\n\n<!-- claude-review-state:v1 {json.dumps(payload)} -->\n\n---"
     user = user or (BOT if vendor == "codex" else OWNER)
-    return {"body": body, "user": {"login": user}, "created_at": at}
+    return {"id": next(_IDS), "body": body, "user": {"login": user}, "created_at": at}
 
 
 class ReviewGateTests(unittest.TestCase):
@@ -105,7 +109,8 @@ class ReviewGateTests(unittest.TestCase):
         self.assertEqual(review_gate.decide(fixture(branch="codex/change", comments=[state("claude")]))[0], "MERGE")
 
     def test_coderabbit_approval_must_be_for_head(self):
-        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED"}
+        review = {"id": 1, "user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
+                  "submitted_at": "2026-12-06T00:00:00Z"}
         self.assertEqual(review_gate.decide(fixture(branch="codex/change", reviews=[review]))[0], "MERGE")
         review["commit_id"] = "b" * 40
         self.assertEqual(review_gate.decide(fixture(branch="codex/change", reviews=[review]))[0], "HOLD")
@@ -115,7 +120,8 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_quoted_state_does_not_count(self):
         quoted = state()["body"].replace("\n", "\n> ")
-        self.assertEqual(review_gate.decide(fixture(comments=[{"body": f"> {quoted}", "user": {"login": BOT}}]))[0], "HOLD")
+        self.assertEqual(review_gate.decide(fixture(comments=[{"id": 1, "body": f"> {quoted}", "user": {"login": BOT},
+                                                                            "created_at": "2026-12-06T00:00:00Z"}]))[0], "HOLD")
 
     def test_real_format_claude_state_without_code_review_wrapper(self):
         self.assertIn("claude-review-state", state("claude")["body"])
@@ -129,8 +135,8 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_latest_coderabbit_review_of_head_decides(self):
         base = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD}
-        reviews = [dict(base, state="APPROVED", submitted_at="2026-12-06T01:00:00Z"),
-                   dict(base, state="CHANGES_REQUESTED", submitted_at="2026-12-06T02:00:00Z")]
+        reviews = [dict(base, id=1, state="APPROVED", submitted_at="2026-12-06T01:00:00Z"),
+                   dict(base, id=2, state="CHANGES_REQUESTED", submitted_at="2026-12-06T02:00:00Z")]
         self.assertEqual(review_gate.decide(fixture(branch="codex/c", reviews=reviews))[0], "HOLD")
 
     def test_incomplete_codex_status_holds(self):
@@ -214,7 +220,7 @@ class ReviewGateTests(unittest.TestCase):
                                                         commits=[commit("claude")]))[0], "HOLD")
 
     def test_coderabbit_approval_does_not_cover_claude_commit_on_codex_branch(self):
-        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
+        review = {"id": 1, "user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
                   "submitted_at": "2026-12-06T00:00:00Z"}
         for who in ("claude", "both"):
             c = commit("codex", trailer="Claude <c@x>") if who == "both" else commit("claude")
@@ -225,7 +231,7 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_coderabbit_parity_and_reason_names_coderabbit(self):
         """Parity with pr_blockers: Codex-only MERGE, Claude-only and mixed HOLD; the reason names CodeRabbit."""
-        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
+        review = {"id": 1, "user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED",
                   "submitted_at": "2026-12-06T00:00:00Z"}
         cases = {"codex-only": (commit("codex"), "MERGE"), "claude-only": (commit("claude"), "HOLD"),
                  "mixed": (commit("codex", trailer="Claude <c@x>"), "HOLD")}
@@ -291,7 +297,7 @@ class ReviewGateTests(unittest.TestCase):
                                                  OWNER, data["reviews"], data["commits"])[0], expected)
 
     def test_malformed_newer_verdict_overrides_clear_in_both_gates(self):
-        stale = "s" * 40
+        stale = "b" * 40
         clear = {"commit_sha": HEAD, "status": "completed", "has_unresolved_findings": False}
         for payload in ({"commit_sha": HEAD, "code_review": dict(clear, commit_sha=stale)},
                         {"commit_sha": stale, "code_review": clear},
@@ -343,7 +349,7 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_real_multiline_codex_summary_edited_in_place(self):
         body = (ROOT / "tests" / "fixtures" / "review_gate_codex_summary.md").read_text(encoding="utf-8")
-        c = {"body": body.replace("HEADSHA", HEAD), "user": {"login": BOT},
+        c = {"id": 1, "body": body.replace("HEADSHA", HEAD), "user": {"login": BOT},
              "created_at": "2026-12-03T19:48:06Z", "updated_at": "2026-12-06T08:20:00Z"}
         self.assertEqual(review_gate.decide(fixture(comments=[c]))[0], "MERGE")
 
@@ -374,6 +380,299 @@ class ReviewGateTests(unittest.TestCase):
                                  text=True, capture_output=True)
         self.assertEqual(got.returncode, 0)
         self.assertRegex(got.stdout, r"^MERGE: .+\n$")
+
+
+def marker(vendor="codex", sha=HEAD, unresolved=False, status="completed"):
+    """One marker line exactly as a reviewer posts it."""
+    if vendor == "codex":
+        payload = {"code_review": {"commit_sha": sha, "has_any_findings": unresolved,
+                                   "has_unresolved_findings": unresolved, "status": status}}
+    else:
+        payload = {"commit_sha": sha, "has_unresolved_findings": unresolved}
+    return f"<!-- {vendor}-review-state:v1 {json.dumps(payload)} -->"
+
+
+def note(body, user=BOT, at="2026-12-06T00:00:00Z", cid=None, **extra):
+    """A comment carrying ``body``; ``cid=None`` takes the next id, ``cid=False`` omits it."""
+    item = {"body": body, "user": {"login": user}, "created_at": at}
+    if cid is not False:
+        item["id"] = next(_IDS) if cid is None else cid
+    item.update(extra)
+    return item
+
+
+def rabbit_review(rid, review_state, at="2026-12-06T00:00:00Z", commit_id=HEAD):
+    item = {"user": {"login": "coderabbitai[bot]"}, "commit_id": commit_id, "state": review_state}
+    if rid is not None:
+        item["id"] = rid
+    if at is not None:
+        item["submitted_at"] = at
+    return item
+
+
+class StrictMarkerWitnesses(unittest.TestCase):
+    """One red witness per input in the OpenAI review of #842 at ab654065 (verdict.md, blockers 1-7).
+
+    Every case is asserted in all three consumers: ``decide``, ``status`` (success) and
+    ``pr_blockers.review_gate``.  A control with the same shape but a valid marker clears, so a
+    failure is about the input and not the fixture."""
+
+    ALL = ("decide", "status", "blockers")
+
+    def outcomes(self, data):
+        pr = data["pull_request"]
+        return {"decide": review_gate.decide(data)[0] == "MERGE",
+                "status": review_gate.status(data)["state"] == "success",
+                "blockers": pr_blockers.review_gate(pr, data["issue_comments"], OWNER, data["reviews"],
+                                                    data["commits"])[0]}
+
+    def check(self, data, expected, label=""):
+        self.assertEqual(self.outcomes(data), dict.fromkeys(self.ALL, expected), label)
+
+    def holds(self, *comments, label="", **kwargs):
+        self.check(fixture(comments=list(comments), **kwargs), False, label)
+
+    # -- blocker 1: code samples can supply the only clear state, or hide a finding --------------
+    def test_control_a_clear_marker_clears(self):
+        self.check(fixture(comments=[note(marker())]), True)
+        self.check(fixture(comments=[note("```\ncode\n```\n" + marker())]), True)
+
+    def test_marker_shown_as_code_never_clears(self):
+        c = marker()
+        for body in ("~~~\n" + c, "- ~~~\n  " + c + "\n  ~~~", "\t" + c, "```\n" + c, "    " + c,
+                     "> " + c, "~~~\n" + c + "\n~~~"):
+            with self.subTest(body=body):
+                self.holds(note(body))
+
+    def test_finding_shown_as_code_still_counts(self):
+        older = note(marker(), at="2026-12-06T00:00:00Z")
+        f = marker(unresolved=True)
+        for body in ("- Example\n\n  ~~~\n  sample\n\n" + f + "\n\n~~~\nsample\n~~~",
+                     "~~~\n" + f + "\n~~~", "> " + f, "\t" + f, "- ~~~\n  " + f + "\n  ~~~"):
+            with self.subTest(body=body):
+                self.holds(older, note(body, at="2026-12-06T01:00:00Z"))
+
+    def test_quote_from_an_allowed_account_is_a_state_not_noise(self):
+        self.holds(note(marker("claude"), user=OWNER, at="2026-12-06T00:00:00Z"),
+                   note("> " + marker("claude"), user=OWNER, at="2026-12-06T01:00:00Z"),
+                   branch="codex/x", commits=[commit("codex")])
+
+    # -- blocker 2: malformed marker lines can disappear or clear -----------------------------------
+    def test_malformed_newer_marker_holds_over_older_clear(self):
+        older = note(marker(), at="2026-12-06T00:00:00Z")
+        f_lines = state(unresolved=True)["body"]
+        bad = {"null": "<!-- codex-review-state:v1 null -->",
+               "truncated": '<!-- codex-review-state:v1 {"code_review":',
+               "cr-only": f_lines.replace("\n", "\r"),
+               "unknown-sha": marker(sha="unknown"),
+               "short-sha": marker(sha="abc123"),
+               "uppercase-sha": marker(sha="A" * 40),
+               "no-close": marker().removesuffix(" -->"),
+               "no-open": marker().removeprefix("<!-- "),
+               "leading-space": " " + marker(),
+               "trailing-junk": marker() + " trailing",
+               "upper-token": marker().replace("codex-review-state", "Codex-Review-State"),
+               "unknown-vendor": marker().replace("codex-review-state", "other-review-state"),
+               "wrong-version": marker().replace("state:v1", "state:v2"),
+               "array": "<!-- codex-review-state:v1 [] -->"}
+        for name, body in bad.items():
+            with self.subTest(case=name):
+                self.holds(older, note(body, at="2026-12-06T01:00:00Z"))
+
+    def test_sole_marker_without_closing_delimiter_does_not_clear(self):
+        self.holds(note(marker().removesuffix(" -->")))
+        self.holds(note(marker().removeprefix("<!-- ")))
+        self.holds(note(marker().removesuffix(" -->") + "\n"))
+
+    def test_marker_shaped_text_from_other_accounts_is_ignored(self):
+        self.check(fixture(comments=[note(marker()), note("<!-- codex-review-state:v1 null -->", user="someone",
+                                                          at="2026-12-06T01:00:00Z")]), True)
+
+    # -- blocker 3: contradictory verdicts ------------------------------------------------------------
+    def test_two_states_in_one_comment_hold(self):
+        f, c = marker(unresolved=True), marker()
+        for body in (f + "\n" + c, c + "\n" + f, c + "\n" + c, f + "\r\n" + c):
+            with self.subTest(body=body):
+                self.holds(note(body))
+                self.holds(note(marker(), at="2026-12-05T00:00:00Z"), note(body, at="2026-12-06T00:00:00Z"))
+
+    def test_duplicate_json_keys_hold(self):
+        inner = ('{"code_review":{"commit_sha":"%s","has_unresolved_findings":true,'
+                 '"has_unresolved_findings":false,"status":"completed"}}' % HEAD)
+        outer = ('{"code_review":{"commit_sha":"%s","has_unresolved_findings":false,"status":"completed"},'
+                 '"code_review":{"commit_sha":"%s","has_unresolved_findings":false,"status":"completed"}}' % (HEAD, HEAD))
+        for raw in (inner, outer):
+            with self.subTest(raw=raw):
+                self.holds(note(f"<!-- codex-review-state:v1 {raw} -->"))
+        claude = '{"commit_sha":"%s","has_unresolved_findings":true,"has_unresolved_findings":false}' % HEAD
+        self.holds(note(f"<!-- claude-review-state:v1 {claude} -->", user=OWNER),
+                   branch="codex/x", commits=[commit("codex")])
+
+    # -- blocker 4: missing or unusable ordering metadata ----------------------------------------------
+    def test_finding_without_order_metadata_holds(self):
+        clear = note(marker(), at="2026-12-06T00:00:00Z", cid=10)
+        f = marker(unresolved=True)
+        self.holds(clear, note(f, at=None, cid=11), label="no created_at")
+        self.holds(clear, note(f, at="2026-12-06T00:00:00Z", cid=False), label="same second, no id")
+        self.holds(clear, note(f, at="2026-12-06T01:00:00Z", cid=False), label="later, no id")
+        self.holds(clear, note(f, at="not a time", cid=11), label="unparseable created_at")
+        self.holds(clear, note(f, at="2026-12-06T01:00:00Z", cid=True), label="boolean id")
+        self.holds(clear, note(f, at="2026-12-06T01:00:00Z", cid="11"), label="string id")
+        self.holds(note(marker(), at=None, cid=10), label="clear without created_at")
+        self.holds(note(marker(), cid=False), label="clear without id")
+
+    def test_order_is_creation_time_then_id_only(self):
+        c, f = marker(), marker(unresolved=True)
+        self.check(fixture(comments=[note(f, cid=11), note(c, cid=10)]), False, "same second: id 11 is newer")
+        self.check(fixture(comments=[note(f, cid=10), note(c, cid=11)]), True, "same second: id 11 is newer")
+        self.check(fixture(comments=[note(c, cid=11), note(f, cid=10)]), True, "list order is irrelevant")
+        edited = note(c, at="2026-12-06T00:00:00Z", cid=10, updated_at="2026-12-09T00:00:00Z")
+        self.check(fixture(comments=[edited, note(f, at="2026-12-06T01:00:00Z", cid=11)]), False, "edit time")
+        self.check(fixture(comments=[note(f, at="2026-12-06T00:00:00+00:00", cid=10),
+                                     note(c, at="2026-12-06T00:00:01Z", cid=1)]), True, "offset form parses")
+
+    # -- blocker 5: CodeRabbit ordering and conflicting review evidence -----------------------------------
+    def rabbit(self, *reviews, comments=()):
+        return fixture(branch="codex/x", commits=[commit("codex")], reviews=list(reviews), comments=list(comments))
+
+    def test_coderabbit_order_is_time_then_id_not_list_position(self):
+        self.check(self.rabbit(rabbit_review(11, "CHANGES_REQUESTED"), rabbit_review(10, "APPROVED")), False)
+        self.check(self.rabbit(rabbit_review(10, "APPROVED"), rabbit_review(11, "CHANGES_REQUESTED")), False)
+        self.check(self.rabbit(rabbit_review(11, "APPROVED"), rabbit_review(10, "CHANGES_REQUESTED")), True)
+        self.check(self.rabbit(rabbit_review(10, "CHANGES_REQUESTED"), rabbit_review(11, "APPROVED")), True)
+
+    def test_coderabbit_review_without_order_metadata_holds(self):
+        approved = rabbit_review(10, "APPROVED")
+        self.check(self.rabbit(approved, rabbit_review(11, "CHANGES_REQUESTED", at=None)), False, "no timestamp")
+        self.check(self.rabbit(approved, rabbit_review(None, "CHANGES_REQUESTED")), False, "no id")
+        self.check(self.rabbit(rabbit_review(None, "APPROVED")), False, "sole approval without id")
+        self.check(self.rabbit(rabbit_review(10, "APPROVED", at=None)), False, "sole approval without time")
+        self.check(self.rabbit(rabbit_review(10, "APPROVED", at="soon")), False, "sole approval, bad time")
+        self.check(self.rabbit(rabbit_review(10, "APPROVED", commit_id="b" * 40),
+                               rabbit_review(None, "CHANGES_REQUESTED", commit_id="b" * 40)), False,
+                   "another commit's reviews never clear, and the head has no review")
+
+    def test_newer_unclear_claude_state_holds_after_coderabbit_approval(self):
+        approved = rabbit_review(10, "APPROVED", at="2026-12-06T00:00:00Z")
+        for findings in (None, True, "unknown"):
+            payload = {"commit_sha": HEAD, "has_unresolved_findings": findings}
+            body = f"<!-- claude-review-state:v1 {json.dumps(payload)} -->"
+            with self.subTest(findings=findings):
+                self.check(self.rabbit(approved, comments=[note(body, user=OWNER, at="2026-12-06T01:00:00Z")]),
+                           False)
+        newer_clear = note(marker("claude"), user=OWNER, at="2026-12-06T01:00:00Z")
+        self.check(self.rabbit(approved, comments=[newer_clear]), True, "control: newer clear Claude state")
+
+    def test_clear_claude_state_then_newer_coderabbit_changes_requested_holds(self):
+        clear = note(marker("claude"), user=OWNER, at="2026-12-06T00:00:00Z")
+        self.check(self.rabbit(rabbit_review(10, "CHANGES_REQUESTED", at="2026-12-06T01:00:00Z"),
+                               comments=[clear]), False)
+        self.check(self.rabbit(rabbit_review(10, "CHANGES_REQUESTED", at="2026-12-05T00:00:00Z"),
+                               comments=[clear]), True, "control: the finding is older than the clear state")
+
+    def test_coderabbit_approval_never_covers_while_another_vendors_newest_state_is_unclear(self):
+        """CodeRabbit's approval cannot paper over open findings, whichever came first (verdict blocker 5, and
+        tests/test_pr_blockers.py:219 which used to expect the older-finding case to clear)."""
+        approved = rabbit_review(10, "APPROVED", at="2026-12-06T00:00:00Z")
+        for at in ("2026-12-05T00:00:00Z", "2026-12-07T00:00:00Z"):
+            old_f = note(marker("claude", unresolved=True), user=OWNER, at=at)
+            self.check(self.rabbit(approved, comments=[old_f]), False, at)
+        newer_clear = note(marker("claude"), user=OWNER, at="2026-12-07T00:00:00Z")
+        older_f = note(marker("claude", unresolved=True), user=OWNER, at="2026-12-05T00:00:00Z")
+        self.check(self.rabbit(approved, comments=[older_f, newer_clear]), True, "the vendor's newest state is clear")
+
+    def test_vendor_clear_then_newer_findings_from_either_vendor_holds_on_a_mixed_stack(self):
+        mixed = [commit("claude", sha="1" * 40), commit("codex")]
+        c1 = note(marker("codex"), at="2026-12-06T00:00:00Z")
+        c2 = note(marker("claude"), user=OWNER, at="2026-12-06T00:30:00Z")
+        for newer in (note(marker("codex", unresolved=True), at="2026-12-06T01:00:00Z"),
+                      note(marker("claude", unresolved=True), user=OWNER, at="2026-12-06T01:00:00Z")):
+            self.check(fixture(commits=mixed, comments=[c1, c2, newer]), False)
+        self.check(fixture(commits=mixed, comments=[c1, c2]), True)
+
+    # -- blocker 6: commit inventory and author metadata ---------------------------------------------------
+    def stack(self, **overrides):
+        data = fixture(comments=[note(marker())])
+        data["pull_request"].update(overrides)
+        return data
+
+    def test_commit_count_must_be_an_integer_equal_to_the_list(self):
+        data = self.stack()
+        del data["pull_request"]["commits"]
+        self.check(data, False, "count omitted")
+        for bad in ("1", "2", None, 1.0, True, 2):
+            with self.subTest(count=bad):
+                self.check(self.stack(commits=bad), False)
+        two = fixture(comments=[note(marker())], commits=[commit("claude", sha="1" * 40), commit("claude")])
+        two["pull_request"]["commits"] = "2"
+        self.check(two, False, "string count with a full list")
+        two["pull_request"]["commits"] = 2
+        self.check(two, True, "control: an integer count of 2")
+
+    def test_duplicate_commit_shas_hold(self):
+        data = fixture(comments=[note(marker())], commits=[commit("claude"), commit("claude")])
+        self.assertEqual(data["pull_request"]["commits"], 2)
+        self.check(data, False)
+
+    def test_author_without_name_and_email_holds(self):
+        for author in ({"name": "Someone"}, {"name": "Someone", "email": ""}, {"email": "a@x"},
+                       {"name": "", "email": "a@x"}, {"name": None, "email": None}, {"name": 5, "email": "a@x"}):
+            with self.subTest(author=author):
+                c = commit("human")
+                c["commit"]["author"] = author
+                self.check(fixture(comments=[note(marker())], commits=[c]), False)
+        self.check(fixture(comments=[note(marker())], commits=[commit("human")]), True, "control: complete identity")
+
+    def test_non_string_login_holds_and_null_author_does_not(self):
+        for login in (["openai"], {"login": "openai"}, 7, True):
+            with self.subTest(login=login):
+                c = commit("human")
+                c["author"] = {"login": login}
+                self.check(fixture(comments=[note(marker("claude"), user=OWNER)], commits=[c]), False)
+        c = commit("human")
+        c["author"] = {"login": "openai"}
+        self.check(fixture(comments=[note(marker("claude"), user=OWNER)], commits=[c]), True, "control: string login")
+        c = commit("human")
+        c["author"] = None  # GitHub returns null for an author with no account
+        self.check(fixture(comments=[note(marker("codex"))], commits=[c]), True, "null account is no login")
+        c["author"] = "openai"
+        self.check(fixture(comments=[note(marker("codex"))], commits=[c]), False, "author is not an object")
+
+    def test_empty_branch_holds_in_both_gates(self):
+        for ref in ("", None, 5):
+            with self.subTest(ref=ref):
+                data = fixture(comments=[note(marker())])
+                data["pull_request"]["head"]["ref"] = ref
+                self.check(data, False)
+        data = fixture(comments=[note(marker())])
+        del data["pull_request"]["head"]["ref"]
+        self.check(data, False)
+
+    def test_head_must_be_a_full_commit_sha(self):
+        for head in ("abc", "A" * 40, "g" * 40, ""):
+            with self.subTest(head=head):
+                data = fixture(comments=[note(marker(sha=head))], commits=[commit("claude", sha=head)])
+                data["pull_request"]["head"]["sha"] = head
+                self.check(data, False)
+
+    # -- blocker 7: the explicit no-merge label and title markers -----------------------------------------------
+    def test_no_merge_label_and_title_variants_block_everywhere(self):
+        for label in ("do-not-merge", "do not merge", "Do Not Merge", "DO_NOT_MERGE", "do_not-merge", " do  not  merge ",
+                      "WIP", "wip", "Diagnostic"):
+            with self.subTest(label=label):
+                data = fixture(comments=[note(marker())], labels=[{"name": label}])
+                self.assertEqual(review_gate.decide(data)[0], "HOLD")
+                self.assertNotEqual(review_gate.status(data)["state"], "success")
+                self.assertTrue(pr_blockers.is_wip(data["pull_request"]))
+        for title in ("[do not merge] Review gate", "(do_not_merge) Review gate", "Do Not Merge: review gate",
+                      "do_not_merge - review gate", "[Do-Not-Merge] gate", "WIP: gate", "[DIAGNOSTIC] gate"):
+            with self.subTest(title=title):
+                data = fixture(comments=[note(marker())], title=title)
+                self.assertEqual(review_gate.decide(data)[0], "HOLD")
+                self.assertNotEqual(review_gate.status(data)["state"], "success")
+                self.assertTrue(pr_blockers.is_wip(data["pull_request"]))
+        data = fixture(comments=[note(marker())], title="Add a do-not-merge checker", labels=[{"name": "needs review"}])
+        self.assertEqual(review_gate.decide(data)[0], "MERGE", "control: the words inside a sentence")
 
 
 class MixedStackTests(unittest.TestCase):
@@ -454,7 +753,7 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(review_gate.status(fixture(comments=[state(sha="b" * 40, unresolved=True)]))["state"], "pending")
 
     def test_codex_branch_with_coderabbit_approval_is_success(self):
-        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED", "submitted_at": "2026-12-06T00:00:00Z"}
+        review = {"id": 1, "user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "APPROVED", "submitted_at": "2026-12-06T00:00:00Z"}
         self.assertEqual(review_gate.status(fixture(branch="codex/x", reviews=[review]))["state"], "success")
 
     def test_codex_branch_ignores_a_codex_review(self):
@@ -464,7 +763,7 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(review_gate.status(fixture(branch="codex/x", comments=[state("claude", unresolved=True)]))["state"], "failure")
 
     def test_codex_branch_with_coderabbit_changes_requested_fails(self):
-        review = {"user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "CHANGES_REQUESTED", "submitted_at": "2026-12-06T00:00:00Z"}
+        review = {"id": 1, "user": {"login": "coderabbitai[bot]"}, "commit_id": HEAD, "state": "CHANGES_REQUESTED", "submitted_at": "2026-12-06T00:00:00Z"}
         self.assertEqual(review_gate.status(fixture(branch="codex/x", reviews=[review]))["state"], "failure")
 
     def test_draft_is_pending_and_marked_is_failure(self):

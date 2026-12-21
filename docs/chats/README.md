@@ -18,6 +18,8 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-20 | [Chat record: writing-842-strict-marker-grammar](2026-12-20-writing-842-strict-marker-grammar.md) | Work in progress. |
+| 2026-12-20 | [Chat record: writing-842-structural-ruling](2026-12-20-writing-842-structural-ruling.md) | Work in progress. |
 | 2026-12-20 | [Chat record: writing-review-verdict-repair](2026-12-20-writing-review-verdict-repair.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-malformed-codex-state](2026-12-20-review-gate-malformed-codex-state.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-coderabbit-fixes](2026-12-20-review-gate-coderabbit-fixes.md) | Work in progress. |

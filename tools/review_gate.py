@@ -13,6 +13,7 @@ request.  It does not inspect or print repository content.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import re
@@ -21,11 +22,24 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# The marker sits on a line of its own, bare or inside an HTML comment, anywhere in a longer body.
-# A quoted line (starting with ">") never matches.
-STATE_RE = re.compile(
-    r"^[ \t]*(?:<!--[ \t]*)?(codex|claude)-review-state:v1[ \t]+(\{[^\r\n]*?\})[ \t]*(?:-->)?[ \t]*$",
-    re.MULTILINE)
+# Review-state markers (#842).  ONE strict, fail-closed grammar shared by both gates:
+#   * Every line of a comment from an allowed account that contains ``-review-state:`` is a state.
+#     It must be exactly ``<!-- codex|claude-review-state:v1 {JSON} -->`` (or the bare form without
+#     both delimiters) starting in column 0; anything else, including a marker shown as a code
+#     sample, a quote, indented text or a truncated line, is a MALFORMED state.  A malformed state
+#     never clears and never disappears: it sits in the timeline and holds the gate until a newer
+#     clear state of the same vendor replaces it.
+#   * More than one state of a vendor in one comment, or a duplicate JSON key, is malformed.
+#   * The SHA is 40 lowercase hex characters.  A well-formed state for another SHA is stale and ignored.
+#   * Order is (created_at, id) of the comment, never list position, edit time or the review body.
+#     A state comment or CodeRabbit review without a usable timestamp and integer id holds the gate.
+SHA_RE = re.compile(r"[0-9a-f]{40}")
+_LINE_BREAK_RE = re.compile(r"\r\n|\r|\n")
+_TOKEN_RE = re.compile(r"(\w*)-review-state:", re.IGNORECASE)
+_MARKER_LINE_RE = re.compile(
+    r"(?:<!--[ \t]*(?P<v1>codex|claude)-review-state:v1[ \t]+(?P<j1>\{.*\})[ \t]*-->"
+    r"|(?P<v2>codex|claude)-review-state:v1[ \t]+(?P<j2>\{.*\}))[ \t]*")
+# A label or title marker ignores case and treats spaces, hyphens and underscores alike.
 BLOCKING = {"do-not-merge", "diagnostic", "wip"}
 # Who may post a review state: Codex's bot; Claude's reviewer runs under the owner's account.
 # Known limit: Codex Cloud opens its PRs under that same account, so for a codex/ branch a
@@ -34,119 +48,277 @@ AUTHORS = {"codex": {"chatgpt-codex-connector[bot]", "chatgpt-codex-connector"},
            "claude": {"4444j99", "claude[bot]"}}
 # A title marks the pull request only as a prefix (WIP: ..., [diagnostic] ...) or in brackets.
 # A bare leading word ("Diagnostic page for X") is not a marker; it needs a colon or dash, or brackets.
-TITLE_MARK_RE = re.compile(r"^\s*(do-not-merge|diagnostic|wip)\s*[:\-–—]|[\[(](do-not-merge|diagnostic|wip)[\])]", re.I)
+_MARK = r"(do[\s_-]*not[\s_-]*merge|diagnostic|wip)"
+TITLE_MARK_RE = re.compile(rf"^\s*{_MARK}\s*[:\-–—]|[\[(]{_MARK}[\])]", re.I)
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 CODERABBIT = {"coderabbitai", "coderabbitai[bot]", "coderabbit[bot]"}
+VENDORS = ("claude", "codex")
+# Reasons that name a defect in the review evidence; the commit status reports them as failures.
+FAIL_PREFIXES = ("pull request is marked", "pull request head", "malformed review state",
+                 "review evidence", "conflicting review")
 
 
-def _outside_fences(body: str) -> str:
-    """The body without closed fenced code blocks, so a quoted marker inside a fence never counts.
+class EvidenceError(ValueError):
+    """Review evidence that cannot be ordered or read safely; the gate holds."""
 
-    A fence that never closes hides nothing: Markdown can end it at a container boundary (a list
-    ending), so its lines stay visible and a real verdict after it cannot disappear."""
-    kept, held, fence = [], [], None
-    for line in body.replace("\r\n", "\n").split("\n"):
-        m = FENCE_RE.match(line)
-        if fence is None:
-            # A backtick fence's info string cannot contain a backtick: ```code``` is inline code.
-            if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
-                fence, held = m.group(1), [line]
-            else:
-                kept.append(line)
-        else:
-            held.append(line)
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
-                fence, held = None, []
-    return "\n".join(kept + held)
+
+def _norm_label(value: Any) -> str:
+    return re.sub(r"[\s_-]+", "-", str(value).strip().lower())
 
 
 def _pr(data: dict[str, Any]) -> dict[str, Any]:
     return data.get("pull_request") or data.get("pr") or data
 
 
-def _head(pr: dict[str, Any]) -> tuple[str, str]:
-    head = pr.get("head") or {}
+def _head(pr: dict[str, Any]) -> tuple[Any, Any]:
+    head = pr.get("head")
+    head = head if isinstance(head, dict) else {}
     return (pr.get("head_sha") or head.get("sha") or "",
             pr.get("branch") or pr.get("head_branch") or head.get("ref") or "")
+
+
+def head_problem(head_sha: Any, branch: Any) -> str | None:
+    """Why the pull request head cannot be reviewed, or None.  Both gates start here."""
+    if not head_sha or not branch:
+        return "pull request head SHA or branch is missing"
+    if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
+        return "pull request head SHA is not a full lowercase commit SHA"
+    if not isinstance(branch, str) or not branch.strip():
+        return "pull request head branch is not a branch name"
+    return None
 
 
 def _labels(pr: dict[str, Any]) -> set[str]:
     out = set()
     for label in pr.get("labels") or []:
-        value = label.get("name", "") if isinstance(label, dict) else label
-        out.add(str(value).strip().lower())
+        out.add(_norm_label(label.get("name", "") if isinstance(label, dict) else label))
     return out
 
 
-def _login(item: dict[str, Any]) -> str:
-    user = item.get("user") or {}
-    return str(user.get("login") if isinstance(user, dict) else user).lower()
+def marked(pr: dict[str, Any]) -> str | None:
+    """The first do-not-merge / diagnostic / wip marker in the labels or the title, normalised, or None."""
+    title = str(pr.get("title") or "").strip()
+    hit = TITLE_MARK_RE.search(title)
+    found = (BLOCKING & _labels(pr)) | ({_norm_label(hit.group(1) or hit.group(2))} if hit else set())
+    return sorted(found)[0] if found else None
 
 
-def _stamp(item: dict[str, Any]) -> str:
-    return str(item.get("updated_at") or item.get("created_at") or item.get("submitted_at") or "")
+def _login(item: Any) -> str:
+    user = item.get("user") if isinstance(item, dict) else None
+    login = user.get("login") if isinstance(user, dict) else user
+    return login.lower() if isinstance(login, str) else ""
 
 
-def _latest(items: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The newest item by timestamp; list order breaks ties (and orders items without one)."""
-    best = None
-    for item in items:
-        if best is None or _stamp(item) >= _stamp(best):
-            best = item
-    return best
+def _parse_time(value: Any) -> dt.datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        when = dt.datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when.astimezone(dt.timezone.utc) if when.tzinfo else None
+
+
+def _order(item: dict[str, Any], field: str) -> tuple[dt.datetime, int] | None:
+    """(time, id) of a comment (``created_at``) or review (``submitted_at``); None when unusable."""
+    when, ident = _parse_time(item.get(field)), item.get("id")
+    if when is None or isinstance(ident, bool) or not isinstance(ident, int) or ident < 1:
+        return None
+    return when, ident
+
+
+def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
+    """(vendor, raw JSON, inside_a_top_level_fence) for every line that is exactly a marker.
+
+    A marker inside a fence is code, so it can only hold the gate; an unclosed fence runs to the end."""
+    found, fence = [], None
+    for line in _LINE_BREAK_RE.split(body):
+        m = FENCE_RE.match(line)
+        if fence is None:
+            if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
+                fence = m.group(1)
+                continue
+        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+            fence = None
+            continue
+        hit = _MARKER_LINE_RE.fullmatch(line)
+        if hit:
+            found.append((hit.group("v1") or hit.group("v2"), hit.group("j1") or hit.group("j2"), fence is not None))
+    return found
+
+
+def _strict_json(raw: str) -> Any:
+    def pairs(items):
+        keys = [key for key, _ in items]
+        if len(keys) != len(set(keys)):
+            raise ValueError("duplicate JSON key")
+        return dict(items)
+
+    def constant(name):
+        raise ValueError(f"non-JSON constant {name}")
+    return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+
+
+def _verdict(vendor: str, payload: Any, head_sha: str) -> dict[str, Any] | None:
+    """Judge one well-formed marker: None when it is for another commit, else its verdict fields."""
+    malformed = {"payload": {}, "done": False, "clear": False, "malformed": True}
+    if not isinstance(payload, dict):
+        return malformed
+    review = payload.get("code_review") if vendor == "codex" else payload
+    present = []
+    if isinstance(review, dict) and "commit_sha" in review:
+        present.append(review["commit_sha"])
+    if "commit_sha" in payload and vendor == "codex":
+        present.append(payload["commit_sha"])
+    if any(not isinstance(sha, str) or not SHA_RE.fullmatch(sha) for sha in present):
+        return malformed
+    if present and head_sha not in present:
+        return None  # a properly identified stale state is irrelevant
+    if not isinstance(review, dict) or review.get("commit_sha") != head_sha \
+            or any(sha != head_sha for sha in present):
+        return malformed
+    done = vendor != "codex" or review.get("status") == "completed"
+    unresolved = review.get("has_unresolved_findings")
+    return {"payload": payload, "done": done, "malformed": False,
+            "clear": done and (unresolved is False or unresolved == "false")}
 
 
 def head_states(comments: list[dict], vendor: str, accounts: set[str], head_sha: str) -> list[dict]:
-    """Parse head-specific verdicts in creation order for both review tools.
+    """Every state of ``vendor`` that bears on the head, oldest first by (created_at, id).
 
-    A malformed state associated with the head (or without an identifiable SHA)
-    must supersede an older verdict. A properly identified stale state is irrelevant.
-    """
+    Raises EvidenceError when a state comment cannot be ordered.  This one function serves both gates."""
     states = []
-    for comment in comments:
-        if _login(comment) not in accounts:
+    for comment in comments or []:
+        if not isinstance(comment, dict) or _login(comment) not in accounts:
             continue
-        for match in STATE_RE.finditer(_outside_fences(str(comment.get("body") or ""))):
-            if match.group(1) != vendor:
-                continue
+        body = comment.get("body")
+        body = body if isinstance(body, str) else ""
+        tokens = [m.group(1).lower() for m in _TOKEN_RE.finditer(body)]
+        mine = [name for name in tokens if name == vendor or name not in VENDORS]
+        if not mine:
+            continue
+        order = _order(comment, "created_at")
+        if order is None:
+            raise EvidenceError(f"state comment {comment.get('id')!r} lacks a usable created_at or integer id")
+        lines = [(raw, fenced) for v, raw, fenced in _marker_lines(body) if v == vendor]
+        verdict = None
+        if len(mine) == 1 and len(lines) == 1 and not lines[0][1]:
             try:
-                payload = json.loads(match.group(2))
-            except (json.JSONDecodeError, TypeError):
-                payload = {}
-            review = payload.get("code_review") if vendor == "codex" else payload
-            outer = payload.get("commit_sha")
-            inner = review.get("commit_sha") if isinstance(review, dict) else None
-            shas = {sha for sha in (outer, inner) if isinstance(sha, str) and sha}
-            if shas and head_sha not in shas:
+                verdict = _verdict(vendor, _strict_json(lines[0][0]), head_sha)
+            except (ValueError, RecursionError):
+                verdict = {"payload": {}, "done": False, "clear": False, "malformed": True}
+            if verdict is None:
                 continue
-            malformed = (not isinstance(review, dict) or inner != head_sha
-                         or ("commit_sha" in payload and outer != head_sha))
-            done = not malformed and (vendor != "codex" or review.get("status") == "completed")
-            unresolved = review.get("has_unresolved_findings") if isinstance(review, dict) else None
-            clear = done and (unresolved is False or unresolved == "false")
-            states.append({"created_at": comment.get("created_at") or "",
-                           "id": comment.get("id") or 0, "payload": payload,
-                           "done": done, "clear": clear, "malformed": malformed})
-    return sorted(states, key=lambda state: (state["created_at"], state["id"]))
+        elif len(mine) == 1 and len(lines) == 1:
+            # Shown as code.  A stale one is still irrelevant; anything else can only hold.
+            try:
+                if _verdict(vendor, _strict_json(lines[0][0]), head_sha) is None:
+                    continue
+            except (ValueError, RecursionError):
+                pass
+        if verdict is None:
+            verdict = {"payload": {}, "done": False, "clear": False, "malformed": True}
+        states.append({"created_at": comment["created_at"], "id": comment["id"], "key": order,
+                       "source": vendor, **verdict})
+    states.sort(key=lambda state: state["key"])
+    for a, b in zip(states, states[1:]):
+        if a["key"] == b["key"]:
+            raise EvidenceError(f"two {vendor} states share created_at and id {a['id']}")
+    return states
 
 
-def _head_state(data: dict[str, Any], vendor: str, head_sha: str) -> dict[str, Any] | None:
+def coderabbit_events(reviews: list[dict], head_sha: str) -> list[dict]:
+    """CodeRabbit's REST reviews of the head, oldest first by (submitted_at, id).
+
+    Raises EvidenceError for one that cannot be ordered.  ``clear`` is APPROVED, CodeRabbit's
+    unambiguous no-actionable-findings result; COMMENTED is not enough."""
+    events = []
+    for review in reviews or []:
+        if not isinstance(review, dict) or _login(review) not in CODERABBIT or review.get("commit_id") != head_sha:
+            continue
+        order = _order(review, "submitted_at")
+        if order is None:
+            raise EvidenceError(f"CodeRabbit review {review.get('id')!r} lacks a usable submitted_at or integer id")
+        verdict = str(review.get("state") or "").upper()
+        events.append({"source": "coderabbit", "key": order, "id": review["id"], "state": verdict,
+                       "clear": verdict == "APPROVED", "malformed": False, "done": True})
+    events.sort(key=lambda event: event["key"])
+    for a, b in zip(events, events[1:]):
+        if a["key"] == b["key"]:
+            raise EvidenceError(f"two CodeRabbit reviews share submitted_at and id {a['id']}")
+    return events
+
+
+class Evidence:
+    """What both gates read: the newest state per vendor, CodeRabbit's newest review and any conflict."""
+
+    def __init__(self, *, error: str | None = None, states: dict | None = None, rabbit: dict | None = None,
+                 conflict: str | None = None, conflict_pending: bool = False) -> None:
+        self.error, self.conflict, self.conflict_pending = error, conflict, conflict_pending
+        self.states = states or {v: None for v in VENDORS}
+        self.rabbit = rabbit
+
+    @property
+    def malformed(self) -> bool:
+        return any(state and state["malformed"] for state in self.states.values())
+
+    @property
+    def clear(self) -> set[str]:
+        return {v for v, state in self.states.items() if state and state["clear"]}
+
+    @property
+    def rabbit_clear(self) -> bool:
+        return bool(self.rabbit and self.rabbit["clear"])
+
+    def rabbit_covers(self, authors: set[str]) -> bool:
+        """CodeRabbit's approval covers a commit only while no vendor other than the commit's own has a
+        newest head state that is not clear (findings, null, unknown, malformed or still running)."""
+        unclear = {v for v, state in self.states.items() if state and not state["clear"]}
+        return self.rabbit_clear and not (unclear - authors)
+
+
+def review_evidence(comments: list[dict], reviews: list[dict] | None, head_sha: str, branch: str,
+                    accounts: dict[str, set[str]]) -> Evidence:
+    """Parse and order every review of the head with ruling (a)-(d) of #842, for both gates.
+
+    (d) A vendor state or CodeRabbit review of the head that is the newest of its source, is not
+    clear, and is not older than some clear review is a conflict: the head is not covered."""
+    try:
+        per_vendor = {v: head_states(comments, v, accounts[v], head_sha) for v in VENDORS}
+        rabbit = coderabbit_events(reviews, head_sha) if branch.startswith("codex/") else []
+    except EvidenceError as exc:
+        return Evidence(error=str(exc))
+    sources = {**per_vendor, "coderabbit": rabbit}
+    everything = [event for events in sources.values() for event in events]
+    conflicts = []
+    for source, events in sources.items():
+        latest = events[-1] if events else None
+        if not latest or latest["clear"]:
+            continue
+        for other in everything:
+            older = (other["key"] < latest["key"]) if other["source"] == source else \
+                (other["key"][0] <= latest["key"][0])
+            if other["clear"] and older:
+                conflicts.append(latest)
+                break
+    conflict = None
+    if conflicts:
+        conflict = "conflicting review: " + ", ".join(
+            sorted(f"{event['source']} is newer than a clear review and not clear" for event in conflicts))
+    pending = bool(conflicts) and all(e["source"] != "coderabbit" and e["done"] is False and not e["malformed"]
+                                      for e in conflicts)
+    return Evidence(states={v: (per_vendor[v][-1] if per_vendor[v] else None) for v in VENDORS},
+                    rabbit=rabbit[-1] if rabbit else None, conflict=conflict, conflict_pending=pending)
+
+
+def _evidence(data: dict[str, Any], head_sha: str, branch: str) -> Evidence:
     comments = data.get("issue_comments", data.get("comments", [])) or []
-    states = head_states(comments, vendor, AUTHORS[vendor], head_sha)
-    return states[-1] if states else None
+    return review_evidence(comments, data.get("reviews"), head_sha, branch, AUTHORS)
 
 
-def _coderabbit_clear(data: dict[str, Any], head_sha: str) -> bool:
-    mine = [r for r in data.get("reviews", []) or []
-            if _login(r) in CODERABBIT and r.get("commit_id") == head_sha]
-    latest = _latest(mine)
-    # A REST review has no finding collection.  APPROVED is CodeRabbit's
-    # unambiguous no-actionable-findings result; COMMENTED is not enough.
-    return bool(latest and str(latest.get("state") or "").upper() == "APPROVED")
-
-
-VENDORS = ("claude", "codex")
 VENDOR_HINTS = {"claude": ("claude", "anthropic"), "codex": ("codex", "chatgpt", "openai")}
+
+
 def coauthor_trailers(message: str) -> list[str] | None:
     """The Co-authored-by trailer values of a commit message, exactly as Git itself parses them.
 
@@ -187,20 +359,35 @@ def _hint_vendors(text: str) -> set[str]:
 def commit_vendors(commit: dict[str, Any], default: str) -> set[str] | None:
     """The vendors that wrote one commit: its author metadata plus every Co-authored-by trailer.
 
-    An author without a vendor signal counts as ``default``, the vendor the branch implies;
-    trailers can add vendors but cannot replace that author. Co-authors come from Git's own
-    trailer parse (``coauthor_trailers``).
+    The author must carry a name AND an email (strings).  An author with a present identity but
+    no vendor signal counts as ``default``, the vendor the branch implies; there is no fallback for
+    missing metadata.  The associated account (``commit.author``) may be null, but a login that is
+    present must be a string.  Trailers can add vendors but cannot replace the author. Co-authors
+    come from Git's own trailer parse (``coauthor_trailers``).
     Returns None when the commit lacks the metadata needed to tell, or when Git cannot parse it."""
-    if not isinstance(commit, dict) or not commit.get("sha"):
+    if not isinstance(commit, dict) or not isinstance(commit.get("sha"), str) or not commit["sha"]:
         return None
     inner = commit.get("commit")
     if not isinstance(inner, dict) or not isinstance(inner.get("message"), str):
         return None
     author = inner.get("author")
-    if not isinstance(author, dict) or not (author.get("name") or author.get("email")):
+    if not isinstance(author, dict):
         return None
-    login = (commit.get("author") or {}).get("login") if isinstance(commit.get("author"), dict) else ""
-    found = _hint_vendors(f"{author.get('name') or ''} {author.get('email') or ''} {login or ''}")
+    name, email = author.get("name"), author.get("email")
+    if not (isinstance(name, str) and name.strip() and isinstance(email, str) and email.strip()):
+        return None
+    account = commit.get("author")
+    if account is None:
+        login = ""
+    elif isinstance(account, dict):
+        login = account.get("login")
+        if login is None:
+            login = ""
+        elif not isinstance(login, str):
+            return None
+    else:
+        return None
+    found = _hint_vendors(f"{name} {email} {login}")
     if not found:
         found = {default}
     coauthors = coauthor_trailers(inner["message"])
@@ -209,6 +396,31 @@ def commit_vendors(commit: dict[str, Any], default: str) -> set[str] | None:
     for value in coauthors:
         found |= _hint_vendors(value)
     return found
+
+
+def commit_inventory(pr: dict[str, Any], commits: Any, head_sha: str, branch: str) -> tuple[list[set[str]] | None, str]:
+    """(vendors of each commit, "") for a complete, consistent stack; else (None, why it is not).
+
+    The PR commit count must be an integer equal to len(commits), the SHAs unique, the tip the head."""
+    if not isinstance(commits, list) or not commits:
+        return None, "pull request commit list is missing or empty"
+    expected = pr.get("commits")
+    if isinstance(expected, bool) or not isinstance(expected, int):
+        return None, "pull request commit count is missing or not an integer"
+    if expected != len(commits):
+        return None, f"fetched {len(commits)} of {expected} pull request commits"
+    shas = [c.get("sha") if isinstance(c, dict) else None for c in commits]
+    if any(not isinstance(sha, str) or not sha for sha in shas):
+        return None, "commit metadata is incomplete"
+    if len(set(shas)) != len(shas):
+        return None, "fetched commits repeat a SHA"
+    if shas[-1] != head_sha:
+        return None, "fetched commits do not end at the head SHA"
+    default = "codex" if branch.startswith("codex/") else "claude"
+    authors = [commit_vendors(c, default) for c in commits]
+    if any(a is None for a in authors):
+        return None, "commit metadata is incomplete"
+    return authors, ""
 
 
 def _reviews_a_commit(data: dict[str, Any], vendor: str, branch: str) -> bool:
@@ -227,30 +439,24 @@ def _coverage(data: dict[str, Any], head_sha: str, branch: str) -> tuple[str, st
     counts solely for commits authored by the branch default vendor alone); otherwise (HOLD, reason).
     A clean review of the head postdates every earlier commit, so it covers a commit exactly when its
     vendor is not that commit's vendor."""
-    commits = data.get("commits")
-    pr = _pr(data)
-    if not isinstance(commits, list) or not commits:
-        return "HOLD", "pull request commit list is missing or empty"
-    expected = pr.get("commits")
-    if isinstance(expected, int) and expected != len(commits):
-        return "HOLD", f"fetched {len(commits)} of {expected} pull request commits"
-    if not isinstance(commits[-1], dict) or commits[-1].get("sha") != head_sha:
-        return "HOLD", "fetched commits do not end at the head SHA"
+    authors_by_commit, why = commit_inventory(_pr(data), data.get("commits"), head_sha, branch)
+    if authors_by_commit is None:
+        return "HOLD", why
     default = "codex" if branch.startswith("codex/") else "claude"
-    states = {v: _head_state(data, v, head_sha) for v in VENDORS}
-    if any(state and state["malformed"] for state in states.values()):
+    ev = _evidence(data, head_sha, branch)
+    if ev.error:
+        return "HOLD", f"review evidence is unusable: {ev.error}"
+    if ev.malformed:
         return "HOLD", "malformed review state for the current head"
-    clear = {v for v, state in states.items() if state and state["clear"]}
-    rabbit = branch.startswith("codex/") and _coderabbit_clear(data, head_sha)
+    if ev.conflict:
+        return "HOLD", ev.conflict
+    clear = ev.clear
     by_rabbit = by_review = False
-    for commit in commits:
-        authors = commit_vendors(commit, default)
-        if authors is None:
-            return "HOLD", "commit metadata is incomplete"
+    for commit, authors in zip(data["commits"], authors_by_commit):
         if clear - authors:
             by_review = True
             continue
-        if rabbit and authors == {default}:
+        if authors == {default} and ev.rabbit_covers(authors):
             by_rabbit = True
             continue
         who = "/".join(sorted(authors))
@@ -267,16 +473,12 @@ def decide(data: dict[str, Any]) -> tuple[str, str]:
     """Return (MERGE|HOLD, a stable human-readable reason)."""
     pr = _pr(data)
     head_sha, branch = _head(pr)
-    if not head_sha or not branch:
-        return "HOLD", "pull request head SHA or branch is missing"
+    if (problem := head_problem(head_sha, branch)):
+        return "HOLD", problem
     if pr.get("draft") is True:
         return "HOLD", "pull request is a draft"
-    title = str(pr.get("title") or "").strip()
-    labels = _labels(pr)
-    marked = TITLE_MARK_RE.search(title)
-    blocked = sorted((BLOCKING & labels) | ({(marked.group(1) or marked.group(2)).lower()} if marked else set()))
-    if blocked:
-        return "HOLD", f"pull request is marked {blocked[0]}"
+    if (blocked := marked(pr)):
+        return "HOLD", f"pull request is marked {blocked}"
 
     covered = _coverage(data, head_sha, branch)
     if covered:
@@ -287,12 +489,6 @@ def decide(data: dict[str, Any]) -> tuple[str, str]:
 STATUS_CONTEXT = "cross-vendor-review"
 
 
-def _coderabbit_latest(data: dict[str, Any], head_sha: str) -> dict[str, Any] | None:
-    mine = [r for r in data.get("reviews", []) or []
-            if _login(r) in CODERABBIT and r.get("commit_id") == head_sha]
-    return _latest(mine)
-
-
 def status(data: dict[str, Any]) -> dict[str, str]:
     """The commit status for the head: success (merge), pending (a review is awaited), failure (findings
     are unresolved, or the pull request is marked or has no usable head).  Never approves or merges."""
@@ -301,16 +497,18 @@ def status(data: dict[str, Any]) -> dict[str, str]:
     head_sha, branch = _head(pr)
     if verdict == "MERGE":
         state = "success"
-    elif not head_sha or not branch or reason.startswith(("pull request is marked", "malformed review state")):
+    elif head_problem(head_sha, branch) or reason.startswith(FAIL_PREFIXES):
         state = "failure"
+        if reason.startswith("conflicting review") and _evidence(data, head_sha, branch).conflict_pending:
+            state = "pending"
     elif pr.get("draft") is True:
         state = "pending"
     else:
-        rabbit = _coderabbit_latest(data, head_sha) if branch.startswith("codex/") else None
-        rabbit_bad = bool(rabbit) and str(rabbit.get("state") or "").upper() == "CHANGES_REQUESTED"
+        ev = _evidence(data, head_sha, branch)
+        rabbit_bad = bool(ev.rabbit) and ev.rabbit["state"] == "CHANGES_REQUESTED"
         bad = False
         for vendor in VENDORS:
-            latest = _head_state(data, vendor, head_sha)
+            latest = ev.states[vendor]
             # A same-vendor finding never blocks: only reviewers who could clear a commit count.
             if latest and latest["done"] and not latest["clear"] and _reviews_a_commit(data, vendor, branch):
                 bad = True
@@ -318,7 +516,7 @@ def status(data: dict[str, Any]) -> dict[str, str]:
             state, reason = "failure", "review of the head has unresolved findings"
         else:
             state = "pending"
-    return {"sha": head_sha, "context": STATUS_CONTEXT, "state": state,
+    return {"sha": head_sha if isinstance(head_sha, str) else "", "context": STATUS_CONTEXT, "state": state,
             "description": f"{verdict}: {reason}"[:140], "verdict": verdict}
 
 
