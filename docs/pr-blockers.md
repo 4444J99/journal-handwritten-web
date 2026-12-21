@@ -26,7 +26,9 @@ connector); other accounts are ignored.
   after the start of the comment, a blank line, a closed fence or Codex's header line (so it is no list,
   quote or paragraph continuation), and in the bare form followed by a blank line. There is no HTML
   parsing: a raw `<` anywhere before the marker, outside a backtick code span or fenced code block,
-  holds it, whatever tag shape follows. The one exempt line is Codex's header,
+  holds it, whatever tag shape follows. An opening code fence indented 1–3 spaces anywhere before
+  the marker holds it too, even when closed, because it may sit in a list item that ends early. The
+  one exempt line is Codex's header,
   `<!-- codex-pull-request-review-summary -->`, exactly. If an escaped backtick or a backtick left
   unpaired on its line appears before the marker, every `<` before it counts. A false hold is fixed by
   editing the comment. A comment carries at most one marker

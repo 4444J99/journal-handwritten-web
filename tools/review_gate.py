@@ -29,7 +29,8 @@ from typing import Any
 #     whole comment (any vendor), on a line that is exactly ``<!-- codex|claude-review-state:v1 {JSON} -->``
 #     (or the bare form without both delimiters) in column 0, standing alone at the top level: not in
 #     a code fence, a quote, a list or a paragraph, and with no raw ``<`` before it outside a code span
-#     or fenced block, whatever tag shape follows (``_marker_lines``; no HTML parsing).
+#     or fenced block, whatever tag shape follows (``_marker_lines``; no HTML parsing).  Nor may any
+#     opening fence indented 1-3 spaces precede it, closed or not (R6; no list parsing).
 #     Anything else is a MALFORMED state.  A lone token of the other vendor is that vendor's business.
 #   * A malformed state that bears on the head holds the gate even when a newer clear state follows;
 #     the recovery is to edit or delete the comment (the gate re-reads live comments on every run).
@@ -149,9 +150,11 @@ def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
     spans (G1; ``CODEX_SUMMARY_LINE`` exactly is the one exempt line); preceded by the start of the
     body, a blank line, a closed fence, ``CODEX_SUMMARY_LINE`` or another marker line, so it is no
     list, quote or paragraph continuation; and, in the bare form, followed by a blank line or the
-    end, so it is no paragraph or heading.  A marker in context can only hold the gate."""
+    end, so it is no paragraph or heading.  An opening fence indented 1-3 spaces puts every later
+    marker in context: it may sit in a list item that a column-0 fence ends, which opens a new block
+    where this scan reads a close.  A marker in context can only hold the gate."""
     found, fence, fresh = [], None, True
-    lt_outside_spans = lt_anywhere = stray_tick = False
+    lt_outside_spans = lt_anywhere = stray_tick = indented_fence = False
     lines = _LINE_BREAK_RE.split(body)
     for index, line in enumerate(lines):
         m = FENCE_RE.match(line)
@@ -164,12 +167,13 @@ def _marker_lines(body: str) -> list[tuple[str, str, bool]]:
             continue
         if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
             fence = m.group(1)
+            indented_fence = indented_fence or m.start(1) > 0
             continue
         if hit:
             bare = hit.group("v2") is not None
             following = lines[index + 1] if index + 1 < len(lines) else ""
             raw_lt = lt_outside_spans or (stray_tick and lt_anywhere)
-            standalone = fresh and not raw_lt and not (bare and following.strip())
+            standalone = fresh and not raw_lt and not indented_fence and not (bare and following.strip())
             found.append((hit.group("v1") or hit.group("v2"), hit.group("j1") or hit.group("j2"), not standalone))
         summary = line == CODEX_SUMMARY_LINE
         if not summary:
