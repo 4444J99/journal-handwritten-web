@@ -675,6 +675,195 @@ class StrictMarkerWitnesses(unittest.TestCase):
         self.assertEqual(review_gate.decide(data)[0], "MERGE", "control: the words inside a sentence")
 
 
+class SuccessorWitnesses(unittest.TestCase):
+    """One red witness per input in the OpenAI review of #842 at 34d9052 (842-review/verdict.md, R1, R2,
+    G1-G4, R6), under A's ruling: the gate clears only on positive, fully attributed evidence.
+
+    Every case is asserted in ``decide``, ``status`` (success) and ``pr_blockers.review_gate``; each
+    group carries a control of the same shape that keeps its outcome."""
+
+    ALL = ("decide", "status", "blockers")
+    T0, T1, T2 = "2026-12-06T00:00:00Z", "2026-12-06T01:00:00Z", "2026-12-06T02:00:00Z"
+
+    def outcomes(self, data):
+        pr = data["pull_request"]
+        return {"decide": review_gate.decide(data)[0] == "MERGE",
+                "status": review_gate.status(data)["state"] == "success",
+                "blockers": pr_blockers.review_gate(pr, data["issue_comments"], OWNER, data["reviews"],
+                                                    data["commits"])[0]}
+
+    def check(self, data, expected, label=""):
+        self.assertEqual(self.outcomes(data), dict.fromkeys(self.ALL, expected), label)
+
+    @staticmethod
+    def bare(m):
+        return m.removeprefix("<!-- ").removesuffix(" -->")
+
+    @staticmethod
+    def wrap(vendor, payload):
+        return f"<!-- {vendor}-review-state:v1 {json.dumps(payload)} -->"
+
+    def codex_branch(self, **kwargs):
+        return fixture(branch="codex/x", commits=[commit("codex")], **kwargs)
+
+    # -- R1: a later clear state never erases earlier malformed evidence from an authorized account ------
+    def test_malformed_then_newer_clear_holds(self):
+        c = marker()
+        for name, body in {"null": "<!-- codex-review-state:v1 null -->",
+                           "truncated": '<!-- codex-review-state:v1 {"code_review":',
+                           "unknown-sha": marker(sha="unknown"),
+                           "fenced-clear": "```\n" + c + "\n```",
+                           "quoted-clear": "> " + c,
+                           "no-close": c.removesuffix(" -->")}.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body, at=self.T0), note(c, at=self.T1)]), False)
+        self.check(self.codex_branch(comments=[note("<!-- claude-review-state:v1 null -->", user=OWNER, at=self.T0),
+                                               note(marker("claude"), user=OWNER, at=self.T1)]), False, "claude")
+
+    def test_malformed_from_unrelated_account_stays_ignored(self):
+        self.check(fixture(comments=[note("<!-- codex-review-state:v1 null -->", user="someone", at=self.T0),
+                                     note(marker(), at=self.T1)]), True)
+        self.check(fixture(comments=[note(marker(), at=self.T1)]), True, "control: the clear state alone")
+
+    # -- R2: a newer adverse CodeRabbit review of the head holds on every branch -------------------------
+    def test_newer_coderabbit_objection_holds_on_a_non_codex_branch(self):
+        for verdict in ("CHANGES_REQUESTED", "COMMENTED"):
+            with self.subTest(state=verdict):
+                self.check(fixture(comments=[note(marker(), at=self.T0)],
+                                   reviews=[rabbit_review(11, verdict, at=self.T1)]), False)
+
+    def test_coderabbit_controls_on_a_non_codex_branch(self):
+        self.check(fixture(comments=[note(marker(), at=self.T1)],
+                           reviews=[rabbit_review(11, "CHANGES_REQUESTED", at=self.T0)]), True, "older objection")
+        self.check(fixture(reviews=[rabbit_review(11, "APPROVED", at=self.T1)]), False, "approval alone never covers")
+        self.check(fixture(comments=[note(marker(), at=self.T0)],
+                           reviews=[rabbit_review(11, "CHANGES_REQUESTED", at=self.T1, commit_id="b" * 40)]), True,
+                   "objection to another commit")
+
+    # -- G1: a marker counts only as a standalone top-level line outside every context -------------------
+    def test_marker_in_any_context_never_clears(self):
+        c, b = marker(), self.bare(marker())
+        bodies = {"pre-bare": "<pre>\n" + b + "\n</pre>", "pre-comment": "<pre>\n" + c + "\n</pre>",
+                  "code": "<code>\n" + c + "\n</code>", "div": "<div>\n" + c + "\n</div>",
+                  "details-blank-lines": "<details>\n\n" + c + "\n\n</details>",
+                  "unclosed-pre": "<pre>\n\n" + c, "multiline-html-comment": "<!--\n" + b + "\n-->",
+                  "list-lazy": "- item\n" + c, "quote-lazy": "> quoted\n" + c,
+                  "paragraph-bare": "Text\n" + b, "setext-bare": b + "\n---", "bare-then-text": b + "\nmore",
+                  "ordered-list": "1. " + c, "list-item": "- " + c}
+        for name, body in bodies.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body)]), False)
+                self.check(fixture(comments=[note(c, at=self.T0), note(body, at=self.T1)]), False)
+
+    def test_marker_context_controls_still_clear(self):
+        c = marker()
+        for name, body in {"after-closed-details": "<details>x</details>\n\n" + c,
+                           "inline-code-tag": "The `<pre>` tag is used.\n\n" + c,
+                           "inline-html": "A <b>bold</b> word.\n\n" + c,
+                           "after-html-comment": "<!-- codex-pull-request-review-summary -->\n" + c,
+                           "after-fence": "```\ncode\n```\n" + c,
+                           "bare": self.bare(c),
+                           "codex-real": state("codex")["body"]}.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body)]), True)
+
+    # -- G2: one comment from an authorized account carries at most one marker token ---------------------
+    def test_two_marker_tokens_in_one_authorized_comment_hold(self):
+        c = marker()
+        for name, body in {"clear-codex-then-claude-finding": c + "\n" + marker("claude", unresolved=True),
+                           "clear-codex-then-claude-clear": c + "\n" + marker("claude"),
+                           "claude-first": marker("claude") + "\n\n" + c,
+                           "second-token-in-prose": c + "\n\nSee the claude-review-state: notes."}.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(body)]), False)
+        two_claude = note(marker("claude") + "\n" + marker("claude", unresolved=True), at=self.T1)
+        self.check(fixture(comments=[note(c, at=self.T0), two_claude]), False, "codex account, two claude tokens")
+        self.check(self.codex_branch(comments=[note(marker("claude") + "\n\n" + c, user=OWNER)]), False,
+                   "owner comment with both vendors")
+
+    def test_two_markers_from_unrelated_account_stay_ignored(self):
+        self.check(fixture(comments=[note(marker(), at=self.T0),
+                                     note(marker() + "\n" + marker("claude", unresolved=True), user="someone",
+                                          at=self.T1)]), True)
+
+    # -- G3: the payload is validated before the stale check ----------------------------------------------
+    def test_malformed_payload_never_hides_as_stale(self):
+        old, other = "b" * 40, "c" * 40
+        good = {"commit_sha": old, "status": "completed", "has_unresolved_findings": True}
+        codex = {"outer-stale-nested-null": {"commit_sha": old, "code_review": None},
+                 "outer-and-nested-disagree": {"commit_sha": old, "code_review": dict(good, commit_sha=other)},
+                 "outer-stale-no-review": {"commit_sha": old},
+                 "nested-without-status": {"code_review": {"commit_sha": old, "has_unresolved_findings": True}},
+                 "status-not-a-string": {"code_review": dict(good, status=1)},
+                 "findings-not-a-verdict": {"code_review": dict(good, has_unresolved_findings="maybe")},
+                 "completed-without-findings": {"code_review": {"commit_sha": old, "status": "completed"}},
+                 "review-not-an-object": {"commit_sha": old, "code_review": [good]}}
+        for name, payload in codex.items():
+            with self.subTest(case=name):
+                self.check(fixture(comments=[note(marker(), at=self.T0),
+                                             note(self.wrap("codex", payload), at=self.T1)]), False)
+        clear = note(marker("claude"), user=OWNER, at=self.T0)
+        for name, payload in {"claude-without-findings": {"commit_sha": old},
+                              "claude-findings-null": {"commit_sha": old, "has_unresolved_findings": None}}.items():
+            with self.subTest(case=name):
+                self.check(self.codex_branch(comments=[clear, note(self.wrap("claude", payload), user=OWNER,
+                                                                   at=self.T1)]), False)
+
+    def test_valid_stale_payload_stays_irrelevant(self):
+        old = "b" * 40
+        self.check(fixture(comments=[note(marker(sha=old))]), False, "stale alone never clears")
+        self.check(fixture(comments=[note(marker(), at=self.T0), note(marker(sha=old, unresolved=True), at=self.T1)]),
+                   True, "a valid stale finding")
+        running = self.wrap("codex", {"code_review": {"commit_sha": old, "status": "running"}})
+        self.check(fixture(comments=[note(marker(), at=self.T0), note(running, at=self.T1)]), True,
+                   "a stale review still running")
+        outer = self.wrap("codex", {"commit_sha": old, "code_review": {"commit_sha": old, "status": "completed",
+                                                                      "has_unresolved_findings": "true"}})
+        self.check(fixture(comments=[note(marker(), at=self.T0), note(outer, at=self.T1)]), True, "outer agrees")
+
+    # -- G4: a non-clear CodeRabbit review without a usable commit id holds ----------------------------
+    def test_unclear_coderabbit_review_without_usable_commit_id_holds(self):
+        clear = note(marker("claude"), user=OWNER, at=self.T0)
+        for commit_id in (None, "", "unknown", "B" * 40, "b" * 39, 5):
+            for verdict in ("CHANGES_REQUESTED", "COMMENTED"):
+                with self.subTest(commit_id=commit_id, state=verdict):
+                    self.check(self.codex_branch(comments=[clear], reviews=[
+                        rabbit_review(11, verdict, at=self.T1, commit_id=commit_id)]), False)
+        missing = rabbit_review(11, "CHANGES_REQUESTED", at=self.T1)
+        del missing["commit_id"]
+        self.check(self.codex_branch(comments=[clear], reviews=[missing]), False, "no commit_id key")
+        self.check(fixture(comments=[note(marker(), at=self.T0)],
+                           reviews=[rabbit_review(11, "CHANGES_REQUESTED", at=self.T1, commit_id=None)]), False,
+                   "non-codex branch")
+
+    def test_coderabbit_commit_id_controls(self):
+        clear = note(marker("claude"), user=OWNER, at=self.T0)
+        self.check(self.codex_branch(comments=[clear], reviews=[
+            rabbit_review(11, "CHANGES_REQUESTED", at=self.T1, commit_id="b" * 40)]), True, "valid stale SHA")
+        self.check(self.codex_branch(comments=[clear], reviews=[
+            rabbit_review(11, "APPROVED", at=self.T1, commit_id=None)]), True, "an approval without a commit id")
+        self.check(self.codex_branch(reviews=[rabbit_review(11, "APPROVED", at=self.T1, commit_id=None)]), False,
+                   "which never covers anything")
+
+    # -- R6: a present account needs a string login; every inventory SHA is 40 lowercase hex -------------
+    def test_present_account_without_string_login_holds(self):
+        for account in ({"login": None}, {}):
+            with self.subTest(account=account):
+                c = commit("human")
+                c["author"] = account
+                self.check(fixture(comments=[note(marker())], commits=[c]), False)
+        c = commit("human")
+        c["author"] = None
+        self.check(fixture(comments=[note(marker())], commits=[c]), True, "control: a null account")
+
+    def test_every_inventory_sha_is_a_full_commit_sha(self):
+        for sha in ("unknown", "abc1234", "B" * 40, "b" * 41, "g" * 40):
+            with self.subTest(sha=sha):
+                self.check(fixture(comments=[note(marker())], commits=[commit(sha=sha), commit()]), False)
+        self.check(fixture(comments=[note(marker())], commits=[commit(sha="b" * 40), commit()]), True,
+                   "control: two full SHAs")
+
+
 class MixedStackTests(unittest.TestCase):
     def mixed(self, order):
         return [commit(v, sha=str(i) * 40 if i < len(order) - 1 else HEAD) for i, v in enumerate(order)]
