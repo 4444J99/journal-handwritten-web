@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-22 | [Chat record: review-gate-drop-target-trigger](2026-12-22-review-gate-drop-target-trigger.md) | The review gate drops its `pull_request_target` trigger (R43); pending review. |
 | 2026-12-21 | [Chat record: writing-gate-reply-wrapper](2026-12-21-writing-gate-reply-wrapper.md) | Work in progress. |
 | 2026-12-21 | [Chat record: dec21-evening-receipts](2026-12-21-dec21-evening-receipts.md) | Pending independent review and merge. |
 | 2026-12-21 | [Daily facsimile run](2026-12-21-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0063`, `vf-0064`; 14 slated after today; held 2; failing 0. |
