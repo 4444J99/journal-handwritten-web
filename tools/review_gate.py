@@ -6,9 +6,11 @@
     python3 tools/review_gate.py --fetch N --status-json   # the `cross-vendor-review` commit status
 
 The input contains the pull request (head SHA and branch, draft flag, title and
-labels), issue comments, and reviews.  --fetch obtains those three records with
-REST-only ``gh api`` calls.  This tool is read-only and never merges a pull
-request.  It does not inspect or print repository content.
+labels), issue comments, reviews and commits.  --fetch obtains those records with
+REST ``gh api`` calls.  Only when CodeRabbit left an empty COMMENTED review of the
+head does it also read the inline review comments (REST) and the review threads
+(one GraphQL query: REST has no "resolved" field).  This tool is read-only and
+never merges a pull request.  It does not inspect or print repository content.
 """
 from __future__ import annotations
 
@@ -41,6 +43,8 @@ from typing import Any
 #   * Order is (created_at, id) of the comment, never list position, edit time or the review body.
 #     A state comment or CodeRabbit review without a usable timestamp and integer id holds the gate.
 #   * A CodeRabbit review that is not APPROVED and has no usable commit_id holds the gate.
+#   * R34: GitHub records CodeRabbit's "that is fixed" thread reply as an empty COMMENTED review.
+#     It is dropped (never counted as clear) only when ``_reply_wrapper`` finds every fact present.
 SHA_RE = re.compile(r"[0-9a-f]{40}")
 _LINE_BREAK_RE = re.compile(r"\r\n|\r|\n")
 _TOKEN_RE = re.compile(r"(\w*)-review-state:", re.IGNORECASE)
@@ -281,13 +285,77 @@ def head_states(comments: list[dict], vendor: str, accounts: set[str], head_sha:
     return states
 
 
-def coderabbit_events(reviews: list[dict], head_sha: str) -> list[dict]:
+RESOLVED_LINE = "Review thread resolved."
+
+
+def _is_wrapper_candidate(review: Any, head_sha: str) -> bool:
+    return (isinstance(review, dict) and _login(review) in CODERABBIT and review.get("commit_id") == head_sha
+            and str(review.get("state") or "").upper() == "COMMENTED" and review.get("body") == "")
+
+
+def _states_resolution(body: Any) -> bool:
+    """True when a line outside every code fence and quote is exactly ``RESOLVED_LINE``."""
+    if not isinstance(body, str):
+        return False
+    fence = None
+    for line in _LINE_BREAK_RE.split(body):
+        m = FENCE_RE.match(line)
+        if fence is not None:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip(" \t").strip(fence[0]):
+                fence = None
+        elif m:
+            fence = m.group(1)
+        elif line.rstrip(" \t") == RESOLVED_LINE:
+            return True
+    return False
+
+
+def _thread_settles(thread: Any, root: int, reply: int) -> bool:
+    """True when this fully read thread holds both comments, CodeRabbit itself resolved it, and its
+    last comment is CodeRabbit's statement that it did: a later dispute takes that place."""
+    if not isinstance(thread, dict) or thread.get("isResolved") is not True:
+        return False
+    comments = thread.get("comments")
+    nodes = comments.get("nodes") if isinstance(comments, dict) else None
+    if not isinstance(nodes, list) or not nodes or comments.get("totalCount") != len(nodes):
+        return False
+    if not all(isinstance(node, dict) for node in nodes):
+        return False
+    ids = [node.get("databaseId") for node in nodes]
+    last = nodes[-1]
+    return (root in ids and reply in ids
+            and _login({"user": thread.get("resolvedBy")}) in CODERABBIT
+            and _login({"user": last.get("author")}) in CODERABBIT
+            and _states_resolution(last.get("body")))
+
+
+def _reply_wrapper(review: dict[str, Any], head_sha: str, review_comments: Any, threads: Any) -> bool:
+    """R34: an empty COMMENTED CodeRabbit review of the head that is only replies, each in a thread
+    CodeRabbit resolved.  Anything missing or unreadable is False, which keeps the HOLD."""
+    if not _is_wrapper_candidate(review, head_sha):
+        return False
+    if not isinstance(review_comments, list) or not isinstance(threads, list):
+        return False
+    inline = [c for c in review_comments
+              if isinstance(c, dict) and c.get("pull_request_review_id") == review.get("id")]
+    for comment in inline:
+        root, reply = comment.get("in_reply_to_id"), comment.get("id")
+        if _login(comment) not in CODERABBIT or not isinstance(root, int) or not isinstance(reply, int):
+            return False
+        if not any(_thread_settles(thread, root, reply) for thread in threads):
+            return False
+    return bool(inline)
+
+
+def coderabbit_events(reviews: list[dict], head_sha: str, review_comments: Any = None,
+                      threads: Any = None) -> list[dict]:
     """CodeRabbit's REST reviews of the head, oldest first by (submitted_at, id).
 
     Raises EvidenceError for one that cannot be ordered, and for one that is not APPROVED and has no
     usable ``commit_id`` (G4): it may be about the head.  An approval that cannot be placed is ignored,
     and a review of another valid SHA is irrelevant.  ``clear`` is APPROVED, CodeRabbit's
-    unambiguous no-actionable-findings result; COMMENTED is not enough."""
+    unambiguous no-actionable-findings result; COMMENTED is not enough.  A reply wrapper (R34) is
+    left out altogether, so it neither clears nor disputes."""
     events = []
     for review in reviews or []:
         if not isinstance(review, dict) or _login(review) not in CODERABBIT:
@@ -303,6 +371,8 @@ def coderabbit_events(reviews: list[dict], head_sha: str) -> list[dict]:
         order = _order(review, "submitted_at")
         if order is None:
             raise EvidenceError(f"CodeRabbit review {review.get('id')!r} lacks a usable submitted_at or integer id")
+        if _reply_wrapper(review, head_sha, review_comments, threads):
+            continue
         events.append({"source": "coderabbit", "key": order, "id": review["id"], "state": verdict,
                        "clear": verdict == "APPROVED", "malformed": False, "done": True})
     events.sort(key=lambda event: event["key"])
@@ -350,7 +420,7 @@ class Evidence:
 
 
 def review_evidence(comments: list[dict], reviews: list[dict] | None, head_sha: str, branch: str,
-                    accounts: dict[str, set[str]]) -> Evidence:
+                    accounts: dict[str, set[str]], review_comments: Any = None, threads: Any = None) -> Evidence:
     """Parse and order every review of the head with ruling (a)-(d) of #842, for both gates.
 
     (d) A vendor state or CodeRabbit review of the head that is the newest of its source, is not
@@ -359,7 +429,7 @@ def review_evidence(comments: list[dict], reviews: list[dict] | None, head_sha: 
     covers commits only on a codex/ branch (``Evidence.rabbit_covers``)."""
     try:
         per_vendor = {v: head_states(comments, v, accounts[v], head_sha) for v in VENDORS}
-        rabbit = coderabbit_events(reviews, head_sha)
+        rabbit = coderabbit_events(reviews, head_sha, review_comments, threads)
     except EvidenceError as exc:
         return Evidence(error=str(exc))
     sources = {**per_vendor, "coderabbit": rabbit}
@@ -388,7 +458,8 @@ def review_evidence(comments: list[dict], reviews: list[dict] | None, head_sha: 
 
 def _evidence(data: dict[str, Any], head_sha: str, branch: str) -> Evidence:
     comments = data.get("issue_comments", data.get("comments", [])) or []
-    return review_evidence(comments, data.get("reviews"), head_sha, branch, AUTHORS)
+    return review_evidence(comments, data.get("reviews"), head_sha, branch, AUTHORS,
+                           data.get("review_comments"), data.get("review_threads"))
 
 
 VENDOR_HINTS = {"claude": ("claude", "anthropic"), "codex": ("codex", "chatgpt", "openai")}
@@ -616,13 +687,59 @@ def _gh_pages(endpoint: str) -> list[Any]:
         page += 1
 
 
+THREADS_QUERY = """query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
+pullRequest(number:$number){reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved resolvedBy{login}
+comments(first:100){totalCount nodes{databaseId body author{login}}}}}}}}"""
+
+
+def thread_nodes(response: Any) -> list[dict]:
+    """The review threads of a ``THREADS_QUERY`` response; ValueError when it is not the whole list."""
+    try:
+        if response.get("errors"):
+            raise ValueError("review thread query returned errors")
+        found = response["data"]["repository"]["pullRequest"]["reviewThreads"]
+        if found["pageInfo"]["hasNextPage"] is not False or not isinstance(found["nodes"], list):
+            raise ValueError("review threads are incomplete")
+        return found["nodes"]
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ValueError("review thread response is unreadable") from exc
+
+
+def wrapper_evidence(reviews: list[dict], head_sha: str, read_comments, read_threads) -> tuple[Any, Any]:
+    """(inline review comments, threads), read only when some review could be a reply wrapper.
+    A failed read gives (None, None): the gate then holds as before and a sweep goes on."""
+    if not any(_is_wrapper_candidate(review, head_sha) for review in reviews or []):
+        return None, None
+    try:
+        return read_comments(), thread_nodes(read_threads())
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"review thread evidence is unavailable: {exc}", file=sys.stderr)
+        return None, None
+
+
+def _gh_graphql(query: str, variables: dict[str, Any]) -> Any:
+    """``gh`` fills the ``{owner}`` and ``{repo}`` placeholders in ``-F`` fields."""
+    args = ["gh", "api", "graphql", "-f", f"query={query}"]
+    for key, value in variables.items():
+        args += ["-F", f"{key}={value}"]
+    proc = subprocess.run(args, check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr.strip() or "gh api graphql failed")
+    return json.loads(proc.stdout)
+
+
 def fetch(number: int) -> dict[str, Any]:
-    """Fetch a PR and its review inputs using GitHub REST endpoints only."""
+    """Fetch a PR and its review inputs."""
     pr = _gh(f"repos/{{owner}}/{{repo}}/pulls/{number}")
     comments = _gh_pages(f"repos/{{owner}}/{{repo}}/issues/{number}/comments")
     reviews = _gh_pages(f"repos/{{owner}}/{{repo}}/pulls/{number}/reviews")
     commits = _gh_pages(f"repos/{{owner}}/{{repo}}/pulls/{number}/commits")
-    return {"pull_request": pr, "issue_comments": comments, "reviews": reviews, "commits": commits}
+    head_sha, _ = _head(pr)
+    review_comments, threads = wrapper_evidence(
+        reviews, head_sha, lambda: _gh_pages(f"repos/{{owner}}/{{repo}}/pulls/{number}/comments"),
+        lambda: _gh_graphql(THREADS_QUERY, {"owner": "{owner}", "name": "{repo}", "number": number}))
+    return {"pull_request": pr, "issue_comments": comments, "reviews": reviews, "commits": commits,
+            "review_comments": review_comments, "review_threads": threads}
 
 
 def main(argv: list[str] | None = None) -> int:

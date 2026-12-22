@@ -1,0 +1,23 @@
+# Chat record: writing-gate-reply-wrapper
+
+Date: 2026-12-21 (America/New_York).
+
+## Produced
+
+- Ruling R34 (Orchestrator A): the gate held PR #849 because CodeRabbit's reply saying a fix was right is stored as an empty `COMMENTED` review.
+- `tools/review_gate.py` leaves such a review out only when every inline comment is a CodeRabbit reply in a thread that was read in full, was resolved by CodeRabbit and ends with CodeRabbit's line `Review thread resolved.` `tools/pr_blockers.py` passes the same evidence.
+- Witnesses were written first and failed against the old code. 150 tests in the two gate test files passed; `tools/check.py` passed.
+- Read-only run on live #849 data with its label removed from the saved copy: MERGE with the thread evidence, the old HOLD without it.
+
+## Author decisions
+
+None in this session. Ruling R34 is Orchestrator A's.
+
+## Plan / next steps
+
+- Codex reviews the exact head; merge pinned to it.
+- Not changed here: `review-gate.yml` ends in `startup_failure` on `pull_request_target`.
+
+## Status
+
+Pending independent review and merge.

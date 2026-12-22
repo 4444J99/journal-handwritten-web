@@ -3,8 +3,10 @@
 
     python3 tools/pr_blockers.py [--repo OWNER/REPO] [--now ISO_TIME] [--fixture FILE]
 
-The live command uses only GitHub REST endpoints and prints deterministic Markdown. ``--fixture``
-reads a saved JSON object whose keys are REST paths, allowing the report to be reproduced offline.
+The live command reads GitHub REST endpoints and prints deterministic Markdown. Only for a CodeRabbit
+reply wrapper (``review_gate``, R34) does it also send one GraphQL query for the review threads.
+``--fixture`` reads a saved JSON object keyed by REST path (``graphql:OWNER/REPO/pulls/N`` for that
+query), allowing the report to be reproduced offline.
 The review gate reads the state markers reviewers post as issue comments, CodeRabbit's REST reviews
 on every branch, and every pull-request commit.  It calls the merge gate's own
 functions (``tools/review_gate.py``: marker grammar, ordering, conflicts, commit inventory), so the two
@@ -30,8 +32,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from review_gate import (AUTHORS, CODERABBIT, VENDORS, EvidenceError, _head, coderabbit_events,  # noqa: E402
-                         commit_inventory, head_problem, head_states, marked, review_evidence)
+from review_gate import (AUTHORS, CODERABBIT, THREADS_QUERY, VENDORS, EvidenceError, _head,  # noqa: E402
+                         coderabbit_events, commit_inventory, head_problem, head_states, marked, review_evidence,
+                         wrapper_evidence)
 
 
 def parse_time(value: str) -> dt.datetime:
@@ -52,6 +55,19 @@ class Client:
             "Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN', '')}",
             "User-Agent": "versforms-pr-blockers/1.0",
             "X-GitHub-Api-Version": "2022-11-28",
+        })
+        with urllib.request.urlopen(req, timeout=30) as response:
+            return json.load(response)
+
+    def threads(self, repo: str, number: int):
+        """The ``THREADS_QUERY`` response for one pull request."""
+        if self.fixture is not None:
+            return self.get(f"graphql:{repo}/pulls/{number}")
+        owner, name = repo.split("/", 1)
+        body = {"query": THREADS_QUERY, "variables": {"owner": owner, "name": name, "number": number}}
+        req = urllib.request.Request("https://api.github.com/graphql", data=json.dumps(body).encode(), headers={
+            "Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN', '')}",
+            "User-Agent": "versforms-pr-blockers/1.0",
         })
         with urllib.request.urlopen(req, timeout=30) as response:
             return json.load(response)
@@ -119,6 +135,8 @@ def review_gate(
     owner: str = "",
     reviews: list[dict] | None = None,
     commits: list[dict] | None = None,
+    review_comments: list[dict] | None = None,
+    threads: list[dict] | None = None,
 ) -> tuple[bool, str]:
     """Same rules as the merge gate (``tools/review_gate.py``), through the same functions.
 
@@ -142,7 +160,7 @@ def review_gate(
     if authors is None:
         return False, why
     accounts = {"claude": CLAUDE_ACCOUNTS | ({owner.lower()} if owner else set()), "codex": AUTHORS["codex"]}
-    ev = review_evidence(comments, reviews, head, branch, accounts)
+    ev = review_evidence(comments, reviews, head, branch, accounts, review_comments, threads)
     if ev.error:
         return False, f"review evidence is unusable: {ev.error}"
     results = {v: _vendor_result(v, ev) for v in VENDORS}
@@ -173,10 +191,11 @@ def review_gate(
 CODERABBIT_ACCOUNTS = CODERABBIT
 
 
-def coderabbit_status(reviews: list[dict], head: str) -> tuple[str, str]:
+def coderabbit_status(reviews: list[dict], head: str, review_comments: list[dict] | None = None,
+                      threads: list[dict] | None = None) -> tuple[str, str]:
     """Describe CodeRabbit's latest REST review of this head (also satisfies the gate on ``codex/`` branches)."""
     try:
-        events = coderabbit_events(reviews, head)
+        events = coderabbit_events(reviews, head, review_comments, threads)
     except EvidenceError as exc:
         return "pending", f"CodeRabbit review order cannot be established: {exc}"
     if not events:
@@ -216,8 +235,11 @@ def collect(client: Client, repo: str, now: dt.datetime) -> list[dict]:
         pending = sorted({c["name"] for c in checks if c.get("status") != "completed"}
                          | {k for k, v in latest_status.items() if v == "pending"})
         commits = client.pages(f"repos/{repo}/pulls/{number}/commits")
-        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0], reviews, commits)
-        rabbit, rabbit_detail = coderabbit_status(reviews, sha)
+        inline, threads = wrapper_evidence(
+            reviews, sha, lambda: client.pages(f"repos/{repo}/pulls/{number}/comments"),
+            lambda: client.threads(repo, number))
+        gate, gate_detail = review_gate(pr, comments, repo.split('/')[0], reviews, commits, inline, threads)
+        rabbit, rabbit_detail = coderabbit_status(reviews, sha, inline, threads)
         wip = is_wip(pr)
         stamp = commit["commit"].get("committer", {}).get("date") or commit["commit"]["author"]["date"]
         rows.append({"number": number, "title": pr["title"], "url": pr["html_url"],

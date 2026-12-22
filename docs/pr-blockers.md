@@ -18,6 +18,12 @@ are strict and fail closed: the gate clears only on positive, fully attributed e
 rules read only comments from the gate's authorized accounts (the owner, `claude[bot]`, the Codex
 connector); other accounts are ignored.
 
+- **CodeRabbit reply wrappers.** When CodeRabbit answers inside a review thread, GitHub records an
+  extra `COMMENTED` review with an empty body. Such a review of the head is left out only when it has
+  at least one inline comment, every one is a CodeRabbit reply, and each reply's thread was read in
+  full, was resolved by CodeRabbit and ends with CodeRabbit's own line `Review thread resolved.`
+  Anything missing or unreadable keeps the HOLD. The inline comments (REST) and threads (one GraphQL
+  query) are read only when such a review exists. It never counts as an approval.
 - **Marker grammar.** Every line of a comment from an allowed account that contains `-review-state:`
   is a state, in any context. It must be exactly `<!-- codex|claude-review-state:v1 {JSON} -->` (or the
   bare form without both delimiters), starting in column 0, with a 40-character lowercase hex `commit_sha`.
