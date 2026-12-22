@@ -20,4 +20,4 @@ None stated in this session.
 
 ## Status
 
-Pending independent review and merge.
+Merged in #850.
