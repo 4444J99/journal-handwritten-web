@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-21 | [Chat record: dec21-evening-receipts](2026-12-21-dec21-evening-receipts.md) | Pending independent review and merge. |
 | 2026-12-21 | [Daily facsimile run](2026-12-21-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0063`, `vf-0064`; 14 slated after today; held 2; failing 0. |
 | 2026-12-21 | [Chat record: writing-842-successor-3](2026-12-21-writing-842-successor-3.md) | Fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
 | 2026-12-21 | [Chat record: writing-842-successor-4](2026-12-21-writing-842-successor-4.md) | R6 fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
@@ -29,7 +30,7 @@ Conventions
 | 2026-12-20 | [Chat record: review-gate-malformed-codex-state](2026-12-20-review-gate-malformed-codex-state.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-coderabbit-fixes](2026-12-20-review-gate-coderabbit-fixes.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-842-fixes](2026-12-20-review-gate-842-fixes.md) | Work in progress. |
-| 2026-12-21 | [External link check: Poetry Northwest timeout (#847)](2026-12-21-external-links-poetrynw-timeout.md) | Awaiting cross-vendor review. |
+| 2026-12-21 | [External link check: Poetry Northwest timeout (#847)](2026-12-21-external-links-poetrynw-timeout.md) | Merged in #848 (feea6fb). |
 | 2026-12-20 | [Chat record: dec20-final-public-receipt](2026-12-20-dec20-final-public-receipt.md) | Work in progress. |
 | 2026-12-20 | [Chat record: dec20-public-receipts](2026-12-20-dec20-public-receipts.md) | Work in progress. |
 | 2026-12-19 | [Chat record: readme-counts-pr841](2026-12-19-readme-counts-pr841.md) | Fix pushed to the PR branch. |

@@ -18,4 +18,4 @@ None stated in this session.
 
 ## Status
 
-Awaiting cross-vendor review.
+Merged in #848 (feea6fb).
