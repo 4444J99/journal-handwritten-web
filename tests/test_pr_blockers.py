@@ -56,6 +56,27 @@ class PullRequestBlockers(unittest.TestCase):
         plain = pr_blockers.states(mk(marker), "claude", {"claude[bot]"}, head)
         self.assertEqual([(s["malformed"], s["clear"]) for s in plain], [(False, True)])
 
+    def test_collect_reads_threads_to_ignore_a_coderabbit_reply_wrapper(self):
+        head = self.fixture["repos/acme/example/pulls/3"]["head"]["sha"]
+        reviews = "repos/acme/example/pulls/3/reviews?per_page=100&page=1"
+        before = pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now)[0]
+        self.assertTrue(before["review_gate"])
+        self.fixture[reviews] = self.fixture[reviews] + [{
+            "id": 9001, "state": "COMMENTED", "body": "", "commit_id": head,
+            "submitted_at": "2026-12-06T11:00:00Z", "user": {"login": "coderabbitai[bot]"}}]
+        self.fixture["repos/acme/example/pulls/3/comments?per_page=100&page=1"] = [
+            {"id": 2, "in_reply_to_id": 1, "pull_request_review_id": 9001, "user": {"login": "coderabbitai[bot]"}}]
+        node = {"isResolved": True, "resolvedBy": {"login": "coderabbitai[bot]"}, "comments": {"totalCount": 2, "nodes": [
+            {"databaseId": 1, "pullRequestReview": {"databaseId": 9000}, "author": {"login": "coderabbitai"}, "body": "finding"},
+            {"databaseId": 2, "pullRequestReview": {"databaseId": 9001}, "author": {"login": "coderabbitai"}, "body": "Review thread resolved."}]}}
+        self.fixture["graphql:acme/example/pulls/3"] = {"data": {"repository": {"pullRequest": {"reviewThreads": {
+            "pageInfo": {"hasNextPage": False}, "nodes": [node]}}}}}
+        row = pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now)[0]
+        self.assertTrue(row["review_gate"], row["review_detail"])
+        node["isResolved"] = False
+        row = pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now)[0]
+        self.assertFalse(row["review_gate"])
+
     def test_cli_reproduces_fixture(self):
         result = subprocess.run([sys.executable, "tools/pr_blockers.py", "--repo", "acme/example",
                                  "--fixture", str(self.fixture_path), "--now", "2026-12-06T12:00:00Z"],

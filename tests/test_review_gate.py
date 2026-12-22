@@ -1,3 +1,4 @@
+import http.client
 import itertools
 import json
 import os
@@ -1144,6 +1145,168 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotRegex(text, r"(?i)merge_method|/merge|pulls/\S+/reviews\s+-X POST|event=APPROVE")
         for use in __import__("re").findall(r"(?m)^\s*-?\s*uses:\s*(\S+)", text):
             self.assertRegex(use, r"@(v\d+|[0-9a-f]{40})$")
+
+
+RESOLVED = "Fixed, thanks.\n\nReview thread resolved.\n\n<sub>note</sub>"
+
+
+def thread_comment(ident, login="coderabbitai", body="finding", review=None):
+    # In ReplyWrapperWitnesses.data comment 3 belongs to the wrapper review 50.
+    review = (50 if ident == 3 else 40) if review is None else review
+    return {"databaseId": ident, "author": {"login": login}, "body": body, "pullRequestReview": {"databaseId": review}}
+
+
+def review_thread(*nodes, resolved=True, by="coderabbitai[bot]", total=None):
+    return {"isResolved": resolved, "resolvedBy": {"login": by} if by else None,
+            "comments": {"totalCount": len(nodes) if total is None else total, "nodes": list(nodes)}}
+
+
+def inline(ident, review_id, reply_to=None, login="coderabbitai[bot]"):
+    return {"id": ident, "pull_request_review_id": review_id, "in_reply_to_id": reply_to,
+            "user": {"login": login}, "body": "x", "commit_id": "b" * 40}
+
+
+class ReplyWrapperWitnesses(unittest.TestCase):
+    """R34 (journal #849): CodeRabbit's reply "that is fixed" arrives as an empty COMMENTED review.
+
+    Only that shape, fully evidenced, is ignored; every other case keeps the HOLD.  Each case is
+    asserted in ``decide``, ``status`` and ``pr_blockers.review_gate``."""
+
+    def data(self, **overrides):
+        wrapper = dict(rabbit_review(50, "COMMENTED", at="2026-12-06T02:00:00Z"), body="")
+        data = fixture(comments=[state()], reviews=[wrapper])
+        data["review_comments"] = [inline(1, 40), inline(2, 41, 1, OWNER), inline(3, 50, 1)]
+        data["review_threads"] = [review_thread(
+            thread_comment(1), thread_comment(2, OWNER, "please re-check"), thread_comment(3, body=RESOLVED))]
+        data.update(overrides)
+        return data
+
+    def check(self, data, expected):
+        pr = data["pull_request"]
+        got = {"decide": review_gate.decide(data)[0] == "MERGE",
+               "status": review_gate.status(data)["state"] == "success",
+               "blockers": pr_blockers.review_gate(
+                   pr, data["issue_comments"], OWNER, data["reviews"], data["commits"],
+                   data.get("review_comments"), data.get("review_threads"))[0]}
+        self.assertEqual(got, dict.fromkeys(got, expected))
+
+    def test_resolved_reply_wrapper_clears(self):
+        self.check(self.data(), True)
+
+    def test_disputing_reply_on_an_open_thread_holds(self):
+        self.check(self.data(review_threads=[review_thread(
+            thread_comment(1), thread_comment(3, body="Still broken."), resolved=False, by=None)]), False)
+
+    def test_later_dispute_on_a_resolved_thread_holds(self):
+        self.check(self.data(review_threads=[review_thread(
+            thread_comment(1), thread_comment(3, body=RESOLVED), thread_comment(4, body="Still broken."))]), False)
+
+    def test_resolution_quoted_or_fenced_is_not_a_statement(self):
+        for body in ("> Review thread resolved.\n\nNo.", "```\nReview thread resolved.\n```\nNo."):
+            with self.subTest(body=body):
+                self.check(self.data(review_threads=[review_thread(
+                    thread_comment(1), thread_comment(3, body=body))]), False)
+
+    def test_thread_resolved_by_someone_else_holds(self):
+        self.check(self.data(review_threads=[review_thread(
+            thread_comment(1), thread_comment(3, body=RESOLVED), by=OWNER)]), False)
+
+    def test_new_root_finding_with_empty_body_holds(self):
+        self.check(self.data(review_comments=[inline(3, 50)]), False)
+
+    def test_reply_mixed_with_a_root_finding_holds(self):
+        self.check(self.data(review_comments=[inline(3, 50, 1), inline(9, 50)]), False)
+
+    def test_no_inline_comments_holds(self):
+        self.check(self.data(review_comments=[inline(1, 40)]), False)
+
+    def test_missing_or_partial_evidence_holds(self):
+        for key in ("review_comments", "review_threads"):
+            for value in (None, []):
+                with self.subTest(key=key, value=value):
+                    self.check(self.data(**{key: value}), False)
+        for nodes, total in (([thread_comment(1), thread_comment(3, body=RESOLVED)], 3),
+                             ([thread_comment(3, body=RESOLVED)], None),
+                             ([thread_comment(1, body=RESOLVED)], None)):
+            with self.subTest(nodes=nodes, total=total):
+                self.check(self.data(review_threads=[review_thread(*nodes, total=total)]), False)
+
+    def test_review_body_must_be_present_and_empty(self):
+        for body in (None, "One finding outside the diff."):
+            data = self.data()
+            data["reviews"][0]["body"] = body
+            with self.subTest(body=body):
+                self.check(data, False)
+
+    def test_earlier_changes_requested_still_holds(self):
+        data = self.data()
+        data["reviews"].insert(0, dict(rabbit_review(40, "CHANGES_REQUESTED", at="2026-12-06T01:00:00Z"), body="x"))
+        self.check(data, False)
+
+    def test_wrapper_alone_covers_nothing(self):
+        self.check(self.data(issue_comments=[]), False)
+
+    def test_resolution_inside_html_or_before_more_text_is_not_a_statement(self):
+        for body in ("<blockquote>\nReview thread resolved.\n</blockquote>\n\nStill broken.",
+                     "<blockquote>\n\nReview thread resolved.", "<!--\n\nReview thread resolved.",
+                     "Review thread resolved.\n\nStill broken.", "> old words\nReview thread resolved."):
+            with self.subTest(body=body):
+                self.check(self.data(review_threads=[review_thread(
+                    thread_comment(1), thread_comment(3, body=body))]), False)
+
+    def test_footer_shape_coderabbit_really_posts_is_accepted(self):
+        body = ("<details>\n<summary>Analysis</summary>\n\n```shell\necho '<blockquote>'\n```\n\n</details>\n\n"
+                "Checked.\n\nReview thread resolved.\n\n<sub><i>You are interacting with an AI system.</i></sub>\n\n"
+                "<!-- This is an auto-generated reply by CodeRabbit -->")
+        self.check(self.data(review_threads=[review_thread(thread_comment(1), thread_comment(3, body=body))]), True)
+
+    def test_a_comment_missing_from_the_rest_listing_holds(self):
+        threads = self.data()["review_threads"]
+        threads.append(review_thread(thread_comment(9, review=50), resolved=False, by=None))
+        self.check(self.data(review_threads=threads), False)
+
+    def test_one_partly_read_thread_holds(self):
+        threads = self.data()["review_threads"]
+        threads.append(review_thread(thread_comment(9), total=2))
+        self.check(self.data(review_threads=threads), False)
+
+    def evidence_calls(self, data, threads_reply):
+        rest = {"pulls/5": data["pull_request"], "issues/5/comments": data["issue_comments"],
+                "pulls/5/reviews": data["reviews"], "pulls/5/commits": data["commits"],
+                "pulls/5/comments": data["review_comments"]}
+        calls = []
+
+        def fake(endpoint):
+            calls.append(endpoint.split("?")[0])
+            return rest[endpoint.split("?")[0].split("{repo}/")[1]]
+
+        with mock.patch.object(review_gate, "_gh", fake), \
+                mock.patch.object(review_gate, "_gh_graphql", threads_reply):
+            return review_gate.fetch(5), calls
+
+    def test_fetch_reads_threads_only_for_a_candidate_wrapper(self):
+        data = self.data()
+        reply = {"data": {"repository": {"pullRequest": {"reviewThreads": {
+            "pageInfo": {"hasNextPage": False}, "nodes": data["review_threads"]}}}}}
+        got, _ = self.evidence_calls(data, lambda query, variables: reply)
+        self.assertEqual(review_gate.decide(got)[0], "MERGE")
+        data["reviews"] = [rabbit_review(1, "APPROVED")]
+        got, calls = self.evidence_calls(data, lambda query, variables: self.fail("no candidate"))
+        self.assertNotIn("repos/{owner}/{repo}/pulls/5/comments", calls)
+
+    def test_unreadable_threads_hold_without_crashing(self):
+        def boom(query, variables):
+            raise RuntimeError("HTTP 502")
+
+        page = {"pageInfo": {"hasNextPage": True}, "nodes": self.data()["review_threads"]}
+        partial = {"data": {"repository": {"pullRequest": {"reviewThreads": page}}}}
+        def cut(query, variables):
+            raise http.client.IncompleteRead(b"")
+
+        for reply in (boom, cut, lambda q, v: {"errors": [{"message": "no"}]}, lambda q, v: {"data": None},
+                      lambda q, v: partial):
+            got, _ = self.evidence_calls(self.data(), reply)
+            self.assertEqual(review_gate.decide(got)[0], "HOLD")
 
 
 if __name__ == "__main__":
