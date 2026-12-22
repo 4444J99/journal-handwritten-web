@@ -10,7 +10,8 @@ Date: 2026-12-22 (America/New_York). Operator page `docs/release-daily.md`; writ
 
 The packages are local state outside the repository (POSTS below). In the repository: this record.
 
-- Posted sweep: `diary35` (`vf-0066`) recorded 2026-12-22 from the public receipt; no new `POSTED` marker.
+- Posted sweep: no new `POSTED` marker.
+- Public receipt, entered apart from the sweep: `diary35` (`vf-0066`), 2026-12-22, in `release/facsimile/posted.json` (operator lines below).
 - Queue: 16 package(s) slated, 14 after today. Today: `vf-0067` (`diary35a`) in `POSTS/2026-12-22/vf-0067`, `vf-0068` (`diary36`) in `POSTS/2026-12-22/vf-0068`.
 - Held: `vf-0046` (`diary25`), lighter gate failed: exposure: the page's scan is a whole two-page spread, so the facing page would show.
 - Held: `vf-0047` (`diary25a`), lighter gate failed: exposure: the page's scan is a whole two-page spread, so the facing page would show.
