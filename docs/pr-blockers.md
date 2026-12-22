@@ -82,7 +82,7 @@ tests, so output does not depend on the network or wall clock.
 `.github/workflows/review-gate.yml` runs `python3 tools/review_gate.py --fetch N --status-json` on
 issue comments on pull requests, on manual dispatch, and on a schedule for all open pull requests (written as every 15
 minutes; GitHub has run it about every 3 to 9 hours). A push or a label change starts no run of its own, so the status
-can be hours behind the head: whoever merges runs `python3 tools/review_gate.py` by hand at the exact head. All runs
+can be hours behind the head: whoever merges runs `python3 tools/review_gate.py --fetch N` by hand at the exact head. All runs
 share one queue, a status is posted only when the verdict changed, and sets a commit status named `cross-vendor-review` on the head commit,
 so the owner's rule that agents check each other is visible on every pull request. Every trigger runs the workflow file and the tool from the default branch and checks out
 no pull request code, so a pull request cannot edit the gate that judges it, and fork pull requests get a status too. Its permissions are contents read, pull requests read

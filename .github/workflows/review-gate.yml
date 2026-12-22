@@ -5,7 +5,7 @@ name: cross-vendor review gate
 # run on the default branch. A pull request cannot edit the gate that judges it, and the token can
 # write statuses for fork pull requests too. No pull request code is checked out.
 # Pushes, label changes and reviews start no run of their own. A comment or the schedule judges them
-# later, and the schedule has run hours apart, so whoever merges runs tools/review_gate.py by hand at
+# later, and the schedule has run hours apart, so whoever merges runs tools/review_gate.py --fetch N by hand at
 # the exact head. There is no pull_request_target trigger (those runs ended in startup_failure), and
 # pull_request is not a substitute: it would run the pull request's own copy of the gate.
 on:
