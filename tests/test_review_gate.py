@@ -1,3 +1,4 @@
+import http.client
 import itertools
 import json
 import os
@@ -1149,8 +1150,10 @@ class WorkflowTests(unittest.TestCase):
 RESOLVED = "Fixed, thanks.\n\nReview thread resolved.\n\n<sub>note</sub>"
 
 
-def thread_comment(ident, login="coderabbitai", body="finding"):
-    return {"databaseId": ident, "author": {"login": login}, "body": body}
+def thread_comment(ident, login="coderabbitai", body="finding", review=None):
+    # In ReplyWrapperWitnesses.data comment 3 belongs to the wrapper review 50.
+    review = (50 if ident == 3 else 40) if review is None else review
+    return {"databaseId": ident, "author": {"login": login}, "body": body, "pullRequestReview": {"databaseId": review}}
 
 
 def review_thread(*nodes, resolved=True, by="coderabbitai[bot]", total=None):
@@ -1243,6 +1246,30 @@ class ReplyWrapperWitnesses(unittest.TestCase):
     def test_wrapper_alone_covers_nothing(self):
         self.check(self.data(issue_comments=[]), False)
 
+    def test_resolution_inside_html_or_before_more_text_is_not_a_statement(self):
+        for body in ("<blockquote>\nReview thread resolved.\n</blockquote>\n\nStill broken.",
+                     "<blockquote>\n\nReview thread resolved.", "<!--\n\nReview thread resolved.",
+                     "Review thread resolved.\n\nStill broken.", "> old words\nReview thread resolved."):
+            with self.subTest(body=body):
+                self.check(self.data(review_threads=[review_thread(
+                    thread_comment(1), thread_comment(3, body=body))]), False)
+
+    def test_footer_shape_coderabbit_really_posts_is_accepted(self):
+        body = ("<details>\n<summary>Analysis</summary>\n\n```shell\necho '<blockquote>'\n```\n\n</details>\n\n"
+                "Checked.\n\nReview thread resolved.\n\n<sub><i>You are interacting with an AI system.</i></sub>\n\n"
+                "<!-- This is an auto-generated reply by CodeRabbit -->")
+        self.check(self.data(review_threads=[review_thread(thread_comment(1), thread_comment(3, body=body))]), True)
+
+    def test_a_comment_missing_from_the_rest_listing_holds(self):
+        threads = self.data()["review_threads"]
+        threads.append(review_thread(thread_comment(9, review=50), resolved=False, by=None))
+        self.check(self.data(review_threads=threads), False)
+
+    def test_one_partly_read_thread_holds(self):
+        threads = self.data()["review_threads"]
+        threads.append(review_thread(thread_comment(9), total=2))
+        self.check(self.data(review_threads=threads), False)
+
     def evidence_calls(self, data, threads_reply):
         rest = {"pulls/5": data["pull_request"], "issues/5/comments": data["issue_comments"],
                 "pulls/5/reviews": data["reviews"], "pulls/5/commits": data["commits"],
@@ -1273,7 +1300,10 @@ class ReplyWrapperWitnesses(unittest.TestCase):
 
         page = {"pageInfo": {"hasNextPage": True}, "nodes": self.data()["review_threads"]}
         partial = {"data": {"repository": {"pullRequest": {"reviewThreads": page}}}}
-        for reply in (boom, lambda q, v: {"errors": [{"message": "no"}]}, lambda q, v: {"data": None},
+        def cut(query, variables):
+            raise http.client.IncompleteRead(b"")
+
+        for reply in (boom, cut, lambda q, v: {"errors": [{"message": "no"}]}, lambda q, v: {"data": None},
                       lambda q, v: partial):
             got, _ = self.evidence_calls(self.data(), reply)
             self.assertEqual(review_gate.decide(got)[0], "HOLD")

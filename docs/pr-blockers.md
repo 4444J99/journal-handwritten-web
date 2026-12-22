@@ -21,7 +21,9 @@ connector); other accounts are ignored.
 - **CodeRabbit reply wrappers.** When CodeRabbit answers inside a review thread, GitHub records an
   extra `COMMENTED` review with an empty body. Such a review of the head is left out only when it has
   at least one inline comment, every one is a CodeRabbit reply, and each reply's thread was read in
-  full, was resolved by CodeRabbit and ends with CodeRabbit's own line `Review thread resolved.`
+  full, was resolved by CodeRabbit and ends with CodeRabbit's own line `Review thread resolved.` (only
+  its one-line footers may follow, and no quoting element may be open around it), and when the thread
+  query names the same comments for the review as the REST listing.
   Anything missing or unreadable keeps the HOLD. The inline comments (REST) and threads (one GraphQL
   query) are read only when such a review exists. It never counts as an approval.
 - **Marker grammar.** Every line of a comment from an allowed account that contains `-review-state:`

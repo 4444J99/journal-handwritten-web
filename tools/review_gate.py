@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import http.client
 import json
 import os
 import re
@@ -293,21 +294,42 @@ def _is_wrapper_candidate(review: Any, head_sha: str) -> bool:
             and str(review.get("state") or "").upper() == "COMMENTED" and review.get("body") == "")
 
 
+_FOOTER_RE = re.compile(r"<sub>(?:(?!</sub>).)*</sub>|<!--(?:(?!-->).)*-->")
+
+
 def _states_resolution(body: Any) -> bool:
-    """True when a line outside every code fence and quote is exactly ``RESOLVED_LINE``."""
+    """True when ``RESOLVED_LINE`` is the last line before CodeRabbit's one-line footers, stands after
+    a blank line (no lazy quote continuation), outside every code fence, with no quoting element or
+    comment left open before it."""
     if not isinstance(body, str):
         return False
-    fence = None
-    for line in _LINE_BREAK_RE.split(body):
+    lines = [line.rstrip(" \t") for line in _LINE_BREAK_RE.split(body)]
+    while lines and (not lines[-1] or _FOOTER_RE.fullmatch(lines[-1])):
+        lines.pop()
+    if not lines or lines[-1] != RESOLVED_LINE or (len(lines) > 1 and lines[-2]):
+        return False
+    fence, prose = None, []
+    for line in lines[:-1]:
         m = FENCE_RE.match(line)
         if fence is not None:
             if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip(" \t").strip(fence[0]):
                 fence = None
         elif m:
             fence = m.group(1)
-        elif line.rstrip(" \t") == RESOLVED_LINE:
-            return True
-    return False
+        else:
+            prose.append(_CODE_SPAN_RE.sub("", line))
+    text = "\n".join(prose).lower()
+    return (fence is None and text.count("<!--") == text.count("-->")
+            and all(len(re.findall(rf"<{tag}(?![\w-])", text)) == text.count(f"</{tag}>")
+                    for tag in ("blockquote", "details", "pre", "code")))
+
+
+def _thread_nodes_read_in_full(thread: Any) -> list[dict] | None:
+    comments = thread.get("comments") if isinstance(thread, dict) else None
+    nodes = comments.get("nodes") if isinstance(comments, dict) else None
+    if not isinstance(nodes, list) or not nodes or comments.get("totalCount") != len(nodes):
+        return None
+    return nodes if all(isinstance(node, dict) for node in nodes) else None
 
 
 def _thread_settles(thread: Any, root: int, reply: int) -> bool:
@@ -315,11 +337,8 @@ def _thread_settles(thread: Any, root: int, reply: int) -> bool:
     last comment is CodeRabbit's statement that it did: a later dispute takes that place."""
     if not isinstance(thread, dict) or thread.get("isResolved") is not True:
         return False
-    comments = thread.get("comments")
-    nodes = comments.get("nodes") if isinstance(comments, dict) else None
-    if not isinstance(nodes, list) or not nodes or comments.get("totalCount") != len(nodes):
-        return False
-    if not all(isinstance(node, dict) for node in nodes):
+    nodes = _thread_nodes_read_in_full(thread)
+    if nodes is None:
         return False
     ids = [node.get("databaseId") for node in nodes]
     last = nodes[-1]
@@ -338,6 +357,15 @@ def _reply_wrapper(review: dict[str, Any], head_sha: str, review_comments: Any, 
         return False
     inline = [c for c in review_comments
               if isinstance(c, dict) and c.get("pull_request_review_id") == review.get("id")]
+    # The REST listing is paged and can skip a comment that moved between pages: the threads, read in
+    # one query, must name exactly the same comments for this review.
+    listed = [_thread_nodes_read_in_full(thread) for thread in threads]
+    if any(nodes is None for nodes in listed):
+        return False
+    in_threads = {node.get("databaseId") for nodes in listed for node in nodes
+                  if (node.get("pullRequestReview") or {}).get("databaseId") == review.get("id")}
+    if in_threads != {comment.get("id") for comment in inline}:
+        return False
     for comment in inline:
         root, reply = comment.get("in_reply_to_id"), comment.get("id")
         if _login(comment) not in CODERABBIT or not isinstance(root, int) or not isinstance(reply, int):
@@ -689,7 +717,7 @@ def _gh_pages(endpoint: str) -> list[Any]:
 
 THREADS_QUERY = """query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
 pullRequest(number:$number){reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved resolvedBy{login}
-comments(first:100){totalCount nodes{databaseId body author{login}}}}}}}}"""
+comments(first:100){totalCount nodes{databaseId body author{login} pullRequestReview{databaseId}}}}}}}}"""
 
 
 def thread_nodes(response: Any) -> list[dict]:
@@ -712,7 +740,7 @@ def wrapper_evidence(reviews: list[dict], head_sha: str, read_comments, read_thr
         return None, None
     try:
         return read_comments(), thread_nodes(read_threads())
-    except (OSError, ValueError, RuntimeError) as exc:
+    except (OSError, ValueError, RuntimeError, http.client.HTTPException) as exc:
         print(f"review thread evidence is unavailable: {exc}", file=sys.stderr)
         return None, None
 

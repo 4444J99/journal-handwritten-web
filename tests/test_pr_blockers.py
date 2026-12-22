@@ -67,8 +67,8 @@ class PullRequestBlockers(unittest.TestCase):
         self.fixture["repos/acme/example/pulls/3/comments?per_page=100&page=1"] = [
             {"id": 2, "in_reply_to_id": 1, "pull_request_review_id": 9001, "user": {"login": "coderabbitai[bot]"}}]
         node = {"isResolved": True, "resolvedBy": {"login": "coderabbitai[bot]"}, "comments": {"totalCount": 2, "nodes": [
-            {"databaseId": 1, "author": {"login": "coderabbitai"}, "body": "finding"},
-            {"databaseId": 2, "author": {"login": "coderabbitai"}, "body": "Review thread resolved."}]}}
+            {"databaseId": 1, "pullRequestReview": {"databaseId": 9000}, "author": {"login": "coderabbitai"}, "body": "finding"},
+            {"databaseId": 2, "pullRequestReview": {"databaseId": 9001}, "author": {"login": "coderabbitai"}, "body": "Review thread resolved."}]}}
         self.fixture["graphql:acme/example/pulls/3"] = {"data": {"repository": {"pullRequest": {"reviewThreads": {
             "pageInfo": {"hasNextPage": False}, "nodes": [node]}}}}}
         row = pr_blockers.collect(pr_blockers.Client(self.fixture), "acme/example", self.now)[0]
