@@ -1,14 +1,14 @@
 name: cross-vendor review gate
 
 # Every trigger here runs the workflow file and the tool from the default branch, never from the pull
-# request: pull_request_target and issue_comment load the base branch's workflow, and schedule and
-# workflow_dispatch only run on the default branch. A pull request cannot edit the gate that judges it,
-# and the token can write statuses for fork pull requests too. No pull request code is checked out.
-# Reviews (a CodeRabbit approval) arrive without a base-context event of their own, so a schedule
-# re-judges every open pull request.
+# request: issue_comment loads the default branch's workflow, and schedule and workflow_dispatch only
+# run on the default branch. A pull request cannot edit the gate that judges it, and the token can
+# write statuses for fork pull requests too. No pull request code is checked out.
+# Pushes, label changes and reviews start no run of their own. A comment or the schedule judges them
+# later, and the schedule has run hours apart, so whoever merges runs tools/review_gate.py --fetch N by hand at
+# the exact head. There is no pull_request_target trigger (those runs ended in startup_failure), and
+# pull_request is not a substitute: it would run the pull request's own copy of the gate.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled, edited]
   issue_comment:
     types: [created, edited]
   schedule:
