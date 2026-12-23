@@ -59,7 +59,7 @@ NOTE_KINDS = ("footnote", "endnote", "reflection", "research-dossier",
               "critical-note", "factual-citation")
 AUTHOR_KINDS = ("footnote", "endnote", "reflection", "critical-note")
 REQUIRED = ["schema", "id", "pool", "transcript_sha", "verified", "versions",
-            "notes", "alt_text", "gruw_filed", "publish_at", "release_number",
+            "notes", "alt_text", "gruw_filed", "batch_status", "publish_at", "release_number",
             "sources"]
 
 
