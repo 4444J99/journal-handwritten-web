@@ -550,6 +550,10 @@ class JsonSummary(unittest.TestCase):
         posted = self.repo / "release" / "facsimile" / "posted.json"
         record = json.loads(posted.read_text(encoding="utf-8"))
         record["posted"] = {page: day for page, day in record["posted"].items() if day <= DAY}
+        ranges = record.get("posted_ranges", {})
+        record["posted_ranges"] = {page: r for page, r in ranges.items() if r["start"] <= DAY}
+        kept = set(record["posted"]) | set(record["posted_ranges"])
+        record["packages"] = {page: f for page, f in record.get("packages", {}).items() if page in kept}
         posted.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         # the committed edition, search index and notebook map follow the ruling and the full record;
         # rewrite the copy's to match (the search index reads the edition, so the order matters)
