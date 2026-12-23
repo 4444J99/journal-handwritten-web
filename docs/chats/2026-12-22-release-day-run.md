@@ -24,6 +24,7 @@ The packages are local state outside the repository (POSTS below). In the reposi
 - This two-per-day queue is preparation only. The active Muse manifest lists three cards per day on December 22 (`vf-0066`, `vf-0067`, `vf-0068`). Muse package files were not opened for writing.
 - Public profile readback at 13:05 ET: 64 posts; newest grid link is `vf-0066` at https://www.instagram.com/versforms/p/DhQA4Krjrql/ published 12:00:04 ET. The public caption matches the Muse caption. `diary35` was recorded in `release/facsimile/posted.json` with that date. `vf-0067` and `vf-0068` were not yet on the profile.
 - The posting-log finding is the mixed Muse day: one page already posted today, two preparation packages still dated today. Pace stays 2.
+- Public readbacks: `vf-0067` (`diary35a`) at https://www.instagram.com/versforms/p/DhQA5zRDgL6/, 15:00:03 ET; `vf-0068` (`diary36`) at https://www.instagram.com/versforms/p/DhQA7mSjtDk/, 18:00:02 ET. The profile then showed 66 posts. Both captions match the Muse captions and both are recorded in `release/facsimile/posted.json`. `vf-0068` matches the approved image (sampled 48 × 60 difference 0.0; 3.581 against December 15). The two files for `vf-0067` are identical, so it matches both.
 <!-- /operator lines -->
 
 ## Author decisions

@@ -545,10 +545,22 @@ class JsonSummary(unittest.TestCase):
     def test_a_held_day_equals_the_printed_summary(self):
         # the tool runs as a subprocess: a copy with no rulings file is where every hold stands
         (self.repo / "release" / "facsimile" / "rulings.json").unlink()
-        # the committed notebook map is written under the ruling; rewrite the copy's to match
-        m = subprocess.run([sys.executable, str(self.repo / "tools" / "notebook_map.py"), "--write"],
-                           capture_output=True, text=True, cwd=str(self.repo))
-        self.assertEqual(m.returncode, 0, m.stderr)
+        # Start the queue where it stood on DAY. Each later recorded post pushes a held queue further
+        # through the notebook, onto pages whose text is newer than the fixture export (refused as stale).
+        posted = self.repo / "release" / "facsimile" / "posted.json"
+        record = json.loads(posted.read_text(encoding="utf-8"))
+        record["posted"] = {page: day for page, day in record["posted"].items() if day <= DAY}
+        ranges = record.get("posted_ranges", {})
+        record["posted_ranges"] = {page: r for page, r in ranges.items() if r["start"] <= DAY}
+        kept = set(record["posted"]) | set(record["posted_ranges"])
+        record["packages"] = {page: f for page, f in record.get("packages", {}).items() if page in kept}
+        posted.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        # the committed edition, search index and notebook map follow the ruling and the full record;
+        # rewrite the copy's to match (the search index reads the edition, so the order matters)
+        for script in ("build_edition.py", "search_index.py", "notebook_map.py"):
+            m = subprocess.run([sys.executable, str(self.repo / "tools" / script), "--write"],
+                               capture_output=True, text=True, cwd=str(self.repo))
+            self.assertEqual(m.returncode, 0, m.stderr)
         p, doc = self.run_json("--db", DB)
         self.assertEqual(p.returncode, 0, p.stdout)
         self.assertTrue(doc["held"], "the fixture export holds at least one page")

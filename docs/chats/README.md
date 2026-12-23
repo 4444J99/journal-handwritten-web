@@ -18,10 +18,10 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-22 | [Daily facsimile run](2026-12-22-release-day-run.md) | Sweep recorded 0; `vf-0066` entered from the public receipt; today `vf-0067`, `vf-0068`; 14 slated after today; held 2; posting-log finding on the mixed Muse day. |
+| 2026-12-22 | [Daily facsimile run](2026-12-22-release-day-run.md) | Sweep recorded 0; `vf-0066` entered from the public receipt; today `vf-0067`, `vf-0068`; `vf-0067` and `vf-0068` also recorded from public readbacks; 14 slated after today; held 2; posting-log finding on the mixed Muse day. |
 | 2026-12-22 | [Chat record: review-gate-drop-target-trigger](2026-12-22-review-gate-drop-target-trigger.md) | The review gate drops its `pull_request_target` trigger (R43); pending review. |
 | 2026-12-21 | [Chat record: writing-gate-reply-wrapper](2026-12-21-writing-gate-reply-wrapper.md) | Work in progress. |
-| 2026-12-21 | [Chat record: dec21-evening-receipts](2026-12-21-dec21-evening-receipts.md) | Pending independent review and merge. |
+| 2026-12-21 | [Chat record: dec21-evening-receipts](2026-12-21-dec21-evening-receipts.md) | Merged in #850. |
 | 2026-12-21 | [Daily facsimile run](2026-12-21-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0063`, `vf-0064`; 14 slated after today; held 2; failing 0. |
 | 2026-12-21 | [Chat record: writing-842-successor-3](2026-12-21-writing-842-successor-3.md) | Fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
 | 2026-12-21 | [Chat record: writing-842-successor-4](2026-12-21-writing-842-successor-4.md) | R6 fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
