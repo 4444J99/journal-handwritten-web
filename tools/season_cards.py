@@ -28,9 +28,11 @@ import hashlib
 import html
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -139,8 +141,32 @@ def playwright_package(path: str | None) -> str:
 
 def draw(entries: list[dict], start: dt.date, count: int, out: Path, package: str) -> tuple[list[dict], list[str]]:
     """Draw up to `count` cards. Returns (manifest rows, ids too long for one card)."""
-    (out / "cards").mkdir(parents=True, exist_ok=True)
-    job = {"playwright": package, "out": str(out / "cards"), "count": count, "fit": FIT,
+    cards = out / "cards"
+    if cards.is_symlink():
+        raise ValueError(f"{cards} is a link: cards are written only into the chosen folder")
+    cards.mkdir(parents=True, exist_ok=True)
+    # Draw beside the earlier set and move in only a finished batch, so a failed run changes nothing.
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        rows, too_long = draw_into(Path(staging), entries, start, count, package)
+        for row in rows:
+            os.replace(Path(staging) / f"{row['id']}.png", cards / f"{row['id']}.png")
+    for stale in drawn_before(out) - {row["id"] for row in rows}:
+        (cards / f"{stale}.png").unlink(missing_ok=True)
+    return rows, too_long
+
+
+def drawn_before(out: Path) -> set[str]:
+    """The ids the earlier run in `out` drew, by its manifest: the only files this tool ever removes."""
+    try:
+        rows = json.loads((out / "manifest.json").read_text(encoding="utf-8"))["cards"]
+        return {r["id"] for r in rows if re.fullmatch(r"vf-\d+", r["id"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def draw_into(folder: Path, entries: list[dict], start: dt.date, count: int,
+              package: str) -> tuple[list[dict], list[str]]:
+    job = {"playwright": package, "out": str(folder), "count": count, "fit": FIT,
            "plates": [{"id": e["id"], "html": plate(e)} for e in entries]}
     done = subprocess.run(["node", str(ROOT / "tools" / "season_cards_draw.cjs")], input=json.dumps(job),
                           capture_output=True, text=True, timeout=600)
@@ -153,7 +179,7 @@ def draw(entries: list[dict], start: dt.date, count: int, out: Path, package: st
         day, post = slot(start, n)
         rows.append({"id": card["id"], "page": by_id[card["id"]]["page"], "date": day.isoformat(), "slot": post,
                      "notes": by_id[card["id"]]["notes"], "font": card["font"],
-                     "sha256": hashlib.sha256((out / "cards" / f"{card['id']}.png").read_bytes()).hexdigest()})
+                     "sha256": hashlib.sha256((folder / f"{card['id']}.png").read_bytes()).hexdigest()})
     return rows, drawn["tooLong"]
 
 
@@ -185,9 +211,12 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"season_cards: {exc}", file=sys.stderr)
         return 2
-    (out / "manifest.json").write_text(json.dumps({
+    staged = out / "manifest.json.new"
+    staged.unlink(missing_ok=True)
+    staged.write_text(json.dumps({
         "canonical_sha256": hashlib.sha256(raw).hexdigest(), "pages_left_out_quoted": quoted,
         "pages_left_out_too_long": too_long, "cards": rows}, indent=1) + "\n", encoding="utf-8")
+    os.replace(staged, out / "manifest.json")
     print(f"{len(rows)} cards, {len(quoted)} left out as quoted, {len(too_long)} too long: {out}")
     if len(rows) < args.count:
         print(f"season_cards: only {len(rows)} of {args.count} cards could be made", file=sys.stderr)

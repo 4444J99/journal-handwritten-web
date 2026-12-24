@@ -1,6 +1,5 @@
 """tools/season_cards.py on invented data only: no line of the journal appears here."""
 import datetime as dt
-import importlib.util
 import shutil
 import sys
 import tempfile
@@ -12,6 +11,20 @@ sys.path.insert(0, str(ROOT / "tools"))
 import season_cards as sc  # noqa: E402
 
 IDS = {"vf-9001": {"kind": "page", "native": "pageA"}, "vf-9002": {"kind": "page", "native": "pageB"}}
+
+
+STAND_IN = """
+const fs = require('node:fs');
+let html = '';
+const page = {
+  setContent: async value => { html = value; },
+  evaluate: async () => ({font: 30, fits: !html.includes('TOO-LONG')}),
+  locator: () => ({screenshot: async ({path}) => fs.writeFileSync(path, html)}),
+  close: async () => {},
+};
+const context = {addInitScript: async () => {}, newPage: async () => page, close: async () => {}};
+exports.chromium = {name: () => 'chromium', launch: async () => ({newContext: async () => context, close: async () => {}})};
+"""
 
 
 def canon(current: dict, second: str = "gamma") -> dict:
@@ -82,16 +95,31 @@ class SeasonCards(unittest.TestCase):
                 sc.output_dir(str(ROOT / name))
         self.assertEqual(sc.output_dir(None), ROOT / "release" / "season-cards")
 
-    @unittest.skipUnless(shutil.which("node") and importlib.util.find_spec("playwright"),
-                         "needs Node and Playwright with Chromium")
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_the_drawing_script_draws_what_fits(self):
-        """tools/season_cards_draw.cjs, on invented plates."""
+        """tools/season_cards_draw.cjs, on invented plates and a stand-in for Playwright (no browser)."""
         entries = sc.season_pages(canon({}), IDS)[0]
-        entries[1]["stanzas"] = [["delta"] * 400]
+        entries[1]["stanzas"] = [["TOO-LONG"]]
         with tempfile.TemporaryDirectory() as tmp:
-            rows, too_long = sc.draw(entries, dt.date(2027, 1, 10), 93, Path(tmp), sc.playwright_package(None))
+            package = Path(tmp) / "stand-in.cjs"
+            package.write_text(STAND_IN, encoding="utf-8")
+            out = Path(tmp) / "out"
+            (out / "cards").mkdir(parents=True)
+            (out / "cards" / "vf-9002.png").write_text("from an earlier run")
+            (out / "cards" / "kept.png").write_text("not this tool's")
+            (out / "manifest.json").write_text('{"cards": [{"id": "vf-9002"}]}')
+            rows, too_long = sc.draw(entries, dt.date(2027, 1, 10), 93, out, str(package))
             self.assertEqual(([r["id"] for r in rows], too_long), (["vf-9001"], ["vf-9002"]))
-            self.assertTrue((Path(tmp) / "cards" / "vf-9001.png").is_file())
+            self.assertEqual(sorted(p.name for p in (out / "cards").iterdir()), ["kept.png", "vf-9001.png"])
+
+    def test_a_failed_run_leaves_the_earlier_cards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "cards").mkdir()
+            (out / "cards" / "vf-9001.png").write_text("earlier")
+            with self.assertRaises((ValueError, OSError)):
+                sc.draw(sc.season_pages(canon({}), IDS)[0], dt.date(2027, 1, 10), 93, out, str(out / "absent"))
+            self.assertEqual((out / "cards" / "vf-9001.png").read_text(), "earlier")
 
 
 if __name__ == "__main__":
