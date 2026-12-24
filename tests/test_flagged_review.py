@@ -259,7 +259,8 @@ class Apply(unittest.TestCase):
         self.assertEqual(res["summary"]["counts"], {"post": 0, "withhold": 0, "remove": 0, "null": 32})
 
     def test_summary(self):
-        with no_rulings.patch():
+        # an empty release list: a posted page is done, not held, and diary37 has since been posted
+        with no_rulings.patch(), mock.patch.object(fp, "posted_pages", return_value={}):
             inp = fp.Inputs(ROOT, self.db)
             s = fr.apply(inp, self.choices, AT, files=[])["summary"]
         self.assertEqual(s["counts"], {"post": 2, "withhold": 1, "remove": 1, "null": 28})
