@@ -65,6 +65,12 @@ class SeasonCards(unittest.TestCase):
         self.assertEqual([p["id"] for p in sc.season_pages(canon({}), IDS)[0]], ["vf-9001", "vf-9002"])
         self.assertEqual([p["id"] for p in sc.season_pages(canon({}), IDS, frozenset({"vf-9001"}))[0]], ["vf-9002"])
 
+    def test_arguments_are_read_forgivingly_or_refused(self):
+        self.assertEqual(sc.skipped("vf-9001, vf-9002,"), frozenset({"vf-9001", "vf-9002"}))
+        with self.assertRaises(SystemExit):
+            sc.main(["--start", "2027-01-10", "--count", "-1"])
+        self.assertEqual(sc.playwright_package("pkg"), str(Path("pkg").resolve()))
+
     def test_the_first_day_holds_two_cards(self):
         start = dt.date(2027, 1, 10)
         self.assertEqual([sc.slot(start, n) for n in range(3)],

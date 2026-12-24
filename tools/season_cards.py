@@ -130,7 +130,7 @@ def output_dir(out: str | None) -> Path:
 def playwright_package(path: str | None) -> str:
     """The Node Playwright package to draw with: `path`, else the one inside the Python `playwright` package."""
     if path:
-        return path
+        return str(Path(path).resolve())  # require() would read a relative path against tools/
     spec = importlib.util.find_spec("playwright")
     if spec is None or spec.origin is None:
         raise ValueError("no Playwright found: pass --playwright PATH to a Node playwright or playwright-core package")
@@ -157,10 +157,21 @@ def draw(entries: list[dict], start: dt.date, count: int, out: Path, package: st
     return rows, drawn["tooLong"]
 
 
+def positive(text: str) -> int:
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return n
+
+
+def skipped(text: str) -> frozenset:
+    return frozenset(filter(None, (part.strip() for part in text.split(","))))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--start", required=True, type=dt.date.fromisoformat, help="first posting day, YYYY-MM-DD")
-    ap.add_argument("--count", type=int, default=93)
+    ap.add_argument("--count", type=positive, default=93)
     ap.add_argument("--skip", default="", help="comma-separated vers.forms ids to leave out")
     ap.add_argument("--out")
     ap.add_argument("--playwright", help="Node playwright package to draw with")
@@ -169,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         out = output_dir(args.out)
         raw = (ROOT / "source" / "canonical.json").read_bytes()
         ids = json.loads((ROOT / "site" / "data" / "ids.json").read_text(encoding="utf-8"))["ids"]
-        entries, quoted = season_pages(json.loads(raw), ids, frozenset(filter(None, args.skip.split(","))))
+        entries, quoted = season_pages(json.loads(raw), ids, skipped(args.skip))
         rows, too_long = draw(entries, args.start, args.count, out, playwright_package(args.playwright))
     except ValueError as exc:
         print(f"season_cards: {exc}", file=sys.stderr)
