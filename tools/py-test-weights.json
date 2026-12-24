@@ -149,6 +149,7 @@
  "test_search_index": 3,
  "test_secret_scan": 4,
  "test_settled_asks": 1,
+ "test_season_cards": 1,
  "test_share_cards": 3,
  "test_sharpness_options": 22,
  "test_short_links": 2,
