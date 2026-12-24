@@ -18,7 +18,8 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
-| 2026-12-23 | [Chat record: rapidfuzz-4-workflow-pins](2026-12-23-rapidfuzz-4-workflow-pins.md) | rapidfuzz floor raised to 4.0.1 and suites.yml pins synchronized; pending review. |
+| 2026-12-23 | [Chat record: rapidfuzz-4-workflow-pins](2026-12-23-rapidfuzz-4-workflow-pins.md) | Session record for the rapidfuzz 4.0.1 pin sync; #858 later merged the same pins. |
+| 2026-12-23 | [Chat record: dec23-evening-receipts](2026-12-23-dec23-evening-receipts.md) | Pending independent review and merge. |
 | 2026-12-22 | [Daily facsimile run](2026-12-22-release-day-run.md) | Sweep recorded 0; `vf-0066` entered from the public receipt; today `vf-0067`, `vf-0068`; `vf-0067` and `vf-0068` also recorded from public readbacks; 14 slated after today; held 2; posting-log finding on the mixed Muse day. |
 | 2026-12-22 | [Chat record: review-gate-drop-target-trigger](2026-12-22-review-gate-drop-target-trigger.md) | The review gate drops its `pull_request_target` trigger (R43); pending review. |
 | 2026-12-21 | [Chat record: writing-gate-reply-wrapper](2026-12-21-writing-gate-reply-wrapper.md) | Work in progress. |
@@ -26,6 +27,7 @@ Conventions
 | 2026-12-21 | [Daily facsimile run](2026-12-21-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0063`, `vf-0064`; 14 slated after today; held 2; failing 0. |
 | 2026-12-21 | [Chat record: writing-842-successor-3](2026-12-21-writing-842-successor-3.md) | Fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
 | 2026-12-21 | [Chat record: writing-842-successor-4](2026-12-21-writing-842-successor-4.md) | R6 fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
+| 2026-12-21 | [External link check: Poetry Northwest timeout (#847)](2026-12-21-external-links-poetrynw-timeout.md) | Merged in #848 (feea6fb). |
 | 2026-12-20 | [Chat record: writing-842-successor-2](2026-12-20-writing-842-successor-2.md) | Fix pushed to the PR branch; awaiting the OpenAI exact-head review. |
 | 2026-12-20 | [Daily facsimile run](2026-12-20-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0060`, `vf-0061`; 14 slated after today; held 2; failing 0. |
 | 2026-12-20 | [Chat record: writing-842-strict-marker-grammar](2026-12-20-writing-842-strict-marker-grammar.md) | Work in progress. |
@@ -34,7 +36,6 @@ Conventions
 | 2026-12-20 | [Chat record: review-gate-malformed-codex-state](2026-12-20-review-gate-malformed-codex-state.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-coderabbit-fixes](2026-12-20-review-gate-coderabbit-fixes.md) | Work in progress. |
 | 2026-12-20 | [Chat record: review-gate-842-fixes](2026-12-20-review-gate-842-fixes.md) | Work in progress. |
-| 2026-12-21 | [External link check: Poetry Northwest timeout (#847)](2026-12-21-external-links-poetrynw-timeout.md) | Merged in #848 (feea6fb). |
 | 2026-12-20 | [Chat record: dec20-final-public-receipt](2026-12-20-dec20-final-public-receipt.md) | Work in progress. |
 | 2026-12-20 | [Chat record: dec20-public-receipts](2026-12-20-dec20-public-receipts.md) | Work in progress. |
 | 2026-12-19 | [Chat record: readme-counts-pr841](2026-12-19-readme-counts-pr841.md) | Fix pushed to the PR branch. |
