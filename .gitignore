@@ -58,3 +58,6 @@ production/tools/.build/
 # Checksum shards (docs/manifest.md) are always tracked: a global ignore of "MANIFEST" matches
 # this directory on a case-insensitive disk, so re-include it here
 !/manifest/
+
+# Season proposal cards (tools/season_cards.py): carry unpublished poem text, never committed
+/release/season-cards/
