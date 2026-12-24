@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-23 | [Chat record: rapidfuzz-4-workflow-pins](2026-12-23-rapidfuzz-4-workflow-pins.md) | rapidfuzz floor raised to 4.0.1 and suites.yml pins synchronized; pending review. |
 | 2026-12-22 | [Daily facsimile run](2026-12-22-release-day-run.md) | Sweep recorded 0; `vf-0066` entered from the public receipt; today `vf-0067`, `vf-0068`; `vf-0067` and `vf-0068` also recorded from public readbacks; 14 slated after today; held 2; posting-log finding on the mixed Muse day. |
 | 2026-12-22 | [Chat record: review-gate-drop-target-trigger](2026-12-22-review-gate-drop-target-trigger.md) | The review gate drops its `pull_request_target` trigger (R43); pending review. |
 | 2026-12-21 | [Chat record: writing-gate-reply-wrapper](2026-12-21-writing-gate-reply-wrapper.md) | Work in progress. |
