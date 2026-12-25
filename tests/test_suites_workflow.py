@@ -1,6 +1,11 @@
 """The suites workflow runs every ci_local suite that the check workflow does not (#503)."""
+import os
 import re
+import shlex
+import stat
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -106,6 +111,118 @@ class SuitesWorkflow(unittest.TestCase):
         budget = self.wf["jobs"]["skip-budget"]
         self.assertEqual(budget["needs"], "py-tests")
         self.assertIn("tools/skip_budget.py --input test-output/*/*.txt", self._job_runs(budget))
+
+    def test_webkit_install_step_has_timeout_and_retry(self):
+        job = self.wf["jobs"]["webkit"]
+        install_steps = [s for s in job["steps"] if s.get("name") == "Install WebKit"]
+        self.assertEqual(len(install_steps), 1)
+        step = install_steps[0]
+        step_timeout = int(step["timeout-minutes"])
+        job_timeout = int(job["timeout-minutes"])
+        self.assertGreater(step_timeout, 0)
+        self.assertLess(step_timeout, job_timeout)
+        run = step["run"]
+        self.assertIn('Acquire::http::Timeout "30";', run)
+        self.assertIn("playwright@1.57.0 install-deps webkit", run)
+        self.assertIn("playwright@1.57.0 install webkit", run)
+
+        def run_script(deps_codes: list[int], bin_codes: list[int]):
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                bin_dir = root / "bin"
+                bin_dir.mkdir()
+                log = root / "calls.log"
+                apt_conf = root / "apt.conf"
+
+                def write_stub(name: str, body: str) -> None:
+                    p = bin_dir / name
+                    p.write_text("#!/usr/bin/env bash\nset -e\n" + body, encoding="utf-8")
+                    p.chmod(p.stat().st_mode | stat.S_IXUSR)
+
+                write_stub(
+                    "sudo",
+                    f'if [ "$1" = "tee" ]; then cat > "{apt_conf}"; exit 0; fi\n'
+                    'if [ "$1" = "env" ]; then shift; while [[ "$1" == *=* ]]; do export "$1"; shift; done; exec "$@"; fi\n'
+                    'while [[ "$1" == *=* ]]; do export "$1"; shift; done\n'
+                    'exec "$@"\n',
+                )
+                write_stub(
+                    "timeout",
+                    f'args=()\n'
+                    'while [[ "$1" == -* ]]; do args+=("$1"); shift; done\n'
+                    'dur="$1"; shift\n'
+                    f'echo "timeout ${{args[*]}} $dur $1" >> "{log}"\n'
+                    'exec "$@"\n',
+                )
+                write_stub(
+                    "dpkg",
+                    f'echo "dpkg $*" >> "{log}"\n',
+                )
+                write_stub(
+                    "sleep",
+                    f'echo "sleep $*" >> "{log}"\n',
+                )
+                write_stub(
+                    "npx",
+                    f"""{shlex.quote(sys.executable)} - "$*" <<'PY'
+import sys
+from pathlib import Path
+args = sys.argv[1]
+log = Path({str(log)!r})
+with log.open("a", encoding="utf-8") as fh:
+    fh.write(f"npx {{args}}\\n")
+if "install-deps webkit" in args:
+    state = Path({str(root / "deps.idx")!r})
+    codes = {deps_codes!r}
+elif "install webkit" in args:
+    state = Path({str(root / "bin.idx")!r})
+    codes = {bin_codes!r}
+else:
+    sys.exit(99)
+idx = int(state.read_text()) if state.exists() else 0
+state.write_text(str(idx + 1))
+sys.exit(codes[min(idx, len(codes) - 1)])
+PY
+""",
+                )
+                env = os.environ.copy()
+                env["PATH"] = f"{bin_dir}:{env['PATH']}"
+                proc = subprocess.run(
+                    ["bash", "-e", "-c", run],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+                return proc, calls, apt_conf.read_text(encoding="utf-8")
+
+        # 1. Both phases recover on retry and configure APT timeouts.
+        proc, calls, apt_text = run_script([124, 0], [137, 0])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('Acquire::http::Timeout "30";', apt_text)
+        self.assertIn('DPkg::Lock::Timeout "60";', apt_text)
+        self.assertIn("Install WebKit deps attempt 1 failed (exit 124)", proc.stderr)
+        self.assertIn("Install WebKit binary attempt 1 failed (exit 137)", proc.stderr)
+        self.assertEqual(sum("install-deps webkit" in c for c in calls), 2)
+        self.assertEqual(sum(c == "dpkg --configure -a" for c in calls), 1)
+        self.assertEqual(sum("install webkit" in c for c in calls), 2)
+        self.assertEqual(sum(c.startswith("timeout --kill-after=30s 330s ") for c in calls), 2)
+        self.assertEqual(sum(c == "timeout --kill-after=10s 50s dpkg" for c in calls), 1)
+        self.assertEqual(sum(c == "timeout --kill-after=30s 120s npx" for c in calls), 2)
+
+        # 2. Persistent deps failure exits non-zero with the real status and skips binary install.
+        proc, calls, _ = run_script([124, 124, 124], [0])
+        self.assertEqual(proc.returncode, 124, proc.stderr)
+        self.assertEqual(sum("install-deps webkit" in c for c in calls), 3)
+        self.assertEqual(sum(c == "dpkg --configure -a" for c in calls), 2)
+        self.assertEqual(sum("install webkit" in c for c in calls), 0)
+
+        # 3. Persistent binary failure exits non-zero with the real status.
+        proc, calls, _ = run_script([0], [124, 124, 137])
+        self.assertEqual(proc.returncode, 137, proc.stderr)
+        self.assertEqual(sum("install-deps webkit" in c for c in calls), 1)
+        self.assertEqual(sum("install webkit" in c for c in calls), 3)
 
 
 if __name__ == "__main__":
