@@ -450,6 +450,18 @@ class FailedTestNames(unittest.TestCase):
         out = "not ok 1 - case a\n  ---\n  error: |-\n    first line\n    second line\n  code: 'X'\n  ...\n"
         self.assertEqual(ci_local.failed_tests(out), ["failed: case a -- first line"])
 
+    def test_tap_failure_shows_the_test_line_and_short_values(self):
+        out = ("not ok 1 - case a\n  ---\n  location: '/r/tests/a.test.mjs:4:1'\n  error: |-\n    Expected values to be strictly equal:\n"
+               "  expected: 'card'\n  actual: 'scan'\n  stack: |-\n    TestContext.<anonymous> (file:///r/tests/a.test.mjs:12:5)\n  ...\n")
+        self.assertEqual(ci_local.failed_tests(out), [
+            "failed: case a -- Expected values to be strictly equal: [at tests/a.test.mjs:12, actual 'scan', expected 'card']"])
+
+    def test_tap_failure_leaves_out_values_with_spaces(self):
+        out = ("not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  expected: 'several placeholder words'\n  actual: true\n  ...\n"
+               "not ok 2 - case b\n  ---\n  stack: |-\n    at tests/b.test.cjs:7:3\n  ...\n")
+        self.assertEqual(ci_local.failed_tests(out), [
+            "failed: case a -- 'placeholder reason' [actual true]", "failed: case b -- [at tests/b.test.cjs:7]"])
+
 
 if __name__ == "__main__":
     unittest.main()
