@@ -88,7 +88,10 @@ test('reader facsimile view: scan, reading and card, keyboard and phone width in
         await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: width < 600});
         await send('Page.navigate', {url: 'about:blank'});
         await send('Page.navigate', {url: base + hash});
-        await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot');
+        // __jc and readyState arrive before boot() has its data. For a #read- page boot
+        // then opens the book, which closes the menu, so wait before a step opens the menu.
+        const side = hash.startsWith('#read-') ? 'book' : 'canvas';
+        await until(`window.__jc?.booted && window.__jc.side === "${side}" && !window.__jc.xfer`, 'reader boot');
         assert.equal(await ev('window.__jc.facsReady()'), true, 'facsimile module and index load');
       };
       const state = () => ev('window.__jc.facsimile()');
@@ -99,7 +102,9 @@ test('reader facsimile view: scan, reading and card, keyboard and phone width in
         await open('#read-' + withEdition, width, height);
         await ev('window.__jc.ui(true)');
         await until('!document.querySelector("#b-facs").hidden', 'facsimile button shown');
-        await ev('document.querySelector("#b-facs").focus(); document.querySelector("#b-facs").click()');
+        await ev('document.querySelector("#b-facs").focus()');
+        assert.equal(await ev('document.activeElement.id'), 'b-facs', 'the menu is open and its button holds focus');
+        await ev('document.querySelector("#b-facs").click()');
         await until('window.__jc.facsimile()', 'dialog open');
         let st = await state();
         assert.deepEqual(st.panels, ['scan', 'reading', 'card']);
