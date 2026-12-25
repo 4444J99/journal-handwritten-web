@@ -1,6 +1,7 @@
 """The suites workflow runs every ci_local suite that the check workflow does not (#503)."""
 import os
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -147,8 +148,10 @@ class SuitesWorkflow(unittest.TestCase):
                 )
                 write_stub(
                     "timeout",
-                    'while [[ "$1" == -* ]]; do shift; done\n'
-                    'shift\n'
+                    f'args=()\n'
+                    'while [[ "$1" == -* ]]; do args+=("$1"); shift; done\n'
+                    'dur="$1"; shift\n'
+                    f'echo "timeout ${{args[*]}} $dur $1" >> "{log}"\n'
                     'exec "$@"\n',
                 )
                 write_stub(
@@ -161,7 +164,7 @@ class SuitesWorkflow(unittest.TestCase):
                 )
                 write_stub(
                     "npx",
-                    f"""{sys.executable} - "$*" <<'PY'
+                    f"""{shlex.quote(sys.executable)} - "$*" <<'PY'
 import sys
 from pathlib import Path
 args = sys.argv[1]
@@ -198,11 +201,15 @@ PY
         proc, calls, apt_text = run_script([124, 0], [137, 0])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn('Acquire::http::Timeout "30";', apt_text)
+        self.assertIn('DPkg::Lock::Timeout "60";', apt_text)
         self.assertIn("Install WebKit deps attempt 1 failed (exit 124)", proc.stderr)
         self.assertIn("Install WebKit binary attempt 1 failed (exit 137)", proc.stderr)
         self.assertEqual(sum("install-deps webkit" in c for c in calls), 2)
         self.assertEqual(sum(c == "dpkg --configure -a" for c in calls), 1)
         self.assertEqual(sum("install webkit" in c for c in calls), 2)
+        self.assertEqual(sum(c.startswith("timeout --kill-after=30s 330s ") for c in calls), 2)
+        self.assertEqual(sum(c == "timeout --kill-after=10s 50s dpkg" for c in calls), 1)
+        self.assertEqual(sum(c == "timeout --kill-after=30s 120s npx" for c in calls), 2)
 
         # 2. Persistent deps failure exits non-zero with the real status and skips binary install.
         proc, calls, _ = run_script([124, 124, 124], [0])

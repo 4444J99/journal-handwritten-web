@@ -289,6 +289,7 @@ jobs:
           Acquire::http::Timeout "30";
           Acquire::https::Timeout "30";
           Acquire::Retries "3";
+          DPkg::Lock::Timeout "60";
           EOF
           npx_bin="$(command -v npx)"
           status=0
