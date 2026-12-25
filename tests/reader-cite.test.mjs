@@ -125,7 +125,8 @@ test('cite: released versions only, both formats, copy and its fallback, coordin
         };
         await navigate('about:blank');
         await navigate(base + hash);
-        await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot');
+        // __jc and readyState arrive before boot() finishes loading data and applying the hash.
+        await until('window.__jc?.booted && window.__jc.book && !window.__jc.xfer && document.readyState === "complete"', 'reader boot');
       };
       const shown = '(() => { const b = document.querySelector("#v-cite-btn"); return !!b && !b.hidden; })()';
       const dialogText = '[...document.querySelectorAll(".cite-dialog textarea")].map(t => t.value)';

@@ -81,7 +81,8 @@ test('reader on a phone: scan sizes, still layout, held atlases, lazy thumbnails
           for (let i = 0; i < tries; i++) { if (await ev(`(() => { try { return !!(${expression}); } catch { return false; } })()`)) return; await new Promise(r => setTimeout(r, 50)); }
           throw new Error('timed out waiting for ' + what);
         };
-        await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot');
+        // __jc and readyState arrive before boot() finishes loading data and applying the hash.
+        await until('window.__jc?.booted && window.__jc.book && !window.__jc.xfer && document.readyState === "complete"', 'reader boot');
         return {ev, until, net, close: () => cdp.send('Target.disposeBrowserContext', {browserContextId}).catch(() => {})};
       };
       const pg = byId[grouped];
