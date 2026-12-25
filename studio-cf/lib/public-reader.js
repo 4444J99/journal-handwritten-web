@@ -34,7 +34,10 @@ export async function readPublic(request, env) {
     if(!file)return answer(request,null,404);
     if(file.key!==prefix+path && !/^img\/[a-f0-9]{64}\.jpg$/.test(file.key))return answer(request,null,503,{'cache-control':'no-store'});
     const etag=`"${current.id}:${path}"`;
-    if(request.headers.get('if-none-match')===etag)return answer(request,null,304,{etag});
+    // If-None-Match compares weakly (RFC 9110 13.1.2): Cloudflare sends compressed
+    // responses with a W/ tag, and browsers echo that form back.
+    const known=(request.headers.get('if-none-match') || '').split(',');
+    if(known.some(tag=>tag.trim().replace(/^W\//,'')===etag))return answer(request,null,304,{etag});
     const obj=await env.PUBLIC.get(file.key);
     if(!obj)return answer(request,null,404);
     let body=obj.body;
@@ -42,7 +45,11 @@ export async function readPublic(request, env) {
       // Pin data and images to the page's snapshot. A pointer race fails visibly
       // instead of combining a previous page with another release's data.
       const text=await new Response(body).text();
-      body=text.replace(/<head\b[^>]*>/i,m=>m+`<base href="/_snapshot/${current.id}/">`);
+      const pinned=text.replace(/<head\b[^>]*>/i,m=>m+`<base href="/_snapshot/${current.id}/">`);
+      // No <head> to pin: serve nothing rather than an unpinned page that would
+      // combine this release's markup with the current pointer's data.
+      if(pinned===text)return answer(request,null,503,{'cache-control':'no-store'});
+      body=pinned;
     }
     return answer(request,body,200,{'content-type':file.contentType || 'application/octet-stream',etag});
   } catch {return answer(request,null,503,{'cache-control':'no-store'});}
