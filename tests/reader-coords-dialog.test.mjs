@@ -113,7 +113,8 @@ test('reader coordinates: stable addresses, keyboard, notes drawer and phone wid
         await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: width < 600});
         await send('Page.navigate', {url: 'about:blank'});
         await send('Page.navigate', {url: base + hash});
-        await until('window.__jc && window.__jc.book && document.readyState === "complete"', 'reader boot');
+        // __jc and readyState arrive before boot() finishes loading data and applying the hash.
+        await until('window.__jc?.booted && window.__jc.book && !window.__jc.xfer && document.readyState === "complete"', 'reader boot');
       };
       const versionHash = '#piece/' + target.piece + '/' + target.version;
       const charAddress = target.word.coord + '.C02';
