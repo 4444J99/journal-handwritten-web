@@ -283,7 +283,40 @@ jobs:
           node-version: "22"
       - run: python3 -m pip install $PIP_PACKAGES
       - name: Install WebKit
-        run: npx --yes playwright@1.57.0 install --with-deps webkit
+        timeout-minutes: 25
+        run: |
+          sudo tee /etc/apt/apt.conf.d/99playwright-timeout >/dev/null <<'EOF'
+          Acquire::http::Timeout "30";
+          Acquire::https::Timeout "30";
+          Acquire::Retries "3";
+          EOF
+          npx_bin="$(command -v npx)"
+          status=0
+          for attempt in 1 2 3; do
+            if sudo env "PATH=$PATH" NPM_CONFIG_CACHE=/tmp/npm-cache-playwright-deps \
+              timeout --kill-after=30s 6m "$npx_bin" --yes playwright@1.57.0 install-deps webkit; then
+              status=0
+              break
+            fi
+            status=$?
+            echo "Install WebKit deps attempt $attempt failed (exit $status)" >&2
+            if [ "$attempt" -lt 3 ]; then
+              sudo DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
+              sleep 10
+            fi
+          done
+          [ "$status" -eq 0 ] || exit "$status"
+          for attempt in 1 2 3; do
+            if timeout --kill-after=30s 3m npx --yes playwright@1.57.0 install webkit; then
+              exit 0
+            fi
+            status=$?
+            echo "Install WebKit binary attempt $attempt failed (exit $status)" >&2
+            if [ "$attempt" -lt 3 ]; then
+              sleep 10
+            fi
+          done
+          exit "$status"
       - name: Install the playwright package the browser tests import
         run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: python3 tools/ci_local.py --only webkit

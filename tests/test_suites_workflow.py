@@ -107,6 +107,23 @@ class SuitesWorkflow(unittest.TestCase):
         self.assertEqual(budget["needs"], "py-tests")
         self.assertIn("tools/skip_budget.py --input test-output/*/*.txt", self._job_runs(budget))
 
+    def test_webkit_install_step_has_timeout_and_retry(self):
+        job = self.wf["jobs"]["webkit"]
+        install_steps = [s for s in job["steps"] if s.get("name") == "Install WebKit"]
+        self.assertEqual(len(install_steps), 1)
+        step = install_steps[0]
+        step_timeout = int(step["timeout-minutes"])
+        job_timeout = int(job["timeout-minutes"])
+        self.assertGreater(step_timeout, 0)
+        self.assertLess(step_timeout, job_timeout)
+        run = step["run"]
+        self.assertIn('Acquire::http::Timeout "30";', run)
+        self.assertIn("playwright@1.57.0 install-deps webkit", run)
+        self.assertIn("playwright@1.57.0 install webkit", run)
+        self.assertIn("for attempt in 1 2 3; do", run)
+        self.assertIn("timeout --kill-after=30s", run)
+        self.assertIn("dpkg --configure -a", run)
+
 
 if __name__ == "__main__":
     unittest.main()
