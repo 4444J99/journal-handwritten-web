@@ -283,7 +283,7 @@ jobs:
           node-version: "22"
       - run: python3 -m pip install $PIP_PACKAGES
       - name: Install WebKit
-        timeout-minutes: 25
+        timeout-minutes: 30
         run: |
           sudo tee /etc/apt/apt.conf.d/99playwright-timeout >/dev/null <<'EOF'
           Acquire::http::Timeout "30";
@@ -294,23 +294,25 @@ jobs:
           status=0
           for attempt in 1 2 3; do
             if sudo env "PATH=$PATH" NPM_CONFIG_CACHE=/tmp/npm-cache-playwright-deps \
-              timeout --kill-after=30s 6m "$npx_bin" --yes playwright@1.57.0 install-deps webkit; then
+              timeout --kill-after=30s 330s "$npx_bin" --yes playwright@1.57.0 install-deps webkit; then
               status=0
               break
+            else
+              status=$?
             fi
-            status=$?
             echo "Install WebKit deps attempt $attempt failed (exit $status)" >&2
             if [ "$attempt" -lt 3 ]; then
-              sudo DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
+              sudo DEBIAN_FRONTEND=noninteractive timeout --kill-after=10s 50s dpkg --configure -a || true
               sleep 10
             fi
           done
           [ "$status" -eq 0 ] || exit "$status"
           for attempt in 1 2 3; do
-            if timeout --kill-after=30s 3m npx --yes playwright@1.57.0 install webkit; then
+            if timeout --kill-after=30s 120s npx --yes playwright@1.57.0 install webkit; then
               exit 0
+            else
+              status=$?
             fi
-            status=$?
             echo "Install WebKit binary attempt $attempt failed (exit $status)" >&2
             if [ "$attempt" -lt 3 ]; then
               sleep 10
