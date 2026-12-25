@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-24 | [Chat record: dec24-receipts](2026-12-24-dec24-receipts.md) | Pending independent review and merge. |
 | 2026-12-24 | [Chat record: season-cards-current-readings](2026-12-24-season-cards-current-readings.md) | Work in progress. |
 | 2026-12-24 | [Chat record: dec24-0071-receipt](2026-12-24-dec24-0071-receipt.md) | Pending independent review and merge. |
 | 2026-12-23 | [Chat record: dec23-evening-receipts](2026-12-23-dec23-evening-receipts.md) | Pending independent review and merge. |
