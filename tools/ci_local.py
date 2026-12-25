@@ -144,21 +144,27 @@ def count_unittest(out):
 
 # A test file frame in a stack trace, then the values that are safe to print: booleans, numbers and
 # single tokens. Anything with a space is left out, so no page text reaches the summary.
-_TEST_FRAME = re.compile(r"\b(tests/[\w./-]+?\.(?:mjs|cjs|js)):(\d+):\d+")
-_SAFE_VALUE = re.compile(r"\s*(actual|expected): ('[\w.#/-]{0,40}'|true|false|null|-?\d+(?:\.\d+)?)\s*$")
+_TEST_FRAME = re.compile(r"\b((?:studio-cf/)?tests/[\w./-]+?\.(?:mjs|cjs|js)):(\d+):\d+")
+_SAFE_VALUE = re.compile(r"(actual|expected): ('[\w.#/-]{0,40}'|true|false|null|-?\d+(?:\.\d+)?)\s*$")
 
 
 def _failure_site(block):
-    """' [at tests/x.test.mjs:12, actual 'a', expected 'b']' from a TAP diagnostic block, or ''."""
-    values, frame, in_stack = {}, "", False
-    for line in block:
-        if re.match(r"\s*(not )?ok \d+ - ", line) or line.strip() == "...":
+    """' [at tests/x.test.mjs:12, actual 'a', expected 'b']' from the TAP diagnostic block that opens
+    `block`, or ''. Only the block's own keys are read: a multi-line value can hold lines like them."""
+    if not block or block[0].strip() != "---":
+        return ""
+    indent = block[0][:len(block[0]) - len(block[0].lstrip())]
+    values, frame, key = {}, "", ""
+    for line in block[1:]:
+        if line.strip() == "..." and line.startswith(indent + "."):
             break
-        in_stack = in_stack or bool(re.match(r"\s*stack:", line))
-        v = _SAFE_VALUE.match(line)
-        if v:
-            values[v.group(1)] = v.group(2)
-        hit = in_stack and not frame and _TEST_FRAME.search(line)
+        own = line.startswith(indent) and line[len(indent):len(indent) + 1].strip()
+        if own:
+            key = line[len(indent):].split(":", 1)[0]
+            v = _SAFE_VALUE.match(line[len(indent):])
+            if v:
+                values[v.group(1)] = v.group(2)
+        hit = key == "stack" and not frame and _TEST_FRAME.search(line)
         if hit:
             frame = f"{hit.group(1)}:{hit.group(2)}"
     parts = ([f"at {frame}"] if frame else []) + [f"{k} {values[k]}" for k in ("actual", "expected") if k in values]
@@ -186,7 +192,7 @@ def failed_tests(out, limit=30):
                     reason = next((b.strip() for b in body if b.strip()), "")
                 reason = reason[:300]
                 break
-        names.append((m.group(1), reason + _failure_site(lines[i + 1:i + 80])))
+        names.append((m.group(1), reason + ("" if m.group(1).startswith(("FAIL: ", "ERROR: ")) else _failure_site(lines[i + 1:i + 80]))))
     return [f"failed: {n}" + (f" -- {r.strip()}" if r else "") for n, r in names[:limit]]
 
 

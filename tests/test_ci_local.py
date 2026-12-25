@@ -462,6 +462,14 @@ class FailedTestNames(unittest.TestCase):
         self.assertEqual(ci_local.failed_tests(out), [
             "failed: case a -- 'placeholder reason' [actual true]", "failed: case b -- [at tests/b.test.cjs:7]"])
 
+    def test_tap_failure_site_reads_only_its_own_block(self):
+        out = ("not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  expected: 'card'\n  actual: |-\n    expected: 'nested'\n"
+               "    stack:\n    tests/nested.test.mjs:1:1\n  stack: |-\n    at file:///r/studio-cf/tests/c.test.mjs:26:14\n  ...\n"
+               "FAIL: test_x (mod.Case)\n  ---\n  actual: true\n")
+        self.assertEqual(ci_local.failed_tests(out), [
+            "failed: case a -- 'placeholder reason' [at studio-cf/tests/c.test.mjs:26, expected 'card']",
+            "failed: FAIL: test_x (mod.Case)"])
+
 
 if __name__ == "__main__":
     unittest.main()
