@@ -450,6 +450,32 @@ class FailedTestNames(unittest.TestCase):
         out = "not ok 1 - case a\n  ---\n  error: |-\n    first line\n    second line\n  code: 'X'\n  ...\n"
         self.assertEqual(ci_local.failed_tests(out), ["failed: case a -- first line"])
 
+    def test_tap_failure_shows_the_test_line_and_short_values(self):
+        out = ("not ok 1 - case a\n  ---\n  location: '/r/tests/a.test.mjs:4:1'\n  error: |-\n    Expected values to be strictly equal:\n"
+               "  expected: 'card'\n  actual: 'scan'\n  stack: |-\n    TestContext.<anonymous> (file:///r/tests/a.test.mjs:12:5)\n  ...\n")
+        self.assertEqual(ci_local.failed_tests(out), [
+            "failed: case a -- Expected values to be strictly equal: [at tests/a.test.mjs:12, actual 'scan', expected 'card']"])
+
+    def test_tap_failure_leaves_out_values_with_spaces(self):
+        out = ("not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  expected: 'several placeholder words'\n  actual: true\n  ...\n"
+               "not ok 2 - case b\n  ---\n  stack: |-\n    at tests/b.test.cjs:7:3\n  ...\n")
+        self.assertEqual(ci_local.failed_tests(out), [
+            "failed: case a -- 'placeholder reason' [actual true]", "failed: case b -- [at tests/b.test.cjs:7]"])
+
+    def test_tap_failure_site_reads_only_its_own_block(self):
+        out = ("not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  expected: 'card'\n  actual: |-\n    expected: 'nested'\n"
+               "    stack:\n    tests/nested.test.mjs:1:1\n  stack: |-\n    at file:///r/studio-cf/tests/c.test.mjs:26:14\n  ...\n"
+               "FAIL: test_x (mod.Case)\n  ---\n  actual: true\n")
+        self.assertEqual(ci_local.failed_tests(out), [
+            "failed: case a -- 'placeholder reason' [at studio-cf/tests/c.test.mjs:26, expected 'card']",
+            "failed: FAIL: test_x (mod.Case)"])
+
+    def test_tap_failure_site_ignores_keys_inside_nested_objects(self):
+        out = ("not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  expected:\n    expected: 'nested'\n    actual: false\n"
+               "    stack: |-\n      at file:///r/tests/nested.test.mjs:1:1\n  actual:\n    actual: 'inner'\n    expected: 7\n"
+               "  stack: |-\n    at file:///r/tests/c.test.mjs:26:14\n  ...\n")
+        self.assertEqual(ci_local.failed_tests(out), ["failed: case a -- 'placeholder reason' [at tests/c.test.mjs:26]"])
+
 
 if __name__ == "__main__":
     unittest.main()
