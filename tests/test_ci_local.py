@@ -470,6 +470,12 @@ class FailedTestNames(unittest.TestCase):
             "failed: case a -- 'placeholder reason' [at studio-cf/tests/c.test.mjs:26, expected 'card']",
             "failed: FAIL: test_x (mod.Case)"])
 
+    def test_tap_failure_site_ignores_keys_inside_nested_objects(self):
+        out = ("not ok 1 - case a\n  ---\n  error: 'placeholder reason'\n  expected:\n    expected: 'nested'\n    actual: false\n"
+               "    stack: |-\n      at file:///r/tests/nested.test.mjs:1:1\n  actual:\n    actual: 'inner'\n    expected: 7\n"
+               "  stack: |-\n    at file:///r/tests/c.test.mjs:26:14\n  ...\n")
+        self.assertEqual(ci_local.failed_tests(out), ["failed: case a -- 'placeholder reason' [at tests/c.test.mjs:26]"])
+
 
 if __name__ == "__main__":
     unittest.main()
