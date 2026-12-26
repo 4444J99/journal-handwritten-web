@@ -112,6 +112,72 @@ class SuitesWorkflow(unittest.TestCase):
         self.assertEqual(budget["needs"], "py-tests")
         self.assertIn("tools/skip_budget.py --input test-output/*/*.txt", self._job_runs(budget))
 
+    def test_ffmpeg_install_step_has_timeout_and_retry(self):
+        job = self.wf["jobs"]["py-tests"]
+        steps = [s for s in job["steps"] if s.get("name") == "Install ffmpeg for media tests"]
+        self.assertEqual(len(steps), 1)
+        step = steps[0]
+        step_seconds = int(step["timeout-minutes"]) * 60
+        self.assertLess(step_seconds, int(job["timeout-minutes"]) * 60)
+        run = step["run"]
+        limits = [int(n) for n in re.findall(r"timeout --kill-after=\d+s (\d+)s ", run)]
+        self.assertEqual(limits, [60, 420, 50])
+        # three attempts, two recoveries and two sleeps all fit inside the step limit
+        self.assertLess(3 * (60 + 420) + 2 * (50 + 10), step_seconds)
+
+        def run_script(update_codes: list[int], install_codes: list[int]):
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                log = root / "calls.log"
+
+                def write_stub(name: str, body: str) -> None:
+                    p = root / name
+                    p.write_text("#!/usr/bin/env bash\n" + body, encoding="utf-8")
+                    p.chmod(p.stat().st_mode | stat.S_IXUSR)
+
+                write_stub(
+                    "sudo",
+                    'if [ "$1" = "tee" ]; then cat >/dev/null; exit 0; fi\n'
+                    'while [[ "$1" == *=* ]]; do export "$1"; shift; done\n'
+                    'exec "$@"\n',
+                )
+                write_stub("timeout", 'while [[ "$1" == -* ]]; do shift; done\nshift\nexec "$@"\n')
+                for name in ("dpkg", "sleep"):
+                    write_stub(name, f'echo "{name} $*" >> "{log}"\n')
+                for verb, codes in (("update", update_codes), ("install", install_codes)):
+                    (root / verb).write_text("".join(f"{c}\n" for c in codes), encoding="utf-8")
+                # each call takes the next code for its verb; the last code repeats
+                write_stub(
+                    "apt-get",
+                    f'echo "apt-get $*" >> "{log}"\n'
+                    f'f="{root}/$1"\n'
+                    'code="$(head -n1 "$f")"\n'
+                    'if [ "$(wc -l < "$f")" -gt 1 ]; then tail -n +2 "$f" > "$f.next"; mv "$f.next" "$f"; fi\n'
+                    'exit "$code"\n',
+                )
+                env = os.environ.copy()
+                env["PATH"] = f"{root}:{env['PATH']}"
+                proc = subprocess.run(["bash", "-e", "-c", run], env=env, capture_output=True, text=True, check=False)
+                return proc, log.read_text(encoding="utf-8").splitlines()
+
+        # a stalled install is retried after dpkg is repaired
+        proc, calls = run_script([0], [124, 0])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls.count("apt-get install -y ffmpeg"), 2)
+        self.assertEqual(calls.count("dpkg --configure -a"), 1)
+
+        # an update that never succeeds keeps its status and never installs
+        proc, calls = run_script([124], [0])
+        self.assertEqual(proc.returncode, 124, proc.stderr)
+        self.assertEqual(calls.count("apt-get update"), 3)
+        self.assertNotIn("apt-get install -y ffmpeg", calls)
+
+        # an install that never succeeds fails the step with the last status
+        proc, calls = run_script([0], [124, 124, 100])
+        self.assertEqual(proc.returncode, 100, proc.stderr)
+        self.assertEqual(calls.count("apt-get install -y ffmpeg"), 3)
+        self.assertEqual(calls.count("dpkg --configure -a"), 2)
+
     def test_webkit_install_step_has_timeout_and_retry(self):
         job = self.wf["jobs"]["webkit"]
         install_steps = [s for s in job["steps"] if s.get("name") == "Install WebKit"]

@@ -41,7 +41,30 @@ jobs:
         with:
           node-version: "22"
       - name: Install ffmpeg for media tests
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        # A slow package mirror once held this step for 20 minutes. A killed attempt resumes its partial downloads.
+        timeout-minutes: 28
+        run: |
+          sudo tee /etc/apt/apt.conf.d/99ci-timeout >/dev/null <<'EOF'
+          Acquire::http::Timeout "30";
+          Acquire::https::Timeout "30";
+          Acquire::Retries "3";
+          DPkg::Lock::Timeout "60";
+          EOF
+          status=0
+          for attempt in 1 2 3; do
+            if sudo timeout --kill-after=10s 60s apt-get update \
+              && sudo DEBIAN_FRONTEND=noninteractive timeout --kill-after=30s 420s apt-get install -y ffmpeg; then
+              exit 0
+            else
+              status=$?
+            fi
+            echo "Install ffmpeg attempt $attempt failed (exit $status)" >&2
+            if [ "$attempt" -lt 3 ]; then
+              sudo DEBIAN_FRONTEND=noninteractive timeout --kill-after=10s 50s dpkg --configure -a || true
+              sleep 10
+            fi
+          done
+          exit "$status"
       - run: python3 -m pip install $PIP_PACKAGES
       - run: python3 tools/ci_local.py --only py-tests --shard ${{ matrix.shard }}/6 --suite-output test-output
       - name: Save unittest output for the global skip budget
