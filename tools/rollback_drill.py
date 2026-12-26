@@ -8,7 +8,8 @@ out into a temporary detached git worktree, runs that tag's own `tools/build_pub
 worktree, checks that the output built cleanly and is non-empty where the tag declared released
 pieces, runs that tag's `tools/public_guard.py --base HEAD` over the built tree, and computes the
 output file count and a SHA-256 content digest. Every temporary worktree is removed afterwards, even
-on failure. Never pushes, deploys, or touches the network.
+on failure. The drill itself never pushes, deploys, or fetches. A tag's scripts get only the variables
+named in TAG_ENV_KEEP from the caller's environment; their network access is not blocked.
 
 Exit status: 0 all checked tags passed; 1 a tag failed or no tags matched; 2 could not run; 64 usage.
 """
@@ -28,6 +29,9 @@ from pathlib import Path
 EXIT_OK, EXIT_FAIL, EXIT_ERROR, EXIT_USAGE = 0, 1, 2, 64
 ROOT = Path(__file__).resolve().parent.parent
 BUILD_SUBDIR = "_rollback_drill_build"
+# What a tag's own scripts inherit: enough to find programs, the home and temp folders, the locale and
+# the font interpreter. Tokens, proxies and GIT_* overrides in the caller's shell are not passed on.
+TAG_ENV_KEEP = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "VERSFORMS_FONT_PYTHON", "SYSTEMROOT")
 
 
 class DrillError(Exception):
@@ -259,7 +263,7 @@ def drill_tag(
             if not builder.is_file():
                 errors.append("tools/build_public.py not present at tag")
             else:
-                env = os.environ.copy()
+                env = {key: os.environ[key] for key in TAG_ENV_KEEP if key in os.environ}
                 env["PYTHONDONTWRITEBYTECODE"] = "1"
                 if not env.get("VERSFORMS_FONT_PYTHON") and _python_has_font_deps(python):
                     env["VERSFORMS_FONT_PYTHON"] = python

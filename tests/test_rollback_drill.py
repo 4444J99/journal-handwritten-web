@@ -1,11 +1,13 @@
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -326,6 +328,29 @@ class RollbackDrillTests(unittest.TestCase):
             self.assertFalse(item["ok"])
             self.assertTrue(any("public_guard.py exited 1" in e for e in item["errors"]))
             self.assertEqual(_worktree_count(repo), 1)
+
+    def test_tag_scripts_do_not_inherit_the_callers_other_variables(self) -> None:
+        probe = "import os, sys\nif 'DRILL_SENTINEL' in os.environ: sys.exit(1)\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            _init_repo(repo)
+            _commit_files(
+                repo,
+                {
+                    "tools/build_public.py": probe + (
+                        "from pathlib import Path\n"
+                        "out = Path(sys.argv[1])\n"
+                        "out.mkdir(parents=True, exist_ok=True)\n"
+                        "(out / 'index.html').write_text('<!doctype html>', encoding='utf-8')\n"
+                    ),
+                    "tools/public_guard.py": probe,
+                },
+                "env tag",
+                tag="v2026.12.01",
+            )
+            with mock.patch.dict(os.environ, {"DRILL_SENTINEL": "1"}):
+                rc, out = _run_main(["--root", str(repo), "--json"])
+            self.assertEqual(rc, 0, out)
 
     def test_missing_build_or_guard_tool(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

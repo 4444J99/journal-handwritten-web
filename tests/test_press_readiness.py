@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -226,6 +227,14 @@ class PressReadiness(unittest.TestCase):
         r = self.ev(p)
         self.assertIn("no-stable-public-url", r["reasons"])
         self.assertIn("no-cleared-release-receipt", r["reasons"])
+
+    def test_every_asset_problem_has_an_action(self):
+        source = Path(pr.__file__).read_text()
+        emitted = set(re.findall(r'problems\.append\("([^"]+)"\)', source))
+        emitted |= set(re.findall(r'"(approval|credit|alt_text_author)"', source.split("def check_assets")[1]))
+        self.assertEqual(emitted, set(pr.ASSET_ACTIONS))
+        line = pr.problem_line("asset-sha256-mismatch:a:b.png")
+        self.assertEqual(line, "asset a:b.png: " + pr.ASSET_ACTIONS["sha256-mismatch"])
 
     def test_asset_fields_and_hash(self):
         p = complete()

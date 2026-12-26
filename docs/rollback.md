@@ -1,16 +1,18 @@
 # Public site rollback drill
 
-Technical runbook for issue #696: verifying that earlier `v*` release tags can be rebuilt offline and how to prepare an earlier build for recovery.
+Technical runbook for issue #696: verifying that earlier `v*` release tags can be rebuilt locally and how to prepare an earlier build for recovery.
 
 ## Automated drill
 
-`tools/rollback_drill.py` checks every release tag matching `v*` (or the last `N` tags in version order) without pushing, deploying, or touching the network:
+`tools/rollback_drill.py` checks every release tag matching `v*` (or the last `N` tags in version order) without pushing, deploying, or fetching:
 
 ```
 python3 tools/rollback_drill.py
 python3 tools/rollback_drill.py --last N
 python3 tools/rollback_drill.py --json
 ```
+
+Each tag's own scripts inherit only `PATH`, `HOME`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE`, `VERSFORMS_FONT_PYTHON` and `SYSTEMROOT` from your shell. This is not a sandbox: their network access is not blocked, and they can read files your account can read.
 
 Supported flags:
 
@@ -51,7 +53,7 @@ To rebuild a specific earlier tag by hand for inspection or recovery:
 3. Run that tag's own public builder inside the worktree:
 
    ```
-   cd WORKTREE && python3 tools/build_public.py _rollback_build
+   (cd WORKTREE && python3 tools/build_public.py _rollback_build)
    ```
 
    If the embedded handwriting font needs renaming, ensure `VERSFORMS_FONT_PYTHON` points to a Python environment that has `fontTools` and `brotli` installed before running `tools/build_public.py`.
@@ -59,7 +61,7 @@ To rebuild a specific earlier tag by hand for inspection or recovery:
 4. Verify the rebuilt output inside the worktree before copying it anywhere:
 
    ```
-   python3 tools/public_guard.py --root WORKTREE --base HEAD
+   (cd WORKTREE && python3 tools/public_guard.py --root . --base HEAD)
    ```
 
 5. When done inspecting or copying `_rollback_build`, remove the temporary worktree from the main checkout:
