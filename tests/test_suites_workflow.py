@@ -98,6 +98,13 @@ class SuitesWorkflow(unittest.TestCase):
             # the tests require('playwright') and skip without the package
             self.assertIn("npm install --no-save --no-package-lock playwright@1.57.0", runs, name)
 
+    def test_browser_installer_matches_workflow_playwright_version(self):
+        runs = self._job_runs(self.wf["jobs"]["node-tests"])
+        pin = re.search(r"playwright@[^\s]+", runs)
+        self.assertIsNotNone(pin)
+        installer = (ROOT / "tools/install_ci_browser.sh").read_text()
+        self.assertEqual(re.findall(r"playwright@[^\s]+", installer), [pin.group()] * 2)
+
     def test_pip_packages_cover_ci_local_preflight(self):
         pkgs = self.wf["env"]["PIP_PACKAGES"].lower()
         for pip_name in ci_local.REQUIRED_MODULES.values():
