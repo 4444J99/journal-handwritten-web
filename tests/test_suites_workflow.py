@@ -92,7 +92,7 @@ class SuitesWorkflow(unittest.TestCase):
         # node-tests and studio-cf-node also launch Chrome (reader-*.test.mjs, browser-smoke.test.mjs)
         for name in ("node-tests", "studio-cf-node", "phone-viewports", "speed-budget", "reader-a11y"):
             runs = self._job_runs(jobs[name])
-            self.assertIn("playwright@1.57.0 install --with-deps chromium", runs, name)
+            self.assertIn("bash tools/install_ci_browser.sh chromium", runs, name)
             self.assertIn("CHROME_BIN", runs, name)
             self.assertIn("apparmor_restrict_unprivileged_userns=0", runs, name)
             # the tests require('playwright') and skip without the package
@@ -187,10 +187,13 @@ class SuitesWorkflow(unittest.TestCase):
         job_timeout = int(job["timeout-minutes"])
         self.assertGreater(step_timeout, 0)
         self.assertLess(step_timeout, job_timeout)
-        run = step["run"]
-        self.assertIn('Acquire::http::Timeout "30";', run)
-        self.assertIn("playwright@1.57.0 install-deps webkit", run)
-        self.assertIn("playwright@1.57.0 install webkit", run)
+        self.assertEqual(step["run"].strip(), "bash tools/install_ci_browser.sh webkit")
+        for job_name, suite in self.wf["jobs"].items():
+            for setup in suite.get("steps", []):
+                if setup.get("name") == "Install Chromium":
+                    self.assertEqual(int(setup["timeout-minutes"]), step_timeout, job_name)
+        run = (Path(__file__).resolve().parents[1] / "tools/install_ci_browser.sh").read_text()
+        run = "set -- webkit\n" + run
 
         def run_script(deps_codes: list[int], bin_codes: list[int]):
             with tempfile.TemporaryDirectory() as td:
@@ -268,8 +271,8 @@ PY
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn('Acquire::http::Timeout "30";', apt_text)
         self.assertIn('DPkg::Lock::Timeout "60";', apt_text)
-        self.assertIn("Install WebKit deps attempt 1 failed (exit 124)", proc.stderr)
-        self.assertIn("Install WebKit binary attempt 1 failed (exit 137)", proc.stderr)
+        self.assertIn("Install webkit deps attempt 1 failed (exit 124)", proc.stderr)
+        self.assertIn("Install webkit binary attempt 1 failed (exit 137)", proc.stderr)
         self.assertEqual(sum("install-deps webkit" in c for c in calls), 2)
         self.assertEqual(sum(c == "dpkg --configure -a" for c in calls), 1)
         self.assertEqual(sum("install webkit" in c for c in calls), 2)
