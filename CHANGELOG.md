@@ -2,6 +2,81 @@
 
 <!-- changelog.py: generated from the first-parent history of main; edit with tools/changelog.py --write -->
 
+## Week of 2026-12-21 to 2026-12-27
+
+### Reader
+
+- 2026-12-25 fix(reader): weak If-None-Match gets a 304, a page with no head gets a 503 (#870)
+
+### Docs
+
+- 2026-12-26 Record vf-0077 as posted on 2026-12-26 (#877)
+- 2026-12-26 Rollback drill environment and runbook paths; press asset actions (#876)
+- 2026-12-26 Record vf-0076 as posted on 2026-12-26 (#875)
+- 2026-12-26 Record vf-0075 as posted on 2026-12-26 (#872)
+- 2026-12-24 Record vf-0072, vf-0073 and vf-0074 as posted on 2026-12-24 (#864)
+- 2026-12-24 Record vf-0071 as posted on 2026-12-24 (#862)
+- 2026-12-23 Record vf-0069 and vf-0070 as posted on 2026-12-23 (#859)
+- 2026-12-23 Require batch_status in the poem record (#857)
+- 2026-12-22 Record vf-0067 and vf-0068 as posted on 2026-12-22 (#854)
+- 2026-12-22 Record the 2026-12-22 facsimile run and vf-0066 public receipt (#853)
+- 2026-12-21 Record the December 21 posts and the daily facsimile run (#850)
+
+### Tests and gate
+
+- 2026-12-26 ci: bound the ffmpeg install in py-tests and retry it (#873)
+- 2026-12-25 ci(suites): bound and retry Install WebKit step (#871)
+- 2026-12-25 test(reader): wait for boot completion in cite, coords-dialog, and sizes tests (#869)
+- 2026-12-25 test(reader): wait for boot before opening the menu in the facsimile test (#868)
+- 2026-12-24 ci_local: show the failing test line and short values (#866)
+- 2026-12-23 build(deps): update rapidfuzz requirement from >=3.14.7 to >=4.0.1 in the test-and-tool-dependencies group across 1 directory (#858)
+- 2026-12-22 Review gate: drop the pull_request_target trigger (R43) (#852)
+- 2026-12-21 Review gate: leave out CodeRabbit's resolved reply wrapper (R34) (#851)
+- 2026-12-21 Review gate: per-commit different-vendor review (#842)
+
+### Other
+
+- 2026-12-24 season cards: print the author's current readings (#863)
+- 2026-12-23 build(deps): bump pyyaml (#855)
+- 2026-12-21 Skip the Poetry Northwest page that times out on hosted runners (#848)
+
+## Week of 2026-12-14 to 2026-12-20
+
+### Reader
+
+- 2026-12-15 recrop: restore the whole page on eight cut-short scans (#826) (#829)
+
+### Facsimile
+
+- 2026-12-16 Move later rebuilds of posted facsimile pages out of the live queue. (#835)
+- 2026-12-14 Standing posting rulings: no page held from the facsimile queue (#253, #409) (#823)
+
+### Docs
+
+- 2026-12-20 Record confirmed December 20 evening facsimile receipt (#846)
+- 2026-12-20 Record December 20 confirmed facsimiles and distinguish active release from preparation (#845)
+- 2026-12-20 Record the 2026-12-20 daily facsimile run (#844)
+- 2026-12-19 Record December 19 facsimile receipts (#841)
+- 2026-12-18 Record vf-0054 to vf-0056 as posted on 2026-12-18 (#840)
+- 2026-12-17 Record December 17 facsimiles and three confirmed historical posts (#839)
+- 2026-12-16 Record vf-0048 to vf-0050 as posted on 2026-12-16 (#837)
+- 2026-12-16 Record the 2026-12-16 daily facsimile run: vf-0002 and vf-0003 slated for 2026-12-16, 14 more built ahead, vf-0046 and vf-0047 held on the exposure check. (#834)
+- 2026-12-16 Record vf-0041 to vf-0045 as posted (#833)
+- 2026-12-15 docs(chats): record the 2026-12-15 daily facsimile run (#830)
+- 2026-12-14 chats: drop the absolute private path from the 2026-12-14 run record (#824)
+- 2026-12-14 Record vf-0005 to vf-0040 as posted (author's word, 2026-12-14) (#827)
+- 2026-12-14 docs: afternoon facsimile runway and Edition dry-run record (#825)
+- 2026-12-14 docs: record the 2026-12-14 daily facsimile run
+
+### Tests and gate
+
+- 2026-12-17 Update spacy requirement from >=3.8.18 to >=3.8.21 in the test-and-tool-dependencies group (#836)
+
+### Other
+
+- 2026-12-15 Give each full scan its own permanent label (vf-s01 to vf-s62) (#832)
+- 2026-12-14 deps: raise Pillow and brotli floors past advisories (#820) (#828)
+
 ## Week of 2026-12-07 to 2026-12-13
 
 ### Studio
@@ -23,6 +98,10 @@
 
 ### Facsimile
 
+- 2026-12-12 facsimile: record the 2026-12-12 daily release run (#814)
+- 2026-12-11 facsimile: record the 2026-12-11 daily release run (#812)
+- 2026-12-11 facsimile alt text: two review findings on #806 (#807)
+- 2026-12-11 facsimile alt text: say the drawings and layout the counts miss (#207) (#806)
 - 2026-12-10 facsimile alt text: say 1 line / 1 block for a count of one (#804)
 - 2026-12-10 Name the drifted package floors when suites.yml and requirements.txt differ (#786) (#795)
 - 2026-12-10 facsimile_batch: write a season folder and shift its dates together (#790)
@@ -37,6 +116,8 @@
 
 ### Docs
 
+- 2026-12-13 chats: record the 2026-12-13 daily facsimile run (#819)
+- 2026-12-13 chats: record the 2026-12-13 queue-empty check (#817)
 - 2026-12-10 Runbook: say which post path applies; mark state lines historical (#787) (#798)
 - 2026-12-10 Regenerate CHANGELOG.md (#783)
 - 2026-12-09 Session record: workforce #767 workflow-audit base-ref false positive already fixed on main (#779)
@@ -47,6 +128,7 @@
 
 ### Tests and gate
 
+- 2026-12-10 Bump the test-and-tool-dependencies group across 1 directory with 2 updates (#774)
 - 2026-12-10 Season folder: add season-check subcommand (#802)
 - 2026-12-10 ci_local: a behind changelog block is a warning, an edited hand-written section still fails (#784) (#788)
 - 2026-12-10 workflow_audit: presence-test false positives and leftover hardening (#772) (#781)
@@ -60,6 +142,10 @@
 
 ### Other
 
+- 2026-12-13 Describe the final four vers.forms notebook facsimiles (#815)
+- 2026-12-12 Audit whole-context secret references in workflows (#816)
+- 2026-12-11 asks: correct four ledger rows (#24, #253) and refresh the asks page (#810)
+- 2026-12-11 asks: #202 transclusion and comparison view are done, from the ledger (#809)
 - 2026-12-10 Bump the workflow-actions group with 3 updates (#775)
 - 2026-12-10 season: --after skips packages of earlier season folders (#794) (#803)
 - 2026-12-10 Pages build: pin PyYAML in requirements-build.txt (#799)
