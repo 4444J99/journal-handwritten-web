@@ -125,6 +125,19 @@ def check_copy(packet: dict) -> tuple[list[str], dict]:
     return reasons, state
 
 
+ASSET_ACTIONS = {
+    "path": "add its path",
+    "duplicate-path": "keep one record for this file",
+    "sha256": "set sha256 to the file's 64-character SHA-256",
+    "approval": "add the approval record that clears it",
+    "credit": "add its credit",
+    "alt_text_author": "record who wrote the alt text in alt_text_author",
+    "permitted_uses": "list at least one permitted use",
+    "file-not-found": "put the file at this path under --assets-root, or correct the path",
+    "sha256-mismatch": "restore the approved file, or have the new one approved and record its hash",
+}
+
+
 def check_assets(packet: dict, assets_root: Path | None) -> tuple[list[str], list[dict]]:
     reasons, rows = [], []
     assets = packet.get("assets")
@@ -318,6 +331,9 @@ def problem_line(reason: str) -> str:
     if reason.startswith("author-copy-limit-invalid:"):
         name = reason.rsplit(":", 1)[1]
         return f"restore {name}.max_chars to {COPY_LIMITS[name]}"
+    if reason.startswith("asset-"):
+        kind, label = reason[len("asset-"):].split(":", 1)
+        return f"asset {label}: {ASSET_ACTIONS[kind]}"
     return actions.get(reason, f"resolve {reason}")
 
 
