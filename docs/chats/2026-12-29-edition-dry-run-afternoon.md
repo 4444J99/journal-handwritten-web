@@ -19,7 +19,7 @@ None stated in this session.
 
 ## Plan / next steps
 
-- The author posts today's packages; a `POSTED` file in a package folder (or the author's word, or a live public receipt) is recorded by the next run, which moves the queue.
+- The author posts today's packages; a `POSTED` file in a package folder is swept automatically by the next run, while an author's confirmation or verified public receipt without a `POSTED` marker must be recorded manually with `python3 tools/facsimile_post.py posted --page P --date D` (see `docs/release-daily.md`), which moves the queue.
 - Suggestion: Edition posts for these pages wait on the author's line confirmation, sort, and shared-scan acceptance in the Studio.
 
 ## Status
