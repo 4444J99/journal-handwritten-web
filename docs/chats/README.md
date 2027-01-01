@@ -18,6 +18,7 @@ Conventions
 
 | Date | Chat | Status |
 |---|---|---|
+| 2026-12-29 | [Chat record: edition-dry-run-afternoon](2026-12-29-edition-dry-run-afternoon.md) | Public feed still at `vf-0077`; queue unchanged; Edition dry-run behind the 14 ahead; no tooling fault. |
 | 2026-12-29 | [Daily facsimile run](2026-12-29-release-day-run.md) | `tools/release_day.py --record`: recorded 0; today `vf-0078`, `vf-0079`; 14 slated after today; held 2; failing 0. |
 | 2026-12-26 | [Chat record: dec26-0077-receipt](2026-12-26-dec26-0077-receipt.md) | Ready for review. |
 | 2026-12-26 | [Chat record: rollback-env-press-asset-actions](2026-12-26-rollback-env-press-asset-actions.md) | Ready for review. |
